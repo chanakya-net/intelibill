@@ -84,7 +84,8 @@ internal static class Gstr2bClaimQuery
             && period.Gstin == key.RecipientGstin && period.ReturnType == GstReturnType.Gstr3b
             && (period.Status == GstReturnStatus.Prepared || period.Status == GstReturnStatus.Filed)
             && period.PeriodEnd < filingPeriodStart
-            && (!forMatching || period.PreparedFiguresJson == null || !EF.Functions.JsonExists(period.PreparedFiguresJson, "claimedCredits")));
+            && (!forMatching
+                || period.PreparedFiguresJson == null || !EF.Functions.JsonExists(period.PreparedFiguresJson, "claimedCredits")));
         var eligibleBookLines = EligibleBookLines(context, key);
 
         // Inside one return, the earliest eligible statement owns the credit regardless of preparation status.

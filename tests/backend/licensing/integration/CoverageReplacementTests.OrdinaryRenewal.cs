@@ -83,7 +83,11 @@ public sealed partial class CoverageReplacementTests
     }
 
     // Isolate the offered capacity and member allowance while the purchased source hash still matches.
-    private static async Task AssertDifferentAllowancesExcludedAsync(SubscriptionRenewalFixture f, Package p, Guid term, CheckoutQuoteV1 current)
+    private static async Task AssertDifferentAllowancesExcludedAsync(
+        SubscriptionRenewalFixture f,
+        Package p,
+        Guid term,
+        CheckoutQuoteV1 current)
     {
         await using var scope = f.Hosts.Licensing.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<LicensingDbContext>();
@@ -110,7 +114,9 @@ public sealed partial class CoverageReplacementTests
         Assert.Equal(3L, await f.CountAsync("payment_fulfilment_shops", $"term_id='{term}'"));
         foreach (var shop in p.Shops[..3])
         {
-            Assert.Equal(1L, await f.CountAsync("payment_fulfilment_shops", $"term_id='{term}' AND shop_id='{shop.ShopId}' AND replacement_id IS NULL"));
+            Assert.Equal(
+                1L,
+                await f.CountAsync("payment_fulfilment_shops", $"term_id='{term}' AND shop_id='{shop.ShopId}' AND replacement_id IS NULL"));
         }
     }
 }

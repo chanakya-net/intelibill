@@ -46,7 +46,9 @@ public sealed partial class MfaEnrollmentTests
 
         await AssertSeparatedKeysAsync(runtime, settings["AdminMfa:Keys:fixture"]!, setupSecret, recoveryCodes[0]);
         await AssertNoPlaintextAsync(runtime, [setupSecret, .. recoveryCodes], logs);
-        Assert.True(!logs.Events.Any(entry => entry.Contains(otp, StringComparison.Ordinal)), "Diagnostic output contained an authenticator code.");
+        Assert.True(
+            !logs.Events.Any(entry => entry.Contains(otp, StringComparison.Ordinal)),
+            "Diagnostic output contained an authenticator code.");
     }
 
     private static async Task<string[]> CompleteRaceAsync(HttpClient first, string firstCsrf,

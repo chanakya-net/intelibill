@@ -58,8 +58,19 @@ public sealed partial class BillingController
 
     [HttpGet(ReplacementConsentRoute)]
     [LicenceAction(LicenceAction.Billing)]
-    public Task<IActionResult> ReadReplacementConsent(Guid accountId, Guid shopId, Guid replacementId, [FromServices] IMerchantCoverageReplacements changes,
-        CancellationToken ct) => ReplacementDecisionAsync(accountId, shopId, replacementId, ShopAffiliationConsentAction.Read, Guid.Empty, changes, ct);
+    public Task<IActionResult> ReadReplacementConsent(
+        Guid accountId,
+        Guid shopId,
+        Guid replacementId,
+        [FromServices] IMerchantCoverageReplacements changes,
+        CancellationToken ct) => ReplacementDecisionAsync(
+            accountId,
+            shopId,
+            replacementId,
+            ShopAffiliationConsentAction.Read,
+            Guid.Empty,
+            changes,
+            ct);
 
     [HttpPost(ReplacementConsentRoute + "/{decision}")]
     [RequestSizeLimit(1024)]
@@ -79,7 +90,11 @@ public sealed partial class BillingController
             ReplacementDecisionAsync(accountId, shopId, replacementId, action, operation.OperationKey, changes, ct);
     }
 
-    private async Task<IActionResult> ReplacementDecisionAsync(Guid account, Guid shop, Guid replacement, ShopAffiliationConsentAction action,
+    private async Task<IActionResult> ReplacementDecisionAsync(
+        Guid account,
+        Guid shop,
+        Guid replacement,
+        ShopAffiliationConsentAction action,
         Guid key, IMerchantCoverageReplacements changes, CancellationToken ct)
     {
         if (ReadCaller() is not { } caller)

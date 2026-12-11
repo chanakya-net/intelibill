@@ -28,13 +28,15 @@ public sealed partial class DevicePermitObservationTests
             path: OfflineDeviceObservationsV1.Path);
         var token = signed.Headers.Authorization!.Parameter;
         using var first = await run.Fixture.LicensingApi.SendAsync(signed);
-        using var replayed = await run.Fixture.LicensingApi.SendAsync(EntitlementDeliveryTransport.Request(body, OfflineDeviceObservationsV1.Path, token));
+        using var replayed = await run.Fixture.LicensingApi.SendAsync(
+            EntitlementDeliveryTransport.Request(body, OfflineDeviceObservationsV1.Path, token));
         using var resigned = await run.PostAsync(newer);
         Assert.Equal((HttpStatusCode.NoContent, HttpStatusCode.Unauthorized, HttpStatusCode.NoContent),
             (first.StatusCode, replayed.StatusCode, resigned.StatusCode));
 
         // The same event with another body, and the same permit under another event, both conflict.
-        using var changed = await run.PostAsync(newer with { Permit = newer.Permit! with { ValidUntil = newer.Permit.ValidUntil.AddDays(30) } });
+        using var changed = await run.PostAsync(
+            newer with { Permit = newer.Permit! with { ValidUntil = newer.Permit.ValidUntil.AddDays(30) } });
         using var renamed = await run.PostAsync(newer with { EventId = Guid.NewGuid() });
         Assert.Equal((HttpStatusCode.Conflict, HttpStatusCode.Conflict), (changed.StatusCode, renamed.StatusCode));
         using var late = await run.PostAsync(older);

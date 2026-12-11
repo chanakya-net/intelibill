@@ -31,7 +31,8 @@ public sealed partial class ShopTrialTests
         fixture.Hosts.StatusClock.Now = result.EndsAt.AddTicks(10);
         await AssertStatusAsync(owner, result, "Expired");
 
-        var page = await ReadAsync(await owner.Client.GetAsync(new Uri($"/api/billing/accounts/{account:D}/subscriptions", UriKind.Relative)));
+        var page = await ReadAsync(
+            await owner.Client.GetAsync(new Uri($"/api/billing/accounts/{account:D}/subscriptions", UriKind.Relative)));
         var item = Assert.Single(page.GetProperty("items").EnumerateArray());
         Assert.Equal(owner.ShopId, Assert.Single(item.GetProperty("coveredShops").EnumerateArray()).GetProperty("shopId").GetGuid());
         Assert.True(JsonElement.DeepEquals(item.GetProperty("status"), expired));
@@ -93,7 +94,8 @@ public sealed partial class ShopTrialTests
 
     private static async Task AssertTrialTermReservedAsync(ShopTrialFixture fixture, Merchant owner, Guid account, Guid term)
     {
-        var listing = await ReadAsync(await owner.Client.GetAsync(new Uri($"/api/billing/accounts/{account:D}/affiliations", UriKind.Relative)));
+        var listing = await ReadAsync(
+            await owner.Client.GetAsync(new Uri($"/api/billing/accounts/{account:D}/affiliations", UriKind.Relative)));
         Assert.Empty(listing.GetProperty("terms").EnumerateArray());
         var other = await SignInAsync(fixture.Hosts, ShopRole.Owner);
         using var rejected = await owner.Client.PostAsJsonAsync($"/api/billing/accounts/{account:D}/affiliations",

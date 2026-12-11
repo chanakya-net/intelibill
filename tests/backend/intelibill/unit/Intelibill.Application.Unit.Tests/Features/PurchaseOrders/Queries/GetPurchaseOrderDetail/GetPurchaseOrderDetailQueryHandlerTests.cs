@@ -30,7 +30,11 @@ public class GetPurchaseOrderDetailQueryHandlerTests
             .Returns((PurchaseOrder?)null);
 
         var result = await CreateHandler().HandleAsync(
-            new GetPurchaseOrderDetailQuery(actor.Id, shop.Id, Guid.NewGuid(), Session: PurchaseOrderAccessTestDoubles.Session(actor.Id, shop.Id)),
+            new GetPurchaseOrderDetailQuery(
+                actor.Id,
+                shop.Id,
+                Guid.NewGuid(),
+                Session: PurchaseOrderAccessTestDoubles.Session(actor.Id, shop.Id)),
             CancellationToken.None);
 
         Assert.True(result.IsError);
@@ -88,7 +92,11 @@ public class GetPurchaseOrderDetailQueryHandlerTests
         _userRepository.GetByIdWithDetailsAsync(actor.Id, Arg.Any<CancellationToken>()).Returns(actor);
 
         var result = await CreateHandler().HandleAsync(
-            new GetPurchaseOrderDetailQuery(actor.Id, shop.Id, Guid.NewGuid(), Session: PurchaseOrderAccessTestDoubles.Session(actor.Id, shop.Id)),
+            new GetPurchaseOrderDetailQuery(
+                actor.Id,
+                shop.Id,
+                Guid.NewGuid(),
+                Session: PurchaseOrderAccessTestDoubles.Session(actor.Id, shop.Id)),
             CancellationToken.None);
 
         Assert.True(result.IsError);
@@ -116,7 +124,11 @@ public class GetPurchaseOrderDetailQueryHandlerTests
             .Returns((PurchaseOrder?)null);
 
         var result = await CreateHandler().HandleAsync(
-            new GetPurchaseOrderDetailQuery(actor.Id, activeShop.Id, po.Id, Session: PurchaseOrderAccessTestDoubles.Session(actor.Id, activeShop.Id)),
+            new GetPurchaseOrderDetailQuery(
+                actor.Id,
+                activeShop.Id,
+                po.Id,
+                Session: PurchaseOrderAccessTestDoubles.Session(actor.Id, activeShop.Id)),
             CancellationToken.None);
 
         Assert.True(result.IsError);

@@ -193,7 +193,9 @@ public sealed class SessionLifecycleIntegrationTests(PostgreSqlTestFixture fixtu
         Assert.Equal(secondShop, body.GetProperty("activeShopId").GetGuid());
         Assert.True(
             body.EnumerateObject().Any(x => x.NameEquals("shops")) &&
-            body.GetProperty("shops").EnumerateArray().Any(x => x.GetProperty("shopId").GetGuid() == firstShop && x.GetProperty("isDefault").GetBoolean()),
+            body.GetProperty(
+                "shops").EnumerateArray().Any(
+                    x => x.GetProperty("shopId").GetGuid() == firstShop && x.GetProperty("isDefault").GetBoolean()),
             "The saved default must come back marked as the default.");
         Assert.Equal(before, await ActiveRefreshCountAsync(userId));
     }
@@ -361,7 +363,9 @@ public sealed class SessionLifecycleIntegrationTests(PostgreSqlTestFixture fixtu
         var token = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(new Uri(link).Query)["token"].ToString();
         Assert.Equal(
             HttpStatusCode.OK,
-            (await client.PostAsJsonAsync("/api/auth/password-reset/confirm", new { email, token, newPassword = "RecoveredPassword!1" })).StatusCode);
+            (await client.PostAsJsonAsync(
+                "/api/auth/password-reset/confirm",
+                new { email, token, newPassword = "RecoveredPassword!1" })).StatusCode);
 
         var before = await ActiveRefreshCountAsync(userId);
 
@@ -587,7 +591,9 @@ public sealed class SessionLifecycleIntegrationTests(PostgreSqlTestFixture fixtu
 
         Assert.Equal(
             HttpStatusCode.OK,
-            (await client.PostAsJsonAsync("/api/auth/password-reset/confirm", new { email, token, newPassword = "RecoveredPassword!1" })).StatusCode);
+            (await client.PostAsJsonAsync(
+                "/api/auth/password-reset/confirm",
+                new { email, token, newPassword = "RecoveredPassword!1" })).StatusCode);
         barrier.Release.TrySetResult();
 
         Assert.Equal(HttpStatusCode.Unauthorized, (await signIn).StatusCode);
@@ -686,7 +692,10 @@ public sealed class SessionLifecycleIntegrationTests(PostgreSqlTestFixture fixtu
         Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
         var preference = await saved.Content.ReadFromJsonAsync<JsonElement>();
         Assert.Equal(secondShop, preference.GetProperty("activeShopId").GetGuid());
-        Assert.Equal(firstShop, preference.GetProperty("shops").EnumerateArray().Single(x => x.GetProperty("isDefault").GetBoolean()).GetProperty("shopId").GetGuid());
+        Assert.Equal(
+            firstShop,
+            preference.GetProperty(
+                "shops").EnumerateArray().Single(x => x.GetProperty("isDefault").GetBoolean()).GetProperty("shopId").GetGuid());
 
         var next = await LoginAsync(client, email);
         Assert.Equal(firstShop, next.GetProperty("activeShopId").GetGuid());

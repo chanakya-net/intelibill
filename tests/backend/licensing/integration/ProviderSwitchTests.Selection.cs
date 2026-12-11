@@ -67,7 +67,8 @@ public sealed partial class ProviderSwitchTests
         }
 
         await using var fixture = await SimulatorPurchaseFixture.StartAsync(database, new() { Now = WholeSecondStart }, settings);
-        using var scope = Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.CreateScope(fixture.Hosts.Licensing.Services);
+        using var scope = Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.CreateScope(
+            fixture.Hosts.Licensing.Services);
         var resolver = Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<
             Intelibill.Licensing.Application.Payments.IPaymentGatewayResolver>(scope.ServiceProvider);
         Assert.Null(resolver.ForPin(A));

@@ -44,7 +44,8 @@ public sealed partial class ShopAffiliationTests
     {
         var deliveryStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var resumeDelivery = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        await using var host = await StartAsync(inner => new LoseFirstAcknowledgement(deliveryStarted, resumeDelivery) { InnerHandler = inner });
+        await using var host = await StartAsync(
+            inner => new LoseFirstAcknowledgement(deliveryStarted, resumeDelivery) { InnerHandler = inner });
         using var payer = host.Merchant.CreateClient();
         using var owner = host.Merchant.CreateClient();
         await SignInAsync(host, payer);
@@ -61,9 +62,13 @@ public sealed partial class ShopAffiliationTests
         var hosting = database.Bootstrap(host.Fixture.Owner.Database);
         Assert.Equal(0L, (long)(await LicensingPostgreSqlFixture.ReadScalarAsync(hosting,
             "SELECT authority_version FROM public.shop_affiliations"))!);
-        Assert.Equal(1L, await BillingAccountsFixture.CountAsync(database, host.Fixture, "SELECT count(*) FROM public.shop_affiliation_inbox"));
+        Assert.Equal(
+            1L,
+            await BillingAccountsFixture.CountAsync(database, host.Fixture, "SELECT count(*) FROM public.shop_affiliation_inbox"));
         await WaitForConsentAsync(owner, path, "Applied");
-        Assert.Equal(2L, await BillingAccountsFixture.CountAsync(database, host.Fixture, "SELECT count(*) FROM public.shop_affiliation_delivery_uses"));
+        Assert.Equal(
+            2L,
+            await BillingAccountsFixture.CountAsync(database, host.Fixture, "SELECT count(*) FROM public.shop_affiliation_delivery_uses"));
     }
 
     private static Task ChangeOwnerAuthorityAsync(Hosts host, Guid shop) => LicensingPostgreSqlFixture.ExecuteAsync(

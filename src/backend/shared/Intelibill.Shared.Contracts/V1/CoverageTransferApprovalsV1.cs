@@ -29,7 +29,8 @@ public sealed record TransferCommandV1(int SchemaVersion, Guid EventId, string P
         (Treatment == CoverageTransfersV1.ReviewedAllocation && CutoverAt < PaidThroughAt ||
             Treatment == CoverageTransfersV1.RetainUntilPaidThrough && CutoverAt == PaidThroughAt) &&
         (Phase == CoverageTransferApprovalsV1.Prepare && PrepareDigest is null ||
-            Phase is CoverageTransferApprovalsV1.Consume or CoverageTransferApprovalsV1.Abort && EntitlementSnapshotsV1.IsDigest(PrepareDigest));
+            Phase is CoverageTransferApprovalsV1.Consume or CoverageTransferApprovalsV1.Abort
+                && EntitlementSnapshotsV1.IsDigest(PrepareDigest));
 }
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]

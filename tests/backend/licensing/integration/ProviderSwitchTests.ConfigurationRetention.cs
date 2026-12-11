@@ -20,7 +20,8 @@ public sealed partial class ProviderSwitchTests
         config["FixtureSecrets:Replacement"] = SecretA;
         config["Payments:Profiles:0:WebhookSecretReference"] = "FixtureSecrets:Replacement";
         using var scope = fixture.Hosts.Licensing.Services.CreateScope();
-        Assert.Null(scope.ServiceProvider.GetRequiredService<Intelibill.Licensing.Application.Payments.IPaymentGatewayResolver>().ForPin(A));
+        Assert.Null(
+            scope.ServiceProvider.GetRequiredService<Intelibill.Licensing.Application.Payments.IPaymentGatewayResolver>().ForPin(A));
     }
 
     [Fact]
@@ -35,7 +36,11 @@ public sealed partial class ProviderSwitchTests
         config["FixtureSecrets:Replacement"] = SecretA;
         config["Payments:Profiles:0:WebhookSecretReference"] = "FixtureSecrets:Replacement";
         AssertStatus(await StatusAsync(purchase.Payer.Client, purchase.Quote), "PendingVerification", "NeedsReview", "NotApplicable");
-        AssertStatus(await VerifyAsync(purchase.Payer.Client, purchase.Quote, attempt), "PendingVerification", "NeedsReview", "NotApplicable");
+        AssertStatus(
+            await VerifyAsync(purchase.Payer.Client, purchase.Quote, attempt),
+            "PendingVerification",
+            "NeedsReview",
+            "NotApplicable");
         Assert.Equal(1L, await fixture.CountAsync("payment_routing_events", "reason = 'ConfigurationReused'"));
         Assert.Equal(1L, await fixture.CountAsync("development_gateway_sessions"));
         Assert.Equal(0L, await fixture.CountAsync("verified_payments"));

@@ -22,7 +22,10 @@ public sealed class DeleteBankAccountCommandHandler(
             (_, lease, token) => WriteAsync(command, lease, token), ct);
     }
 
-    private async Task<ErrorOr<Deleted>> WriteAsync(DeleteBankAccountCommand command, ShopLicenceLease lease, CancellationToken cancellationToken)
+    private async Task<ErrorOr<Deleted>> WriteAsync(
+        DeleteBankAccountCommand command,
+        ShopLicenceLease lease,
+        CancellationToken cancellationToken)
     {
         var bankAccount = await bankAccountRepository.GetByIdAsync(command.Id, cancellationToken);
         if (bankAccount is null || bankAccount.ShopId != command.ShopId)

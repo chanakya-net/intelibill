@@ -168,7 +168,8 @@ internal sealed partial class NotificationPlanStore
                 .AsNoTracking()
                 where ((((persistedRow176.AccountId == accountId)
                     && (persistedRow176.MerchantUserId == userId))
-                    && (persistedRow176.Status == (Intelibill.Licensing.Domain.Entities.BillingAccountMemberStatus)((int)BillingAccountMemberStatus.Active)))
+                    && (persistedRow176.Status
+                        == (Intelibill.Licensing.Domain.Entities.BillingAccountMemberStatus)((int)BillingAccountMemberStatus.Active)))
                     && (persistedRow176.Role == (Intelibill.Licensing.Domain.Entities.BillingAccountRole)((int)BillingAccountRole.Owner)
                     || persistedRow176.Role == (Intelibill.Licensing.Domain.Entities.BillingAccountRole)((int)BillingAccountRole.Manager)))
                 select new MemberLockRow(persistedRow176.MerchantUserId, (int)persistedRow176.Revision))

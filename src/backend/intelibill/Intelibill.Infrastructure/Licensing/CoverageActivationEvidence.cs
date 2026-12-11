@@ -30,8 +30,18 @@ internal sealed record CoverageActivationEvidence(
         }
 
         var head = await ReadAsync(db, shop.EvidenceId, ct);
-        if (head is { ReplacementException: { } exceptionId, ReplacementExceptionLeg: CoverageReplacementExceptionsV1.IncomingPaidLeg or CoverageReplacementExceptionsV1.IncomingCourtesyLeg }
-            && !await CoverageExceptionActivationGate.ActivatedAsync(db, exceptionId, head.ReplacementExceptionLeg, shop.AccountId, shop.ShopId, ct))
+        if (head is
+            {
+                ReplacementException: { } exceptionId, ReplacementExceptionLeg: CoverageReplacementExceptionsV1
+            .IncomingPaidLeg or CoverageReplacementExceptionsV1.IncomingCourtesyLeg
+            }
+            && !await CoverageExceptionActivationGate.ActivatedAsync(
+                db,
+                exceptionId,
+                head.ReplacementExceptionLeg,
+                shop.AccountId,
+                shop.ShopId,
+                ct))
         {
             return true;
         }
@@ -47,6 +57,7 @@ internal sealed record CoverageActivationEvidence(
             return true;
         }
 
-        return head?.Replacement is { } change && !await ReplacementActivationGate.ActivatedAsync(db, change, shop.AccountId, shop.ShopId, ct);
+        return head?.Replacement is { } change
+            && !await ReplacementActivationGate.ActivatedAsync(db, change, shop.AccountId, shop.ShopId, ct);
     }
 }

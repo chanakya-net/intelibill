@@ -139,7 +139,9 @@ public sealed class ServicesControllerTests(PostgreSqlTestFixture fixture) : IAs
         var searchResponse = await client.SendAsync(searchRequest);
         Assert.Equal(HttpStatusCode.OK, searchResponse.StatusCode);
         var search = await searchResponse.Content.ReadFromJsonAsync<JsonElement>();
-        var matched = Assert.Single(search.GetProperty("services").EnumerateArray(), x => x.GetProperty("serviceId").GetGuid() == serviceId);
+        var matched = Assert.Single(
+            search.GetProperty("services").EnumerateArray(),
+            x => x.GetProperty("serviceId").GetGuid() == serviceId);
         Assert.Equal("Bike Wash Premium", matched.GetProperty("name").GetString());
         Assert.True(matched.GetProperty("isActive").GetBoolean());
     }

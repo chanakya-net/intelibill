@@ -211,7 +211,11 @@ public sealed partial class RefundReconciliationTests
         return (package, request, confirmation, quote.OrderId);
     }
 
-    private static Dictionary<string, string?> MultiEnvironmentSettings(string liveKey, string liveSecret, string testKey, string testSecret)
+    private static Dictionary<string, string?> MultiEnvironmentSettings(
+        string liveKey,
+        string liveSecret,
+        string testKey,
+        string testSecret)
     {
         var settings = new Dictionary<string, string?>(SimulatorPurchaseFixture.SimulatorSettings);
         AddRazorpayProfile(settings, 0, "live", "acc_live919", "Live", "live/1", "FixtureCredentials:Live", liveKey, liveSecret);

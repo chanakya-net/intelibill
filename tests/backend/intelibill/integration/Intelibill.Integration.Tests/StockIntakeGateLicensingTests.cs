@@ -126,7 +126,9 @@ public sealed partial class StockIntakeGateLicensingTests
     private static async Task<JsonElement> AssertPartialAsync(HttpResponseMessage response, string code)
     {
         var body = await response.Content.ReadAsStringAsync(Ct);
-        Assert.True(response.StatusCode == HttpStatusCode.MultiStatus, $"Expected 207 with {code}, received {(int)response.StatusCode}: {body}");
+        Assert.True(
+            response.StatusCode == HttpStatusCode.MultiStatus,
+            $"Expected 207 with {code}, received {(int)response.StatusCode}: {body}");
         var result = JsonSerializer.Deserialize<JsonElement>(body);
         Assert.Equal(1, result.GetProperty("successCount").GetInt32());
         Assert.Equal(1, result.GetProperty("failedCount").GetInt32());

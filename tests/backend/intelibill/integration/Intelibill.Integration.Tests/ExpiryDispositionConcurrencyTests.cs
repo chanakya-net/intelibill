@@ -79,14 +79,22 @@ public sealed class ExpiryDispositionConcurrencyTests(PostgreSqlTestFixture fixt
             paymentMethod = 1,
             paidAmount = 590m,
             dueAmount = 0m,
-            items = new[] { new { barcode = b.Item.Barcode, batchNumber = b.BatchNumber, itemName = b.Item.Name, quantity = 5m, costPrice = 80m, salesPrice = 100m,
+            items = new[] { new {
+                barcode = b.Item.Barcode,
+                batchNumber = b.BatchNumber,
+                itemName = b.Item.Name,
+                quantity = 5m,
+                costPrice = 80m,
+                salesPrice = 100m,
                 mrp = 120m, taxRatePercent = 18m, isPriceIncludingTax = false, inventoryBatchId = b.Id } }
         });
         var responses = await Task.WhenAll(sell, DisposeAsync(shop, b.Id, held.Root, b.Version));
         try
         {
             Assert.Contains(responses, x => x.IsSuccessStatusCode);
-            Assert.All(responses, x => Assert.Contains(x.StatusCode, new[] { HttpStatusCode.Created, HttpStatusCode.OK, HttpStatusCode.Conflict }));
+            Assert.All(
+                responses,
+                x => Assert.Contains(x.StatusCode, new[] { HttpStatusCode.Created, HttpStatusCode.OK, HttpStatusCode.Conflict }));
             var current = await BatchAsync(sale);
             var roots = await QueryAsync(db => db.BatchDispositionChanges.Where(x => x.InventoryBatchId == b.Id).ToListAsync());
             var heldBalance = roots.Sum(x => x.RootChangeId is null ? x.Quantity : -x.Quantity);
@@ -96,7 +104,9 @@ public sealed class ExpiryDispositionConcurrencyTests(PostgreSqlTestFixture fixt
             var disposed = responses[1].IsSuccessStatusCode;
             Assert.Equal(7m - (saleCommitted ? 5m : 0m) - (disposed ? 2m : 0m), current.Quantity);
             Assert.Equal(disposed ? 0m : 2m, current.QuarantinedQuantity);
-            Assert.Equal(current.Quantity, await QueryAsync(db => db.Inventory.Where(x => x.ItemId == b.ItemId).Select(x => x.Quantity).SingleAsync()));
+            Assert.Equal(
+                current.Quantity,
+                await QueryAsync(db => db.Inventory.Where(x => x.ItemId == b.ItemId).Select(x => x.Quantity).SingleAsync()));
         }
         finally
         {
@@ -122,7 +132,17 @@ public sealed class ExpiryDispositionConcurrencyTests(PostgreSqlTestFixture fixt
             items = new[] { Line(sale.LineId, quantity: 1m) }
         });
         var competing = countInstead
-            ? SendAsync(shop, HttpMethod.Post, $"/api/inventory/batches/{b.Id}/count", new { expectedVersion = b.Version, countedQuantity = 5m, reason = "Count unheld goods", operationKey = Guid.NewGuid().ToString() })
+            ? SendAsync(
+                shop,
+                HttpMethod.Post,
+                $"/api/inventory/batches/{b.Id}/count",
+                new
+                {
+                    expectedVersion = b.Version,
+                    countedQuantity = 5m,
+                    reason = "Count unheld goods",
+                    operationKey = Guid.NewGuid().ToString()
+                })
             : DisposeAsync(shop, b.Id, held.Root, b.Version);
         var responses = await Task.WhenAll(returning, competing);
         try
@@ -130,7 +150,9 @@ public sealed class ExpiryDispositionConcurrencyTests(PostgreSqlTestFixture fixt
             Assert.Contains(responses, x => x.IsSuccessStatusCode);
             foreach (var response in responses)
             {
-                Assert.True(response.IsSuccessStatusCode || response.StatusCode == HttpStatusCode.Conflict, await response.Content.ReadAsStringAsync());
+                Assert.True(
+                    response.IsSuccessStatusCode || response.StatusCode == HttpStatusCode.Conflict,
+                    await response.Content.ReadAsStringAsync());
             }
 
             var current = await BatchAsync(sale);
@@ -140,7 +162,9 @@ public sealed class ExpiryDispositionConcurrencyTests(PostgreSqlTestFixture fixt
             Assert.Equal(!countInstead && competed ? 0m : 2m, current.QuarantinedQuantity);
             var entries = await QueryAsync(db => db.BatchDispositionChanges.Where(x => x.InventoryBatchId == b.Id).ToListAsync());
             Assert.Equal(current.QuarantinedQuantity, entries.Sum(x => x.RootChangeId is null ? x.Quantity : -x.Quantity));
-            Assert.Equal(current.Quantity, await QueryAsync(db => db.Inventory.Where(x => x.ItemId == b.ItemId).Select(x => x.Quantity).SingleAsync()));
+            Assert.Equal(
+                current.Quantity,
+                await QueryAsync(db => db.Inventory.Where(x => x.ItemId == b.ItemId).Select(x => x.Quantity).SingleAsync()));
         }
         finally
         {

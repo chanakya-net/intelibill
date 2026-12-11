@@ -63,12 +63,20 @@ public sealed partial class CoverageExceptionTests
         using var revoked = await SlotAssignmentTests.Decide(p.Shops[2].Client, outPath, "revoke");
         Assert.Equal(HttpStatusCode.OK, revoked.StatusCode);
         await f.Checkout.Delivery.DrainAsync(false);
-        Assert.Equal(1L, await f.CountAsync("coverage_replacement_exceptions", $"exception_id='{id}' AND state='Blocked' AND reason='ConsentRevoked'"));
+        Assert.Equal(
+            1L,
+            await f.CountAsync("coverage_replacement_exceptions", $"exception_id='{id}' AND state='Blocked' AND reason='ConsentRevoked'"));
         var previewRevoked = await AdminPreviewAsync(manager, p.Account, id);
         Assert.False(previewRevoked.GetProperty("canApprove").GetBoolean());
 
         // Attempt to approve with the stale ReadyForReview preview fails with 409.
-        using var staleApprove = await AdminApproveAsync(manager, p.Account, id, Guid.NewGuid(), previewReady, "Approved despite revocation");
+        using var staleApprove = await AdminApproveAsync(
+            manager,
+            p.Account,
+            id,
+            Guid.NewGuid(),
+            previewReady,
+            "Approved despite revocation");
         Assert.Equal(HttpStatusCode.Conflict, staleApprove.StatusCode);
 
         // Excess seats on South refuses incoming accept (409 Coverage.MemberCapacityExceeded).
@@ -78,7 +86,9 @@ public sealed partial class CoverageExceptionTests
         await AddActiveMembersAsync(f.Hosts.MerchantDb, p.Shops[3].ShopId, 5);
         using var overSeat = await SlotAssignmentTests.Decide(p.Shops[3].Client, inSeatsPath, "accept");
         Assert.Equal(HttpStatusCode.Conflict, overSeat.StatusCode);
-        Assert.Equal("Coverage.MemberCapacityExceeded", (await overSeat.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("code").GetString());
+        Assert.Equal(
+            "Coverage.MemberCapacityExceeded",
+            (await overSeat.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("code").GetString());
 
         // Reducing South's extra staff lets both owners complete consent -> ReadyForReview and canApprove == true.
         await LicensingPostgreSqlFixture.ExecuteAsync(f.Hosts.MerchantDb, $"""

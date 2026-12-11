@@ -79,7 +79,10 @@ public sealed partial class RefundReconciliationTests
 
         await PumpRefundsAsync(fixture);
         await RefundRequestTests.DrainAsync(fixture);
-        using var recheck = await ComplimentaryGrantFixture.PostAsync(finance, RequestPath(package.Account, request) + "/reconcile", new { });
+        using var recheck = await ComplimentaryGrantFixture.PostAsync(
+            finance,
+            RequestPath(package.Account, request) + "/reconcile",
+            new { });
         Assert.Equal(HttpStatusCode.OK, recheck.StatusCode);
         await PumpRefundsAsync(fixture);
         await RefundRequestTests.DrainAsync(fixture);

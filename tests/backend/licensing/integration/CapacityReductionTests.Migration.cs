@@ -37,7 +37,11 @@ public sealed partial class CapacityReductionTests
                 LicensingPostgreSqlFixture.ExecuteAsync(fixture.Hosts.LicensingOwner, statement))).SqlState);
         }
 
-        foreach (var merchantTable in new[] { "reduction_manifest_pages", "reduction_manifest_shops", "reduction_reservation_receipts", "applied_shop_reductions" })
+        foreach (var merchantTable in new[] {
+            "reduction_manifest_pages",
+            "reduction_manifest_shops",
+            "reduction_reservation_receipts",
+            "applied_shop_reductions" })
         {
             Assert.Equal(true, await fixture.Checkout.Delivery.MerchantScalarAsync(
                 $"SELECT relforcerowsecurity FROM pg_class WHERE relname = '{merchantTable}' AND relnamespace = 'public'::regnamespace"));

@@ -72,7 +72,10 @@ public sealed partial class ReviewedShopReopeningTests
         using var admin = await SignInAsync(fixture, ownerSession: platform);
         var impact = await PreviewAsync(admin, route);
         var command = await CommandAsync(impact, owner);
-        using var foreign = await ComplimentaryGrantFixture.PostAsync(admin, route.Replace(account.ToString("D"), Guid.NewGuid().ToString("D")), command);
+        using var foreign = await ComplimentaryGrantFixture.PostAsync(
+            admin,
+            route.Replace(account.ToString("D"), Guid.NewGuid().ToString("D")),
+            command);
         Assert.Equal(HttpStatusCode.NotFound, foreign.StatusCode);
         using var noCsrf = await admin.SendAsync(HttpMethod.Post, route, command);
         Assert.Equal(HttpStatusCode.Forbidden, noCsrf.StatusCode);
@@ -84,7 +87,10 @@ public sealed partial class ReviewedShopReopeningTests
 
         using var bare = await ComplimentaryGrantFixture.PostAsync(admin, route, command with { OwnerConsentEvidence = "" });
         Assert.Equal("Reopening.Invalid", await CatalogueAdminFixture.CodeAsync(bare));
-        using var historical = await ComplimentaryGrantFixture.PostAsync(admin, route, command with { OwnerConsentAt = command.OwnerConsentAt.AddDays(-1) });
+        using var historical = await ComplimentaryGrantFixture.PostAsync(
+            admin,
+            route,
+            command with { OwnerConsentAt = command.OwnerConsentAt.AddDays(-1) });
         Assert.Equal("Reopening.ConsentRequired", await CatalogueAdminFixture.CodeAsync(historical));
         Assert.Equal(0L, await fixture.Trial.CountAsync("operational_closure_reopenings"));
 
@@ -120,7 +126,9 @@ public sealed partial class ReviewedShopReopeningTests
         using var admin = await SignInAsync(fixture);
         var command = await CommandAsync(await PreviewAsync(admin, route), owner);
         using var otherSession = admin.Fork(fixture.Trial.Catalogue.Api.CreateClient());
-        var replies = await Task.WhenAll(ComplimentaryGrantFixture.PostAsync(admin, route, command), ComplimentaryGrantFixture.PostAsync(otherSession, route, command));
+        var replies = await Task.WhenAll(
+            ComplimentaryGrantFixture.PostAsync(admin, route, command),
+            ComplimentaryGrantFixture.PostAsync(otherSession, route, command));
         using var created = Assert.Single(replies, response => response.StatusCode == HttpStatusCode.Created);
         using var replay = Assert.Single(replies, response => response.StatusCode == HttpStatusCode.OK);
         Assert.Equal(await created.Content.ReadAsStringAsync(), await replay.Content.ReadAsStringAsync());
@@ -152,7 +160,10 @@ public sealed partial class ReviewedShopReopeningTests
         Assert.Equal(3, impact.GetProperty("version").GetInt64());
         using var stale = await ComplimentaryGrantFixture.PostAsync(admin, reclosed, old with { OperationKey = Guid.NewGuid() });
         Assert.Equal("Reopening.VersionConflict", await CatalogueAdminFixture.CodeAsync(stale));
-        using var reused = await ComplimentaryGrantFixture.PostAsync(admin, reclosed, (await CommandAsync(impact, owner)) with { OwnerConsentReference = old.OwnerConsentReference });
+        using var reused = await ComplimentaryGrantFixture.PostAsync(
+            admin,
+            reclosed,
+            (await CommandAsync(impact, owner)) with { OwnerConsentReference = old.OwnerConsentReference });
         Assert.Equal("Reopening.ConsentRequired", await CatalogueAdminFixture.CodeAsync(reused));
         using var fresh = await ComplimentaryGrantFixture.PostAsync(admin, reclosed, await CommandAsync(impact, owner));
         Assert.True(fresh.StatusCode == HttpStatusCode.Created, await fresh.Content.ReadAsStringAsync());

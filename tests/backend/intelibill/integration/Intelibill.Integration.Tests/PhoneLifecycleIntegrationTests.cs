@@ -38,7 +38,9 @@ public sealed class PhoneLifecycleIntegrationTests(PostgreSqlTestFixture fixture
         var signup = await enrolled.Content.ReadFromJsonAsync<JsonElement>();
         var firstSession = signup.GetProperty("sessionId").GetString();
 
-        var signedOut = await first.PostAsJsonAsync("/api/auth/token/revoke", new { refreshToken = signup.GetProperty("refreshToken").GetString() });
+        var signedOut = await first.PostAsJsonAsync(
+            "/api/auth/token/revoke",
+            new { refreshToken = signup.GetProperty("refreshToken").GetString() });
         Assert.Equal(HttpStatusCode.NoContent, signedOut.StatusCode);
 
         // The enrollment code went to this number moments ago, and the resend spacing is a durable
@@ -201,7 +203,9 @@ public sealed class PhoneLifecycleIntegrationTests(PostgreSqlTestFixture fixture
         using var client = Client();
 
         var email = $"contact-{Guid.NewGuid():N}@test.com";
-        var owner = await _factory.EnrollAsync(client, new { email, password = "OwnersPassword!1", firstName = "Contact", lastName = "Lister" });
+        var owner = await _factory.EnrollAsync(
+            client,
+            new { email, password = "OwnersPassword!1", firstName = "Contact", lastName = "Lister" });
         owner.EnsureSuccessStatusCode();
         var ownerAuth = await owner.Content.ReadFromJsonAsync<JsonElement>();
         var ownerId = ownerAuth.GetProperty("user").GetProperty("id").GetGuid();
@@ -292,7 +296,9 @@ public sealed class PhoneLifecycleIntegrationTests(PostgreSqlTestFixture fixture
 
         var enrolled = await _factory.EnrollPhoneAsync(client, original);
         var session = await enrolled.Content.ReadFromJsonAsync<JsonElement>();
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", session.GetProperty("accessToken").GetString());
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(
+            "Bearer",
+            session.GetProperty("accessToken").GetString());
         var userId = session.GetProperty("user").GetProperty("id").GetGuid();
 
         await AgeMessagesAsync();
@@ -338,7 +344,9 @@ public sealed class PhoneLifecycleIntegrationTests(PostgreSqlTestFixture fixture
 
         var enrolled = await _factory.EnrollPhoneAsync(client, phone);
         var session = await enrolled.Content.ReadFromJsonAsync<JsonElement>();
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", session.GetProperty("accessToken").GetString());
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(
+            "Bearer",
+            session.GetProperty("accessToken").GetString());
         var userId = session.GetProperty("user").GetProperty("id").GetGuid();
 
         var response = await client.PutAsJsonAsync("/api/users/me", new

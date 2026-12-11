@@ -23,17 +23,26 @@ public sealed class EmailOwnershipController(IEmailOwnershipService ownership) :
             return Problem(statusCode: 503, title: result.FirstError.Code, detail: result.FirstError.Description);
         }
 
-        return result.ToActionResult(_ => Accepted(new { message = "If this address is eligible, a verification email will arrive shortly." }));
+        return result.ToActionResult(
+            _ => Accepted(new { message = "If this address is eligible, a verification email will arrive shortly." }));
     }
     [HttpPost("enrollment/email/request")]
     [RateLimit(Limit = 5, PeriodInMinutes = 15, BackoffMinutes = 15, Subject = RateLimitSubject.Destination, FailClosed = true)]
     [LicenceAction(LicenceAction.Authentication)]
-    public async Task<IActionResult> RequestEmail(EmailOwnershipRequest request, CancellationToken ct) => AcceptedRequest(await ownership.RequestAsync(request.Email, ct));
+    public async Task<IActionResult> RequestEmail(
+        EmailOwnershipRequest request,
+        CancellationToken ct) => AcceptedRequest(await ownership.RequestAsync(request.Email, ct));
     [HttpPost("enrollment/email/confirm")]
     [RateLimit(Limit = 10, PeriodInMinutes = 15, BackoffMinutes = 15, FailClosed = true)]
     [LicenceAction(LicenceAction.Authentication)]
     public async Task<IActionResult> ConfirmEnrollment(EmailEnrollmentConfirmation request, CancellationToken ct) =>
-        (await ownership.ConfirmEnrollmentAsync(request.ChallengeId, request.Token, request.Password, request.FirstName, request.LastName, ct)).ToActionResult(Ok);
+        (await ownership.ConfirmEnrollmentAsync(
+            request.ChallengeId,
+            request.Token,
+            request.Password,
+            request.FirstName,
+            request.LastName,
+            ct)).ToActionResult(Ok);
     [Authorize]
     [HttpPost("reauthenticate")]
     [RateLimit(Limit = 5, PeriodInMinutes = 15, BackoffMinutes = 15, Subject = RateLimitSubject.Account, FailClosed = true)]
@@ -44,13 +53,21 @@ public sealed class EmailOwnershipController(IEmailOwnershipService ownership) :
     [HttpPost("email-change/request")]
     [RateLimit(Limit = 5, PeriodInMinutes = 15, BackoffMinutes = 15, Subject = RateLimitSubject.Destination, FailClosed = true)]
     [LicenceAction(LicenceAction.Authentication)]
-    public async Task<IActionResult> RequestChange(EmailChangeRequest request, CancellationToken ct) => AcceptedRequest(await ownership.RequestEmailChangeAsync(Actor, Version, request.Email, request.ReauthProof, ct));
+    public async Task<IActionResult> RequestChange(
+        EmailChangeRequest request,
+        CancellationToken ct) => AcceptedRequest(
+            await ownership.RequestEmailChangeAsync(Actor, Version, request.Email, request.ReauthProof, ct));
     [Authorize]
     [HttpPost("email-change/confirm")]
     [RateLimit(Limit = 10, PeriodInMinutes = 15, BackoffMinutes = 15, FailClosed = true)]
     [LicenceAction(LicenceAction.Authentication)]
     public async Task<IActionResult> ConfirmChange(EmailOwnershipConfirmation request, CancellationToken ct) =>
-        (await ownership.ConfirmEmailChangeAsync(Actor, Version, request.ChallengeId, request.Token, ct)).ToActionResult(_ => Ok(new { message = "Email updated. Please sign in again." }));
+        (await ownership.ConfirmEmailChangeAsync(
+            Actor,
+            Version,
+            request.ChallengeId,
+            request.Token,
+            ct)).ToActionResult(_ => Ok(new { message = "Email updated. Please sign in again." }));
     [Authorize]
     [HttpGet("sign-in-methods")]
     [LicenceAction(LicenceAction.Authentication)]

@@ -41,7 +41,10 @@ public sealed record PaymentShopDelivery(Guid ShopId, long? ShopRevision, bool A
 
 public sealed record PaymentStatusRow(StoredPaymentAttempt? Attempt, bool VerificationRequested, DateTimeOffset? VerifiedAt,
     bool DefinitivelyFailed, bool NeedsReview, Guid? TermId, DateTimeOffset? TermStartsAt, DateTimeOffset? TermEndsAt,
-    IReadOnlyList<PaymentShopDelivery> Deliveries, DateTimeOffset? ManualVerifiedAt, bool RestorationHeld, ServiceRestorationAdjustmentV1? ServiceRestoration);
+    IReadOnlyList<PaymentShopDelivery> Deliveries,
+    DateTimeOffset? ManualVerifiedAt,
+    bool RestorationHeld,
+    ServiceRestorationAdjustmentV1? ServiceRestoration);
 
 public static class PaymentEventKinds
 {

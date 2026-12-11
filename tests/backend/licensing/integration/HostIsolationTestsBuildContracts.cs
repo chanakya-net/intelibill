@@ -7,6 +7,7 @@ public sealed class HostIsolationTestsBuildContracts(ITestOutputHelper output)
     public void SolutionsAndProductionReferences_PreserveBoundaries()
     {
         ProjectBoundaryAssertions.Verify();
-        output.WriteLine("Licensing production closure stays within licensing/shared code. Both solution memberships and central package ownership verified.");
+        output.WriteLine(
+            "Licensing production closure stays within licensing/shared code. Both solution memberships and central package ownership verified.");
     }
 }

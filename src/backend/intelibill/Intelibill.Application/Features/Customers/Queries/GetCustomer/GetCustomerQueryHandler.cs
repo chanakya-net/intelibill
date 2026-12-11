@@ -20,7 +20,12 @@ public sealed class GetCustomerQueryHandler(ICustomerRepository customers, ICust
             return Errors.Customer.CustomerNotFound;
         }
 
-        var enriched = await new GetCustomersQueryHandler(customers, ledger, sales, shops, clock).EnrichAsync(query.ShopId, [customer], cancellationToken);
+        var enriched = await new GetCustomersQueryHandler(
+            customers,
+            ledger,
+            sales,
+            shops,
+            clock).EnrichAsync(query.ShopId, [customer], cancellationToken);
         return enriched.IsError ? enriched.Errors : enriched.Value[0].ToErrorOr();
     }
 }

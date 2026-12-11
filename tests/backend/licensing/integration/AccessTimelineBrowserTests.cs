@@ -69,13 +69,20 @@ public sealed class AccessTimelineBrowserTests(LicensingPostgreSqlFixture databa
     {
         // The proven CoverageException path: three paid shops, an uncovered fourth, and a real permit for the trading shop.
         var (package, _) = await CoverageExceptionTests.PrepareWithTradingNorthAsync(f);
-        var permit = await CoverageExceptionTests.IssueRealPermitAsync(f, package.Shops[2], CoverageExceptionTests.EarlyStart, deliverObservation: true);
+        var permit = await CoverageExceptionTests.IssueRealPermitAsync(
+            f,
+            package.Shops[2],
+            CoverageExceptionTests.EarlyStart,
+            deliverObservation: true);
         var delivery = f.Checkout.Delivery;
         // Keep the catalogue's TOTP clock behind wall time so the browser's later sign-in steps are never replays.
         using var platform = await f.Checkout.Trial.Catalogue.SignInOwnerAsync();
         using var security = await AccessTimelineTests.SignInRoleAsync(delivery, platform, "security-administrator",
             "access-timeline-cs-security@example.test");
-        var restriction = await RestrictionReleaseTests.SuspendAsync(security, $"/api/admin/accounts/{package.Account:D}/restrictions", "Shop",
+        var restriction = await RestrictionReleaseTests.SuspendAsync(
+            security,
+            $"/api/admin/accounts/{package.Account:D}/restrictions",
+            "Shop",
             package.Shops[2].ShopId, "Trading");
         await DeliverSourceAsync(f);
         var status = await f.ScalarAsync($"""
@@ -93,7 +100,11 @@ public sealed class AccessTimelineBrowserTests(LicensingPostgreSqlFixture databa
         await CoverageTransferApprovalTests.ApplyTransferAsync(transfer, manager);
         f.At(CapacityIncreaseQuoteTests.January31);
         var (package, term) = await CoverageExceptionTests.PrepareWithTradingNorthAsync(f);
-        var permit = await CoverageExceptionTests.IssueRealPermitAsync(f, package.Shops[2], CoverageExceptionTests.EarlyStart, deliverObservation: true);
+        var permit = await CoverageExceptionTests.IssueRealPermitAsync(
+            f,
+            package.Shops[2],
+            CoverageExceptionTests.EarlyStart,
+            deliverObservation: true);
         var id = await CoverageExceptionTests.CreateConsentedExceptionAsync(f, package, term, CoverageExceptionTests.EarlyStart,
             permit.ValidUntil, "CourtesyBridge", permit.ValidUntil);
         var preview = await CoverageExceptionTests.AdminPreviewAsync(manager, package.Account, id);

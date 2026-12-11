@@ -66,13 +66,16 @@ public sealed class CapacityReductionBrowserTests(LicensingPostgreSqlFixture dat
             $"SELECT state FROM shop_license_states WHERE shop_id = '{package.Shops[1].ShopId:D}'"));
 
         await RecordEvidenceAsync(run, originalOrder.OrderId, orderId, schedule.AppliedTermId!.Value, drift, timeout.Token);
-        output.WriteLine($"Verified CapacityReduction browser run (drift={drift}). Order={orderId:D} Successor={schedule.AppliedTermId:D} Evidence={evidence}");
+        output.WriteLine(
+            $"Verified CapacityReduction browser run (drift={drift}). Order={orderId:D} Successor={schedule.AppliedTermId:D} Evidence={evidence}");
     }
 
     private async Task RunBrowserAsync(Run run, string origin, SubscriptionRenewalFixture fixture, Package package,
         bool drift, CancellationToken ct)
     {
-        var start = new ProcessStartInfo("bun") { WorkingDirectory = run.Frontend, RedirectStandardOutput = true, RedirectStandardError = true };
+        var start = new ProcessStartInfo(
+            "bun")
+        { WorkingDirectory = run.Frontend, RedirectStandardOutput = true, RedirectStandardError = true };
         foreach (var arg in new[] { "x", "playwright", "test", "--config", Configuration })
         {
             start.ArgumentList.Add(arg);

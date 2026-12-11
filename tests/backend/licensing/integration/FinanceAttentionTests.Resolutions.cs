@@ -153,7 +153,10 @@ public sealed partial class FinanceAttentionTests
         await RefundReconciliationTests.PumpRefundsAsync(fixture);
 
         // Repeated inconclusive observations (Mismatch), requeue and lookup cannot falsely clear Unknown or Failed.
-        using (var mismatch = await ComplimentaryGrantFixture.PostAsync(billing, dispatchedPath + "/simulator", new { outcome = "Mismatch" }))
+        using (var mismatch = await ComplimentaryGrantFixture.PostAsync(
+            billing,
+            dispatchedPath + "/simulator",
+            new { outcome = "Mismatch" }))
         {
             Assert.Equal(HttpStatusCode.OK, mismatch.StatusCode);
         }
@@ -187,7 +190,10 @@ public sealed partial class FinanceAttentionTests
 
         // Confirmed provider outcome removes dispatchedId after commit, preserves Failed and keeps all history rows.
         fixture.At(Instant.AddMinutes(3));
-        using (var processed = await ComplimentaryGrantFixture.PostAsync(billing, dispatchedPath + "/simulator", new { outcome = "Processed" }))
+        using (var processed = await ComplimentaryGrantFixture.PostAsync(
+            billing,
+            dispatchedPath + "/simulator",
+            new { outcome = "Processed" }))
         {
             Assert.Equal(HttpStatusCode.OK, processed.StatusCode);
         }
@@ -252,7 +258,10 @@ public sealed partial class FinanceAttentionTests
         Assert.Equal(1L, await fixture.CountAsync("unmatched_payments"));
     }
 
-    private static async Task<Guid> InsertDistinctCaptureCaseAsync(SubscriptionRenewalFixture fixture, Guid attemptId, string classification)
+    private static async Task<Guid> InsertDistinctCaptureCaseAsync(
+        SubscriptionRenewalFixture fixture,
+        Guid attemptId,
+        string classification)
     {
         var caseId = Guid.NewGuid();
         await LicensingPostgreSqlFixture.ExecuteAsync(fixture.Hosts.LicensingOwner, $"""

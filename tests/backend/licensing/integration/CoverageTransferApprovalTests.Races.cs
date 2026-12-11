@@ -116,7 +116,9 @@ public sealed partial class CoverageTransferApprovalTests
         await AssertStateAsync(manager, AdminPath(s, id), operation, "Applied");
         Assert.Equal(s.Destination.Account, await BindingAsync(s));
         Assert.Equal(1L, await s.F.CountAsync("coverage_transfer_bindings", "paid_through_at=cutover_at"));
-        Assert.NotEqual("Allowed", await CoverageExceptionTests.FencedTradingAtAsync(s.F, s.North.ShopId, CapacityIncreaseQuoteTests.February29));
+        Assert.NotEqual(
+            "Allowed",
+            await CoverageExceptionTests.FencedTradingAtAsync(s.F, s.North.ShopId, CapacityIncreaseQuoteTests.February29));
     }
 
     internal static async Task AdvanceAsync(Scenario s, DateTimeOffset at)

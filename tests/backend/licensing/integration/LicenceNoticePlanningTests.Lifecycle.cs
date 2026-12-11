@@ -39,7 +39,11 @@ public sealed partial class LicenceNoticePlanningTests
             }
             else
             {
-                restriction = await RestrictionReleaseTests.SuspendAsync(security, $"/api/admin/accounts/{account:D}/restrictions", "Account", null);
+                restriction = await RestrictionReleaseTests.SuspendAsync(
+                    security,
+                    $"/api/admin/accounts/{account:D}/restrictions",
+                    "Account",
+                    null);
             }
         }
         finally
@@ -126,7 +130,12 @@ public sealed partial class LicenceNoticePlanningTests
     }
 
     private static async Task AssertEndExclusiveAsync(
-        BillingDelegationClock clock, Merchant payer, Merchant shop, Guid accountId, DateTimeOffset deadline, SessionRefreshCookieBrowser admin)
+        BillingDelegationClock clock,
+        Merchant payer,
+        Merchant shop,
+        Guid accountId,
+        DateTimeOffset deadline,
+        SessionRefreshCookieBrowser admin)
     {
         var history = await ReadPreviewIdsAsync(admin, accountId);
         Assert.NotEmpty(history);
@@ -160,12 +169,20 @@ public sealed partial class LicenceNoticePlanningTests
         return preview.Items.Select(x => x.JobId).ToArray();
     }
 
-    private static async Task AssertSuccessorNoticeAsync(SubscriptionRenewalFixture paid, SubscriptionRenewalFixture.Package package, Guid successor)
+    private static async Task AssertSuccessorNoticeAsync(
+        SubscriptionRenewalFixture paid,
+        SubscriptionRenewalFixture.Package package,
+        Guid successor)
     {
         await AssertShopTermNoticeAsync(paid, package.Account, package.Shops[0], successor, Utc("2028-03-24T04:30:00Z"));
     }
 
-    private static async Task AssertShopTermNoticeAsync(SubscriptionRenewalFixture paid, Guid account, Merchant shop, Guid term, DateTimeOffset due)
+    private static async Task AssertShopTermNoticeAsync(
+        SubscriptionRenewalFixture paid,
+        Guid account,
+        Merchant shop,
+        Guid term,
+        DateTimeOffset due)
     {
         var rows = await ReadScheduledThresholdsAsync(
             paid.Hosts.LicensingOwner, account, LicenseNoticesV1.ScopeShop, $"user:{shop.UserId:D}", term);

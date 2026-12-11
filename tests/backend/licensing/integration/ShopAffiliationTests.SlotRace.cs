@@ -46,7 +46,9 @@ public sealed partial class ShopAffiliationTests
         Assert.Equal(["Applied", "NeedsReview"], outcomes.Order().ToArray());
         Assert.Equal(1L, await BillingAccountsFixture.CountAsync(database, host.Fixture,
             $"SELECT count(*) FROM public.shop_affiliations WHERE term_id = '{term:D}'"));
-        Assert.Equal(2L, await BillingAccountsFixture.CountAsync(database, host.Fixture, "SELECT count(*) FROM public.shop_affiliation_inbox"));
+        Assert.Equal(
+            2L,
+            await BillingAccountsFixture.CountAsync(database, host.Fixture, "SELECT count(*) FROM public.shop_affiliation_inbox"));
 
         // Each test has a different licensing database but shares the merchant fixture.
         captured.Forward();

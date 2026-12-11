@@ -6,7 +6,13 @@ namespace Intelibill.Licensing.Infrastructure.Payments.Razorpay;
 
 /// <summary>The provider's order entity, reduced to the fields licensing relies on.</summary>
 internal sealed record WireOrder(string Id, long Amount, string Currency, string? Receipt, string? Status,
-    string? AccountNote, string? OrderNote, string? AttemptNote, bool PartialPayment, long? AmountPaid = null, long? AmountDue = null, long? Attempts = null);
+    string? AccountNote,
+    string? OrderNote,
+    string? AttemptNote,
+    bool PartialPayment,
+    long? AmountPaid = null,
+    long? AmountDue = null,
+    long? Attempts = null);
 
 /// <summary>The provider's payment entity, reduced to the fields licensing relies on.</summary>
 internal sealed record WirePayment(string Id, string OrderId, long Amount, string Currency, string Status, bool Captured,

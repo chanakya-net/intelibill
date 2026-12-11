@@ -205,7 +205,9 @@ public class InventoryControllerTests
             new Claim(JwtRegisteredClaimNames.Sub, userId.ToString()),
             new Claim("active_shop_id", shopId.ToString()));
 
-        var result = await _controller.AddInventoryBatch(new AddInventoryBatchRequest(Array.Empty<AddInventoryBatchRowRequest>(), "intake-1"), CancellationToken.None);
+        var result = await _controller.AddInventoryBatch(
+            new AddInventoryBatchRequest(Array.Empty<AddInventoryBatchRowRequest>(), "intake-1"),
+            CancellationToken.None);
 
         var objectResult = Assert.IsType<ObjectResult>(result);
         Assert.Equal(StatusCodes.Status400BadRequest, objectResult.StatusCode);
@@ -243,7 +245,9 @@ public class InventoryControllerTests
                         "row-2",
                         "Dal",
                         "222",
-                        [new AddInventoryBatchRowErrorDto(Errors.Inventory.ItemIdentityConflict.Code, Errors.Inventory.ItemIdentityConflict.Description)])]));
+                        [new AddInventoryBatchRowErrorDto(
+                            Errors.Inventory.ItemIdentityConflict.Code,
+                            Errors.Inventory.ItemIdentityConflict.Description)])]));
 
         var request = new AddInventoryBatchRequest(
             new[]
@@ -308,7 +312,10 @@ public class InventoryControllerTests
         _bus.InvokeAsync<ErrorOr<Success>>(Arg.Any<object>(), Arg.Any<CancellationToken>())
             .Returns(Result.Success);
 
-        var result = await _controller.ReassignBatchSupplier(batchId, new ReassignBatchSupplierRequest(newSupplierId), CancellationToken.None);
+        var result = await _controller.ReassignBatchSupplier(
+            batchId,
+            new ReassignBatchSupplierRequest(newSupplierId),
+            CancellationToken.None);
 
         Assert.IsType<OkResult>(result);
         await _bus.Received(1).InvokeAsync<ErrorOr<Success>>(

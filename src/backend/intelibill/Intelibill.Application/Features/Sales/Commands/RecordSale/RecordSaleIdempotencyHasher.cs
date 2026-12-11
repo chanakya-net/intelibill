@@ -62,9 +62,12 @@ internal static class RecordSaleIdempotencyHasher
             Normalize(command.PlaceOfSupplyStateCode),
             command.CreditOverride is null
                 ? null
-                : new RecordSaleCreditOverrideIdempotencyPayload(Normalize(command.CreditOverride.Reason), command.CreditOverride.ObservedExposure),
+                : new RecordSaleCreditOverrideIdempotencyPayload(
+                    Normalize(command.CreditOverride.Reason),
+                    command.CreditOverride.ObservedExposure),
             command.Till is null ? null : command.Till with { OverrideReason = Normalize(command.Till.OverrideReason) },
-            command.TenderLines?.Select(line => line is null ? null! : line with { ExternalReference = Normalize(line.ExternalReference) }).ToArray(),
+            command.TenderLines?.Select(
+                line => line is null ? null! : line with { ExternalReference = Normalize(line.ExternalReference) }).ToArray(),
             command.ExpiryApprovals?.Select(x => x is null ? null! : x with { Reason = Normalize(x.Reason)! }).ToArray(),
             command.ExpectedTaxProfileRevision,
             command.ExpectedTaxProfileRevision.HasValue ? 2 : null);
@@ -96,7 +99,8 @@ internal sealed record RecordSaleIdempotencyPayload(
     // Omitted when absent so requests that predate it keep their hash.
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? PlaceOfSupplyStateCode = null,
     // Omitted when absent, like the place of supply; an approved override is part of the request.
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] RecordSaleCreditOverrideIdempotencyPayload? CreditOverride = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition
+        .WhenWritingNull)] RecordSaleCreditOverrideIdempotencyPayload? CreditOverride = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] TillPostingContext? Till = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<TenderLine>? TenderLines = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<ExpiryApprovalRequest>? ExpiryApprovals = null,

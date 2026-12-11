@@ -46,7 +46,9 @@ public sealed partial class OfflinePermitIssuanceLicensingTests
 
         var scope = ScopeOf(actor, lease);
         var proven = Issued(await VerifyAsync(host, actor, first.SignedPermit, scope, deadline.AddMicroseconds(-1)));
-        Assert.Equal((1L, 1L, verified, deadline), (proven.AccountRevision, proven.ShopRevision, proven.AuthorityVerifiedAt, proven.ValidUntil));
+        Assert.Equal(
+            (1L, 1L, verified, deadline),
+            (proven.AccountRevision, proven.ShopRevision, proven.AuthorityVerifiedAt, proven.ValidUntil));
         Assert.Equal("OfflinePermit.OutsideValidity", Code(await VerifyAsync(host, actor, first.SignedPermit, scope, deadline)));
 
         // A later stock snapshot is new stock evidence, not new licence freshness.

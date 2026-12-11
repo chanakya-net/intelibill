@@ -11,7 +11,9 @@ internal sealed class ExpiryPolicyRepository(ApplicationDbContext db) : IExpiryP
     public async Task InitializeAsync(Guid shopId, Guid actor, DateTimeOffset now, CancellationToken ct)
     {
         await db.ShopExpiryStates.AddAsync(ShopExpiryState.Create(shopId, now), ct);
-        await AddRevisionAsync(ExpiryPolicyRevision.Create(shopId, null, 1, ExpiryPolicy.Default, actor, "Initial compatible policy", now), ct);
+        await AddRevisionAsync(
+            ExpiryPolicyRevision.Create(shopId, null, 1, ExpiryPolicy.Default, actor, "Initial compatible policy", now),
+            ct);
     }
 
     public Task<ExpiryPolicyRevision?> GetInitialRevisionAsync(Guid shopId, CancellationToken ct) =>
@@ -28,7 +30,9 @@ internal sealed class ExpiryPolicyRepository(ApplicationDbContext db) : IExpiryP
         return state;
     }
     public Task<bool> ItemExistsAsync(Guid shopId, Guid itemId, CancellationToken ct) =>
-        db.Items.Local.Any(x => x.ShopId == shopId && x.Id == itemId) ? Task.FromResult(true) : db.Items.AnyAsync(x => x.ShopId == shopId && x.Id == itemId, ct);
+        db.Items.Local.Any(
+            x => x.ShopId == shopId
+                && x.Id == itemId) ? Task.FromResult(true) : db.Items.AnyAsync(x => x.ShopId == shopId && x.Id == itemId, ct);
 
     public Task<ExpiryPolicyRevision?> GetLatestRevisionAsync(Guid shopId, Guid? itemId, DateTimeOffset? asOf, CancellationToken ct)
     {
@@ -49,15 +53,20 @@ internal sealed class ExpiryPolicyRepository(ApplicationDbContext db) : IExpiryP
             return new(null, 0, false);
         }
 
-        var baseline = await db.ExpiryPolicyRevisions.AsNoTracking().SingleOrDefaultAsync(x => x.ShopId == shopId && x.CatalogVersion == 1, ct);
-        if (baseline is null || baseline.ItemId is not null || baseline.Policy != ExpiryPolicy.Default || baseline.PreFeatureBaseline != state.PreFeatureBaseline)
+        var baseline = await db.ExpiryPolicyRevisions.AsNoTracking().SingleOrDefaultAsync(
+            x => x.ShopId == shopId && x.CatalogVersion == 1,
+            ct);
+        if (baseline is null
+            || baseline.ItemId is not null
+                || baseline.Policy != ExpiryPolicy.Default || baseline.PreFeatureBaseline != state.PreFeatureBaseline)
         {
             return new(null, state.CatalogVersion, false);
         }
         // The retained current default must agree with the state even for historical reads.
         // Otherwise a missing edit could turn its surviving baseline into false Ignore proof.
         var currentDefault = await GetLatestRevisionAsync(shopId, null, null, ct);
-        if (currentDefault?.Policy is null || !currentDefault.Policy.IsValid() || currentDefault.CatalogVersion != state.DefaultPolicyVersion)
+        if (currentDefault?.Policy is null
+            || !currentDefault.Policy.IsValid() || currentDefault.CatalogVersion != state.DefaultPolicyVersion)
         {
             return new(null, state.CatalogVersion, false);
         }
@@ -76,7 +85,9 @@ internal sealed class ExpiryPolicyRepository(ApplicationDbContext db) : IExpiryP
         }
 
         var version = asOf.HasValue
-            ? await db.ExpiryPolicyRevisions.Where(x => x.ShopId == shopId && (x.EffectiveAt <= asOf.Value || x.PreFeatureBaseline)).MaxAsync(x => (long?)x.CatalogVersion, ct) ?? 0
+            ? await db.ExpiryPolicyRevisions.Where(
+                x => x.ShopId == shopId
+                    && (x.EffectiveAt <= asOf.Value || x.PreFeatureBaseline)).MaxAsync(x => (long?)x.CatalogVersion, ct) ?? 0
             : state.CatalogVersion;
         if (version < policy.Version)
         {
@@ -86,7 +97,10 @@ internal sealed class ExpiryPolicyRepository(ApplicationDbContext db) : IExpiryP
         return new(policy, version, true, defaults.PreFeatureBaseline && item is null, item?.EffectiveAt ?? defaults.EffectiveAt);
     }
 
-    public async Task<IReadOnlyDictionary<Guid, EffectiveExpiryPolicy>> GetEffectiveForItemsAsync(Guid shopId, IReadOnlyList<Guid> itemIds, CancellationToken ct)
+    public async Task<IReadOnlyDictionary<Guid, EffectiveExpiryPolicy>> GetEffectiveForItemsAsync(
+        Guid shopId,
+        IReadOnlyList<Guid> itemIds,
+        CancellationToken ct)
     {
         var ids = itemIds.Distinct().ToArray();
         if (ids.Length == 0)
@@ -102,7 +116,9 @@ internal sealed class ExpiryPolicyRepository(ApplicationDbContext db) : IExpiryP
         }
 
         var baseline = await GetInitialRevisionAsync(shopId, ct);
-        if (baseline is null || baseline.ItemId is not null || baseline.Policy != ExpiryPolicy.Default || baseline.PreFeatureBaseline != state.PreFeatureBaseline)
+        if (baseline is null
+            || baseline.ItemId is not null
+                || baseline.Policy != ExpiryPolicy.Default || baseline.PreFeatureBaseline != state.PreFeatureBaseline)
         {
             return result;
         }
@@ -113,13 +129,15 @@ internal sealed class ExpiryPolicyRepository(ApplicationDbContext db) : IExpiryP
             return result;
         }
 
-        var knownItems = (await db.Items.Where(x => x.ShopId == shopId && ids.Contains(x.Id)).Select(x => x.Id).ToListAsync(ct)).ToHashSet();
+        var knownItems = (await db.Items.Where(
+            x => x.ShopId == shopId && ids.Contains(x.Id)).Select(x => x.Id).ToListAsync(ct)).ToHashSet();
         knownItems.UnionWith(db.Items.Local.Where(x => x.ShopId == shopId && ids.Contains(x.Id)).Select(x => x.Id));
         // NOT EXISTS selects at most the latest retained override/reset per distinct item,
         // avoiding a history-sized materialization or a query for each lot/item.
         var overrides = await db.ExpiryPolicyRevisions.AsNoTracking()
             .Where(x => x.ShopId == shopId && x.ItemId.HasValue && ids.Contains(x.ItemId.Value)
-                && !db.ExpiryPolicyRevisions.Any(later => later.ShopId == shopId && later.ItemId == x.ItemId && later.CatalogVersion > x.CatalogVersion))
+                && !db.ExpiryPolicyRevisions.Any(
+                    later => later.ShopId == shopId && later.ItemId == x.ItemId && later.CatalogVersion > x.CatalogVersion))
             .ToDictionaryAsync(x => x.ItemId!.Value, ct);
         foreach (var id in ids.Where(knownItems.Contains))
         {
@@ -130,12 +148,20 @@ internal sealed class ExpiryPolicyRepository(ApplicationDbContext db) : IExpiryP
                 continue;
             }
 
-            result[id] = new(policy, state.CatalogVersion, true, defaults.PreFeatureBaseline && item is null, item?.EffectiveAt ?? defaults.EffectiveAt);
+            result[
+                id] = new(
+                    policy,
+                    state.CatalogVersion,
+                    true,
+                    defaults.PreFeatureBaseline && item is null,
+                    item?.EffectiveAt ?? defaults.EffectiveAt);
         }
         return result;
     }
 
-    public async Task AddRevisionAsync(ExpiryPolicyRevision revision, CancellationToken ct) => await db.ExpiryPolicyRevisions.AddAsync(revision, ct);
+    public async Task AddRevisionAsync(
+        ExpiryPolicyRevision revision,
+        CancellationToken ct) => await db.ExpiryPolicyRevisions.AddAsync(revision, ct);
 
     public async Task<ExpiryReadinessPage> GetReadinessAsync(Guid shopId, DateOnly date, int page, int pageSize, CancellationToken ct)
     {
@@ -145,7 +171,8 @@ internal sealed class ExpiryPolicyRepository(ApplicationDbContext db) : IExpiryP
             {
                 Batch = x,
                 Inclusive = db.ExpiryPolicyRevisions.Where(r => r.ShopId == shopId && r.ItemId == x.ItemId)
-                    .OrderByDescending(r => r.CatalogVersion).Select(r => r.SellThroughExpiryDate).FirstOrDefault() ?? defaults.SellThroughExpiryDate,
+                    .OrderByDescending(
+                        r => r.CatalogVersion).Select(r => r.SellThroughExpiryDate).FirstOrDefault() ?? defaults.SellThroughExpiryDate,
             })
             .Select(x => new
             {
@@ -171,6 +198,15 @@ internal sealed class ExpiryPolicyRepository(ApplicationDbContext db) : IExpiryP
         var items = await lots.Where(x => x.MissingDate || x.Expired || x.QuarantinedQuantity > 0)
             .OrderBy(x => x.BatchId).Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(ct);
         return new(items.Select(x => new ExpiryReadinessLot(x.BatchId, x.ItemId, x.ItemName, x.BatchNumber, x.ExpiryDate,
-            x.PhysicalQuantity, x.QuarantinedQuantity, x.MissingDate, x.Expired)).ToList(), totals?.Total ?? 0, totals?.Missing ?? 0, totals?.Expired ?? 0, totals?.Quarantined ?? 0, totals?.Physical ?? 0, totals?.Held ?? 0);
+            x.PhysicalQuantity,
+            x.QuarantinedQuantity,
+            x.MissingDate,
+            x.Expired)).ToList(),
+            totals?.Total ?? 0,
+            totals?.Missing ?? 0,
+            totals?.Expired ?? 0,
+            totals?.Quarantined ?? 0,
+            totals?.Physical ?? 0,
+            totals?.Held ?? 0);
     }
 }

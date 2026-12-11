@@ -42,7 +42,9 @@ public sealed class AddInventoryBatchCommandHandler(
     private static readonly AddInventoryCommandValidator RowValidator = new();
 
     [LicenceAction(LicenceAction.NewTrading)]
-    public async Task<ErrorOr<AddInventoryBatchResultDto>> HandleAsync(AddInventoryBatchCommand command, CancellationToken cancellationToken)
+    public async Task<ErrorOr<AddInventoryBatchResultDto>> HandleAsync(
+        AddInventoryBatchCommand command,
+        CancellationToken cancellationToken)
     {
         if (command.Items.Count == 0)
         {

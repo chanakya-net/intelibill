@@ -259,7 +259,8 @@ public sealed class PostgresRateLimitStore(NpgsqlDataSource dataSource, IOptions
 
         // Raw SQL reason: The rate-limit protocol keeps atomic bucket updates and its existing connection-local lock budget.
         var session = new NpgsqlBatchCommand(SessionSql);
-        session.Parameters.Add(new NpgsqlParameter<string>("timeout", NpgsqlDbType.Text) { TypedValue = $"{_options.CommandTimeoutSeconds}s" });
+        session.Parameters.Add(
+            new NpgsqlParameter<string>("timeout", NpgsqlDbType.Text) { TypedValue = $"{_options.CommandTimeoutSeconds}s" });
         batch.BatchCommands.Add(session);
 
         foreach (var budget in ordered)

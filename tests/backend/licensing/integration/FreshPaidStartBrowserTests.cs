@@ -67,7 +67,9 @@ public sealed class FreshPaidStartBrowserTests(LicensingPostgreSqlFixture databa
 
     private async Task RunAsync(Run run, string phase, CancellationToken ct)
     {
-        var start = new ProcessStartInfo("bun") { WorkingDirectory = run.Frontend, RedirectStandardOutput = true, RedirectStandardError = true };
+        var start = new ProcessStartInfo(
+            "bun")
+        { WorkingDirectory = run.Frontend, RedirectStandardOutput = true, RedirectStandardError = true };
         foreach (var arg in new[] { "x", "playwright", "test", "--config", Config, "--grep", "@" + phase })
         {
             start.ArgumentList.Add(arg);
@@ -100,7 +102,8 @@ public sealed class FreshPaidStartBrowserTests(LicensingPostgreSqlFixture databa
 
     private static async Task RecordAsync(SubscriptionRenewalFixture fixture, Run run, Guid trialOrder, CancellationToken ct)
     {
-        using var ngsw = JsonDocument.Parse(await File.ReadAllTextAsync(Path.Combine(run.Frontend, "dist/INVENTORY/browser/ngsw.json"), ct));
+        using var ngsw = JsonDocument.Parse(
+            await File.ReadAllTextAsync(Path.Combine(run.Frontend, "dist/INVENTORY/browser/ngsw.json"), ct));
         var git = new ProcessStartInfo("git", "rev-parse HEAD") { WorkingDirectory = ProjectPaths.Root, RedirectStandardOutput = true };
         await using var gitProcess = new OwnedProcess(git);
         var sha = (await gitProcess.Process.StandardOutput.ReadToEndAsync(ct)).Trim();

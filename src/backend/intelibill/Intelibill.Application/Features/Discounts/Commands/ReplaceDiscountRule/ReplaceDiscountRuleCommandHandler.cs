@@ -96,7 +96,8 @@ public sealed class ReplaceDiscountRuleCommandHandler(
             return Errors.Discount.InvalidDiscountRule(preview.Errors);
         }
 
-        if (preview.BelowCostSample.Count > 0 && command.BelowCostConfirmed && string.IsNullOrWhiteSpace(command.BelowCostConfirmationReason))
+        if (preview.BelowCostSample.Count > 0
+            && command.BelowCostConfirmed && string.IsNullOrWhiteSpace(command.BelowCostConfirmationReason))
         {
             return Errors.Discount.BelowCostConfirmationReasonRequired;
         }

@@ -132,7 +132,13 @@ internal sealed partial class CoverageExceptionAcknowledgements
         if (abortReason is not null)
         {
             var abortId = await QueueCommandAsync(
-                    command with { EventId = Guid.NewGuid(), Phase = CoverageReplacementExceptionsV1.AbortKind, PrepareDigest = null, ExpectedMerchantPermitDigest = null, },
+                    command with
+                    {
+                        EventId = Guid.NewGuid(),
+                        Phase = CoverageReplacementExceptionsV1.AbortKind,
+                        PrepareDigest = null,
+                        ExpectedMerchantPermitDigest = null,
+                    },
                     ct);
             await db.Set<CoverageReplacementExceptionApprovalRecord>()
                 .Where(
@@ -162,7 +168,13 @@ internal sealed partial class CoverageExceptionAcknowledgements
         }
 
         var consumeId = await QueueCommandAsync(
-                command with { EventId = Guid.NewGuid(), Phase = CoverageReplacementExceptionsV1.ConsumeKind, PrepareDigest = row.Digest, ExpectedMerchantPermitDigest = ack.PermitEvidenceDigest, },
+                command with
+                {
+                    EventId = Guid.NewGuid(),
+                    Phase = CoverageReplacementExceptionsV1.ConsumeKind,
+                    PrepareDigest = row.Digest,
+                    ExpectedMerchantPermitDigest = ack.PermitEvidenceDigest,
+                },
                 ct);
         await db.Set<CoverageReplacementExceptionApprovalRecord>()
             .Where(

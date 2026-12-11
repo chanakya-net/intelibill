@@ -56,7 +56,12 @@ public sealed partial class AdminRecoveryTests
     }
 
     internal sealed record Fixture(NpgsqlConnectionStringBuilder Runtime, OwnerBootstrapTests.TestClock Clock,
-        LicensingApiFactory Api, AuditHistoryTests.FixtureMailer Mailer, string Password, string Seed, string[] Codes, Dictionary<string, string?> Settings)
+        LicensingApiFactory Api,
+        AuditHistoryTests.FixtureMailer Mailer,
+        string Password,
+        string Seed,
+        string[] Codes,
+        Dictionary<string, string?> Settings)
         : IAsyncDisposable
     {
         internal SessionRefreshCookieBrowser Browser() => new(AuditHistoryTests.RawClient(Api));
@@ -104,7 +109,9 @@ public sealed partial class AdminRecoveryTests
     }
 
     /// <summary>Completes authenticator enrollment with the enrollment cookie this browser holds.</summary>
-    private static async Task<(string Seed, string[] Codes)> EnrollAsync(SessionRefreshCookieBrowser browser, OwnerBootstrapTests.TestClock clock)
+    private static async Task<(string Seed, string[] Codes)> EnrollAsync(
+        SessionRefreshCookieBrowser browser,
+        OwnerBootstrapTests.TestClock clock)
     {
         var (seed, token) = await StartEnrollmentAsync(browser);
         using var verified = await browser.SendAsync(HttpMethod.Post, Mfa + "/verify",

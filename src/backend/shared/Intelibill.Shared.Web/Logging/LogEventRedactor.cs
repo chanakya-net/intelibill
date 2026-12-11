@@ -105,7 +105,8 @@ public sealed partial class LogEventRedactor(bool maskPersonalData)
                 return new StructureValue(
                     [.. structure.Properties
                         .Take(MaxElements)
-                        .Select(p => new LogEventProperty(p.Name, IsSensitive(p.Name) ? new ScalarValue(Masked) : Redact(p.Value, depth + 1)))],
+                        .Select(
+                            p => new LogEventProperty(p.Name, IsSensitive(p.Name) ? new ScalarValue(Masked) : Redact(p.Value, depth + 1)))],
                     structure.TypeTag);
 
             case SequenceValue sequence:
@@ -174,7 +175,9 @@ public sealed partial class LogEventRedactor(bool maskPersonalData)
 
         if (result.AsSpan().IndexOfAny('=', ':') >= 0)
         {
-            result = NamedSecret().Replace(result, match => $"{match.Groups["name"].Value}{match.Groups["sep"].Value}{match.Groups["quote"].Value}{Masked}");
+            result = NamedSecret().Replace(
+                result,
+                match => $"{match.Groups["name"].Value}{match.Groups["sep"].Value}{match.Groups["quote"].Value}{Masked}");
             result = QueryCode().Replace(result, match => string.Concat(match.ValueSpan[..5], Masked));
         }
 

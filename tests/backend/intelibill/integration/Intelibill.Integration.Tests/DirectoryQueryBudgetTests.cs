@@ -25,14 +25,36 @@ public sealed class DirectoryQueryBudgetTests(PostgreSqlTestFixture fixture, ITe
 
     public async ValueTask InitializeAsync()
     {
-        _factory = new(fixture, services => { services.AddSingleton<IInterceptor>(_commands); services.AddSingleton<IInterceptor>(sp => { _probe.RequestIdentity = () => sp.GetRequiredService<Microsoft.AspNetCore.Http.IHttpContextAccessor>().HttpContext?.Request.Headers[ReadQueryProbe.Header].ToString(); return _probe; }); services.AddSingleton<Intelibill.Application.Common.Time.IBusinessClock>(new Intelibill.Infrastructure.Services.Time.BusinessClock(new DirectoryTime())); });
+        _factory = new(fixture, services =>
+        {
+            services.AddSingleton<IInterceptor>(_commands);
+            services.AddSingleton<IInterceptor>(
+                sp =>
+                {
+                    _probe.RequestIdentity = () => sp.GetRequiredService<Microsoft.AspNetCore.Http.IHttpContextAccessor>()
+                    .HttpContext?.Request.Headers[
+                    ReadQueryProbe.Header].ToString();
+                    return _probe;
+                });
+            services.AddSingleton<Intelibill.Application.Common.Time.IBusinessClock>(
+                new Intelibill.Infrastructure.Services.Time.BusinessClock(new DirectoryTime()));
+        });
         await _factory.InitializeAsync();
         _client = _factory.CreateClient(new Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") });
-        var enrolled = await _client.EnrollAsync(new { email = $"directory-{Guid.NewGuid():N}@test.com", password = "Pass123!Aa", firstName = "Directory", lastName = "Reader" });
+        var enrolled = await _client.EnrollAsync(
+            new
+            {
+                email = $"directory-{Guid.NewGuid():N}@test.com",
+                password = "Pass123!Aa",
+                firstName = "Directory",
+                lastName = "Reader"
+            });
         enrolled.EnsureSuccessStatusCode();
         var token = (await enrolled.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("accessToken").GetString();
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        var created = await _client.PostAsJsonAsync("/api/shops", new { name = "Directory", address = "Road", city = "City", state = "Karnataka", pincode = "560001" });
+        var created = await _client.PostAsJsonAsync(
+            "/api/shops",
+            new { name = "Directory", address = "Road", city = "City", state = "Karnataka", pincode = "560001" });
         created.EnsureSuccessStatusCode();
         var scope = await created.Content.ReadFromJsonAsync<JsonElement>();
         _shop = scope.GetProperty("activeShopId").GetGuid();
@@ -41,7 +63,9 @@ public sealed class DirectoryQueryBudgetTests(PostgreSqlTestFixture fixture, ITe
 
     public ValueTask DisposeAsync() { Dispose(); return ValueTask.CompletedTask; }
     public void Dispose() { _client.Dispose(); _factory.Dispose(); GC.SuppressFinalize(this); }
-    private ApplicationDbContext Owner() => new(new DbContextOptionsBuilder<ApplicationDbContext>().UseNpgsql(_factory.MigratorConnectionString).UseSnakeCaseNamingConvention().Options);
+    private ApplicationDbContext Owner() => new(
+        new DbContextOptionsBuilder<ApplicationDbContext>().UseNpgsql(
+            _factory.MigratorConnectionString).UseSnakeCaseNamingConvention().Options);
     private async Task<JsonElement> Get(string url)
     {
         var response = await _client.GetAsync(url);
@@ -53,8 +77,24 @@ public sealed class DirectoryQueryBudgetTests(PostgreSqlTestFixture fixture, ITe
         await using var db = Owner();
         for (var i = 0; i < count; i++)
         {
-            db.Customers.Add(Customer.Create(_shop, $"Same name", $"{i:0000000000}", i == count - 1 ? "Target %_\\ literal" : "Road", i % 2 == 0, i + 1));
-            db.Suppliers.Add(Supplier.Create(_shop, "Same name", i == count - 1 ? "Target %_\\ literal" : null, $"{i:0000000000}", new("Road", "City", null), TestSupplierProfiles.Karnataka, i % 2 == 0, i % 3 == 0));
+            db.Customers.Add(
+                Customer.Create(
+                    _shop,
+                    $"Same name",
+                    $"{i:0000000000}",
+                    i == count - 1 ? "Target %_\\ literal" : "Road",
+                    i % 2 == 0,
+                    i + 1));
+            db.Suppliers.Add(
+                Supplier.Create(
+                    _shop,
+                    "Same name",
+                    i == count - 1 ? "Target %_\\ literal" : null,
+                    $"{i:0000000000}",
+                    new("Road", "City", null),
+                    TestSupplierProfiles.Karnataka,
+                    i % 2 == 0,
+                    i % 3 == 0));
         }
         await db.SaveChangesAsync();
     }
@@ -81,7 +121,9 @@ public sealed class DirectoryQueryBudgetTests(PostgreSqlTestFixture fixture, ITe
         }
         var unassigned = await Get("/api/suppliers/directory?search=unassigned");
         Assert.True(unassigned.GetProperty("items")[0].GetProperty("isSystem").GetBoolean());
-        Assert.Equal(0, (await Get("/api/suppliers/directory?search=unassigned&include_system=false")).GetProperty("totalCount").GetInt32());
+        Assert.Equal(
+            0,
+            (await Get("/api/suppliers/directory?search=unassigned&include_system=false")).GetProperty("totalCount").GetInt32());
     }
 
     [Fact]
@@ -93,12 +135,16 @@ public sealed class DirectoryQueryBudgetTests(PostgreSqlTestFixture fixture, ITe
             var first = await Get($"/api/{party}/directory?include_system=false&pageSize=20");
             var second = await Get($"/api/{party}/directory?include_system=false&pageNumber=2&pageSize=20");
             var id = party == "customers" ? "customerId" : "supplierId";
-            var ids = first.GetProperty("items").EnumerateArray().Concat(second.GetProperty("items").EnumerateArray()).Select(x => x.GetProperty(id).GetGuid()).ToArray();
+            var ids = first.GetProperty(
+                "items").EnumerateArray().Concat(
+                    second.GetProperty("items").EnumerateArray()).Select(x => x.GetProperty(id).GetGuid()).ToArray();
             Assert.Equal(25, ids.Distinct().Count());
             Assert.Equal(ids.OrderBy(x => x.ToString(), StringComparer.Ordinal), ids);
             var filtered = await Get($"/api/{party}/directory?include_system=false&search=Target&status=active&pageSize=1");
             Assert.Equal(first.GetProperty("summary").GetRawText(), filtered.GetProperty("summary").GetRawText());
-            Assert.Equal(25, filtered.GetProperty("summary").GetProperty(party == "customers" ? "totalCustomers" : "totalSuppliers").GetInt32());
+            Assert.Equal(
+                25,
+                filtered.GetProperty("summary").GetProperty(party == "customers" ? "totalCustomers" : "totalSuppliers").GetInt32());
             if (party == "customers")
             {
                 Assert.Equal(325m, filtered.GetProperty("summary").GetProperty("totalCreditIssued").GetDecimal());
@@ -128,17 +174,31 @@ public sealed class DirectoryQueryBudgetTests(PostgreSqlTestFixture fixture, ITe
         await using var db = Owner();
         var foreignShop = Shop.Create("Other", "Road", "City", "State", "560001", null, null, null);
         var customer = Customer.Create(foreignShop.Id, "Foreign", "123", null);
-        var supplier = Supplier.Create(foreignShop.Id, "Foreign", null, null, new(null, null, null), TestSupplierProfiles.Karnataka, true, false);
+        var supplier = Supplier.Create(
+            foreignShop.Id,
+            "Foreign",
+            null,
+            null,
+            new(null, null, null),
+            TestSupplierProfiles.Karnataka,
+            true,
+            false);
         db.AddRange(foreignShop, customer, supplier);
         await db.SaveChangesAsync();
         foreach (var party in new[] { "customers", "suppliers" })
         {
             Assert.Equal(0, (await Get($"/api/{party}/directory?search=Foreign")).GetProperty("totalCount").GetInt32());
-            Assert.Equal(1, (await Get($"/api/{party}/directory?include_system=false")).GetProperty("summary").GetProperty(party == "customers" ? "totalCustomers" : "totalSuppliers").GetInt32());
+            Assert.Equal(
+                1,
+                (await Get(
+                    $"/api/{party}/directory?include_system=false")).GetProperty(
+                        "summary").GetProperty(party == "customers" ? "totalCustomers" : "totalSuppliers").GetInt32());
             var legacy = (await Get($"/api/{party}?include_system=false"))[0];
             var id = legacy.GetProperty(party == "customers" ? "customerId" : "supplierId").GetGuid();
             Assert.Equal(legacy.GetRawText(), (await Get($"/api/{party}/{id}")).GetRawText());
-            Assert.Equal(HttpStatusCode.NotFound, (await _client.GetAsync($"/api/{party}/{(party == "customers" ? customer.Id : supplier.Id)}")).StatusCode);
+            Assert.Equal(
+                HttpStatusCode.NotFound,
+                (await _client.GetAsync($"/api/{party}/{(party == "customers" ? customer.Id : supplier.Id)}")).StatusCode);
             Assert.Equal(HttpStatusCode.NotFound, (await _client.GetAsync($"/api/{party}/{Guid.NewGuid()}")).StatusCode);
         }
     }
@@ -153,18 +213,78 @@ public sealed class DirectoryQueryBudgetTests(PostgreSqlTestFixture fixture, ITe
         var suppliers = await db.Suppliers.Where(p => p.ShopId == _shop && !p.IsSystem).OrderBy(p => p.ContactPersonPhone).ToArrayAsync();
         var system = await db.Suppliers.SingleAsync(p => p.ShopId == _shop && p.IsSystem);
         db.AddRange(
-            CustomerLedgerEntry.Create(_shop, customers[0].Id, null, CustomerLedgerEntryType.ReturnCreditReversal, 100, new(2026, 6, 1), null, actor).Value,
-            CustomerLedgerEntry.Create(_shop, customers[0].Id, null, CustomerLedgerEntryType.PaymentReceived, 40, new(2026, 6, 1), null, actor).Value,
-            CustomerLedgerEntry.Create(_shop, customers[1].Id, null, CustomerLedgerEntryType.PaymentReceived, 200, new(2026, 6, 1), null, actor).Value,
-            SupplierLedgerEntry.Create(_shop, suppliers[0].Id, null, SupplierLedgerEntryType.RecordAdjusted, 100, new(2026, 6, 1), null, actor).Value,
-            SupplierLedgerEntry.Create(_shop, suppliers[0].Id, null, SupplierLedgerEntryType.PaymentMade, 40, new(2026, 6, 1), null, actor).Value,
-            SupplierLedgerEntry.Create(_shop, suppliers[1].Id, null, SupplierLedgerEntryType.RecordAdjusted, -200, new(2026, 6, 1), null, actor).Value,
-            SupplierLedgerEntry.Create(_shop, system.Id, null, SupplierLedgerEntryType.RecordAdjusted, 999, new(2026, 6, 1), null, actor).Value);
+            CustomerLedgerEntry.Create(
+                _shop,
+                customers[0].Id,
+                null,
+                CustomerLedgerEntryType.ReturnCreditReversal,
+                100,
+                new(2026, 6, 1),
+                null,
+                actor).Value,
+            CustomerLedgerEntry.Create(
+                _shop,
+                customers[0].Id,
+                null,
+                CustomerLedgerEntryType.PaymentReceived,
+                40,
+                new(2026, 6, 1),
+                null,
+                actor).Value,
+            CustomerLedgerEntry.Create(
+                _shop,
+                customers[1].Id,
+                null,
+                CustomerLedgerEntryType.PaymentReceived,
+                200,
+                new(2026, 6, 1),
+                null,
+                actor).Value,
+            SupplierLedgerEntry.Create(
+                _shop,
+                suppliers[0].Id,
+                null,
+                SupplierLedgerEntryType.RecordAdjusted,
+                100,
+                new(2026, 6, 1),
+                null,
+                actor).Value,
+            SupplierLedgerEntry.Create(
+                _shop,
+                suppliers[0].Id,
+                null,
+                SupplierLedgerEntryType.PaymentMade,
+                40,
+                new(2026, 6, 1),
+                null,
+                actor).Value,
+            SupplierLedgerEntry.Create(
+                _shop,
+                suppliers[1].Id,
+                null,
+                SupplierLedgerEntryType.RecordAdjusted,
+                -200,
+                new(2026, 6, 1),
+                null,
+                actor).Value,
+            SupplierLedgerEntry.Create(
+                _shop,
+                system.Id,
+                null,
+                SupplierLedgerEntryType.RecordAdjusted,
+                999,
+                new(2026, 6, 1),
+                null,
+                actor).Value);
         await db.SaveChangesAsync();
         var customerSummary = (await Get("/api/customers/directory?pageSize=1&status=active&search=no-match")).GetProperty("summary");
         Assert.Equal(60m, customerSummary.GetProperty("outstandingBalance").GetDecimal());
         Assert.Equal(1, customerSummary.GetProperty("outstandingCount").GetInt32());
-        Assert.Equal(60m, (await Get("/api/suppliers/directory?include_system=false&pageSize=1&search=no-match")).GetProperty("summary").GetProperty("pendingPayables").GetDecimal());
+        Assert.Equal(
+            60m,
+            (await Get(
+                "/api/suppliers/directory?include_system=false&pageSize=1&search=no-match")).GetProperty(
+                    "summary").GetProperty("pendingPayables").GetDecimal());
         Assert.Equal(1059m, (await Get("/api/suppliers/directory")).GetProperty("summary").GetProperty("pendingPayables").GetDecimal());
     }
 
@@ -182,15 +302,39 @@ public sealed class DirectoryQueryBudgetTests(PostgreSqlTestFixture fixture, ITe
         var sale = Sale.Record(_shop, actor, Guid.NewGuid().ToString("N"), "HASH", "CANCELLED",
             [new SaleLineInput(_shop, SaleLineType.Goods, item.Id, batch.Id, null, "Goods", "GOODS", 2, 60, 100, 100, 0, false, false)],
             customer.Id, customer.Name, null, PaymentMethod.Cash, 200, 0, start, BusinessDay.InDefaultZone(start)).Value;
-        var movement = StockTransaction.Create(_shop, item.Id, batch.Id, StockTransactionType.SaleCancellation, 2, "SC", null, end.AddSeconds(-1), actor, actor).Value;
-        var cancellation = SaleCancellation.Record(new(_shop, sale.Id, actor, Guid.NewGuid().ToString("N"), "Mistaken entry", end.AddSeconds(-1),
+        var movement = StockTransaction.Create(
+            _shop,
+            item.Id,
+            batch.Id,
+            StockTransactionType.SaleCancellation,
+            2,
+            "SC",
+            null,
+            end.AddSeconds(-1),
+            actor,
+            actor).Value;
+        var cancellation = SaleCancellation.Record(
+            new(_shop, sale.Id, actor, Guid.NewGuid().ToString("N"), "Mistaken entry", end.AddSeconds(-1),
             new(2026, 6, 30), "Asia/Kolkata", sale.InvoiceNumber, new(2026, 6, 1), 200, 200, 0, 0, 200, null,
             new("Seller", "Shop", "Address", "29", "Karnataka", null, TaxRegime.Unregistered),
             new(customer.Name, null, null, null, null, null), true, true,
             [new(_shop, sale.Id, sale.Items[0].Id, item.Id, batch.Id, movement.Id, 2, "Goods", "KGS", 60, 200, 120)])).Value;
         db.AddRange(item, batch, sale, movement, cancellation);
         db.Add(TestSales.Create(_shop, "IN-MONTH", customer.Id, customer.Name, null, PaymentMethod.Cash, start, 100, 0, 100, 0, []));
-        db.Add(TestSales.Create(_shop, "BEFORE", customer.Id, customer.Name, null, PaymentMethod.Cash, start.AddSeconds(-1), 999, 0, 999, 0, []));
+        db.Add(
+            TestSales.Create(
+                _shop,
+                "BEFORE",
+                customer.Id,
+                customer.Name,
+                null,
+                PaymentMethod.Cash,
+                start.AddSeconds(-1),
+                999,
+                0,
+                999,
+                0,
+                []));
         db.Add(TestSales.Create(_shop, "AFTER", customer.Id, customer.Name, null, PaymentMethod.Cash, end, 777, 0, 777, 0, []));
         await db.SaveChangesAsync();
         var page = await Get("/api/customers/directory");
@@ -208,7 +352,9 @@ public sealed class DirectoryQueryBudgetTests(PostgreSqlTestFixture fixture, ITe
         await Seed();
         foreach (var party in new[] { "customers", "suppliers" })
         {
-            Assert.Equal(HttpStatusCode.BadRequest, (await _client.GetAsync($"/api/{party}/directory?search={new string('x', 201)}")).StatusCode);
+            Assert.Equal(
+                HttpStatusCode.BadRequest,
+                (await _client.GetAsync($"/api/{party}/directory?search={new string('x', 201)}")).StatusCode);
             var page = await Get($"/api/{party}/directory");
             Assert.Equal(1, page.GetProperty("pageNumber").GetInt32());
             Assert.Equal(20, page.GetProperty("pageSize").GetInt32());
@@ -226,7 +372,11 @@ public sealed class DirectoryQueryBudgetTests(PostgreSqlTestFixture fixture, ITe
         var membership = await db.ShopMemberships.SingleAsync(m => m.ShopId == _shop);
         membership.ChangeAuthority(ShopRole.Owner, MembershipStatus.Suspended);
         await db.SaveChangesAsync();
-        foreach (var url in new[] { "/api/customers/directory", "/api/suppliers/directory", $"/api/customers/{customer.Id}", $"/api/suppliers/{supplier.Id}" })
+        foreach (var url in new[] {
+            "/api/customers/directory",
+            "/api/suppliers/directory",
+            $"/api/customers/{customer.Id}",
+            $"/api/suppliers/{supplier.Id}" })
         {
             Assert.Equal(HttpStatusCode.Unauthorized, (await _client.GetAsync(url)).StatusCode);
         }
@@ -249,19 +399,75 @@ public sealed class DirectoryQueryBudgetTests(PostgreSqlTestFixture fixture, ITe
         await using (var db = Owner())
         {
             var actor = await db.ShopMemberships.Where(m => m.ShopId == _shop).Select(m => m.UserId).FirstAsync();
-            var customers = Enumerable.Range(0, 10000).Select(i => Customer.Create(_shop, $"Party {i:00000}", $"{i:0000000000}", i >= 9900 ? "Late target" : "Road", i % 2 == 0, 5)).ToArray();
-            var suppliers = Enumerable.Range(0, 10000).Select(i => Supplier.Create(_shop, $"Party {i:00000}", i >= 9900 ? "Late target" : null, $"{i:0000000000}", new("Road", "City", null), TestSupplierProfiles.Karnataka, i % 2 == 0, i % 3 == 0)).ToArray();
+            var customers = Enumerable.Range(
+                0,
+                10000).Select(
+                    i => Customer.Create(
+                        _shop,
+                        $"Party {i:00000}",
+                        $"{i:0000000000}",
+                        i >= 9900 ? "Late target" : "Road",
+                        i % 2 == 0,
+                        5)).ToArray();
+            var suppliers = Enumerable.Range(
+                0,
+                10000).Select(
+                    i => Supplier.Create(
+                        _shop,
+                        $"Party {i:00000}",
+                        i >= 9900 ? "Late target" : null,
+                        $"{i:0000000000}",
+                        new("Road", "City", null),
+                        TestSupplierProfiles.Karnataka,
+                        i % 2 == 0,
+                        i % 3 == 0)).ToArray();
             db.AddRange(customers);
             db.AddRange(suppliers);
             foreach (var customer in customers)
             {
-                db.Add(CustomerLedgerEntry.Create(_shop, customer.Id, null, CustomerLedgerEntryType.ReturnCreditReversal, 10, new(2026, 6, 1), null, actor).Value);
-                db.Add(CustomerLedgerEntry.Create(_shop, customer.Id, null, CustomerLedgerEntryType.PaymentReceived, customer.IsActive ? 4 : 15, new(2026, 6, 1), null, actor).Value);
+                db.Add(
+                    CustomerLedgerEntry.Create(
+                        _shop,
+                        customer.Id,
+                        null,
+                        CustomerLedgerEntryType.ReturnCreditReversal,
+                        10,
+                        new(2026, 6, 1),
+                        null,
+                        actor).Value);
+                db.Add(
+                    CustomerLedgerEntry.Create(
+                        _shop,
+                        customer.Id,
+                        null,
+                        CustomerLedgerEntryType.PaymentReceived,
+                        customer.IsActive ? 4 : 15,
+                        new(2026, 6, 1),
+                        null,
+                        actor).Value);
             }
             foreach (var supplier in suppliers)
             {
-                db.Add(SupplierLedgerEntry.Create(_shop, supplier.Id, null, SupplierLedgerEntryType.RecordAdjusted, 10, new(2026, 6, 1), null, actor).Value);
-                db.Add(SupplierLedgerEntry.Create(_shop, supplier.Id, null, SupplierLedgerEntryType.PaymentMade, supplier.IsActive ? 4 : 15, new(2026, 6, 1), null, actor).Value);
+                db.Add(
+                    SupplierLedgerEntry.Create(
+                        _shop,
+                        supplier.Id,
+                        null,
+                        SupplierLedgerEntryType.RecordAdjusted,
+                        10,
+                        new(2026, 6, 1),
+                        null,
+                        actor).Value);
+                db.Add(
+                    SupplierLedgerEntry.Create(
+                        _shop,
+                        supplier.Id,
+                        null,
+                        SupplierLedgerEntryType.PaymentMade,
+                        supplier.IsActive ? 4 : 15,
+                        new(2026, 6, 1),
+                        null,
+                        actor).Value);
             }
             await db.SaveChangesAsync();
             db.ChangeTracker.Clear();
@@ -308,9 +514,12 @@ public sealed class DirectoryQueryBudgetTests(PostgreSqlTestFixture fixture, ITe
             foreach (var observation in new[] { firstReads, lastReads, lateReads })
             {
                 Assert.All(observation.Reads, read => Assert.InRange(read.Rows, 0, 100));
-                Assert.All(observation.Reads.Where(read => read.Sql.Contains("ledger_entries", StringComparison.Ordinal)), read => Assert.True(read.IsAggregate, "Ledger histories must remain SQL aggregates."));
+                Assert.All(
+                    observation.Reads.Where(read => read.Sql.Contains("ledger_entries", StringComparison.Ordinal)),
+                    read => Assert.True(read.IsAggregate, "Ledger histories must remain SQL aggregates."));
             }
-            output.WriteLine($"directory {party} parties=10000 ledgerRows=20000 commands/page={firstReads.Reads.Count} firstRows={firstReads.Reads.Sum(r => r.Rows)} lastRows={lastReads.Reads.Sum(r => r.Rows)} filteredRows={lateReads.Reads.Sum(r => r.Rows)} maxReaderRows={firstReads.Reads.Max(r => r.Rows)} threeRequestsMs={watch.ElapsedMilliseconds} allocatedBytes={GC.GetTotalAllocatedBytes() - before} sampledPeakManagedBytes={memory.PeakManagedBytes} sampledPeakResidentBytes={memory.PeakResidentBytes}");
+            output.WriteLine(
+                $"directory {party} parties=10000 ledgerRows=20000 commands/page={firstReads.Reads.Count} firstRows={firstReads.Reads.Sum(r => r.Rows)} lastRows={lastReads.Reads.Sum(r => r.Rows)} filteredRows={lateReads.Reads.Sum(r => r.Rows)} maxReaderRows={firstReads.Reads.Max(r => r.Rows)} threeRequestsMs={watch.ElapsedMilliseconds} allocatedBytes={GC.GetTotalAllocatedBytes() - before} sampledPeakManagedBytes={memory.PeakManagedBytes} sampledPeakResidentBytes={memory.PeakResidentBytes}");
         }
     }
 
@@ -324,7 +533,19 @@ public sealed class DirectoryQueryBudgetTests(PostgreSqlTestFixture fixture, ITe
             var actor = await db.ShopMemberships.Where(m => m.ShopId == _shop).Select(m => m.UserId).FirstAsync();
             var service = Service.Create(_shop, "BUDGET", "Service", null, 1, null, 0, false, true, actor);
             var line = SaleItem.CreateService(_shop, service.Id, "Service", "BUDGET", 1, 0, 1, 1, 0, false, false);
-            var sale = TestSales.Create(_shop, "OVERSIZED", null, "Buyer", null, PaymentMethod.Cash, new(2026, 6, 10, 9, 0, 0, TimeSpan.Zero), lines, 0, lines, 0, [line]);
+            var sale = TestSales.Create(
+                _shop,
+                "OVERSIZED",
+                null,
+                "Buyer",
+                null,
+                PaymentMethod.Cash,
+                new(2026, 6, 10, 9, 0, 0, TimeSpan.Zero),
+                lines,
+                0,
+                lines,
+                0,
+                [line]);
             db.AddRange(service, sale);
             await db.SaveChangesAsync();
             // Avoid evaluating jsonb_populate_record separately for every sale_items column.
@@ -373,7 +594,11 @@ public sealed class DirectoryQueryBudgetTests(PostgreSqlTestFixture fixture, ITe
 internal sealed class DirectoryCommands : DbCommandInterceptor
 {
     public List<string> Sql { get; } = [];
-    public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result, CancellationToken cancellationToken = default)
+    public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
+        DbCommand command,
+        CommandEventData eventData,
+        InterceptionResult<DbDataReader> result,
+        CancellationToken cancellationToken = default)
     { Sql.Add(command.CommandText); return ValueTask.FromResult(result); }
 }
 

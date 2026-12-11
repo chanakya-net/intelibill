@@ -66,7 +66,9 @@ public sealed partial class ComplimentaryGrantTests
             ComplimentaryGrantFacts.Format(ComplimentaryGrantFacts.ParseInstant(canonical.GetProperty("input").GetString())!.Value));
         foreach (var row in GrantContract.GetProperty("capacity").EnumerateArray())
         {
-            Assert.Equal(row.GetProperty("coverageMode").GetString(), ComplimentaryAccessPolicy.CoverageMode(row.GetProperty("shops").GetInt32()));
+            Assert.Equal(
+                row.GetProperty("coverageMode").GetString(),
+                ComplimentaryAccessPolicy.CoverageMode(row.GetProperty("shops").GetInt32()));
         }
 
         Assert.Equal(ComplimentaryAccessPolicy.Version, GrantContract.GetProperty("policyVersion").GetString());

@@ -566,7 +566,9 @@ public sealed class DiscountPricingIntegrationTests(PostgreSqlTestFixture fixtur
         Assert.Equal(0m, line.GetProperty("saleDiscountAmount").GetDecimal());
 
         var infos = preview.GetProperty("infos").EnumerateArray().ToList();
-        Assert.Contains(infos, i => i.GetProperty("code").GetString() == "sale_pricing.info.no_eligible_lines_for_configured_sale_discount");
+        Assert.Contains(
+            infos,
+            i => i.GetProperty("code").GetString() == "sale_pricing.info.no_eligible_lines_for_configured_sale_discount");
     }
 
     [Fact]

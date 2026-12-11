@@ -16,7 +16,10 @@ public sealed class ReturnAdjustmentReader(
     ICreditNoteRepository creditNoteRepository)
 {
     internal async Task<IReadOnlyDictionary<(Guid ReturnId, Guid SaleItemId), decimal>> ReadRecordedCostAllocationsAsync(
-        Guid shopId, IReadOnlyList<ReturnAdjustmentEntry> postings, IReadOnlyCollection<Sale> loadedSales, CancellationToken cancellationToken)
+        Guid shopId,
+        IReadOnlyList<ReturnAdjustmentEntry> postings,
+        IReadOnlyCollection<Sale> loadedSales,
+        CancellationToken cancellationToken)
     {
         var saleIds = postings.Select(p => p.SaleId).Distinct().ToArray();
         var byId = loadedSales.ToDictionary(s => s.Id);

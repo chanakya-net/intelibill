@@ -42,7 +42,9 @@ public sealed partial class OfflinePermitIssuanceLicensingTests
         var last = scenario.ValidUntil.AddMicroseconds(-1);
         var proven = Issued(await VerifyAsync(host, actor, permit.SignedPermit, scope, last));
         Assert.Equal((scenario.ValidUntil, scenario.Till), (proven.ValidUntil, proven.TillSessionId));
-        Assert.Equal("OfflinePermit.OutsideValidity", Code(await VerifyAsync(host, actor, permit.SignedPermit, scope, scenario.ValidUntil)));
+        Assert.Equal(
+            "OfflinePermit.OutsideValidity",
+            Code(await VerifyAsync(host, actor, permit.SignedPermit, scope, scenario.ValidUntil)));
         Assert.Equal("OfflinePermit.OutsideValidity",
             Code(await VerifyAsync(host, actor, permit.SignedPermit, scope, permit.NotBefore.AddMicroseconds(-1))));
 
@@ -101,7 +103,10 @@ public sealed partial class OfflinePermitIssuanceLicensingTests
         // At refresh expiry, the session still has 30 days left, yet capture, first issuance and replay all refuse.
         _clock.Now = shorterRefreshEnd;
         var freshAtExpiry = await SnapshotAsync(host, actor, grant, lease);
-        await RefusedAsync(actor.Shop, "Auth.SessionInvalidated", async () => (await ReserveAsync(host, actor, "offline-permit-issuance-after-refresh")).Grant);
+        await RefusedAsync(
+            actor.Shop,
+            "Auth.SessionInvalidated",
+            async () => (await ReserveAsync(host, actor, "offline-permit-issuance-after-refresh")).Grant);
         await RefusedAsync(actor.Shop, "Auth.SessionInvalidated", () => IssueAsync(host, actor, grant, freshAtExpiry));
         await RefusedAsync(actor.Shop, "Auth.SessionInvalidated", () => IssueAsync(host, actor, grant, cappedDone));
         _output.WriteLine("Refresh credential cap: sessionEnd={0:O}, refreshEnd={1:O}; capture/issue/replay refused at refreshEnd",
@@ -211,7 +216,8 @@ public sealed partial class OfflinePermitIssuanceLicensingTests
 
         var now = _clock.Now;
         var zone = await db.Shops.Where(x => x.Id == actor.Shop).Select(x => x.BusinessTimeZoneId).SingleAsync(Ct);
-        var date = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, TimeZoneInfo.FindSystemTimeZoneById(zone)).DateTime).AddDays(-daysAgo);
+        var date = DateOnly.FromDateTime(
+            TimeZoneInfo.ConvertTime(now, TimeZoneInfo.FindSystemTimeZoneById(zone)).DateTime).AddDays(-daysAgo);
         var till = Till.Create(actor.Shop, $"Front {Guid.NewGuid():N}"[..20], actor.User, now).Value;
         var session = TillSession.Open(actor.Shop, till.Id, actor.User, till.Name, "Fixture Owner", actor.User, now, date, zone,
             0m, null).Value;

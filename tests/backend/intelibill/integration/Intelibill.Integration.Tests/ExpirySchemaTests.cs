@@ -15,7 +15,12 @@ namespace Intelibill.Integration.Tests;
 [Collection("Integration Tests")]
 public sealed class ExpirySchemaTests(PostgreSqlTestFixture fixture) : IAsyncLifetime
 {
-    private static readonly string[] NewTables = ["shop_expiry_states", "expiry_policy_revisions", "batch_expiry_revisions", "offline_expiry_evidence", "batch_disposition_changes"];
+    private static readonly string[] NewTables = [
+        "shop_expiry_states",
+        "expiry_policy_revisions",
+        "batch_expiry_revisions",
+        "offline_expiry_evidence",
+        "batch_disposition_changes"];
     private MerchantDatabaseLease? _database;
 
     public async ValueTask InitializeAsync() => _database = await fixture.AcquireDatabaseAsync();
@@ -31,7 +36,20 @@ public sealed class ExpirySchemaTests(PostgreSqlTestFixture fixture) : IAsyncLif
         var shop = Shop.Create("Expiry schema", "address", "city", "state", "560001", null, null, null);
         var actor = User.CreateWithEmail($"expiry-schema-{Guid.NewGuid():N}@example.test", "hash", "Schema", "Owner");
         var item = Item.Create(shop.Id, "Historical goods", null, "pcs", Guid.NewGuid().ToString(), true, actor.Id);
-        var batch = InventoryBatch.Create(shop.Id, item.Id, "dated", 10m, 1m, 2m, 2m, 0m, false, new DateOnly(2020, 1, 1), null, null, actor.Id).Value;
+        var batch = InventoryBatch.Create(
+            shop.Id,
+            item.Id,
+            "dated",
+            10m,
+            1m,
+            2m,
+            2m,
+            0m,
+            false,
+            new DateOnly(2020, 1, 1),
+            null,
+            null,
+            actor.Id).Value;
         var undated = InventoryBatch.Create(shop.Id, item.Id, "undated", 5m, 1m, 2m, 2m, 0m, false, null, null, null, actor.Id).Value;
         var inventory = Inventory.Create(shop.Id, item.Id, 15m, 0m, 100m, actor.Id).Value;
         var now = DateTimeOffset.UtcNow;
@@ -51,7 +69,13 @@ public sealed class ExpirySchemaTests(PostgreSqlTestFixture fixture) : IAsyncLif
         var foreign = await SeedAsync();
         await using var db = Db();
         await QuarantineFixture.SeedAsync(db, own.Batch, 2m);
-        var service = new ExpiryPolicyService(new ExpiryPolicyRepository(db), new ShopRepository(db), new ExpiryPolicyFence(db), new UnitOfWork(db), new BusinessClock(TimeProvider.System), ExpirySettingsFixture.Access(db));
+        var service = new ExpiryPolicyService(
+            new ExpiryPolicyRepository(db),
+            new ShopRepository(db),
+            new ExpiryPolicyFence(db),
+            new UnitOfWork(db),
+            new BusinessClock(TimeProvider.System),
+            ExpirySettingsFixture.Access(db));
         var root = new DirectoryInfo(AppContext.BaseDirectory);
         while (root is not null && !Directory.Exists(Path.Combine(root.FullName, "scripts", "db")))
         {
@@ -67,7 +91,10 @@ public sealed class ExpirySchemaTests(PostgreSqlTestFixture fixture) : IAsyncLif
         {
             var current = await service.ReadAsync(own.Shop, own.Actor, own.Item, default);
             var changed = await service.UpdateAsync(own.Shop, own.Actor, own.Item,
-                new(current.Value.CatalogVersion, inclusive ? null : new(ExpiryMode.Ignore, false, false, 7, false), "Boundary override then inherit"), ExpirySettingsFixture.Session(own.Actor, own.Shop), default);
+                new(
+                    current.Value.CatalogVersion,
+                    inclusive ? null : new(ExpiryMode.Ignore, false, false, 7, false),
+                    "Boundary override then inherit"), ExpirySettingsFixture.Session(own.Actor, own.Shop), default);
             Assert.False(changed.IsError);
             var readiness = await service.ReadinessAsync(own.Shop, own.Actor, 1, 100, default);
             Assert.False(readiness.IsError);
@@ -100,8 +127,12 @@ public sealed class ExpirySchemaTests(PostgreSqlTestFixture fixture) : IAsyncLif
             Assert.Equal(expected.QuarantinedLots, totals.GetProperty("quarantinedLots").GetInt32());
             Assert.Equal(expected.PhysicalQuantity, totals.GetProperty("physicalQuantity").GetDecimal());
             Assert.Equal(expected.QuarantinedQuantity, totals.GetProperty("quarantinedQuantity").GetDecimal());
-            Assert.Equal(expected.Items.Select(x => x.BatchId).Order(), totals.GetProperty("items").EnumerateArray().Select(x => x.GetProperty("batchId").GetGuid()).Order());
-            Assert.DoesNotContain(foreign.Batch, totals.GetProperty("items").EnumerateArray().Select(x => x.GetProperty("batchId").GetGuid()));
+            Assert.Equal(
+                expected.Items.Select(x => x.BatchId).Order(),
+                totals.GetProperty("items").EnumerateArray().Select(x => x.GetProperty("batchId").GetGuid()).Order());
+            Assert.DoesNotContain(
+                foreign.Batch,
+                totals.GetProperty("items").EnumerateArray().Select(x => x.GetProperty("batchId").GetGuid()));
             command.Parameters["shop"].Value = foreign.Shop;
             Assert.Null(await command.ExecuteScalarAsync()); // Explicit input cannot bypass restricted-role RLS.
             await transaction.RollbackAsync();
@@ -130,7 +161,9 @@ public sealed class ExpirySchemaTests(PostgreSqlTestFixture fixture) : IAsyncLif
             {
                 query.Parameters.AddWithValue("shop", foreign);
                 var json = Assert.IsType<string>(await query.ExecuteScalarAsync());
-                await using var insert = new NpgsqlCommand($"insert into {table} select * from json_populate_record(null::{table}, @row::json)", runtime);
+                await using var insert = new NpgsqlCommand(
+                    $"insert into {table} select * from json_populate_record(null::{table}, @row::json)",
+                    runtime);
                 insert.Parameters.AddWithValue("row", json);
                 var error = await Assert.ThrowsAsync<PostgresException>(() => insert.ExecuteNonQueryAsync());
                 Assert.Equal(PostgresErrorCodes.InsufficientPrivilege, error.SqlState);
@@ -161,7 +194,8 @@ public sealed class ExpirySchemaTests(PostgreSqlTestFixture fixture) : IAsyncLif
         await using var db = Db();
         await QuarantineFixture.SeedAsync(db, seed.Batch, 2m);
         var batch = await db.InventoryBatches.Include(x => x.Item).SingleAsync(x => x.Id == seed.Batch);
-        db.AddRange(BatchExpiryRevision.Create(batch, batch.ExpiryDate, null, seed.Actor, "Retained date confirmation", DateTimeOffset.UtcNow, 2),
+        db.AddRange(
+            BatchExpiryRevision.Create(batch, batch.ExpiryDate, null, seed.Actor, "Retained date confirmation", DateTimeOffset.UtcNow, 2),
             OfflineExpiryEvidence.Capture(Guid.NewGuid(), batch, ExpiryPolicy.Default, 1, DateTimeOffset.UtcNow));
         await db.SaveChangesAsync();
         return seed.Shop;
@@ -201,7 +235,9 @@ public sealed class ExpirySchemaTests(PostgreSqlTestFixture fixture) : IAsyncLif
         var shop = await SeedRetainedFactsAsync();
         await using var connection = new NpgsqlConnection(_database!.MigratorConnectionString);
         await connection.OpenAsync();
-        await using var command = new NpgsqlCommand($"insert into {table} select (jsonb_populate_record(null::{table}, to_jsonb(t) || @patch::jsonb || jsonb_build_object('id', gen_random_uuid()))).* from {table} t where shop_id=@shop", connection);
+        await using var command = new NpgsqlCommand(
+            $"insert into {table} select (jsonb_populate_record(null::{table}, to_jsonb(t) || @patch::jsonb || jsonb_build_object('id', gen_random_uuid()))).* from {table} t where shop_id=@shop",
+            connection);
         command.Parameters.AddWithValue("shop", shop);
         command.Parameters.AddWithValue("patch", patch);
         var error = await Assert.ThrowsAsync<PostgresException>(() => command.ExecuteNonQueryAsync());

@@ -206,7 +206,13 @@ public sealed partial class BoundedOfflineAcceptanceTests
             RedirectStandardOutput = true,
             RedirectStandardError = true,
         };
-        foreach (var arg in new[] { "x", "playwright", "test", "--config", "tests/ui-audit/release/playwright.release.config.ts", "licensing-offline.spec.ts" })
+        foreach (var arg in new[] {
+            "x",
+            "playwright",
+            "test",
+            "--config",
+            "tests/ui-audit/release/playwright.release.config.ts",
+            "licensing-offline.spec.ts" })
         {
             start.ArgumentList.Add(arg);
         }
@@ -288,7 +294,8 @@ public sealed partial class BoundedOfflineAcceptanceTests
     private static async Task<JsonElement> SyncSingleAsync(HttpClient client, string deviceId, JsonElement sale, CancellationToken ct)
     {
         using var response = await client.PostAsJsonAsync("/api/sales/offline-sync", new { deviceId, sales = new[] { sale } }, ct);
-        return Assert.Single((await EnforcementAcceptanceTests.ReadAsync(response, HttpStatusCode.OK)).GetProperty("results").EnumerateArray());
+        return Assert.Single(
+            (await EnforcementAcceptanceTests.ReadAsync(response, HttpStatusCode.OK)).GetProperty("results").EnumerateArray());
     }
 
     private static async Task<T[]> RunBarrierRaceAsync<T>(Func<Task<T>> first, Func<Task<T>> second)
@@ -307,11 +314,16 @@ public sealed partial class BoundedOfflineAcceptanceTests
     private static async Task<HttpClient> CreateSecondSessionClientAsync(EntitlementDeliveryFixture fixture, string email)
     {
         var client = fixture.Hosts.Merchant.CreateClient();
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", await BillingDelegationTests.LoginAsync(client, email));
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(
+            "Bearer",
+            await BillingDelegationTests.LoginAsync(client, email));
         return client;
     }
 
-    private static async Task<JsonElement> ReadProviderDevicePermitsAsync(SessionRefreshCookieBrowser admin, Guid account, Guid? shop = null)
+    private static async Task<JsonElement> ReadProviderDevicePermitsAsync(
+        SessionRefreshCookieBrowser admin,
+        Guid account,
+        Guid? shop = null)
     {
         var route = $"/api/admin/accounts/{account:D}/device-permits" + (shop is { } id ? $"?shop={id:D}" : string.Empty);
         using var response = await admin.SendAsync(HttpMethod.Get, route);
@@ -330,10 +342,12 @@ public sealed partial class BoundedOfflineAcceptanceTests
             """))!;
 
     private static async Task<decimal> ReadShopStockQuantityAsync(EntitlementDeliveryFixture fixture, Guid shopId) =>
-        (decimal)(await fixture.MerchantScalarAsync($"SELECT coalesce(sum(quantity), 0) FROM public.inventory_batches WHERE shop_id = '{shopId:D}'"))!;
+        (decimal)(await fixture.MerchantScalarAsync(
+            $"SELECT coalesce(sum(quantity), 0) FROM public.inventory_batches WHERE shop_id = '{shopId:D}'"))!;
 
     private static async Task<long> ReadInvoiceSequenceSumAsync(EntitlementDeliveryFixture fixture, Guid shopId) =>
-        (long)(await fixture.MerchantScalarAsync($"SELECT coalesce(sum(next_number), 0)::bigint FROM public.invoice_sequences WHERE shop_id = '{shopId:D}'"))!;
+        (long)(await fixture.MerchantScalarAsync(
+            $"SELECT coalesce(sum(next_number), 0)::bigint FROM public.invoice_sequences WHERE shop_id = '{shopId:D}'"))!;
 
     private static async Task<SubmissionEvidence?> ReadSubmissionAsync(EntitlementDeliveryFixture fixture, Guid shopId, string clientSaleId)
     {

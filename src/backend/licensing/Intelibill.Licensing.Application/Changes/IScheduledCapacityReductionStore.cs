@@ -33,7 +33,12 @@ public interface IScheduledCapacityReductionStore
     /// affiliated under the request and name the source read; the caller must then commit nothing.
     /// </summary>
     Task<bool> SavePreviewAsync(CapacityReductionPreviewV1 preview, CapacityChangeSource source,
-        IReadOnlyDictionary<Guid, ReductionObservedShopV1> observed, Guid actor, Guid key, string requestHash, Guid replay, CancellationToken ct);
+        IReadOnlyDictionary<Guid, ReductionObservedShopV1> observed,
+        Guid actor,
+        Guid key,
+        string requestHash,
+        Guid replay,
+        CancellationToken ct);
 
     Task<StoredScheduledReduction?> FindScheduleByOperationAsync(Guid account, Guid operationKey, CancellationToken ct);
     Task<StoredScheduledReduction?> FindActiveScheduleAsync(Guid account, Guid term, CancellationToken ct);

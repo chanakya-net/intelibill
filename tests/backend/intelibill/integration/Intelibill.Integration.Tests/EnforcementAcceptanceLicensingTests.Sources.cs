@@ -90,7 +90,8 @@ public sealed partial class EnforcementAcceptanceLicensingTests
         var receipts = await db.OperationReceipts.CountAsync(x => x.ShopId == shop, Ct);
         var customers = await db.Customers.CountAsync(x => x.ShopId == shop, Ct);
         var suppliers = await db.Suppliers.CountAsync(x => x.ShopId == shop, Ct);
-        return $"suppliers={suppliers}, stock_transactions={movements}, posting_period_events={periodEvents}, discount_rules={discounts}, " +
+        return $"suppliers={suppliers}, stock_transactions={movements}, posting_period_events={periodEvents}, discount_rules={discounts}, "
+            +
             $"operation_receipts={receipts}, customers={customers}";
     }
 

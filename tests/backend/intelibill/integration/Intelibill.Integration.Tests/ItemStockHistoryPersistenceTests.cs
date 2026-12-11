@@ -43,10 +43,27 @@ public sealed class ItemStockHistoryPersistenceTests(PostgreSqlTestFixture fixtu
         await db.SaveChangesAsync();
 
         Assert.Equal(Intelibill.Domain.ValueObjects.ItemStockHistory.None, await repository.GetStockHistoryAsync(shop.Id, untouched.Id));
-        Assert.Equal(new Intelibill.Domain.ValueObjects.ItemStockHistory(true), await repository.GetStockHistoryAsync(shop.Id, fractional.Id));
-        Assert.Equal(new Intelibill.Domain.ValueObjects.ItemStockHistory(true), await repository.GetStockHistoryAsync(shop.Id, voidedOnly.Id));
+        Assert.Equal(
+            new Intelibill.Domain.ValueObjects.ItemStockHistory(true),
+            await repository.GetStockHistoryAsync(shop.Id, fractional.Id));
+        Assert.Equal(
+            new Intelibill.Domain.ValueObjects.ItemStockHistory(true),
+            await repository.GetStockHistoryAsync(shop.Id, voidedOnly.Id));
     }
 
     private static InventoryBatch NewBatch(Guid shopId, Guid itemId, decimal quantity, Guid actor) =>
-        InventoryBatch.Create(shopId, itemId, $"B-{Guid.NewGuid():N}", quantity, 80m, 120m, 100m, 18m, false, null, null, null, actor).Value;
+        InventoryBatch.Create(
+            shopId,
+            itemId,
+            $"B-{Guid.NewGuid():N}",
+            quantity,
+            80m,
+            120m,
+            100m,
+            18m,
+            false,
+            null,
+            null,
+            null,
+            actor).Value;
 }

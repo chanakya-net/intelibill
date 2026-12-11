@@ -99,10 +99,17 @@ public sealed record ComplimentaryGrantFacts(Guid[] ShopIds, DateTimeOffset Star
 
     public string CoverageMode => ComplimentaryAccessPolicy.CoverageMode(ShopIds.Length);
 
-    public static ComplimentaryGrantFacts? From(Guid[]? shops, string? startsAt, string? endsAt, int memberAllowance, string? reason, Guid? paymentOrderId = null)
+    public static ComplimentaryGrantFacts? From(
+        Guid[]? shops,
+        string? startsAt,
+        string? endsAt,
+        int memberAllowance,
+        string? reason,
+        Guid? paymentOrderId = null)
     {
         var trimmed = reason?.Trim();
-        if (paymentOrderId == Guid.Empty || shops is not { Length: > 0 and <= ComplimentaryAccessPolicy.MaximumShops } || shops.Contains(Guid.Empty)
+        if (paymentOrderId == Guid.Empty
+            || shops is not { Length: > 0 and <= ComplimentaryAccessPolicy.MaximumShops } || shops.Contains(Guid.Empty)
             || shops.Distinct().Count() != shops.Length || ParseInstant(startsAt) is not { } start
             || ParseInstant(endsAt) is not { } end || !ComplimentaryAccessPolicy.ValidInterval(start, end)
             || !ComplimentaryAccessPolicy.ValidCapacity(shops.Length, memberAllowance)

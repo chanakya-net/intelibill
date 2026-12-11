@@ -41,7 +41,9 @@ public sealed partial class CataloguePublicationTests
             """));
         var path = PlanPath(plan, latestId);
         var latest = await PrepareAsync(manager, path, Guid.NewGuid(), 1, newerTrial);
-        Assert.Equal(newerTrial, latest.GetProperty("snapshot").GetProperty("plan").GetProperty("trialPolicy").GetProperty("versionId").GetGuid());
+        Assert.Equal(
+            newerTrial,
+            latest.GetProperty("snapshot").GetProperty("plan").GetProperty("trialPolicy").GetProperty("versionId").GetGuid());
         Assert.Equal(3, await fixture.ScalarAsync($"SELECT status FROM trial_policy_versions WHERE id = '{trial}'"));
         await ConfirmConcurrentlyAsync(fixture, manager, other, path, latest);
         Assert.Equal(3, await fixture.ScalarAsync($"SELECT status FROM plan_versions WHERE id = '{originalId}'"));

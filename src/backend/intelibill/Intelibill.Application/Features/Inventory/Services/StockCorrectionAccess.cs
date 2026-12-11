@@ -14,7 +14,11 @@ public sealed class StockCorrectionAccess(
     IShopLicenceFence licenceFence,
     ILiveSessionAuthority sessions)
 {
-    internal async Task<Error?> CheckAuthorityAsync(Guid actorUserId, Guid activeShopId, SessionClaims? commandSession, CancellationToken ct)
+    internal async Task<Error?> CheckAuthorityAsync(
+        Guid actorUserId,
+        Guid activeShopId,
+        SessionClaims? commandSession,
+        CancellationToken ct)
     {
         if (commandSession is { } session &&
             (session.UserId != actorUserId || session.ActiveShopId != activeShopId ||

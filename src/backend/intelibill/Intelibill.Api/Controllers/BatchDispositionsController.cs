@@ -23,7 +23,13 @@ public sealed class BatchDispositionsController(IMessageBus bus, BatchDispositio
             return auth;
         }
 
-        return (await dispositions.PostAsync(ActiveShopId!.Value, UserId!.Value, id, request, SessionClaims.TryRead(User), ct)).ToActionResult(Ok);
+        return (await dispositions.PostAsync(
+            ActiveShopId!.Value,
+            UserId!.Value,
+            id,
+            request,
+            SessionClaims.TryRead(User),
+            ct)).ToActionResult(Ok);
     }
     [HttpGet]
     [LicenceAction(LicenceAction.History)]

@@ -47,7 +47,13 @@ public sealed partial class SlotAssignmentTests
 
         // Later shop suspension -> receipt stays Applied, current activation becomes Suspended on both views!
         using var security = await RestrictionPropagationTests.SignInSecurityAsync(delivery, "billing");
-        var restrictionId = await RestrictionPropagationTests.ApplySuspensionAsync(security, p.Account, "Shop", shop.ShopId, "Trading", February14);
+        var restrictionId = await RestrictionPropagationTests.ApplySuspensionAsync(
+            security,
+            p.Account,
+            "Shop",
+            shop.ShopId,
+            "Trading",
+            February14);
         await delivery.DrainAsync(true);
         await delivery.DrainAsync(false);
         var suspBilling = await ReadAssignmentAsync(p.Payer.Client, slotsPath, assignment);
@@ -97,7 +103,9 @@ public sealed partial class SlotAssignmentTests
         // Even BEFORE return receipt reaches licensing, owner sees NeedsReview (not Accepted indefinitely).
         Assert.Equal("NeedsReview", (await shop.Client.GetFromJsonAsync<JsonElement>(consentPath)).GetProperty("status").GetString());
         await delivery.DrainAsync(false);
-        Assert.Equal("NeedsReview", (await ReadAssignmentAsync(p.Payer.Client, slotsPath, assignment)).GetProperty("activation").GetString());
+        Assert.Equal(
+            "NeedsReview",
+            (await ReadAssignmentAsync(p.Payer.Client, slotsPath, assignment)).GetProperty("activation").GetString());
         Assert.Equal("NeedsReview", (await shop.Client.GetFromJsonAsync<JsonElement>(consentPath)).GetProperty("status").GetString());
 
         // Resolve seats, then perform an early renewal (T2) and deliver T2 BEFORE any older T1 snapshot.

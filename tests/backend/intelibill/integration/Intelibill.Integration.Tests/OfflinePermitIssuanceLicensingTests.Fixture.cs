@@ -237,7 +237,12 @@ public sealed partial class OfflinePermitIssuanceLicensingTests(PostgreSqlTestFi
         var work = services.GetRequiredService<IUnitOfWork>();
         await work.BeginTransactionAsync(Ct);
         var range = await services.GetRequiredService<IInvoiceNumberAllocator>().ReserveRangeAsync(
-            new InvoiceSeriesKey(shop.Id, shop.SellerRegistrationKey, profile.SeriesCode, year, Domain.Enums.DocumentNature.Invoice), 25, Ct);
+            new InvoiceSeriesKey(
+                shop.Id,
+                shop.SellerRegistrationKey,
+                profile.SeriesCode,
+                year,
+                Domain.Enums.DocumentNature.Invoice), 25, Ct);
         Assert.False(range.IsError, range.IsError ? range.FirstError.Code : null);
         var lease = InvoiceLease.Create(shop.Id, range.Value.SequenceId, device, year.StartYear, range.Value.Prefix,
             range.Value.Start, range.Value.End, InvoiceNumberFormat.CounterPadding, reservedAt,

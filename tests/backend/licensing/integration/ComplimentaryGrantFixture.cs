@@ -70,7 +70,9 @@ internal sealed class ComplimentaryGrantFixture(CatalogueAdminFixture provider, 
     {
         var preview = await PreviewAsync(manager, account, draft);
         using var response = await PostAsync(manager, Base(account), Confirm(preview, key ?? Guid.NewGuid()));
-        Assert.True(response.StatusCode == HttpStatusCode.Created, $"{(int)response.StatusCode}: {await response.Content.ReadAsStringAsync()}");
+        Assert.True(
+            response.StatusCode == HttpStatusCode.Created,
+            $"{(int)response.StatusCode}: {await response.Content.ReadAsStringAsync()}");
         return await CatalogueAdminFixture.BodyAsync(response);
     }
 

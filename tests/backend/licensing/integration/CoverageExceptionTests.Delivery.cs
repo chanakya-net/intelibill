@@ -29,7 +29,10 @@ public sealed partial class CoverageExceptionTests
         await DrainAtAsync(f, EarlyStart, licensing: true);  // Prepare -> Merchant
         await DrainAtAsync(f, EarlyStart, licensing: false); // Prepared -> Licensing (queues Consume)
         await DrainAtAsync(f, EarlyStart, licensing: true);  // Consume -> Merchant (commits cutoff, queues Consumed)
-        await DrainAtAsync(f, EarlyStart, licensing: false); // Consumed -> Licensing (commits handoff + courtesy grant, queues North & South snapshots)
+        await DrainAtAsync(
+            f,
+            EarlyStart,
+            licensing: false); // Consumed -> Licensing (commits handoff + courtesy grant, queues North & South snapshots)
 
         // Withhold North's Outgoing snapshot by delaying its outbox attempt, and jump straight to cutover B.
         await LicensingPostgreSqlFixture.ExecuteAsync(f.Hosts.LicensingOwner, $"""

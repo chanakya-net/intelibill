@@ -19,7 +19,14 @@ public class GetSaleDetailQueryHandlerTests
     private readonly ICreditNoteRepository _creditNoteRepository = Substitute.For<ICreditNoteRepository>();
 
     private GetSaleDetailQueryHandler CreateHandler() =>
-        new(_userRepository, _shopRepository, _saleRepository, _saleReturnRepository, _itemRepository, _creditNoteRepository, Substitute.For<ISaleCancellationRepository>());
+        new(
+            _userRepository,
+            _shopRepository,
+            _saleRepository,
+            _saleReturnRepository,
+            _itemRepository,
+            _creditNoteRepository,
+            Substitute.For<ISaleCancellationRepository>());
 
     private static User MakeUser() =>
         User.CreateWithEmail("test@test.com", "hash", "Test", "User");
@@ -30,7 +37,12 @@ public class GetSaleDetailQueryHandlerTests
     private static ShopMembership MakeMembership(Guid shopId, Guid userId) =>
         ShopMembership.Create(shopId, userId, ShopRole.Owner, true);
 
-    private static SaleItem MakeSaleItem(Guid shopId, Guid itemId, decimal quantity = 5m, string lineName = "Rice", string lineCode = "BC-001") =>
+    private static SaleItem MakeSaleItem(
+        Guid shopId,
+        Guid itemId,
+        decimal quantity = 5m,
+        string lineName = "Rice",
+        string lineCode = "BC-001") =>
         SaleItem.CreateGoods(
             shopId,
             itemId,
@@ -45,7 +57,12 @@ public class GetSaleDetailQueryHandlerTests
             isPriceIncludingTax: false,
             hasPriceMismatch: false);
 
-    private static SaleItem MakeServiceSaleItem(Guid shopId, Guid serviceId, decimal quantity = 1m, string lineName = "Consultation", string lineCode = "SRV-001") =>
+    private static SaleItem MakeServiceSaleItem(
+        Guid shopId,
+        Guid serviceId,
+        decimal quantity = 1m,
+        string lineName = "Consultation",
+        string lineCode = "SRV-001") =>
         SaleItem.CreateService(
             shopId,
             serviceId,
@@ -133,7 +150,11 @@ public class GetSaleDetailQueryHandlerTests
 
         if (voided)
         {
-            saleReturn.Void(DateTimeOffset.UtcNow, global::Intelibill.Domain.Common.BusinessCalendar.DateOf(DateTimeOffset.UtcNow), Guid.NewGuid(), "Mistake");
+            saleReturn.Void(
+                DateTimeOffset.UtcNow,
+                global::Intelibill.Domain.Common.BusinessCalendar.DateOf(DateTimeOffset.UtcNow),
+                Guid.NewGuid(),
+                "Mistake");
         }
 
         return saleReturn;
@@ -270,8 +291,18 @@ public class GetSaleDetailQueryHandlerTests
         var item = Item.Create(shop.Id, "Rice", "desc", "kg", "BC-001", true, Guid.NewGuid());
         var saleItem = MakeSaleItem(shop.Id, item.Id);
         var sale = MakeSale(shop.Id, saleItem);
-        var saleReturn1 = MakeSaleReturn(shop.Id, sale.Id, saleItem.Id, quantity: 1m, payoutDestination: ReturnPayoutDestination.CreditNote);
-        var saleReturn2 = MakeSaleReturn(shop.Id, sale.Id, saleItem.Id, quantity: 1m, payoutDestination: ReturnPayoutDestination.CreditNote);
+        var saleReturn1 = MakeSaleReturn(
+            shop.Id,
+            sale.Id,
+            saleItem.Id,
+            quantity: 1m,
+            payoutDestination: ReturnPayoutDestination.CreditNote);
+        var saleReturn2 = MakeSaleReturn(
+            shop.Id,
+            sale.Id,
+            saleItem.Id,
+            quantity: 1m,
+            payoutDestination: ReturnPayoutDestination.CreditNote);
         var creditNote1 = CreditNote.Issue(shop.Id, saleReturn1.Id, 100m, "Return credit", "CN-20260614-ABC123", null).Value;
         var creditNote2 = CreditNote.Issue(shop.Id, saleReturn2.Id, 50m, "Return credit", "CN-20260614-DEF456", null).Value;
 

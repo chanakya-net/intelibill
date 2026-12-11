@@ -61,7 +61,11 @@ public sealed partial class ShopAccountClosureTests
         return ConfirmShopCommand(review);
     }
 
-    private static async Task AssertStaleReviewAsync(EntitlementDeliveryFixture fixture, Merchant owner, string path, ShopClosureConfirmationV1 input)
+    private static async Task AssertStaleReviewAsync(
+        EntitlementDeliveryFixture fixture,
+        Merchant owner,
+        string path,
+        ShopClosureConfirmationV1 input)
     {
         using var stale = await owner.Client.PostAsJsonAsync(path, input);
         Assert.Equal(HttpStatusCode.Conflict, stale.StatusCode);

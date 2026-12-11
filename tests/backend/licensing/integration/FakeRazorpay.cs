@@ -10,7 +10,10 @@ namespace Intelibill.Licensing.Integration.Tests;
 /// In-process stand-in for the documented Razorpay order and payment endpoints. It is the only transport the
 /// adapter sees in tests: nothing here reaches api.razorpay.com and every credential is a fixture value.
 /// </summary>
-internal sealed partial class FakeRazorpay(string fixtureKeyId = FakeRazorpay.KeyId, string fixtureKeySecret = FakeRazorpay.KeySecret, int sequenceStart = 0) : HttpMessageHandler
+internal sealed partial class FakeRazorpay(
+    string fixtureKeyId = FakeRazorpay.KeyId,
+    string fixtureKeySecret = FakeRazorpay.KeySecret,
+    int sequenceStart = 0) : HttpMessageHandler
 {
     internal const string KeyId = "rzp_test_fixture";
     internal const string KeySecret = "fixture-secret";
@@ -297,7 +300,9 @@ internal sealed partial class FakeRazorpay(string fixtureKeyId = FakeRazorpay.Ke
         public override void Flush() { }
         public override int Read(byte[] buffer, int offset, int count) => Fill(buffer.AsSpan(offset, count));
         public override int Read(Span<byte> buffer) => Fill(buffer);
-        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken ct = default) => ValueTask.FromResult(Fill(buffer.Span));
+        public override ValueTask<int> ReadAsync(
+            Memory<byte> buffer,
+            CancellationToken ct = default) => ValueTask.FromResult(Fill(buffer.Span));
         public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
         public override void SetLength(long value) => throw new NotSupportedException();
         public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();

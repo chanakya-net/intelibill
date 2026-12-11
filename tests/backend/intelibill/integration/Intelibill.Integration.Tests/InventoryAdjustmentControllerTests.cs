@@ -446,7 +446,14 @@ public sealed class InventoryAdjustmentControllerTests(PostgreSqlTestFixture fix
                 null,
                 null,
                 performer.Id).Value;
-            var otherItem = Item.Create(shopId, $"Other Item {Guid.NewGuid():N}", null, "kg", $"OTHER-{Guid.NewGuid():N}", true, performer.Id);
+            var otherItem = Item.Create(
+                shopId,
+                $"Other Item {Guid.NewGuid():N}",
+                null,
+                "kg",
+                $"OTHER-{Guid.NewGuid():N}",
+                true,
+                performer.Id);
             var otherBatch = InventoryBatch.Create(
                 shopId,
                 otherItem.Id,

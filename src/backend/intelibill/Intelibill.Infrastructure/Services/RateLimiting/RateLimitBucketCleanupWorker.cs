@@ -43,6 +43,7 @@ internal sealed partial class RateLimitBucketCleanupWorker(
         while (deleted == batchSize);
     }
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Rate limit bucket cleanup failed ({Cause}); it will run again at the next interval.")]
+    [LoggerMessage(Level = LogLevel
+        .Warning, Message = "Rate limit bucket cleanup failed ({Cause}); it will run again at the next interval.")]
     private static partial void LogCleanupFailure(ILogger logger, string cause);
 }

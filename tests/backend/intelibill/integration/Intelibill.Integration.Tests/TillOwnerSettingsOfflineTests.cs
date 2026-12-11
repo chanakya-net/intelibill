@@ -15,7 +15,10 @@ public sealed partial class TillOfflineReconciliationTests
         await CloseAsync(owner, session);
         await using var app = new TillTestContext(_factory.MigratorConnectionString, owner.ShopId);
         var originalClose = JsonSerializer.Serialize(await app.Db.TillCloses.AsNoTracking().SingleAsync(x => x.SessionId == session.Id));
-        await using var barrier = await TillPostgresBarrier.CreateAsync(_factory.MigratorConnectionString, "shop_till_setting_events", owner.ShopId);
+        await using var barrier = await TillPostgresBarrier.CreateAsync(
+            _factory.MigratorConnectionString,
+            "shop_till_setting_events",
+            owner.ShopId);
         var disabling = SendAsync(client, HttpMethod.Put, $"/api/shops/{owner.ShopId}/till-settings", owner.Token,
             new { enabled = false, expectedVersion = 0, reason = "Device queues checked at setup change", confirmed = true });
         var changerPid = await barrier.WaitForArrivalAsync();
@@ -36,7 +39,9 @@ public sealed partial class TillOfflineReconciliationTests
         Assert.Contains("Till.Disabled", Strings(detail.GetProperty("reasonCodes")));
         Assert.False(await app.Db.Sales.AnyAsync(x => x.ShopId == owner.ShopId));
         Assert.False(await app.Db.TillMovements.AnyAsync(x => x.ShopId == owner.ShopId));
-        Assert.Equal(originalClose, JsonSerializer.Serialize(await app.Db.TillCloses.AsNoTracking().SingleAsync(x => x.SessionId == session.Id)));
+        Assert.Equal(
+            originalClose,
+            JsonSerializer.Serialize(await app.Db.TillCloses.AsNoTracking().SingleAsync(x => x.SessionId == session.Id)));
         using var read = await SendAsync(client, HttpMethod.Get, $"/api/shops/{owner.ShopId}/till-settings", owner.Token);
         read.EnsureSuccessStatusCode();
         var settings = JsonSerializer.Deserialize<ShopTillSettingsDto>(await read.Content.ReadAsStringAsync(), JsonSerializerOptions.Web)!;

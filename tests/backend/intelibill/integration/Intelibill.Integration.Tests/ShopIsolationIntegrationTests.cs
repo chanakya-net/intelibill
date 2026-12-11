@@ -40,7 +40,9 @@ public sealed class ShopIsolationIntegrationTests(PostgreSqlTestFixture fixture)
     public async Task GetMyShops_WhenUserMissing_ReturnsUserNotFoundError()
     {
         using var scope = _factory.Services.CreateScope();
-        var handler = new GetMyShopsQueryHandler(new InMemoryUserRepository(null), scope.ServiceProvider.GetRequiredService<IShopRepository>());
+        var handler = new GetMyShopsQueryHandler(
+            new InMemoryUserRepository(null),
+            scope.ServiceProvider.GetRequiredService<IShopRepository>());
 
         var result = await handler.HandleAsync(new GetMyShopsQuery(Guid.NewGuid()), CancellationToken.None);
 
@@ -66,7 +68,9 @@ public sealed class ShopIsolationIntegrationTests(PostgreSqlTestFixture fixture)
         user.AddShopMembership(secondMembership);
 
         using var scope = _factory.Services.CreateScope();
-        var handler = new GetMyShopsQueryHandler(new InMemoryUserRepository(user), scope.ServiceProvider.GetRequiredService<IShopRepository>());
+        var handler = new GetMyShopsQueryHandler(
+            new InMemoryUserRepository(user),
+            scope.ServiceProvider.GetRequiredService<IShopRepository>());
         var result = await handler.HandleAsync(new GetMyShopsQuery(user.Id), CancellationToken.None);
 
         Assert.False(result.IsError);
@@ -156,15 +160,29 @@ public sealed class ShopIsolationIntegrationTests(PostgreSqlTestFixture fixture)
     private sealed class InMemoryUserRepository(User? user) : IUserRepository
     {
         public Task<User?> GetByEmailAsync(string email, CancellationToken cancellationToken = default) => Task.FromResult<User?>(null);
-        public Task<User?> GetByPhoneAsync(string phoneNumber, CancellationToken cancellationToken = default) => Task.FromResult<User?>(null);
-        public Task<User?> GetByIdWithDetailsAsync(Guid userId, CancellationToken cancellationToken = default) => Task.FromResult(user is not null && user.Id == userId ? user : null);
+        public Task<User?> GetByPhoneAsync(
+            string phoneNumber,
+            CancellationToken cancellationToken = default) => Task.FromResult<User?>(null);
+        public Task<User?> GetByIdWithDetailsAsync(
+            Guid userId,
+            CancellationToken cancellationToken = default) => Task.FromResult(user is not null && user.Id == userId ? user : null);
         public Task<bool> ExistsByEmailAsync(string email, CancellationToken cancellationToken = default) => Task.FromResult(false);
         public Task<bool> ExistsByPhoneAsync(string phoneNumber, CancellationToken cancellationToken = default) => Task.FromResult(false);
-        public Task<bool> ExistsByPhoneAsync(string phoneNumber, Guid excludedUserId, CancellationToken cancellationToken = default) => Task.FromResult(false);
-        public Task<IReadOnlyDictionary<Guid, string>> GetDisplayNamesAsync(Guid shopId, IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken = default) => Task.FromResult<IReadOnlyDictionary<Guid, string>>(new Dictionary<Guid, string>());
+        public Task<bool> ExistsByPhoneAsync(
+            string phoneNumber,
+            Guid excludedUserId,
+            CancellationToken cancellationToken = default) => Task.FromResult(false);
+        public Task<IReadOnlyDictionary<Guid, string>> GetDisplayNamesAsync(
+            Guid shopId,
+            IReadOnlyCollection<Guid> userIds,
+            CancellationToken cancellationToken = default) => Task.FromResult<IReadOnlyDictionary<Guid, string>>(
+                new Dictionary<Guid, string>());
         public Task<User?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) => Task.FromResult<User?>(null);
-        public Task<IReadOnlyList<User>> GetAllAsync(CancellationToken cancellationToken = default) => Task.FromResult<IReadOnlyList<User>>([]);
-        public Task<IReadOnlyList<User>> FindAsync(System.Linq.Expressions.Expression<Func<User, bool>> predicate, CancellationToken cancellationToken = default) => Task.FromResult<IReadOnlyList<User>>([]);
+        public Task<IReadOnlyList<User>> GetAllAsync(
+            CancellationToken cancellationToken = default) => Task.FromResult<IReadOnlyList<User>>([]);
+        public Task<IReadOnlyList<User>> FindAsync(
+            System.Linq.Expressions.Expression<Func<User, bool>> predicate,
+            CancellationToken cancellationToken = default) => Task.FromResult<IReadOnlyList<User>>([]);
         public Task AddAsync(User entity, CancellationToken cancellationToken = default) => Task.CompletedTask;
         public void Update(User entity) { }
         public void Remove(User entity) { }

@@ -7,7 +7,12 @@ namespace Intelibill.Application.Unit.Tests.Features.Exports.Accounting;
 /// <summary>A ₹118 (₹100 + 18%) one-unit sale and returns of it, posted the way the return handler posts them.</summary>
 internal static class ReturnAccountingFixtures
 {
-    public static Sale Sale(Guid shopId, string invoiceNumber = "INV-001", Guid? customerId = null, DateTimeOffset? soldAt = null, decimal quantity = 1m)
+    public static Sale Sale(
+        Guid shopId,
+        string invoiceNumber = "INV-001",
+        Guid? customerId = null,
+        DateTimeOffset? soldAt = null,
+        decimal quantity = 1m)
     {
         var saleItem = SaleItem.CreateGoods(
             shopId,
@@ -61,7 +66,8 @@ internal static class ReturnAccountingFixtures
             sale.Id,
             returnNumber,
             processedAt ?? new DateTimeOffset(2026, 6, 12, 9, 0, 0, TimeSpan.Zero),
-            global::Intelibill.Domain.ValueObjects.BusinessDay.InDefaultZone(processedAt ?? new DateTimeOffset(2026, 6, 12, 9, 0, 0, TimeSpan.Zero)),
+            global::Intelibill.Domain.ValueObjects.BusinessDay.InDefaultZone(
+                processedAt ?? new DateTimeOffset(2026, 6, 12, 9, 0, 0, TimeSpan.Zero)),
             Guid.NewGuid(),
             notes: null,
             totalRefundAmount: approved,

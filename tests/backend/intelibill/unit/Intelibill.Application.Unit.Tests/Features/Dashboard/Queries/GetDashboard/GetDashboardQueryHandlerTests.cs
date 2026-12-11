@@ -67,7 +67,9 @@ public sealed class GetDashboardQueryHandlerTests
             _saleRepository,
             new ReturnAdjustmentReader(_saleReturnRepository, _saleRepository, Substitute.For<ICreditNoteRepository>()),
             _inventoryAdjustmentRepository,
-            BusinessTestDoubles.RealClock(), _expenseRepository, new SaleCancellationAdjustmentReader(Substitute.For<ISaleCancellationRepository>()));
+            BusinessTestDoubles.RealClock(),
+            _expenseRepository,
+            new SaleCancellationAdjustmentReader(Substitute.For<ISaleCancellationRepository>()));
         _handler = new GetDashboardQueryHandler(
             _saleRepository,
             _expenseRepository,
@@ -187,7 +189,19 @@ public sealed class GetDashboardQueryHandlerTests
         var to = new DateOnly(2026, 5, 7);
         var query = new GetDashboardQuery(user.Id, shop.Id, from, to, "Owner");
 
-        var saleItem = SaleItem.CreateGoods(shop.Id, Guid.NewGuid(), Guid.NewGuid(), "Item", "BC-001", 1m, 80m, 100m, 100m, 0m, false, false);
+        var saleItem = SaleItem.CreateGoods(
+            shop.Id,
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            "Item",
+            "BC-001",
+            1m,
+            80m,
+            100m,
+            100m,
+            0m,
+            false,
+            false);
         var sale = TestSales.Create(
             shop.Id,
             "INV-001",
@@ -217,7 +231,20 @@ public sealed class GetDashboardQueryHandlerTests
             0m,
             null,
             null,
-            [new SaleReturnLineInput(shop.Id, saleItem.Id, 1m, SaleReturnCondition.Restockable, 80m, 100m, 0m, false, 30m, 30m, 30m, 0m, null)]).Value.Posted();
+            [new SaleReturnLineInput(
+                shop.Id,
+                saleItem.Id,
+                1m,
+                SaleReturnCondition.Restockable,
+                80m,
+                100m,
+                0m,
+                false,
+                30m,
+                30m,
+                30m,
+                0m,
+                null)]).Value.Posted();
         var adjustment = InventoryAdjustment.Create(
             shop.Id,
             Guid.NewGuid(),
@@ -242,9 +269,19 @@ public sealed class GetDashboardQueryHandlerTests
         _shopRepository.GetMembershipAsync(user.Id, shop.Id, Arg.Any<CancellationToken>()).Returns(membership);
         _saleRepository.GetByShopAndDateRangeAsync(shop.Id, from, to, Arg.Any<CancellationToken>()).Returns([sale]);
         _saleReturnRepository.GetPostedInRangeAsync(shop.Id, from, to, Arg.Any<CancellationToken>()).Returns([saleReturn]);
-        _inventoryAdjustmentRepository.GetPostedInRangeAsync(shop.Id, BusinessTestDoubles.RealClock().GetUtcWindow(from, to, shop.BusinessTimeZoneId), Arg.Any<CancellationToken>()).Returns([adjustment]);
+        _inventoryAdjustmentRepository.GetPostedInRangeAsync(
+            shop.Id,
+            BusinessTestDoubles.RealClock().GetUtcWindow(from, to, shop.BusinessTimeZoneId),
+            Arg.Any<CancellationToken>()).Returns([adjustment]);
 
-        var expectedSummary = await _profitLossReportBuilder.BuildAsync(shop.Id, shop.BusinessTimeZoneId, from, to, null, null, CancellationToken.None);
+        var expectedSummary = await _profitLossReportBuilder.BuildAsync(
+            shop.Id,
+            shop.BusinessTimeZoneId,
+            from,
+            to,
+            null,
+            null,
+            CancellationToken.None);
         var result = await _handler.HandleAsync(query, CancellationToken.None);
 
         Assert.False(result.IsError);
@@ -318,8 +355,18 @@ public sealed class GetDashboardQueryHandlerTests
         var query = new GetDashboardQuery(Guid.NewGuid(), Guid.NewGuid(), from, to, "Owner");
         var latestSales = new[]
         {
-            new DashboardLatestSaleReadModel(Guid.NewGuid(), "INV-003", "Walk-in Customer", new DateTimeOffset(2026, 5, 31, 15, 45, 0, TimeSpan.Zero), 980m),
-            new DashboardLatestSaleReadModel(Guid.NewGuid(), "INV-002", "Arun Kumar", new DateTimeOffset(2026, 5, 30, 11, 15, 0, TimeSpan.Zero), 1200m),
+            new DashboardLatestSaleReadModel(
+                Guid.NewGuid(),
+                "INV-003",
+                "Walk-in Customer",
+                new DateTimeOffset(2026, 5, 31, 15, 45, 0, TimeSpan.Zero),
+                980m),
+            new DashboardLatestSaleReadModel(
+                Guid.NewGuid(),
+                "INV-002",
+                "Arun Kumar",
+                new DateTimeOffset(2026, 5, 30, 11, 15, 0, TimeSpan.Zero),
+                1200m),
         };
         ConfigureLatestSales(latestSales);
 

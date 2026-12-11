@@ -59,7 +59,10 @@ public sealed class ReturnAccountingExportTests(PostgreSqlTestFixture fixture) :
         Assert.Equal(stored.CreditNoteDocument?.Number ?? stored.ReturnNumber, voucher.Number);
         Assert.Equal(sale.InvoiceNumber, voucher.Reference);
         Assert.Equal(
-            [("Customer Refunds Clearing", 59m, false), ("Sales", 50m, true), ("Output CGST 9%", 4.5m, true), ("Output SGST 9%", 4.5m, true)],
+            [("Customer Refunds Clearing", 59m, false), ("Sales", 50m, true), ("Output CGST 9%", 4.5m, true), (
+                "Output SGST 9%",
+                4.5m,
+                true)],
             voucher.Lines.ToArray());
     }
 
@@ -141,7 +144,9 @@ public sealed class ReturnAccountingExportTests(PostgreSqlTestFixture fixture) :
         var returns = new List<SaleReturn>();
         for (var i = 0; i < 3; i++)
         {
-            returns.Add(await LoadReturnAsync(await RecordReturnAsync(shop, sale, ReturnPayoutDestination.Refund, Line(sale.LineId, quantity: 1m))));
+            returns.Add(
+                await LoadReturnAsync(
+                    await RecordReturnAsync(shop, sale, ReturnPayoutDestination.Refund, Line(sale.LineId, quantity: 1m))));
         }
 
         Assert.All(returns, r => Assert.Equal(ReturnAccountingStatus.Balanced, r.AccountingStatus));
@@ -154,7 +159,9 @@ public sealed class ReturnAccountingExportTests(PostgreSqlTestFixture fixture) :
         var creditNotes = (await TallyVouchersAsync(shop, Today, Today)).Where(v => v.Type == "Credit Note").ToList();
         Assert.Equal(3, creditNotes.Count);
         // The sale was issued with a document, so its returns reverse into the CGST and SGST halves.
-        Assert.Equal(5.41m, creditNotes.SelectMany(v => v.Lines).Where(l => l.Ledger is "Output CGST 9%" or "Output SGST 9%").Sum(l => l.Amount));
+        Assert.Equal(
+            5.41m,
+            creditNotes.SelectMany(v => v.Lines).Where(l => l.Ledger is "Output CGST 9%" or "Output SGST 9%").Sum(l => l.Amount));
     }
 
     [Fact]
@@ -454,7 +461,10 @@ public sealed class ReturnAccountingExportTests(PostgreSqlTestFixture fixture) :
     // ── Exports ─────────────────────────────────────────────────────────────────
 
     private static Task<HttpResponseMessage> ExportAsync(Shop shop, string format, DateOnly from, DateOnly to, string level = "summary") =>
-        SendAsync(shop, HttpMethod.Get, $"/api/exports/sales?format={format}&level={level}&startDate={from:yyyy-MM-dd}&endDate={to:yyyy-MM-dd}");
+        SendAsync(
+            shop,
+            HttpMethod.Get,
+            $"/api/exports/sales?format={format}&level={level}&startDate={from:yyyy-MM-dd}&endDate={to:yyyy-MM-dd}");
 
     private static async Task<IReadOnlyList<TallyVoucher>> TallyVouchersAsync(Shop shop, DateOnly from, DateOnly to)
     {

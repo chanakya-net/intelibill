@@ -30,7 +30,9 @@ public sealed partial class SlotAssignmentTests
         Assert.Equal("Coverage.SlotShopIneligible", await CatalogueAdminFixture.CodeAsync(refused));
 
         await f.Checkout.Delivery.DrainAsync(false);
-        Assert.Equal("ShopCovered", await f.ScalarAsync($"SELECT reason FROM coverage_slot_assignments WHERE assignment_id='{assignment}'"));
+        Assert.Equal(
+            "ShopCovered",
+            await f.ScalarAsync($"SELECT reason FROM coverage_slot_assignments WHERE assignment_id='{assignment}'"));
         using var redelivery = await DeliverConsentAsync(f.Checkout.Delivery, consent);
         Assert.Equal(HttpStatusCode.NoContent, redelivery.StatusCode);
         Assert.Equal("Refused", await f.ScalarAsync($"SELECT state FROM coverage_slot_assignments WHERE assignment_id='{assignment}'"));

@@ -26,7 +26,8 @@ public sealed class SaleCancellationReportingTests(PostgreSqlTestFixture fixture
     {
         services.RemoveAll<IBusinessClock>();
         services.AddSingleton<SettableClock>();
-        services.AddSingleton<IBusinessClock>(sp => new Intelibill.Infrastructure.Services.Time.BusinessClock(sp.GetRequiredService<SettableClock>()));
+        services.AddSingleton<IBusinessClock>(
+            sp => new Intelibill.Infrastructure.Services.Time.BusinessClock(sp.GetRequiredService<SettableClock>()));
     });
     private sealed class SettableClock : TimeProvider
     {
@@ -38,14 +39,29 @@ public sealed class SaleCancellationReportingTests(PostgreSqlTestFixture fixture
     public void Dispose() { factory.Dispose(); GC.SuppressFinalize(this); }
 
     private sealed record Seed(HttpClient Client, Guid ShopId, Guid ActorId, Sale Sale, Guid BatchId, Guid CustomerId);
-    private async Task<Seed> SeedAsync(decimal paid = 200m, PaymentMethod method = PaymentMethod.Cash, bool split = false, decimal cost = 60m, decimal quantity = 2m)
+    private async Task<Seed> SeedAsync(
+        decimal paid = 200m,
+        PaymentMethod method = PaymentMethod.Cash,
+        bool split = false,
+        decimal cost = 60m,
+        decimal quantity = 2m)
     {
         var client = factory.CreateClient(new() { BaseAddress = new("https://localhost") });
-        var registration = await client.EnrollAsync(new { email = $"cancel-{Guid.NewGuid():N}@test.com", password = "Pass123!Aa", firstName = "Cancel", lastName = "Owner", phoneNumber = $"+91{Random.Shared.NextInt64(1000000000, 9999999999)}" });
+        var registration = await client.EnrollAsync(
+            new
+            {
+                email = $"cancel-{Guid.NewGuid():N}@test.com",
+                password = "Pass123!Aa",
+                firstName = "Cancel",
+                lastName = "Owner",
+                phoneNumber = $"+91{Random.Shared.NextInt64(1000000000, 9999999999)}"
+            });
         registration.EnsureSuccessStatusCode();
         var token = (await registration.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("accessToken").GetString()!;
         client.DefaultRequestHeaders.Authorization = new("Bearer", token);
-        var create = await client.PostAsJsonAsync("/api/shops", new { name = "Cancellation shop", address = "Address", city = "City", state = "Karnataka", pincode = "560001" });
+        var create = await client.PostAsJsonAsync(
+            "/api/shops",
+            new { name = "Cancellation shop", address = "Address", city = "City", state = "Karnataka", pincode = "560001" });
         create.EnsureSuccessStatusCode();
         token = (await create.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("accessToken").GetString()!;
         client.DefaultRequestHeaders.Authorization = new("Bearer", token);
@@ -60,18 +76,84 @@ public sealed class SaleCancellationReportingTests(PostgreSqlTestFixture fixture
         var stock = Inventory.Create(shop, item.Id, 8m, 0m, 100m, actor).Value;
         var now = factory.Services.GetRequiredService<IBusinessClock>().UtcNow;
         var total = quantity * 100m;
-        SaleLineInput Line(decimal q) => new(shop, SaleLineType.Goods, item.Id, batch.Id, null, "Frozen sugar", "SUGAR", q, cost, 100m, 100m, 0m, false, false);
-        var sale = Sale.Record(shop, actor, Guid.NewGuid().ToString("N"), "HASH", "A/2627/000001", split ? [Line(quantity / 2m), Line(quantity / 2m)] : [Line(quantity)], customer.Id, "Buyer", null, method, paid, total - paid, now, BusinessDay.InDefaultZone(now)).Value;
+        SaleLineInput Line(
+            decimal q) => new(
+                shop,
+                SaleLineType.Goods,
+                item.Id,
+                batch.Id,
+                null,
+                "Frozen sugar",
+                "SUGAR",
+                q,
+                cost,
+                100m,
+                100m,
+                0m,
+                false,
+                false);
+        var sale = Sale.Record(
+            shop,
+            actor,
+            Guid.NewGuid().ToString("N"),
+            "HASH",
+            "A/2627/000001",
+            split ? [Line(quantity / 2m), Line(quantity / 2m)] : [Line(quantity)],
+            customer.Id,
+            "Buyer",
+            null,
+            method,
+            paid,
+            total - paid,
+            now,
+            BusinessDay.InDefaultZone(now)).Value;
         sale.AttachInvoiceDocument(
             new(2, InvoiceDocumentType.Receipt, now, sale.BusinessDate, 2026, "A", sale.InvoiceNumber,
-            new("Frozen seller", "Shop", "Address", "29", "Karnataka", null, TaxRegime.Unregistered), new("Frozen buyer", null, null, null, null, null), "29", "Karnataka", false, false,
-            sale.Items.Select((x, i) => new InvoiceDocumentLine(i + 1, "Frozen sugar", null, "KGS", x.Quantity, 100m, 0m, x.TotalAmount, 0m, true, [], x.TotalAmount)).ToArray(),
-            new(0m, total, [], 0m, 0m, total), [InvoiceDeclaration.NotRegisteredUnderGst], InvoiceSignatureMode.AuthorisedSignatory, "component-split/1"),
+            new(
+                "Frozen seller",
+                "Shop",
+                "Address",
+                "29",
+                "Karnataka",
+                null,
+                TaxRegime.Unregistered), new("Frozen buyer", null, null, null, null, null), "29", "Karnataka", false, false,
+            sale.Items.Select(
+                (
+                    x,
+                    i) => new InvoiceDocumentLine(
+                        i + 1,
+                        "Frozen sugar",
+                        null,
+                        "KGS",
+                        x.Quantity,
+                        100m,
+                        0m,
+                        x.TotalAmount,
+                        0m,
+                        true,
+                        [],
+                        x.TotalAmount)).ToArray(),
+            new(
+                0m,
+                total,
+                [],
+                0m,
+                0m,
+                total), [InvoiceDeclaration.NotRegisteredUnderGst], InvoiceSignatureMode.AuthorisedSignatory, "component-split/1"),
             GstReturnMonth.Of(sale.BusinessDate));
         db.AddRange(customer, item, batch, stock, sale);
         if (paid < total)
         {
-            db.Add(CustomerLedgerEntry.Create(shop, customer.Id, sale.Id, CustomerLedgerEntryType.SaleDue, total - paid, sale.BusinessDate, null, actor).Value);
+            db.Add(
+                CustomerLedgerEntry.Create(
+                    shop,
+                    customer.Id,
+                    sale.Id,
+                    CustomerLedgerEntryType.SaleDue,
+                    total - paid,
+                    sale.BusinessDate,
+                    null,
+                    actor).Value);
         }
 
         await db.SaveChangesAsync();
@@ -80,7 +162,20 @@ public sealed class SaleCancellationReportingTests(PostgreSqlTestFixture fixture
         rollout.AllowedShopIds = [shop];
         return new(client, shop, actor, sale, batch.Id, customer.Id);
     }
-    private static object Request(Seed s, string key = "cancel-key", uint? version = null, bool goods = true, bool? cash = null, string reason = "Mistaken entry") => new { operationKey = key, expectedVersion = version ?? s.Sale.Version, reason, goodsRecoveredConfirmed = goods, cashRefundConfirmed = cash ?? s.Sale.PaidAmount > 0m };
+    private static object Request(
+        Seed s,
+        string key = "cancel-key",
+        uint? version = null,
+        bool goods = true,
+        bool? cash = null,
+        string reason = "Mistaken entry") => new
+        {
+            operationKey = key,
+            expectedVersion = version ?? s.Sale.Version,
+            reason,
+            goodsRecoveredConfirmed = goods,
+            cashRefundConfirmed = cash ?? s.Sale.PaidAmount > 0m
+        };
 
     [Fact]
     public async Task ExpiredRecovery_QuarantinesCancellationGoods_AndDisposalPostsLossOnOwnDate()
@@ -179,19 +274,30 @@ public sealed class SaleCancellationReportingTests(PostgreSqlTestFixture fixture
         Assert.Equal(1, metrics[seed.CustomerId].PurchaseCount);
         Assert.Equal(0m, metrics[seed.CustomerId].LifetimeRevenue);
         Assert.Equal(net, metrics[seed.CustomerId].CurrentMonthRevenue);
-        var report = await scope.ServiceProvider.GetRequiredService<Intelibill.Application.Features.Sales.Queries.GetProfitLossReport.ProfitLossReportBuilder>()
+        var report = await scope.ServiceProvider
+            .GetRequiredService<Intelibill.Application.Features.Sales.Queries.GetProfitLossReport.ProfitLossReportBuilder>()
             .BuildAsync(seed.ShopId, "Asia/Kolkata", start, end, null, null, CancellationToken.None);
         Assert.Equal(net, report.Summary.Economics!.NetSalesExcludingTax);
         Assert.Equal(cancellations, report.Items.Count(x => x.RowType == "saleCancellation"));
         Assert.Equal(net * .6m, report.Summary.Economics.Cogs);
         Assert.Equal(0m, report.Summary.Economics.StockLoss);
-        await using var exportSnapshot = await scope.ServiceProvider.GetRequiredService<Intelibill.Application.Features.Exports.Sales.Services.IExportReadStore>().OpenSnapshotAsync(CancellationToken.None);
+        await using var exportSnapshot = await scope.ServiceProvider
+            .GetRequiredService<Intelibill.Application.Features.Exports.Sales.Services.IExportReadStore>().OpenSnapshotAsync(
+            CancellationToken.None);
         var pdfCount = await exportSnapshot.CountAsync(seed.ShopId, new(start, end), "lineItems", "pdf", CancellationToken.None);
         Assert.Equal(invoices + 2L * cancellations, pdfCount.OutputRows);
         var xlsxCount = await exportSnapshot.CountAsync(seed.ShopId, new(start, end), "summary", "xlsx", CancellationToken.None);
         Assert.Equal(invoices + 3L * cancellations, xlsxCount.OutputRows);
-        var dataset = await scope.ServiceProvider.GetRequiredService<Intelibill.Application.Features.Exports.Sales.Services.ISalesExportDatasetBuilder>()
-            .BuildAsync(exportSnapshot, (await db.Shops.FindAsync(seed.ShopId))!, (await db.Users.FindAsync(seed.ActorId))!, start, end, "lineItems", CancellationToken.None);
+        var dataset = await scope.ServiceProvider
+            .GetRequiredService<Intelibill.Application.Features.Exports.Sales.Services.ISalesExportDatasetBuilder>()
+            .BuildAsync(
+                exportSnapshot,
+                (await db.Shops.FindAsync(seed.ShopId))!,
+                (await db.Users.FindAsync(seed.ActorId))!,
+                start,
+                end,
+                "lineItems",
+                CancellationToken.None);
         Assert.Equal(invoices, dataset.SummaryRows.Count);
         Assert.Equal(cancellations, dataset.CancellationAdjustments.Count);
         Assert.Equal(net, dataset.TaxBreakup.Sum(t => t.NetTaxableAmount));
@@ -232,12 +338,27 @@ public sealed class SaleCancellationReportingTests(PostgreSqlTestFixture fixture
         factory.Services.GetRequiredService<SettableClock>().Now = new(2026, 11, 9, 10, 0, 0, TimeSpan.Zero);
         (await seed.Client.PostAsJsonAsync($"/api/sales/{seed.Sale.Id}/cancellations", Request(seed))).EnsureSuccessStatusCode();
         await using var scope = factory.Services.CreateAsyncScope();
-        var builder = scope.ServiceProvider.GetRequiredService<Intelibill.Application.Features.Sales.Queries.GetProfitLossReport.ProfitLossReportBuilder>();
-        var cancelled = await builder.BuildAsync(seed.ShopId, "Asia/Kolkata", new(2026, 11, 9), new(2026, 11, 9), "saleCancellation", null, CancellationToken.None);
+        var builder = scope.ServiceProvider
+            .GetRequiredService<Intelibill.Application.Features.Sales.Queries.GetProfitLossReport.ProfitLossReportBuilder>();
+        var cancelled = await builder.BuildAsync(
+            seed.ShopId,
+            "Asia/Kolkata",
+            new(2026, 11, 9),
+            new(2026, 11, 9),
+            "saleCancellation",
+            null,
+            CancellationToken.None);
         Assert.Equal(-.67266m, cancelled.Summary.TotalCost);
         Assert.Equal(-.68m, cancelled.Summary.Economics!.Cogs);
         Assert.Equal(0, cancelled.Summary.ReturnCount);
-        var both = await builder.BuildAsync(seed.ShopId, "Asia/Kolkata", new(2026, 11, 8), new(2026, 11, 9), "all", null, CancellationToken.None);
+        var both = await builder.BuildAsync(
+            seed.ShopId,
+            "Asia/Kolkata",
+            new(2026, 11, 8),
+            new(2026, 11, 9),
+            "all",
+            null,
+            CancellationToken.None);
         Assert.Equal(0m, both.Summary.TotalCost);
         Assert.Equal(0m, both.Summary.Economics!.Cogs);
         Assert.Equal(0m, both.Summary.Economics.NetSalesExcludingTax);

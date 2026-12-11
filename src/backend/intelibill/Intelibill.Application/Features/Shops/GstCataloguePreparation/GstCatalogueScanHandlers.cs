@@ -129,7 +129,8 @@ public static class GstCataloguePreparationMappers
         DateOnly effectiveDate,
         int minHsnDigits)
     {
-        var raw = $"{mode}|{revision?.ToString(CultureInfo.InvariantCulture) ?? "draft"}|{regime}|{gstin ?? ""}|{stateCode}|{effectiveDate:yyyy-MM-dd}|{minHsnDigits}";
+        var raw =
+            $"{mode}|{revision?.ToString(CultureInfo.InvariantCulture) ?? "draft"}|{regime}|{gstin ?? ""}|{stateCode}|{effectiveDate:yyyy-MM-dd}|{minHsnDigits}";
         return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(raw)));
     }
 }

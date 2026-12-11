@@ -25,11 +25,17 @@ public sealed partial class HistoricalOfflineSyncLicensingTests
         var actor = await OpenHistoricalShopAsync(client, start, end);
         var sale = await IssuedInvoiceAsync(client, actor, start, end, "valid");
         _clock.Now = start.AddDays(1);
-        using var close = await client.PostAsJsonAsync("/api/posting-periods/2027-01/close", new { operationKey = "close", reason = "Close January" }, Ct);
+        using var close = await client.PostAsJsonAsync(
+            "/api/posting-periods/2027-01/close",
+            new { operationKey = "close", reason = "Close January" },
+            Ct);
         await ReadSuccessAsync(close);
         var held = await SyncAsync(client, sale);
         Assert.Equal("PostingPeriod.Closed", held.GetProperty("errors")[0].GetProperty("code").GetString());
-        using var reopen = await client.PostAsJsonAsync("/api/posting-periods/2027-01/reopen", new { operationKey = "reopen", reason = "Late receipt" }, Ct);
+        using var reopen = await client.PostAsJsonAsync(
+            "/api/posting-periods/2027-01/reopen",
+            new { operationKey = "reopen", reason = "Late receipt" },
+            Ct);
         await ReadSuccessAsync(reopen);
         var path = $"/api/offline-reconciliation/{held.GetProperty("reviewCaseId").GetGuid():D}";
         var detail = await client.GetFromJsonAsync<JsonElement>(path, Ct);

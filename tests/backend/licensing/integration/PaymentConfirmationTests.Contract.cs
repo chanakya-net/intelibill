@@ -14,7 +14,8 @@ public sealed partial class PaymentConfirmationTests
     [Fact]
     public void DocumentMatchesPinnedContractAcrossCulturesAndNeverClaimsTaxIssuance()
     {
-        using var contract = JsonDocument.Parse(File.ReadAllText(Path.Combine(ProjectPaths.Root, "tests/contracts/licensing/payment-confirmation-v1.json")));
+        using var contract = JsonDocument.Parse(
+            File.ReadAllText(Path.Combine(ProjectPaths.Root, "tests/contracts/licensing/payment-confirmation-v1.json")));
         var snapshot = contract.RootElement.GetProperty("snapshot").Deserialize<PaymentConfirmationSnapshotV1>(JsonSerializerOptions.Web)!;
         var expected = Encoding.UTF8.GetBytes(contract.RootElement.GetProperty("rendered").GetString()!);
         var culture = CultureInfo.CurrentCulture;
@@ -34,7 +35,10 @@ public sealed partial class PaymentConfirmationTests
         Assert.DoesNotContain("termStartsAt", document, StringComparison.Ordinal);
         Assert.True(PaymentConfirmationsV1.IsValid(snapshot.Receipt, snapshot.Receipt.AccountId, snapshot.Receipt.OrderId));
         var licensing = Path.Combine(ProjectPaths.Root, "src/backend/licensing");
-        foreach (var path in Directory.EnumerateFiles(licensing, "*.cs", SearchOption.AllDirectories).Where(path => !path.Contains("/obj/", StringComparison.Ordinal)))
+        foreach (var path in Directory.EnumerateFiles(
+            licensing,
+            "*.cs",
+            SearchOption.AllDirectories).Where(path => !path.Contains("/obj/", StringComparison.Ordinal)))
         {
             var source = File.ReadAllText(path);
             Assert.DoesNotContain("invoice_sequences", source, StringComparison.Ordinal);
@@ -49,7 +53,8 @@ public sealed partial class PaymentConfirmationTests
         var order = Guid.NewGuid();
         var rows = Enumerable.Range(0, PaymentConfirmationsV1.PageSize).Select(_ => new PaymentConfirmationV1(
             Guid.NewGuid(), account, order, "Manual", CheckoutOrdersV1.MaxPaise, "INR",
-            AccessStatusFixture.Utc("9998-12-31T23:59:59.999999Z"), AccessStatusFixture.Utc("9998-12-31T23:59:59.999999Z"), "Verification")).ToArray();
+            AccessStatusFixture.Utc(
+                "9998-12-31T23:59:59.999999Z"), AccessStatusFixture.Utc("9998-12-31T23:59:59.999999Z"), "Verification")).ToArray();
         Assert.All(rows, row => Assert.True(PaymentConfirmationsV1.IsValid(row, account, order)));
         Assert.InRange(JsonSerializer.SerializeToUtf8Bytes(rows, JsonSerializerOptions.Web).Length, 1, PaymentConfirmationsV1.MaxListBytes);
     }
@@ -63,10 +68,14 @@ public sealed partial class PaymentConfirmationTests
     public void MerchantRelayRejectsWrongContentTypeLengthAndAttachmentIdentity()
     {
         var id = Guid.NewGuid();
-        using var response = new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("PAYMENT CONFIRMATION", Encoding.UTF8, "text/plain") };
+        using var response = new HttpResponseMessage(
+            HttpStatusCode.OK)
+        { Content = new StringContent("PAYMENT CONFIRMATION", Encoding.UTF8, "text/plain") };
         response.Headers.CacheControl = new CacheControlHeaderValue { NoStore = true };
         response.Headers.Add("X-Content-Type-Options", "nosniff");
-        response.Content.Headers.ContentDisposition = new ContentDispositionHeaderValue("attachment") { FileName = PaymentConfirmationsV1.FileName(id) };
+        response.Content.Headers.ContentDisposition = new ContentDispositionHeaderValue(
+            "attachment")
+        { FileName = PaymentConfirmationsV1.FileName(id) };
         Assert.True(ValidDocument(response, id));
         response.Content.Headers.ContentType!.MediaType = "text/html";
         Assert.False(ValidDocument(response, id));
@@ -83,7 +92,8 @@ public sealed partial class PaymentConfirmationTests
     [Fact]
     public void MerchantRelayAcceptsCompleteNamedCoverageLargerThan64KiB()
     {
-        using var contract = JsonDocument.Parse(File.ReadAllText(Path.Combine(ProjectPaths.Root, "tests/contracts/licensing/payment-confirmation-v1.json")));
+        using var contract = JsonDocument.Parse(
+            File.ReadAllText(Path.Combine(ProjectPaths.Root, "tests/contracts/licensing/payment-confirmation-v1.json")));
         var original = contract.RootElement.GetProperty("snapshot").Deserialize<PaymentConfirmationSnapshotV1>(JsonSerializerOptions.Web)!;
         var shops = Enumerable.Range(0, 300).Select(_ => new CheckoutShopV1(Guid.NewGuid(), new string('店', 250), null)).ToArray();
         var snapshot = original with { Terms = original.Terms with { ShopCount = shops.Length, Shops = shops } };
@@ -93,7 +103,9 @@ public sealed partial class PaymentConfirmationTests
         response.Content.Headers.ContentType = new MediaTypeHeaderValue("text/plain") { CharSet = "utf-8" };
         response.Headers.CacheControl = new CacheControlHeaderValue { NoStore = true };
         response.Headers.Add("X-Content-Type-Options", "nosniff");
-        response.Content.Headers.ContentDisposition = new ContentDispositionHeaderValue("attachment") { FileName = PaymentConfirmationsV1.FileName(snapshot.Receipt.ConfirmationId) };
+        response.Content.Headers.ContentDisposition = new ContentDispositionHeaderValue(
+            "attachment")
+        { FileName = PaymentConfirmationsV1.FileName(snapshot.Receipt.ConfirmationId) };
         Assert.True(ValidDocument(response, snapshot.Receipt.ConfirmationId));
         Assert.Equal(shops.Length, Encoding.UTF8.GetString(bytes).Split("Covered shop:").Length - 1);
     }

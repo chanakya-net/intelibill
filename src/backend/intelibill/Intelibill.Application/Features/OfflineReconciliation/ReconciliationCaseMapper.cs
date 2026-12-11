@@ -113,7 +113,14 @@ public sealed class ReconciliationCaseMapper(
 
         LicenseHistoryCaseEvaluation? historyEval = historyAssessment is null
             ? null
-            : await historyAssessment.EvaluateAsync(issue, submission, lease, now, existingLicence, targetLinkedSaleId: null, cancellationToken);
+            : await historyAssessment.EvaluateAsync(
+                issue,
+                submission,
+                lease,
+                now,
+                existingLicence,
+                targetLinkedSaleId: null,
+                cancellationToken);
 
         var actions = AvailableActions(issue, submission, role, actorUserId, expiry, historyEval);
         var candidates = await LinkCandidatesAsync(issue, submission, actions, historyEval, cancellationToken);
@@ -359,7 +366,8 @@ public sealed class ReconciliationCaseMapper(
 
             foreach (var sale in sales)
             {
-                if ((issue.IssueType != ReconciliationIssueType.ExpiryReview || submission is not null && await expiryAuthority.VerifiesPostedSaleAsync(submission, sale, cancellationToken)) &&
+                if ((issue.IssueType != ReconciliationIssueType.ExpiryReview
+                    || submission is not null && await expiryAuthority.VerifiesPostedSaleAsync(submission, sale, cancellationToken)) &&
                     await ReconciliationLinkRules.CheckSaleAsync(issue, submission, sale, submissionRepository, cancellationToken) is null)
                 {
                     candidates.Add(new ReconciliationLinkCandidateDto(

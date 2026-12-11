@@ -19,7 +19,8 @@ public sealed partial class MoneyReportingTests
         var open = await AcceptedAsync(fixture);
         var claimed = await AcceptedAsync(fixture);
         var attempt = await StartPaymentAsync(claimed.Package, claimed.Quote);
-        SimulatorPurchaseFixture.AssertStatus(await SimulatorPurchaseFixture.VerifyAsync(claimed.Package.Payer.Client, claimed.Quote, attempt, "Success"),
+        SimulatorPurchaseFixture.AssertStatus(
+            await SimulatorPurchaseFixture.VerifyAsync(claimed.Package.Payer.Client, claimed.Quote, attempt, "Success"),
             "PendingVerification", "NotFulfilled", "NotApplicable");
         var late = await AcceptedAsync(fixture);
         var quoted = await fixture.PackageAsync(1, ["Quote Only Branch"]);
@@ -56,7 +57,8 @@ public sealed partial class MoneyReportingTests
         Assert.Equal(expiry, expired.GetProperty("evaluatedAt").GetDateTimeOffset());
     }
 
-    private static async Task<(Package Package, Shared.Contracts.V1.CheckoutQuoteV1 Quote)> AcceptedAsync(SubscriptionRenewalFixture fixture)
+    private static async Task<(Package Package, Shared.Contracts.V1.CheckoutQuoteV1 Quote)> AcceptedAsync(
+        SubscriptionRenewalFixture fixture)
     {
         var package = await fixture.PackageAsync(1, ["Unpaid Branch"]);
         return (package, await AcceptAsync(package, await FirstQuoteAsync(package, "Month")));

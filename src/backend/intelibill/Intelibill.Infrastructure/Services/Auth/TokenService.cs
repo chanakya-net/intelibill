@@ -13,7 +13,11 @@ using Microsoft.IdentityModel.Tokens;
 
 namespace Intelibill.Infrastructure.Services.Auth;
 
-internal sealed class TokenService(IOptions<JwtOptions> options, IJwtSigner signer, TimeProvider timeProvider, ApplicationDbContext? db = null)
+internal sealed class TokenService(
+    IOptions<JwtOptions> options,
+    IJwtSigner signer,
+    TimeProvider timeProvider,
+    ApplicationDbContext? db = null)
     : ITokenService
 {
     private readonly JwtOptions _jwt = options.Value;

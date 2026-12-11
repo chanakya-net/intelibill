@@ -133,7 +133,9 @@ internal sealed class SupplierReturnRepository(ApplicationDbContext context)
         Guid shopId,
         IReadOnlyCollection<Guid> ids,
         CancellationToken cancellationToken) => await Details(shopId)
-        .Where(x => x.Credit != null && x.Credit.Lines.Any(l => l.SupplierLedgerEntryId.HasValue && ids.Contains(l.SupplierLedgerEntryId.Value)))
+        .Where(
+            x => x.Credit != null
+                && x.Credit.Lines.Any(l => l.SupplierLedgerEntryId.HasValue && ids.Contains(l.SupplierLedgerEntryId.Value)))
         .ToListAsync(cancellationToken);
     public Task<bool> HasCountHistoryAsync(
         Guid shopId,

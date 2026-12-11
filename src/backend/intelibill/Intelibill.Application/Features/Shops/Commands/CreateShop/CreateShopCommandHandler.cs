@@ -111,7 +111,9 @@ public sealed class CreateShopCommandHandler(
         }
     }
 
-    private async Task<ErrorOr<(User User, ShopLicenceLease? Source)>> AuthorizeCreationAsync(CreateShopCommand command, CancellationToken ct)
+    private async Task<ErrorOr<(User User, ShopLicenceLease? Source)>> AuthorizeCreationAsync(
+        CreateShopCommand command,
+        CancellationToken ct)
     {
         var session = command.Session!;
         ShopLicenceLease? source = null;

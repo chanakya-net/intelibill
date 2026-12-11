@@ -77,7 +77,9 @@ public sealed partial class PaidCapacityIncreaseTests
         await PayAsync(package, order);
         await ExchangeAsync(delivery);
         await ExchangeAsync(delivery);
-        Assert.Equal(1L, await fixture.CountAsync("capacity_increases", $"order_id='{order.OrderId}' AND state='Applied' AND target_revision=2"));
+        Assert.Equal(
+            1L,
+            await fixture.CountAsync("capacity_increases", $"order_id='{order.OrderId}' AND state='Applied' AND target_revision=2"));
         var visible = await AccountTermAsync(package, term);
         Assert.Equal(purchase.PreviewEndsAt, visible.GetProperty("paidThrough").GetDateTimeOffset());
         Assert.Equal(5, visible.GetProperty("purchasedCapacity").GetInt32());

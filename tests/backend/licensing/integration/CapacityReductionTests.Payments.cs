@@ -75,7 +75,9 @@ public sealed partial class CapacityReductionTests
 
         // Manager cannot start payment on a reduction order.
         var accepted = await AcceptAsync(package, order);
-        using var managerStart = await manager.Client.PostAsJsonAsync(SimulatorPurchaseFixture.AttemptsPath(accepted), SimulatorPurchaseFixture.Start(accepted));
+        using var managerStart = await manager.Client.PostAsJsonAsync(
+            SimulatorPurchaseFixture.AttemptsPath(accepted),
+            SimulatorPurchaseFixture.Start(accepted));
         Assert.Equal(HttpStatusCode.Forbidden, managerStart.StatusCode);
 
         // Browser-only unverified return creates no funding or successor.
@@ -153,7 +155,9 @@ public sealed partial class CapacityReductionTests
         Assert.Equal("NeedsReview", reviewed.State);
         Assert.Equal("SourceChanged", reviewed.Reason);
         Assert.Equal(1L, await fixture.CountAsync("subscription_coverage_terms"));
-        using var financeAtBoundary = await fixture.Checkout.Trial.Catalogue.SignInOperatorAsync(billingSeed, ManualPaymentTests.BillingEmail);
+        using var financeAtBoundary = await fixture.Checkout.Trial.Catalogue.SignInOperatorAsync(
+            billingSeed,
+            ManualPaymentTests.BillingEmail);
         using var reviews = await financeAtBoundary.SendAsync(HttpMethod.Get, $"/api/admin/accounts/{package.Account:D}/payment-reviews");
         reviews.EnsureSuccessStatusCode();
         var reviewCase = Assert.Single((await reviews.Content.ReadFromJsonAsync<JsonElement>()).EnumerateArray());

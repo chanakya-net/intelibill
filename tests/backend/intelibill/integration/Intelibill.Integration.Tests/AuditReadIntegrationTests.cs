@@ -142,7 +142,8 @@ public sealed class AuditReadIntegrationTests(PostgreSqlTestFixture fixture)
         var rebuilder = new AuditTableRebuilder(blobReader, tableIndex, NullLogger<AuditTableRebuilder>.Instance);
 
         var eventId = Guid.CreateVersion7(now);
-        var payload = $$"""{"v":1,"id":"{{eventId:D}}","shopId":"{{shopId:D}}","occurredAt":"{{now:O}}","actor":{"kind":"User","userId":null,"role":"Owner","deviceId":null},"action":"Sale.Cancelled","category":"Fact","entity":{"type":"Sale","id":"sale-99"},"traceId":null}""";
+        var payload =
+            $$"""{"v":1,"id":"{{eventId:D}}","shopId":"{{shopId:D}}","occurredAt":"{{now:O}}","actor":{"kind":"User","userId":null,"role":"Owner","deviceId":null},"action":"Sale.Cancelled","category":"Fact","entity":{"type":"Sale","id":"sale-99"},"traceId":null}""";
         var item = new AuditOutboxItem(1, eventId, shopId, now, payload);
 
         await archive.AppendAsync(shopId, today, [item], CancellationToken.None);

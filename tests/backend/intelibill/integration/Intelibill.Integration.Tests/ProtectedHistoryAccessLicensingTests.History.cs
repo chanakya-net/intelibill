@@ -78,7 +78,9 @@ public sealed partial class ProtectedHistoryAccessLicensingTests
         }
 
         using var switched = await employee.PostAsJsonAsync("/api/shops/switch", new { shopId = shop }, Ct);
-        employee.DefaultRequestHeaders.Authorization = new("Bearer", (await ReadSuccessAsync(switched)).GetProperty("accessToken").GetString());
+        employee.DefaultRequestHeaders.Authorization = new(
+            "Bearer",
+            (await ReadSuccessAsync(switched)).GetProperty("accessToken").GetString());
         using var staffExport = await employee.GetAsync("/api/exports/sales", Ct);
         Assert.Equal(HttpStatusCode.Forbidden, staffExport.StatusCode);
 

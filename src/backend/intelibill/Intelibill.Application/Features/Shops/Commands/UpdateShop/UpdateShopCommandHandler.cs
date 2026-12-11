@@ -36,7 +36,10 @@ public sealed class UpdateShopCommandHandler(ShopSetupAccess access, IBankAccoun
                     return updated.Errors;
                 }
 
-                return ShopDetailsDto.From(shop, accounts.Count > 0 ? accounts[0] : null, ShopSetupAccess.Hint(shop.Id, ShopRole.Owner, decision));
+                return ShopDetailsDto.From(
+                    shop,
+                    accounts.Count > 0 ? accounts[0] : null,
+                    ShopSetupAccess.Hint(shop.Id, ShopRole.Owner, decision));
             }, ct);
 
     private static (string Address, string City, string State, string Pincode, string? GstNumber) ProtectedIdentity(Shop shop) =>

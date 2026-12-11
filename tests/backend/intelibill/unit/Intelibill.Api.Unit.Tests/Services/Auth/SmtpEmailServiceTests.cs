@@ -27,7 +27,9 @@ public class SmtpEmailServiceTests
     public async Task SendIdentityAsync_ComposesExpectedMessageAndUsesStartTls()
     {
         var smtpClient = new RecordingSmtpClient();
-        var service = new SmtpEmailService(Microsoft.Extensions.Options.Options.Create(Options()), new RecordingSmtpClientFactory(smtpClient));
+        var service = new SmtpEmailService(
+            Microsoft.Extensions.Options.Options.Create(Options()),
+            new RecordingSmtpClientFactory(smtpClient));
 
         await service.SendIdentityAsync("user@test.com", "Reset your Intelibill password", "body text", CancellationToken.None);
 
@@ -52,7 +54,9 @@ public class SmtpEmailServiceTests
     public async Task SendIdentityAsync_WithoutStartTls_RequiresImplicitTls()
     {
         var smtpClient = new RecordingSmtpClient();
-        var service = new SmtpEmailService(Microsoft.Extensions.Options.Options.Create(Options(useStartTls: false)), new RecordingSmtpClientFactory(smtpClient));
+        var service = new SmtpEmailService(
+            Microsoft.Extensions.Options.Options.Create(Options(useStartTls: false)),
+            new RecordingSmtpClientFactory(smtpClient));
 
         await service.SendIdentityAsync("user@test.com", "subject", "body", CancellationToken.None);
 

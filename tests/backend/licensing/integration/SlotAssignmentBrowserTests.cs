@@ -104,11 +104,18 @@ public sealed class SlotAssignmentBrowserTests(LicensingPostgreSqlFixture databa
         await File.WriteAllTextAsync(Path.Combine(dir, "delivered.txt"), "delivered", ct);
     }
 
-    private static async Task<EntitlementAcknowledgementV1> VerifyPersistenceAsync(SubscriptionRenewalFixture f, SubscriptionRenewalFixture.Package p, Guid term)
+    private static async Task<EntitlementAcknowledgementV1> VerifyPersistenceAsync(
+        SubscriptionRenewalFixture f,
+        SubscriptionRenewalFixture.Package p,
+        Guid term)
     {
         var shop = p.Shops[2].ShopId;
         Assert.Equal(3L, await f.CountAsync("payment_fulfilment_shops", $"term_id='{term}'"));
-        Assert.Equal(1L, await f.CountAsync("coverage_slot_assignments", $"term_id='{term}' AND shop_id='{shop}' AND state='Applied' AND applied_at='2028-02-14T04:30:00Z'"));
+        Assert.Equal(
+            1L,
+            await f.CountAsync(
+                "coverage_slot_assignments",
+                $"term_id='{term}' AND shop_id='{shop}' AND state='Applied' AND applied_at='2028-02-14T04:30:00Z'"));
         Assert.Equal(1L, await f.CountAsync("checkout_orders"));
         Assert.Equal(1L, await f.CountAsync("verified_payments"));
         Assert.Equal(1L, await f.Checkout.Delivery.MerchantScalarAsync(
@@ -131,10 +138,20 @@ public sealed class SlotAssignmentBrowserTests(LicensingPostgreSqlFixture databa
         return receipt;
     }
 
-    private static ProcessStartInfo Playwright(string frontend, string evidence, string origin, SubscriptionRenewalFixture.Package p, Guid term)
+    private static ProcessStartInfo Playwright(
+        string frontend,
+        string evidence,
+        string origin,
+        SubscriptionRenewalFixture.Package p,
+        Guid term)
     {
         var run = new ProcessStartInfo("bun") { WorkingDirectory = frontend, RedirectStandardOutput = true, RedirectStandardError = true };
-        foreach (var arg in new[] { "x", "playwright", "test", "--config", "../../../tests/backend/licensing/browser/playwright.slot-assignment.config.ts" })
+        foreach (var arg in new[] {
+            "x",
+            "playwright",
+            "test",
+            "--config",
+            "../../../tests/backend/licensing/browser/playwright.slot-assignment.config.ts" })
         {
             run.ArgumentList.Add(arg);
         }

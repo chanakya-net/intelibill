@@ -51,7 +51,11 @@ public sealed partial class FreshPaidStartTests
         Assert.False(source.Resolves(new(null, Guid.NewGuid(), March31, March31, 1, "Trading")));
     }
 
-    internal static async Task<JsonElement> ApproveAdjustmentAsync(SubscriptionRenewalFixture fixture, Package package, Guid order, DateTimeOffset at)
+    internal static async Task<JsonElement> ApproveAdjustmentAsync(
+        SubscriptionRenewalFixture fixture,
+        Package package,
+        Guid order,
+        DateTimeOffset at)
     {
         var manager = fixture.Checkout.Trial.CatalogueManager!;
         var draft = new

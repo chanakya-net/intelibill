@@ -57,7 +57,8 @@ internal sealed partial class PaymentStore(LicensingDbContext db, IEntitlementPu
 
             return result;
         }
-        catch (Exception error) when (SqlState(error) is PostgresErrorCodes.LockNotAvailable or PostgresErrorCodes.DeadlockDetected or PostgresErrorCodes.UniqueViolation)
+        catch (Exception error) when (SqlState(
+            error) is PostgresErrorCodes.LockNotAvailable or PostgresErrorCodes.DeadlockDetected or PostgresErrorCodes.UniqueViolation)
         {
             return Errors.Billing.PaymentStorageBusy;
         }
@@ -241,7 +242,11 @@ internal sealed partial class PaymentStore(LicensingDbContext db, IEntitlementPu
         await BillingChangeVersions.OrderAsync(db, a.AccountId, a.OrderId, ct);
     }
 
-    public async Task<bool> RecordSessionAsync(StoredPaymentAttempt attempt, CheckoutSession session, DateTimeOffset at, CancellationToken ct)
+    public async Task<bool> RecordSessionAsync(
+        StoredPaymentAttempt attempt,
+        CheckoutSession session,
+        DateTimeOffset at,
+        CancellationToken ct)
     {
         // Raw SQL reason: PostgreSQL ON CONFLICT keeps the claim atomic without a unique violation aborting the caller transaction.
         var inserted = await db.Database.ExecuteSqlAsync($"""
@@ -338,7 +343,13 @@ internal sealed partial class PaymentStore(LicensingDbContext db, IEntitlementPu
         var manual = row.ManualVerifiedAt?.ToUniversalTime();
         var deliveries = await ReadRequiredDeliveriesAsync(account, order, row.TermStartsAt, ct);
         var adjustment = row.TermId is null ? null : await ReadAdjustmentAsync(account, order, ct);
-        return new(attempt, row.VerificationRequested, row.VerifiedAt?.ToUniversalTime(), row.DefinitivelyFailed, row.NeedsReview || manual is not null && row.TermId is null, row.TermId,
+        return new(
+            attempt,
+            row.VerificationRequested,
+            row.VerifiedAt?.ToUniversalTime(),
+            row.DefinitivelyFailed,
+            row.NeedsReview || manual is not null && row.TermId is null,
+            row.TermId,
             row.TermStartsAt?.ToUniversalTime(), row.TermEndsAt?.ToUniversalTime(), deliveries, manual, row.RestorationHeld, adjustment);
     }
 
@@ -359,7 +370,12 @@ internal sealed partial class PaymentStore(LicensingDbContext db, IEntitlementPu
     [LoggerMessage(Level = LogLevel.Warning, Message = "Payment storage unavailable ({Cause}).")]
     private static partial void LogUnavailable(ILogger logger, string cause);
 
-    private sealed record StatusRow(bool VerificationRequested, DateTimeOffset? VerifiedAt, bool DefinitivelyFailed, bool NeedsReview, Guid? TermId,
+    private sealed record StatusRow(
+        bool VerificationRequested,
+        DateTimeOffset? VerifiedAt,
+        bool DefinitivelyFailed,
+        bool NeedsReview,
+        Guid? TermId,
         DateTimeOffset? TermStartsAt, DateTimeOffset? TermEndsAt, DateTimeOffset? ManualVerifiedAt, bool RestorationHeld);
 
     private sealed record AttemptRow

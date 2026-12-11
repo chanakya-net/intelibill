@@ -91,8 +91,10 @@ public sealed class CheckoutPaymentStatusReader(ICheckoutOrderStore orders, IPay
     {
         var attempt = row.Attempt;
         var payment = attempt is null ? (row.ManualVerifiedAt is null ? "NotStarted" : "Verified") : row.VerifiedAt is not null ? "Verified"
-            : row.DefinitivelyFailed ? "Failed" : attempt.ProviderOrderReference is null || row.VerificationRequested ? "PendingVerification" : "AwaitingPayment";
-        var routingReview = attempt is not null && gateway is null && row.VerifiedAt is null && row.ManualVerifiedAt is null && !row.DefinitivelyFailed;
+            : row.DefinitivelyFailed ? "Failed" : attempt.ProviderOrderReference is null
+                || row.VerificationRequested ? "PendingVerification" : "AwaitingPayment";
+        var routingReview = attempt is not null
+            && gateway is null && row.VerifiedAt is null && row.ManualVerifiedAt is null && !row.DefinitivelyFailed;
         if (routingReview)
         {
             payment = "PendingVerification";
@@ -110,7 +112,12 @@ public sealed class CheckoutPaymentStatusReader(ICheckoutOrderStore orders, IPay
             attempt is { LauncherFlow: { } flow, ProviderOrderReference: { } reference }
             ? new CheckoutLaunchV1(flow, gateway.LauncherParameters(reference, attempt.AmountPaise, attempt.Currency)) : null;
         return new(quote.AccountId, quote.OrderId, attempt?.AttemptId, payment, fulfilment, access, quote.AmountPaise,
-            quote.Currency, attempt?.CreatedAt, attempt is null ? row.ManualVerifiedAt : row.VerifiedAt, row.TermId, row.TermStartsAt, row.TermEndsAt,
+            quote.Currency,
+            attempt?.CreatedAt,
+            attempt is null ? row.ManualVerifiedAt : row.VerifiedAt,
+            row.TermId,
+            row.TermStartsAt,
+            row.TermEndsAt,
             quote.ShopCount, applied, canStart, launch, row.ManualVerifiedAt is { } verified ? new("Verified", verified) : null,
             row.RestorationHeld, row.ServiceRestoration);
     }

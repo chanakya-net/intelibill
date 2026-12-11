@@ -123,7 +123,9 @@ public sealed class DiscountRule : BaseEntity
 
         if (ruleType == DiscountRuleType.SaleThresholdPercentage && thresholdAmount is null)
         {
-            return Error.Validation("DiscountRule.ThresholdAmountRequired", "Threshold amount is required for sale threshold percentage rules.");
+            return Error.Validation(
+                "DiscountRule.ThresholdAmountRequired",
+                "Threshold amount is required for sale threshold percentage rules.");
         }
 
         if (thresholdAmount is not null && thresholdAmount <= 0)

@@ -54,7 +54,8 @@ public sealed partial class ShopAccountClosureTests
     public async Task AffiliationAndAccountClosureRespectTheAccountFence(bool affiliationFirst)
     {
         await using var fixture = await EntitlementDeliveryFixture.StartAsync(database,
-            businessClock: new BillingDelegationClock { Now = BillingAccountsFixture.WholeSecondNow() }, observeDelegation: !affiliationFirst);
+            businessClock: new BillingDelegationClock { Now = BillingAccountsFixture.WholeSecondNow() },
+            observeDelegation: !affiliationFirst);
         var owner = await CreateTradingShopAsync(fixture.Hosts);
         var incoming = await CreateTradingShopAsync(fixture.Hosts);
         var account = await CreateAccountAsync(owner.Client);

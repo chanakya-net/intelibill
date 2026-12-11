@@ -133,5 +133,12 @@ public sealed partial class ReceiptCorrectionGateLicensingTests
 
     private sealed record Source(Guid Shop, Guid Batch, Guid Receipt, Guid Item, Guid Supplier, Binding Binding);
     private sealed record SourceFacts(decimal? Original, decimal? Effective, decimal Quantity, decimal Cost,
-        decimal Aggregate, int Counts, int InventoryAdjustments, decimal Allocated, int Adjustments, int Ledger, int Movements, int Operations);
+        decimal Aggregate,
+        int Counts,
+        int InventoryAdjustments,
+        decimal Allocated,
+        int Adjustments,
+        int Ledger,
+        int Movements,
+        int Operations);
 }

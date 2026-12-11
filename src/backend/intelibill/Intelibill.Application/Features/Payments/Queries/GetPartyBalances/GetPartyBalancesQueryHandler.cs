@@ -34,7 +34,9 @@ public sealed class GetPartyBalancesQueryHandler(
 
         var exists = query.PartyType == PaymentPartyType.Customer
             ? await customerRepository.GetByShopAndIdAsync(query.ActiveShopId, query.PartyId, cancellationToken) is not null
-            : await supplierRepository.GetByIdAsync(query.PartyId, cancellationToken) is { } supplier && supplier.ShopId == query.ActiveShopId;
+            : await supplierRepository.GetByIdAsync(
+                query.PartyId,
+                cancellationToken) is { } supplier && supplier.ShopId == query.ActiveShopId;
         if (!exists)
         {
             return Errors.Payment.PartyNotFound;

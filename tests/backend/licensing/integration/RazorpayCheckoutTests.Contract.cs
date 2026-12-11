@@ -92,7 +92,11 @@ public sealed partial class RazorpayCheckoutTestsProviderContract(LicensingPostg
         private Guid attempt;
         private readonly SimulatorPurchaseFixture? simulator;
 
-        private ContractRun(Rig? razorpay, SimulatorPurchaseFixture? simulator, Merchant payer, Intelibill.Shared.Contracts.V1.CheckoutQuoteV1 quote)
+        private ContractRun(
+            Rig? razorpay,
+            SimulatorPurchaseFixture? simulator,
+            Merchant payer,
+            Intelibill.Shared.Contracts.V1.CheckoutQuoteV1 quote)
             => (this.razorpay, this.simulator, Payer, Quote) = (razorpay, simulator, payer, quote);
 
         internal Merchant Payer { get; }
@@ -112,11 +116,16 @@ public sealed partial class RazorpayCheckoutTestsProviderContract(LicensingPostg
             }
             else
             {
-                var fixture = await SimulatorPurchaseFixture.StartAsync(database, new BillingDelegationClock { Now = ShopTrialFixture.Start });
+                var fixture = await SimulatorPurchaseFixture.StartAsync(
+                    database,
+                    new BillingDelegationClock { Now = ShopTrialFixture.Start });
                 var (payer, _, _, quote) = await fixture.AcceptedQuoteAsync(1);
                 run = new(null, fixture, payer, quote);
             }
-            run.attempt = (await SimulatorPurchaseFixture.StartAsync(run.Payer.Client, run.Quote, HttpStatusCode.Created)).GetProperty("attemptId").GetGuid();
+            run.attempt = (await SimulatorPurchaseFixture.StartAsync(
+                run.Payer.Client,
+                run.Quote,
+                HttpStatusCode.Created)).GetProperty("attemptId").GetGuid();
             return run;
         }
 
@@ -162,7 +171,9 @@ public sealed partial class RazorpayCheckoutTestsProviderContract(LicensingPostg
 
         internal async Task<System.Text.Json.JsonElement> VerifyAsync(string? outcome, Dictionary<string, string>? proof)
         {
-            using var response = await Payer.Client.PostAsJsonAsync(VerifyPath(Quote, attempt), new { launcherOutcome = outcome, launcherProof = proof });
+            using var response = await Payer.Client.PostAsJsonAsync(
+                VerifyPath(Quote, attempt),
+                new { launcherOutcome = outcome, launcherProof = proof });
             Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync());
             return System.Text.Json.JsonElement.Parse(await response.Content.ReadAsStringAsync());
         }

@@ -90,7 +90,8 @@ public sealed class GetProductDetailsByNameOrBarcodeQueryHandler(
             return await creation.RunAsync<Item?>(query.Session, (lease, token) =>
                 ReadOrStageImportAsync(query, barcode, product, lease, token), ct);
         }
-        catch (Exception exception) when (unitOfWork.IsWriteFailure(exception) && exception.InnerException is DbException { SqlState: "23505" })
+        catch (Exception exception) when (unitOfWork.IsWriteFailure(
+            exception) && exception.InnerException is DbException { SqlState: "23505" })
         {
             // The shop/barcode unique index resolves races with any other creator, including intake.
             // The losing transaction has rolled back. Read the winner under current authority.

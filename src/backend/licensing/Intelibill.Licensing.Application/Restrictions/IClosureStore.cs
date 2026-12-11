@@ -10,7 +10,13 @@ public interface IClosureStore
         CancellationToken ct);
     Task<StoredOwnerConsent?> ResolveConsentAsync(Guid account, Guid closure, Guid shop, string reference, CancellationToken ct);
     Task<ReopeningConsentV1[]> ListOwnerConsentsAsync(Guid account, Guid closure, Guid shop, CancellationToken ct);
-    Task<ReopeningConsentV1> SaveOwnerConsentAsync(Guid account, ReopeningTarget target, Guid actor, string name, ReopeningAuthorityV1 owner, Guid operation,
+    Task<ReopeningConsentV1> SaveOwnerConsentAsync(
+        Guid account,
+        ReopeningTarget target,
+        Guid actor,
+        string name,
+        ReopeningAuthorityV1 owner,
+        Guid operation,
         DateTimeOffset now, CancellationToken ct);
     Task<ReopeningTarget?> ReadReopeningTargetAsync(Guid account, Guid closure, Guid shop, CancellationToken ct);
     Task<ReopeningOperation?> ReadReopeningOperationAsync(Guid account, Guid operation, CancellationToken ct);

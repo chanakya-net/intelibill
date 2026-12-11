@@ -32,7 +32,8 @@ public sealed class FrozenLicenceEvidence(JsonElement value)
         return keyId;
     }
 
-    private JsonElement? Field(string name) => value.ValueKind == JsonValueKind.Object && value.TryGetProperty(name, out var field) ? field : null;
+    private JsonElement? Field(
+        string name) => value.ValueKind == JsonValueKind.Object && value.TryGetProperty(name, out var field) ? field : null;
     public override string ToString() => "Frozen offline licence evidence";
 
     internal bool IsStorable

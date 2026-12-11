@@ -28,7 +28,8 @@ public class AddCustomerCommandValidatorTests
 
     [Fact]
     public void Validate_WhenAddressTooLong_ReturnsError() =>
-        _v.TestValidate(new AddCustomerCommand(_session, "Name", "+919876543210", new string('x', 321), true, 0m, CreditPolicyMode.NoCredit))
+        _v.TestValidate(
+            new AddCustomerCommand(_session, "Name", "+919876543210", new string('x', 321), true, 0m, CreditPolicyMode.NoCredit))
             .ShouldHaveValidationErrorFor(x => x.Address);
 
     [Fact]
@@ -74,58 +75,161 @@ public class EditCustomerCommandValidatorTests
 
     [Fact]
     public void Validate_WhenCustomerIdEmpty_ReturnsError() =>
-        _v.TestValidate(new EditCustomerCommand(Guid.NewGuid(), Guid.Empty, "Name", "+919876543210", null, true, 0m, CreditPolicyMode.NoCredit, Session: null))
+        _v.TestValidate(
+            new EditCustomerCommand(
+                Guid.NewGuid(),
+                Guid.Empty,
+                "Name",
+                "+919876543210",
+                null,
+                true,
+                0m,
+                CreditPolicyMode.NoCredit,
+                Session: null))
             .ShouldHaveValidationErrorFor(x => x.CustomerId);
 
     [Fact]
     public void Validate_WhenNameEmpty_ReturnsError() =>
-        _v.TestValidate(new EditCustomerCommand(Guid.NewGuid(), Guid.NewGuid(), "", "+919876543210", null, true, 0m, CreditPolicyMode.NoCredit, Session: null))
+        _v.TestValidate(
+            new EditCustomerCommand(
+                Guid.NewGuid(),
+                Guid.NewGuid(),
+                "",
+                "+919876543210",
+                null,
+                true,
+                0m,
+                CreditPolicyMode.NoCredit,
+                Session: null))
             .ShouldHaveValidationErrorFor(x => x.Name);
 
     [Fact]
     public void Validate_WhenPhoneInvalid_ReturnsError() =>
-        _v.TestValidate(new EditCustomerCommand(Guid.NewGuid(), Guid.NewGuid(), "Name", "notaphone", null, true, 0m, CreditPolicyMode.NoCredit, Session: null))
+        _v.TestValidate(
+            new EditCustomerCommand(
+                Guid.NewGuid(),
+                Guid.NewGuid(),
+                "Name",
+                "notaphone",
+                null,
+                true,
+                0m,
+                CreditPolicyMode.NoCredit,
+                Session: null))
             .ShouldHaveValidationErrorFor(x => x.PhoneNumber);
 
     [Fact]
     public void Validate_WhenCreditLimitNegative_ReturnsError() =>
-        _v.TestValidate(new EditCustomerCommand(Guid.NewGuid(), Guid.NewGuid(), "Name", "+919876543210", null, true, -0.01m, CreditPolicyMode.NoCredit, Session: null))
+        _v.TestValidate(
+            new EditCustomerCommand(
+                Guid.NewGuid(),
+                Guid.NewGuid(),
+                "Name",
+                "+919876543210",
+                null,
+                true,
+                -0.01m,
+                CreditPolicyMode.NoCredit,
+                Session: null))
             .ShouldHaveValidationErrorFor(x => x.CreditLimit);
 
     [Fact]
     public void Validate_WhenCreditLimitAboveMax_ReturnsError() =>
-        _v.TestValidate(new EditCustomerCommand(Guid.NewGuid(), Guid.NewGuid(), "Name", "+919876543210", null, true, 99999999.999m, CreditPolicyMode.NoCredit, Session: null))
+        _v.TestValidate(
+            new EditCustomerCommand(
+                Guid.NewGuid(),
+                Guid.NewGuid(),
+                "Name",
+                "+919876543210",
+                null,
+                true,
+                99999999.999m,
+                CreditPolicyMode.NoCredit,
+                Session: null))
             .ShouldHaveValidationErrorFor(x => x.CreditLimit);
 
     [Fact]
     public void Validate_WhenCreditLimitHasMoreThanTwoDecimalPlaces_ReturnsError() =>
-        _v.TestValidate(new EditCustomerCommand(Guid.NewGuid(), Guid.NewGuid(), "Name", "+919876543210", null, true, 10.999m, CreditPolicyMode.NoCredit, Session: null))
+        _v.TestValidate(
+            new EditCustomerCommand(
+                Guid.NewGuid(),
+                Guid.NewGuid(),
+                "Name",
+                "+919876543210",
+                null,
+                true,
+                10.999m,
+                CreditPolicyMode.NoCredit,
+                Session: null))
             .ShouldHaveValidationErrorFor(x => x.CreditLimit);
 
     [Fact]
     public void Validate_WhenCreditLimitIsZero_NoErrors() =>
-        _v.TestValidate(new EditCustomerCommand(Guid.NewGuid(), Guid.NewGuid(), "Name", "+919876543210", null, true, 0m, CreditPolicyMode.NoCredit, Session: null))
+        _v.TestValidate(
+            new EditCustomerCommand(
+                Guid.NewGuid(),
+                Guid.NewGuid(),
+                "Name",
+                "+919876543210",
+                null,
+                true,
+                0m,
+                CreditPolicyMode.NoCredit,
+                Session: null))
             .ShouldNotHaveAnyValidationErrors();
 
     [Fact]
     public void Validate_WhenCreditLimitAtMax_NoErrors() =>
-        _v.TestValidate(new EditCustomerCommand(Guid.NewGuid(), Guid.NewGuid(), "Name", "+919876543210", null, true, 99999999.99m, CreditPolicyMode.NoCredit, Session: null))
+        _v.TestValidate(
+            new EditCustomerCommand(
+                Guid.NewGuid(),
+                Guid.NewGuid(),
+                "Name",
+                "+919876543210",
+                null,
+                true,
+                99999999.99m,
+                CreditPolicyMode.NoCredit,
+                Session: null))
             .ShouldNotHaveAnyValidationErrors();
 
     [Fact]
     public void Validate_WhenValid_NoErrors() =>
-        _v.TestValidate(new EditCustomerCommand(Guid.NewGuid(), Guid.NewGuid(), "Name", "+919876543210", null, true, 0m, CreditPolicyMode.NoCredit, Session: null))
+        _v.TestValidate(
+            new EditCustomerCommand(
+                Guid.NewGuid(),
+                Guid.NewGuid(),
+                "Name",
+                "+919876543210",
+                null,
+                true,
+                0m,
+                CreditPolicyMode.NoCredit,
+                Session: null))
             .ShouldNotHaveAnyValidationErrors();
 
     [Fact]
     public void Validate_WhenStateContradictsTheGstin_ReturnsError() =>
-        _v.TestValidate(new EditCustomerCommand(Guid.NewGuid(), Guid.NewGuid(), "Name", "+919876543210", null, true, 0m, CreditPolicyMode.NoCredit, Session: null, Gstin: "33AABCT1332L1ZL", StateCode: "29"))
+        _v.TestValidate(
+            new EditCustomerCommand(
+                Guid.NewGuid(),
+                Guid.NewGuid(),
+                "Name",
+                "+919876543210",
+                null,
+                true,
+                0m,
+                CreditPolicyMode.NoCredit,
+                Session: null,
+                Gstin: "33AABCT1332L1ZL",
+                StateCode: "29"))
             .ShouldHaveValidationErrorFor(nameof(EditCustomerCommand.StateCode))
             .WithErrorCode("Customer.GstinStateMismatch");
 
     [Fact]
     public void Validate_WhenPolicyMissing_ReturnsError() =>
-        _v.TestValidate(new EditCustomerCommand(Guid.NewGuid(), Guid.NewGuid(), "Name", "+919876543210", null, true, 0m, default, Session: null))
+        _v.TestValidate(
+            new EditCustomerCommand(Guid.NewGuid(), Guid.NewGuid(), "Name", "+919876543210", null, true, 0m, default, Session: null))
             .ShouldHaveValidationErrorFor(x => x.CreditPolicyMode)
             .WithErrorCode("Customer.CreditPolicyModeInvalid");
 }

@@ -92,7 +92,9 @@ public sealed partial class RefundApprovalBrowserTests(LicensingPostgreSqlFixtur
         await RecordAsync(fixture, evidence, merchantRoot, adminRoot, request, before == after, ct);
     }
 
-    private static async Task<(string Seed, string ColleagueSeed)> EnrollOperatorsAsync(SubscriptionRenewalFixture fixture, string colleague)
+    private static async Task<(string Seed, string ColleagueSeed)> EnrollOperatorsAsync(
+        SubscriptionRenewalFixture fixture,
+        string colleague)
     {
         var catalogue = fixture.Checkout.Trial.Catalogue;
         using var owner = await catalogue.SignInOwnerAsync();
@@ -192,7 +194,8 @@ public sealed partial class RefundApprovalBrowserTests(LicensingPostgreSqlFixtur
             command = "bun x playwright test --config " + Configuration + " --grep @approve | @mfa | @ledger",
             passed = 3,
             skipped = 0,
-            boundary = "Development simulator receipt fixture and shipping local merchant/admin builds only; no provider dispatch and no live payment provider verification.",
+            boundary =
+                "Development simulator receipt fixture and shipping local merchant/admin builds only; no provider dispatch and no live payment provider verification.",
         }, Indented), ct);
     }
 }

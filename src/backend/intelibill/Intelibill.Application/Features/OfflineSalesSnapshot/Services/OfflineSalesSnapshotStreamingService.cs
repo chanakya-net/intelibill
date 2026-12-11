@@ -87,7 +87,13 @@ public sealed class OfflineSalesSnapshotStreamingService(
         await foreach (var customer in customerRepository.StreamActiveByShopAsync(activeShopId, cancellationToken))
         {
             yield return new OfflineSalesSnapshotCustomerRecord(
-                new OfflineCustomerLiteDto(customer.Id, customer.Name, customer.PhoneNumber, customer.Gstin, customer.StateCode, customer.Address));
+                new OfflineCustomerLiteDto(
+                    customer.Id,
+                    customer.Name,
+                    customer.PhoneNumber,
+                    customer.Gstin,
+                    customer.StateCode,
+                    customer.Address));
             customerCount++;
         }
 

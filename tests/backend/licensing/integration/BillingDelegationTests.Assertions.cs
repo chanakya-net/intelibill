@@ -65,7 +65,10 @@ public sealed partial class BillingDelegationTests
 
         var valid = CreateAssertion(fixture, account, actor);
         await AssertInvalidAsync(client, valid with { Request = Guid.NewGuid() });
-        await AssertInvalidAsync(client, valid, new Uri(BillingDelegationFixture.InternalPath(account) + "?request=other", UriKind.Relative));
+        await AssertInvalidAsync(
+            client,
+            valid,
+            new Uri(BillingDelegationFixture.InternalPath(account) + "?request=other", UriKind.Relative));
         using var positive = await BillingDelegationFixture.SendAssertionAsync(client, account, valid.Request, valid.Token);
         await AssertProblemAsync(positive, HttpStatusCode.ServiceUnavailable, "Billing.MembershipUnavailable");
 

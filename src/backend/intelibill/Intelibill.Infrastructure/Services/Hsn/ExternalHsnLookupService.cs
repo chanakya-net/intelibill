@@ -48,7 +48,11 @@ internal sealed class ExternalHsnLookupService(
         {
             var httpClient = _httpClientFactory.CreateClient(HttpClientName);
             response = await _resiliencePipeline.ExecuteAsync(
-                async token => await httpClient.PostAsJsonAsync(_options.LookupPath, new LookupRequest(productName), SerializerOptions, token),
+                async token => await httpClient.PostAsJsonAsync(
+                    _options.LookupPath,
+                    new LookupRequest(productName),
+                    SerializerOptions,
+                    token),
                 cancellationToken);
         }
         catch (HttpRequestException)

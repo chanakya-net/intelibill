@@ -50,7 +50,11 @@ public sealed partial class CancellationWithdrawalTests
     public async Task StatusRelayAcceptsOnlyOddCancellationVersions()
     {
         var transport = new EvenCancellation();
-        await using var host = await StartAsync(database, ShopTrialFixture.Start, inner => { transport.InnerHandler = inner; return transport; });
+        await using var host = await StartAsync(database, ShopTrialFixture.Start, inner =>
+        {
+            transport.InnerHandler = inner;
+            return transport;
+        });
         var owner = await SignInAsync(host, ShopRole.Owner);
         var account = await CreateAccountAsync(owner.Client);
         await SeedPaidAsync(host, owner, account, owner);

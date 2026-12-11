@@ -182,7 +182,10 @@ public sealed partial class ComplimentaryGrantTests
         Assert.Equal(status, recovery.StatusCode);
     }
 
-    private static async Task<HttpResponseMessage> AfterMfaWindowAsync(ComplimentaryGrantFixture fixture, SessionRefreshCookieBrowser browser, string path)
+    private static async Task<HttpResponseMessage> AfterMfaWindowAsync(
+        ComplimentaryGrantFixture fixture,
+        SessionRefreshCookieBrowser browser,
+        string path)
     {
         fixture.Provider.Clock.Advance(TimeSpan.FromMinutes(5));
         var response = await browser.SendAsync(HttpMethod.Get, path);

@@ -33,7 +33,8 @@ public static class CheckoutOrdersV1
     public const string AlreadyAccepted = "Billing.CheckoutAlreadyAccepted";
     public const string NotFound = "Billing.CheckoutNotFound";
 
-    public static bool IsAction(string action) => action is Create or Read or Accept or Recover or Candidates or Shops or BillingLookupsV1.History;
+    public static bool IsAction(
+        string action) => action is Create or Read or Accept or Recover or Candidates or Shops or BillingLookupsV1.History;
     public static string Path(Guid account) => $"{MerchantBillingDelegationV1.AccountsPath}/{account:D}/orders";
     public static string DetailPath(Guid account, Guid order) => $"{Path(account)}/{order:D}";
     public static string AcceptPath(Guid account, Guid order) => $"{DetailPath(account, order)}/accept";
@@ -65,12 +66,26 @@ public static class CheckoutOrdersV1
 
         if (q.Increase is { } change)
         {
-            return Digest(Policy, "capacity-increase", snapshot, change.QuoteHash, change.PinHash, change.RoutingRevision, change.SourceRevision);
+            return Digest(
+                Policy,
+                "capacity-increase",
+                snapshot,
+                change.QuoteHash,
+                change.PinHash,
+                change.RoutingRevision,
+                change.SourceRevision);
         }
 
         if (q.Reduction is { } reduction)
         {
-            return Digest(Policy, "capacity-reduction", snapshot, reduction.ScheduleId, reduction.ScheduleHash, reduction.SourceShopCount, reduction.SourceShopHash);
+            return Digest(
+                Policy,
+                "capacity-reduction",
+                snapshot,
+                reduction.ScheduleId,
+                reduction.ScheduleHash,
+                reduction.SourceShopCount,
+                reduction.SourceShopHash);
         }
 
         if (q.Replacement is { } replacement)

@@ -13,7 +13,9 @@ public sealed class GetSupplierEntriesQueryHandler(
     ISupplierReturnRepository? supplierReturns = null)
 {
     [LicenceAction(LicenceAction.History)]
-    public async Task<ErrorOr<IReadOnlyList<SupplierLedgerEntryDto>>> HandleAsync(GetSupplierEntriesQuery query, CancellationToken cancellationToken)
+    public async Task<ErrorOr<IReadOnlyList<SupplierLedgerEntryDto>>> HandleAsync(
+        GetSupplierEntriesQuery query,
+        CancellationToken cancellationToken)
     {
         var caller = await userRepository.GetByIdWithDetailsAsync(query.UserId, cancellationToken);
         if (caller is null)
@@ -35,7 +37,10 @@ public sealed class GetSupplierEntriesQueryHandler(
 
         var entries = await ledgerRepository.GetBySupplierAsync(query.ActiveShopId, query.SupplierId, cancellationToken);
 
-        var documents = supplierReturns is null ? [] : await supplierReturns.GetByLedgerEntriesAsync(query.ActiveShopId, entries.Select(x => x.Id).ToArray(), cancellationToken);
+        var documents = supplierReturns is null ? [] : await supplierReturns.GetByLedgerEntriesAsync(
+            query.ActiveShopId,
+            entries.Select(x => x.Id).ToArray(),
+            cancellationToken);
         var links = documents.SelectMany(document => document.Credit!.Lines
             .Where(line => line.SupplierLedgerEntryId.HasValue)
             .Select(line => new { LedgerId = line.SupplierLedgerEntryId!.Value, ReturnId = document.Id }))

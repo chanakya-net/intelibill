@@ -19,8 +19,16 @@ public sealed partial class BillingAccountsTests
         using var client = licensing.CreateClient();
         var actor = Guid.NewGuid();
 
-        var expired = BillingAccountsFixture.Sign(fixture, actor, BillingAccountsFixture.Create, BillingAccountsFixture.CreateBody(Guid.NewGuid(), "Late"));
-        var tampered = BillingAccountsFixture.Sign(fixture, actor, BillingAccountsFixture.Create, BillingAccountsFixture.CreateBody(Guid.NewGuid(), "Signed"));
+        var expired = BillingAccountsFixture.Sign(
+            fixture,
+            actor,
+            BillingAccountsFixture.Create,
+            BillingAccountsFixture.CreateBody(Guid.NewGuid(), "Late"));
+        var tampered = BillingAccountsFixture.Sign(
+            fixture,
+            actor,
+            BillingAccountsFixture.Create,
+            BillingAccountsFixture.CreateBody(Guid.NewGuid(), "Signed"));
         using (var changed = await BillingAccountsFixture.SendAsync(client, tampered,
             BillingAccountsFixture.CreateBody(Guid.NewGuid(), "Unsigned")))
         {
@@ -30,7 +38,11 @@ public sealed partial class BillingAccountsTests
         Assert.Equal(0L, await BillingAccountsFixture.CountAsync(database, fixture, AccountCount));
         Assert.Equal(0L, await BillingAccountsFixture.CountAsync(database, fixture, UseCount));
 
-        var proof = BillingAccountsFixture.Sign(fixture, actor, BillingAccountsFixture.Create, BillingAccountsFixture.CreateBody(Guid.NewGuid(), "Acme"));
+        var proof = BillingAccountsFixture.Sign(
+            fixture,
+            actor,
+            BillingAccountsFixture.Create,
+            BillingAccountsFixture.CreateBody(Guid.NewGuid(), "Acme"));
         using var created = await BillingAccountsFixture.SendAsync(client, proof);
         Assert.Equal(HttpStatusCode.Created, created.StatusCode);
         Assert.True(created.Headers.CacheControl?.NoStore);
@@ -39,7 +51,9 @@ public sealed partial class BillingAccountsTests
         Assert.Equal("Acme", account.GetProperty("name").GetString());
         Assert.Equal("Owner", account.GetProperty("role").GetString());
         Assert.Equal(fixture.Clock.Now, account.GetProperty("createdAt").GetDateTimeOffset());
-        Assert.Equal([new BillingAccountsFixture.OwnerRow(id, actor, 1, 1)], await BillingAccountsFixture.ReadAccountRowsAsync(database, fixture));
+        Assert.Equal(
+            [new BillingAccountsFixture.OwnerRow(id, actor, 1, 1)],
+            await BillingAccountsFixture.ReadAccountRowsAsync(database, fixture));
         Assert.Equal(1L, await BillingAccountsFixture.CountAsync(database, fixture,
             $"SELECT count(*) FROM merchant_billing_delegation_uses WHERE account_id IS NULL AND actor_id = '{actor:D}' AND action = 'billing.account.create'"));
 

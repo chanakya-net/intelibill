@@ -39,7 +39,8 @@ internal sealed partial class FakeRazorpay
                 FailRefundGets--;
                 return Json(RefundGetFailure, new JsonObject());
             }
-            if (Refunds.SingleOrDefault(r => r["id"]!.GetValue<string>() == reference && r["payment_id"]!.GetValue<string>() == pay) is { } found)
+            if (Refunds.SingleOrDefault(
+                r => r["id"]!.GetValue<string>() == reference && r["payment_id"]!.GetValue<string>() == pay) is { } found)
             {
                 return Json(HttpStatusCode.OK, Copy(found));
             }

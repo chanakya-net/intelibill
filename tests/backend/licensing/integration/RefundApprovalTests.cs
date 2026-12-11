@@ -16,7 +16,8 @@ public sealed partial class RefundApprovalTests(LicensingPostgreSqlFixture datab
     private static readonly JsonSerializerOptions Indented = new() { WriteIndented = true };
 
     internal static async Task<SubscriptionRenewalFixture> StartAsync(LicensingPostgreSqlFixture database, DateTimeOffset at,
-        IReadOnlyDictionary<string, string?>? settings = null, Action<Microsoft.Extensions.DependencyInjection.IServiceCollection>? services = null,
+        IReadOnlyDictionary<string, string?>? settings = null,
+        Action<Microsoft.Extensions.DependencyInjection.IServiceCollection>? services = null,
         HttpMessageHandler? razorpayHandler = null)
     {
         var fixture = await SubscriptionRenewalFixture.StartAsync(

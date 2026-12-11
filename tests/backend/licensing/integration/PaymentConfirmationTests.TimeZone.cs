@@ -13,7 +13,8 @@ public sealed partial class PaymentConfirmationTests
     {
         await using var fixture = await SimulatorPurchaseFixture.StartAsync(database, new() { Now = WholeSecondStart });
         var purchase = await VerifiedAsync(fixture);
-        var receipt = Assert.Single((await purchase.Payer.Client.GetFromJsonAsync<PaymentConfirmationV1[]>(PaymentPath(purchase.Quote) + "/confirmations"))!);
+        var receipt = Assert.Single(
+            (await purchase.Payer.Client.GetFromJsonAsync<PaymentConfirmationV1[]>(PaymentPath(purchase.Quote) + "/confirmations"))!);
         await using var connection = new NpgsqlConnection(fixture.Hosts.LicensingOwner.ConnectionString);
         await connection.OpenAsync();
         await using var timezone = new NpgsqlCommand("SET TIME ZONE 'Asia/Kolkata'", connection);
@@ -22,7 +23,9 @@ public sealed partial class PaymentConfirmationTests
             SELECT public.payment_confirmation_snapshot(confirmation_id, account_id, order_id, attempt_id,
                 manual_receipt_id, issued_at, 'Retained')::text FROM public.payment_confirmations
             """, connection);
-        var snapshot = JsonSerializer.Deserialize<PaymentConfirmationSnapshotV1>((string)(await command.ExecuteScalarAsync())!, JsonSerializerOptions.Web)!;
+        var snapshot = JsonSerializer.Deserialize<PaymentConfirmationSnapshotV1>(
+            (string)(await command.ExecuteScalarAsync())!,
+            JsonSerializerOptions.Web)!;
         Assert.Equal(TimeSpan.Zero, snapshot.Receipt.VerifiedAt.Offset);
         Assert.Equal(TimeSpan.Zero, snapshot.Receipt.IssuedAt.Offset);
         Assert.Equal(TimeSpan.Zero, snapshot.EffectiveAt.Offset);

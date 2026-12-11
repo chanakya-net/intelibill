@@ -154,7 +154,9 @@ internal sealed partial class ShopAffiliationDelivery(ApplicationDbContext db, I
         using var message = new HttpRequestMessage(HttpMethod.Post, new Uri(origin, Path));
         message.Content = new ByteArrayContent(body);
         message.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
-        message.Headers.Authorization = new AuthenticationHeaderValue("Bearer", await SignAsync(key, body, clock, Path, ShopAffiliationDeliveryV1.TokenType,
+        message.Headers.Authorization = new AuthenticationHeaderValue(
+            "Bearer",
+            await SignAsync(key, body, clock, Path, ShopAffiliationDeliveryV1.TokenType,
             ShopAffiliationDeliveryV1.Issuer, ShopAffiliationDeliveryV1.Audience, timeout.Token));
         using var response = await client.SendAsync(message, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
         if (!response.IsSuccessStatusCode || response.Content.Headers.ContentType?.MediaType != "application/json")

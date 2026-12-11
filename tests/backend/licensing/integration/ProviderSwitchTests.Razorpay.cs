@@ -15,7 +15,10 @@ public sealed partial class ProviderSwitchTests
     [InlineData("acc_b0310", "Test", "b/1")]
     [InlineData("acc_a0310", "Test", "a/2")]
     [InlineData("acc_a0310", "Live", "a/live-fixture")]
-    public async Task RazorpayTransportFixtureKeepsOriginalRecoveryAndFutureRefundContract(string accountB, string environmentB, string versionB)
+    public async Task RazorpayTransportFixtureKeepsOriginalRecoveryAndFutureRefundContract(
+        string accountB,
+        string environmentB,
+        string versionB)
     {
         var clock = new BillingDelegationClock { Now = WholeSecondStart };
         const string keyA = "rzp_test_a0310";
@@ -45,7 +48,9 @@ public sealed partial class ProviderSwitchTests
         AssertStatus(await VerifyAsync(old.Payer.Client, old.Quote, attempt), "AwaitingPayment", "NotFulfilled", "NotApplicable");
         var payment = first.AddPayment(first.OrderId(), "captured");
         using var client = fixture.Hosts.Licensing.CreateClient();
-        using var received = await PaymentWebhooksTests.SendAsync(client, PaymentWebhooksTests.Body(old.Quote.AmountPaise, clock.Now, first.OrderId(), payment,
+        using var received = await PaymentWebhooksTests.SendAsync(
+            client,
+            PaymentWebhooksTests.Body(old.Quote.AmountPaise, clock.Now, first.OrderId(), payment,
             account: "acc_a0310"), "provider_switch_old", SecretA);
         Assert.Equal(HttpStatusCode.NoContent, received.StatusCode);
         if (accountB == "acc_a0310" && environmentB == "Test")
@@ -74,12 +79,20 @@ public sealed partial class ProviderSwitchTests
         var configuration = fixture.Hosts.Licensing.Services.GetRequiredService<IConfiguration>();
         configuration["FixtureCredentials:0:KeySecret"] = null;
         var calls = (first.Calls.Count, second.Calls.Count);
-        AssertStatus(await VerifyAsync(original.Payer.Client, original.Quote, attempt), "PendingVerification", "NeedsReview", "NotApplicable");
+        AssertStatus(
+            await VerifyAsync(original.Payer.Client, original.Quote, attempt),
+            "PendingVerification",
+            "NeedsReview",
+            "NotApplicable");
         Assert.Equal(calls, (first.Calls.Count, second.Calls.Count));
         configuration["FixtureCredentials:0:KeySecret"] = SecretA + "-api";
     }
 
-    private static async Task AssertRefundRouteAsync(SimulatorPurchaseFixture fixture, CheckoutRequest original, string payment, FakeRazorpay fake)
+    private static async Task AssertRefundRouteAsync(
+        SimulatorPurchaseFixture fixture,
+        CheckoutRequest original,
+        string payment,
+        FakeRazorpay fake)
     {
         var persisted = JsonSerializer.Deserialize<PaymentProviderPin>((string)(await LicensingPostgreSqlFixture.ReadScalarAsync(
             fixture.Hosts.LicensingOwner, """
@@ -109,7 +122,9 @@ public sealed partial class ProviderSwitchTests
         {
             var old = selected[field]?.DeepClone();
             selected[field] = replacement;
-            Assert.Equal(GatewayOutcome.Rejected, (await gateway.GetRefundAsync(intent, recovered.ProviderRefundReference, default)).Outcome);
+            Assert.Equal(
+                GatewayOutcome.Rejected,
+                (await gateway.GetRefundAsync(intent, recovered.ProviderRefundReference, default)).Outcome);
             selected[field] = old;
         }
         fake.Refunds.Add(fake.RefundRecord(payment, intent.Receipt, 4500));
@@ -122,7 +137,10 @@ public sealed partial class ProviderSwitchTests
     {
         var clock = new BillingDelegationClock { Now = WholeSecondStart };
         const string keyA = "rzp_test_a0310";
-        var first = new FakeRazorpay(keyA, SecretA + "-api") { Clock = () => clock.Now, HoldWhen = c => c.StartsWith("POST ", StringComparison.Ordinal) };
+        var first = new FakeRazorpay(
+            keyA,
+            SecretA + "-api")
+        { Clock = () => clock.Now, HoldWhen = c => c.StartsWith("POST ", StringComparison.Ordinal) };
         var second = new FakeRazorpay("rzp_test_b0310", SecretB, sequenceStart: 1000) { Clock = () => clock.Now };
         using var transport = new IdentityTransport(first, second, keyA, SecretA + "-api");
         await using var fixture = await SimulatorPurchaseFixture.StartAsync(database, clock,
@@ -148,7 +166,12 @@ public sealed partial class ProviderSwitchTests
         Assert.Equal((1, 1), (first.Posts, second.Posts));
     }
 
-    private static Dictionary<string, string?> RazorpayProfiles(string accountB, string environmentB, string versionB, string keyA, string keyB)
+    private static Dictionary<string, string?> RazorpayProfiles(
+        string accountB,
+        string environmentB,
+        string versionB,
+        string keyA,
+        string keyB)
     {
         var settings = Settings();
         foreach (var (index, account, environment, version, key, secret) in new[]
@@ -160,7 +183,8 @@ public sealed partial class ProviderSwitchTests
             settings[$"Payments:Profiles:{index}:Environment"] = environment;
             settings[$"Payments:Profiles:{index}:ConfigurationVersion"] = version;
             settings[$"Payments:Profiles:{index}:CredentialReference"] = reference;
-            foreach (var (name, value) in FakeRazorpay.Settings().Where(p => p.Key.StartsWith("Payments:Razorpay:", StringComparison.Ordinal)))
+            foreach (var (name, value) in FakeRazorpay.Settings().Where(
+                p => p.Key.StartsWith("Payments:Razorpay:", StringComparison.Ordinal)))
             {
                 settings[reference + ":" + name[18..]] = value;
             }
@@ -179,10 +203,15 @@ public sealed partial class ProviderSwitchTests
         return settings;
     }
 
-    internal static async Task SelectProfileAsync(SessionRefreshCookieBrowser owner, string profile, int revision, string origin = SessionRefreshCookieBrowser.Origin)
+    internal static async Task SelectProfileAsync(
+        SessionRefreshCookieBrowser owner,
+        string profile,
+        int revision,
+        string origin = SessionRefreshCookieBrowser.Origin)
     {
         using var result = await ComplimentaryGrantFixture.PostAsync(owner, ProvidersPath + "/selection",
-            new { profileId = profile, operationKey = Guid.NewGuid(), expectedRevision = revision, reason = "Contract fixture switch" }, origin);
+            new { profileId = profile, operationKey = Guid.NewGuid(), expectedRevision = revision, reason = "Contract fixture switch" },
+            origin);
         Assert.Equal(HttpStatusCode.OK, result.StatusCode);
     }
 
@@ -191,7 +220,8 @@ public sealed partial class ProviderSwitchTests
         private readonly HttpMessageInvoker a = new(first, false);
         private readonly HttpMessageInvoker b = new(second, false);
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct) =>
-            (request.Headers.Authorization?.Parameter == Convert.ToBase64String(Encoding.UTF8.GetBytes(key + ":" + secret)) ? a : b).SendAsync(request, ct);
+            (request.Headers.Authorization?.Parameter == Convert.ToBase64String(
+                Encoding.UTF8.GetBytes(key + ":" + secret)) ? a : b).SendAsync(request, ct);
         protected override void Dispose(bool disposing)
         {
             if (disposing)

@@ -141,7 +141,14 @@ public sealed class PurchaseReceiptReversalService(
                     token);
                 var results = new List<PurchaseReceiptReversalLotDto>();
                 var now = clock.UtcNow;
-                var context = new PurchaseReceiptLotReverser.ReversalContext(actor, shopId, supplierId, group ? targetId : null, reason, auth.Value, now);
+                var context = new PurchaseReceiptLotReverser.ReversalContext(
+                    actor,
+                    shopId,
+                    supplierId,
+                    group ? targetId : null,
+                    reason,
+                    auth.Value,
+                    now);
                 foreach (var receipt in rows.OrderBy(x => x.Id))
                 {
                     var lot = await reverser.LoadReversibleLotAsync(shopId, receipt, lines, allocated, token);

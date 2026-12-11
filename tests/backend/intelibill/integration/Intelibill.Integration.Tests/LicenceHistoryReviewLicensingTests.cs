@@ -105,7 +105,13 @@ public sealed partial class LicenceHistoryReviewLicensingTests(PostgreSqlTestFix
         // 2. Concurrent bundle/bundle race with different operation keys on a second held invoice.
         var bundleRace = await RunBarrierRaceAsync(
             () => SubmitRecoveryBundleAsync(owner1, actor.Shop, _clock.Now, "bundle-op-1", [saleB], device: "licence-history-review-dev-b"),
-            () => SubmitRecoveryBundleAsync(owner2, actor.Shop, _clock.Now, "bundle-op-2", [saleB], device: "licence-history-review-dev-b"));
+            () => SubmitRecoveryBundleAsync(
+                owner2,
+                actor.Shop,
+                _clock.Now,
+                "bundle-op-2",
+                [saleB],
+                device: "licence-history-review-dev-b"));
         var caseB1 = bundleRace[0].GetProperty("results")[0].GetProperty("caseId").GetGuid();
         var caseB2 = bundleRace[1].GetProperty("results")[0].GetProperty("caseId").GetGuid();
         Assert.Equal(caseB1, caseB2);
@@ -114,8 +120,17 @@ public sealed partial class LicenceHistoryReviewLicensingTests(PostgreSqlTestFix
         var firstReceivedC = end.AddMinutes(6);
         _clock.Now = firstReceivedC;
         var mixedRace = await RunBarrierRaceAsync(
-            async () => (await SyncInvoiceAsync(owner1, saleC.DeepClone(), device: "licence-history-review-dev-c")).GetProperty("reviewCaseId").GetGuid(),
-            async () => (await SubmitRecoveryBundleAsync(owner2, actor.Shop, _clock.Now, "mixed-op-1", [saleC], device: "licence-history-review-dev-c"))
+            async () => (await SyncInvoiceAsync(
+                owner1,
+                saleC.DeepClone(),
+                device: "licence-history-review-dev-c")).GetProperty("reviewCaseId").GetGuid(),
+            async () => (await SubmitRecoveryBundleAsync(
+                owner2,
+                actor.Shop,
+                _clock.Now,
+                "mixed-op-1",
+                [saleC],
+                device: "licence-history-review-dev-c"))
                 .GetProperty("results")[0].GetProperty("caseId").GetGuid());
         var caseC = mixedRace[0];
         Assert.Equal(caseC, mixedRace[1]);
@@ -133,7 +148,13 @@ public sealed partial class LicenceHistoryReviewLicensingTests(PostgreSqlTestFix
 
         // Advance past 7-day lease expiry and repeat via bundle & staff sync.
         _clock.Now = end.AddDays(9);
-        var repeatBundle = await SubmitRecoveryBundleAsync(owner1, actor.Shop, _clock.Now, "mixed-op-2", [saleC], device: "licence-history-review-dev-c");
+        var repeatBundle = await SubmitRecoveryBundleAsync(
+            owner1,
+            actor.Shop,
+            _clock.Now,
+            "mixed-op-2",
+            [saleC],
+            device: "licence-history-review-dev-c");
         Assert.Equal(caseC, repeatBundle.GetProperty("results")[0].GetProperty("caseId").GetGuid());
         Assert.Equal("Escalated", repeatBundle.GetProperty("results")[0].GetProperty("status").GetString());
 
@@ -146,7 +167,13 @@ public sealed partial class LicenceHistoryReviewLicensingTests(PostgreSqlTestFix
 
         // 4. Reverse order: bundle first (owner), then sync (owner) across lease expiry keeps first Recovery receipt.
         _clock.Now = end.AddMinutes(7);
-        var bundleFirst = await SubmitRecoveryBundleAsync(owner1, actor.Shop, _clock.Now, "bundle-first-d", [saleD], device: "licence-history-review-dev-d");
+        var bundleFirst = await SubmitRecoveryBundleAsync(
+            owner1,
+            actor.Shop,
+            _clock.Now,
+            "bundle-first-d",
+            [saleD],
+            device: "licence-history-review-dev-d");
         var caseD = bundleFirst.GetProperty("results")[0].GetProperty("caseId").GetGuid();
         _clock.Now = end.AddDays(10);
         var syncSecond = await SyncInvoiceAsync(owner1, saleD.DeepClone(), device: "licence-history-review-dev-d");

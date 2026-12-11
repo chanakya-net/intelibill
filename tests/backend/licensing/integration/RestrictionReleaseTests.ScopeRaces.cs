@@ -82,7 +82,8 @@ public sealed partial class RestrictionReleaseTests
             """));
     }
 
-    private static async Task<(SessionRefreshCookieBrowser Alpha, SessionRefreshCookieBrowser Beta)> TwoSecurityAdminsAsync(EntitlementDeliveryFixture fixture)
+    private static async Task<(SessionRefreshCookieBrowser Alpha, SessionRefreshCookieBrowser Beta)> TwoSecurityAdminsAsync(
+        EntitlementDeliveryFixture fixture)
     {
         using var owner = await fixture.Trial.Catalogue.SignInOwnerAsync();
         var alpha = await SignInOperatorAsync(fixture, owner, "race.alpha@example.test", ["security-administrator"]);

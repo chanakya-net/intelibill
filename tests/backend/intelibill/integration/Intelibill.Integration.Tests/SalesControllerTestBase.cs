@@ -71,7 +71,13 @@ public abstract class SalesControllerTestBase(PostgreSqlTestFixture fixture) : I
                 state = "Karnataka",
                 pincode = "560001",
                 gstNumber = gstin ?? TestTaxProfile.NewGstin(),
-                taxProfile = new { stateCode = "29", taxRegime = "Regular", eInvoiceStatus = "BelowThreshold", invoiceSeriesCode = seriesCode },
+                taxProfile = new
+                {
+                    stateCode = "29",
+                    taxRegime = "Regular",
+                    eInvoiceStatus = "BelowThreshold",
+                    invoiceSeriesCode = seriesCode
+                },
             })
             : JsonContent.Create(new
             {
@@ -196,7 +202,12 @@ public abstract class SalesControllerTestBase(PostgreSqlTestFixture fixture) : I
         await db.SaveChangesAsync();
     }
 
-    private protected static async Task<Guid> AddCustomerAsync(HttpClient client, string token, string name, string phoneNumber, bool isActive)
+    private protected static async Task<Guid> AddCustomerAsync(
+        HttpClient client,
+        string token,
+        string name,
+        string phoneNumber,
+        bool isActive)
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, "/api/customers");
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
@@ -345,7 +356,8 @@ public abstract class SalesControllerTestBase(PostgreSqlTestFixture fixture) : I
     {
         await using var scope = _factory.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        await db.Database.ExecuteSqlAsync($"UPDATE sales SET sold_at = {soldAt.ToUniversalTime()}, business_date = {DateOnly.FromDateTime(soldAt.ToOffset(TimeSpan.FromHours(5.5)).DateTime)} WHERE id = {saleId}");
+        await db.Database.ExecuteSqlAsync(
+            $"UPDATE sales SET sold_at = {soldAt.ToUniversalTime()}, business_date = {DateOnly.FromDateTime(soldAt.ToOffset(TimeSpan.FromHours(5.5)).DateTime)} WHERE id = {saleId}");
     }
 
     private protected async Task RecordSimpleReturnAsync(HttpClient client, string token, Guid saleId, decimal refundAmount)
@@ -380,7 +392,10 @@ public abstract class SalesControllerTestBase(PostgreSqlTestFixture fixture) : I
         Assert.Equal(HttpStatusCode.OK, recordResponse.StatusCode);
     }
 
-    private protected static async Task<(Guid UserId, string Email, string Password)> AddShopUserAsync(HttpClient client, string ownerToken, Guid shopId)
+    private protected static async Task<(Guid UserId, string Email, string Password)> AddShopUserAsync(
+        HttpClient client,
+        string ownerToken,
+        Guid shopId)
     {
         var email = $"member-{Guid.NewGuid():N}@test.com";
         var password = "Pass123!Aa";
@@ -482,17 +497,22 @@ public abstract class SalesControllerTestBase(PostgreSqlTestFixture fixture) : I
             },
         };
 
-    private protected static object SimpleSale(string barcode, Guid batchId, string? idempotencyKey = null, string? placeOfSupplyStateCode = null, Guid? customerId = null) => new
-    {
-        idempotencyKey = idempotencyKey ?? $"sale-{Guid.NewGuid():N}",
-        customerId,
-        customerName = "Walk-in Customer",
-        customerPhone = "+919876543210",
-        paymentMethod = (int)PaymentMethod.Cash,
-        paidAmount = 118m,
-        dueAmount = 0m,
-        placeOfSupplyStateCode,
-        items = new[]
+    private protected static object SimpleSale(
+        string barcode,
+        Guid batchId,
+        string? idempotencyKey = null,
+        string? placeOfSupplyStateCode = null,
+        Guid? customerId = null) => new
+        {
+            idempotencyKey = idempotencyKey ?? $"sale-{Guid.NewGuid():N}",
+            customerId,
+            customerName = "Walk-in Customer",
+            customerPhone = "+919876543210",
+            paymentMethod = (int)PaymentMethod.Cash,
+            paidAmount = 118m,
+            dueAmount = 0m,
+            placeOfSupplyStateCode,
+            items = new[]
         {
             new
             {
@@ -508,7 +528,7 @@ public abstract class SalesControllerTestBase(PostgreSqlTestFixture fixture) : I
                 inventoryBatchId = batchId,
             },
         },
-    };
+        };
 
     private protected static async Task<string> GetDocumentTextAsync(HttpClient client, string token, Guid saleId)
     {
@@ -527,7 +547,10 @@ public abstract class SalesControllerTestBase(PostgreSqlTestFixture fixture) : I
         return await client.SendAsync(request);
     }
 
-    private protected static async Task<HttpResponseMessage> GetSaleByIdempotencyKeyAsync(HttpClient client, string token, string idempotencyKey)
+    private protected static async Task<HttpResponseMessage> GetSaleByIdempotencyKeyAsync(
+        HttpClient client,
+        string token,
+        string idempotencyKey)
     {
         using var request = new HttpRequestMessage(
             HttpMethod.Get,

@@ -97,7 +97,11 @@ public sealed partial class PaidCapacityIncreaseTests(LicensingPostgreSqlFixture
         var delivery = fixture.Checkout.Delivery;
         var eventId = await fixture.ScalarAsync($"SELECT consume_event FROM capacity_increases WHERE order_id='{order.OrderId}'");
         var bytes = (byte[])(await delivery.MerchantScalarAsync($"SELECT payload FROM entitlement_messages WHERE event_id='{eventId}'"))!;
-        using var signed = await delivery.Transport.SignedAsync(bytes, delivery.AuthClock, merchant: true, path: CapacityReservationV1.ReceiptPath);
+        using var signed = await delivery.Transport.SignedAsync(
+            bytes,
+            delivery.AuthClock,
+            merchant: true,
+            path: CapacityReservationV1.ReceiptPath);
         using var replay = await delivery.LicensingApi.SendAsync(signed);
         Assert.Equal(HttpStatusCode.NoContent, replay.StatusCode);
         var orderFilter = $"order_id='{order.OrderId}'";

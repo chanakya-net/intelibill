@@ -11,7 +11,10 @@ public sealed partial class PaymentConfirmationTests
     [Fact]
     public async Task ManualOnlineRaceKeepsBothReceiptConfirmationsWithOneTerm()
     {
-        await using var fixture = await SimulatorPurchaseFixture.StartAsync(database, new() { Now = WholeSecondStart }, ManualPaymentTests.Settings);
+        await using var fixture = await SimulatorPurchaseFixture.StartAsync(
+            database,
+            new() { Now = WholeSecondStart },
+            ManualPaymentTests.Settings);
         var (payer, _, _, quote) = await fixture.AcceptedQuoteAsync(1);
         var attempt = (await StartAsync(payer.Client, quote, HttpStatusCode.Created)).GetProperty("attemptId").GetGuid();
         await CaptureAsync(payer.Client, quote, attempt);
@@ -26,7 +29,12 @@ public sealed partial class PaymentConfirmationTests
         Assert.Equal(2, rows.Length);
         Assert.Contains(rows, r => r.Source == "Online");
         Assert.Contains(rows, r => r.Source == "Manual");
-        Assert.All(rows, r => { Assert.Equal(WholeSecondStart, r.VerifiedAt); Assert.Equal(r.VerifiedAt, r.IssuedAt); Assert.Equal("Verification", r.IssuanceBasis); });
+        Assert.All(rows, r =>
+        {
+            Assert.Equal(WholeSecondStart, r.VerifiedAt);
+            Assert.Equal(r.VerifiedAt, r.IssuedAt);
+            Assert.Equal("Verification", r.IssuanceBasis);
+        });
         Assert.Equal(1L, await fixture.CountAsync("payment_fulfilments"));
         Assert.Equal(1L, await fixture.CountAsync("payment_confirmations", "facts->>'fulfilmentAtIssuance' = 'NeedsReview'"));
         using var replay = await ComplimentaryGrantFixture.PostAsync(billing, ManualPaymentTests.Path(quote), command);
@@ -52,7 +60,10 @@ public sealed partial class PaymentConfirmationTests
     public async Task RejectedAmountNeverIssuesAConfirmation()
     {
         var probe = new SimulatorPurchaseTests.GatewayProbe();
-        await using var fixture = await SimulatorPurchaseFixture.StartAsync(database, new() { Now = WholeSecondStart }, services: probe.Install);
+        await using var fixture = await SimulatorPurchaseFixture.StartAsync(
+            database,
+            new() { Now = WholeSecondStart },
+            services: probe.Install);
         var (payer, account, _, quote) = await fixture.AcceptedQuoteAsync(1);
         probe.Database = fixture.Hosts.LicensingOwner;
         probe.Account = account;
@@ -83,7 +94,9 @@ public sealed partial class PaymentConfirmationTests
         using var owner = await fixture.Trial.Catalogue.SignInOwnerAsync();
         using var denied = await owner.SendAsync(HttpMethod.Get, path);
         Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
-        Assert.Equal("ManualPayment.AccessDenied", (await denied.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>()).GetProperty("code").GetString());
+        Assert.Equal(
+            "ManualPayment.AccessDenied",
+            (await denied.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>()).GetProperty("code").GetString());
         using var mismatchedClient = fixture.Hosts.Licensing.CreateClient();
         mismatchedClient.DefaultRequestHeaders.Add("X-Admin-Session", Guid.NewGuid().ToString("D"));
         using var wrongSession = billing.Fork(mismatchedClient);
@@ -100,7 +113,9 @@ public sealed partial class PaymentConfirmationTests
         var seed = await fixture.Trial.Catalogue.EnrollOperatorAsync(owner, "support.payment-confirmation@example.test");
         await fixture.Trial.Catalogue.GrantAsync("support.payment-confirmation@example.test", "support");
         using var support = await fixture.Trial.Catalogue.SignInOperatorAsync(seed, "support.payment-confirmation@example.test");
-        using var refused = await support.SendAsync(HttpMethod.Get, $"/api/admin/accounts/{purchase.Account}/orders/{purchase.Quote.OrderId}/payment-confirmations");
+        using var refused = await support.SendAsync(
+            HttpMethod.Get,
+            $"/api/admin/accounts/{purchase.Account}/orders/{purchase.Quote.OrderId}/payment-confirmations");
         Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
     }
 }

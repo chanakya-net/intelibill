@@ -106,8 +106,20 @@ public class OfflineInvoiceDocumentContractTests
 
         var buyer = expected.GetProperty("buyer");
         Assert.Equal(
-            (OptionalString(buyer, "name"), OptionalString(buyer, "phone"), OptionalString(buyer, "address"), OptionalString(buyer, "gstin"), OptionalString(buyer, "stateCode"), OptionalString(buyer, "stateName")),
-            (document.Buyer.Name, document.Buyer.Phone, document.Buyer.Address, document.Buyer.Gstin, document.Buyer.StateCode, document.Buyer.StateName));
+            (OptionalString(
+                buyer,
+                "name"), OptionalString(
+                    buyer,
+                    "phone"), OptionalString(
+                        buyer,
+                        "address"), OptionalString(buyer, "gstin"), OptionalString(buyer, "stateCode"), OptionalString(buyer, "stateName")),
+            (
+                document.Buyer.Name,
+                document.Buyer.Phone,
+                document.Buyer.Address,
+                document.Buyer.Gstin,
+                document.Buyer.StateCode,
+                document.Buyer.StateName));
 
         Assert.Equal(
             expected.GetProperty("declarations").EnumerateArray().Select(d => d.GetString()),
@@ -210,7 +222,8 @@ public class OfflineInvoiceDocumentContractTests
             .Select(c => (c[0].GetString()!, c[1].GetDecimal(), c[2].GetDecimal(), c[3].GetDecimal()))
             .ToList();
 
-    private static List<(string Kind, decimal Rate, decimal Base, decimal Amount)> Components(IEnumerable<InvoiceTaxComponent> components) =>
+    private static List<(string Kind, decimal Rate, decimal Base, decimal Amount)> Components(
+        IEnumerable<InvoiceTaxComponent> components) =>
         components.Select(c => (c.Kind.ToString(), c.RatePercent, c.TaxableBase, c.Amount)).ToList();
 
     private static string? OptionalString(JsonElement element, string name) =>

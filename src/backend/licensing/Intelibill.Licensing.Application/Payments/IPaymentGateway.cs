@@ -23,7 +23,10 @@ public interface IPaymentGateway
     Task<GatewayResult<PaymentObservation>> GetPaymentAsync(string providerPaymentReference, CancellationToken ct);
     Task<GatewayResult<IReadOnlyList<PaymentObservation>>> GetOrderPaymentsAsync(string providerOrderReference, CancellationToken ct);
     /// <summary>Independent authenticated receipt reads for finance. These observations cannot fund an order.</summary>
-    Task<GatewayResult<IReadOnlyList<PaymentObservation>>> InspectCapturesAsync(string orderReference, string? paymentReference, CancellationToken ct) =>
+    Task<GatewayResult<IReadOnlyList<PaymentObservation>>> InspectCapturesAsync(
+        string orderReference,
+        string? paymentReference,
+        CancellationToken ct) =>
         Task.FromResult(GatewayResult.Unsupported<IReadOnlyList<PaymentObservation>>());
     bool SupportsRefund(RefundRequest request) => Capabilities.Refunds && request.Pin == Pin &&
         request.Payment is { } payment && request.AmountPaise > 0 && request.AmountPaise <= payment.AmountPaise &&

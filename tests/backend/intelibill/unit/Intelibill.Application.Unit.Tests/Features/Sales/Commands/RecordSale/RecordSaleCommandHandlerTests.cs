@@ -58,7 +58,12 @@ public class RecordSaleCommandHandlerTests
     public RecordSaleCommandHandlerTests()
     {
         _sessionAuthority.IsValidAsync(Arg.Any<SessionClaims>(), Arg.Any<CancellationToken>()).Returns(true);
-        _tillPosting.AcquireAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<TillPostingContext?>(), Arg.Any<DateOnly>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult<ErrorOr<TillSession?>>((TillSession?)null));
+        _tillPosting.AcquireAsync(
+            Arg.Any<Guid>(),
+            Arg.Any<Guid>(),
+            Arg.Any<TillPostingContext?>(),
+            Arg.Any<DateOnly>(),
+            Arg.Any<CancellationToken>()).Returns(Task.FromResult<ErrorOr<TillSession?>>((TillSession?)null));
         _saleDtoBuilder = new SaleDtoBuilder(_itemRepository, Substitute.For<ISaleCancellationRepository>());
         _shopRepository.GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(_ => Task.FromResult<Shop?>(_shop));
@@ -68,7 +73,13 @@ public class RecordSaleCommandHandlerTests
             .Returns(RowLockOutcome.Acquired);
         _invoiceNumberAllocator.AllocateAsync(Arg.Any<InvoiceSeriesKey>(), Arg.Any<CancellationToken>())
             .Returns(_ => Task.FromResult<ErrorOr<string>>($"A/2627/{++_nextInvoiceNumber:D6}"));
-        _customerResolver.ResolveAsync(Arg.Any<Guid>(), Arg.Any<Guid?>(), Arg.Any<string?>(), Arg.Any<bool>(), Arg.Any<PaymentMethod>(), Arg.Any<CancellationToken>())
+        _customerResolver.ResolveAsync(
+            Arg.Any<Guid>(),
+            Arg.Any<Guid?>(),
+            Arg.Any<string?>(),
+            Arg.Any<bool>(),
+            Arg.Any<PaymentMethod>(),
+            Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<ErrorOr<Customer?>>((Customer?)null));
         _salePricingCalculator.CalculateAsync(Arg.Any<SalePricingCalculationRequest>(), Arg.Any<CancellationToken>())
             .Returns(ci =>
@@ -80,7 +91,12 @@ public class RecordSaleCommandHandlerTests
                     var tax = decimal.Round(preTax * line.TaxRatePercent / 100m, 2, MidpointRounding.AwayFromZero);
                     var total = decimal.Round(preTax + tax, 2, MidpointRounding.AwayFromZero);
                     return new SalePricingLineCalculation(
-                        line.InventoryBatchId, line.Quantity, line.CostPrice, line.SalesPrice, line.TaxRatePercent, line.IsPriceIncludingTax,
+                        line.InventoryBatchId,
+                        line.Quantity,
+                        line.CostPrice,
+                        line.SalesPrice,
+                        line.TaxRatePercent,
+                        line.IsPriceIncludingTax,
                         preTax, 0m, 0m, preTax, tax, total, 0m, 0m, null, null);
                 }).ToList();
                 return Task.FromResult<ErrorOr<SalePricingCalculationResult>>(new SalePricingCalculationResult(
@@ -98,7 +114,9 @@ public class RecordSaleCommandHandlerTests
         _customerRepository.GetCurrentAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(ci => Task.FromResult<Customer?>(_currentCustomer ?? AmpleCreditCustomer(ci.ArgAt<Guid>(0))));
         _postingPeriods.AuthorizeForWriteAsync(Arg.Any<Guid>(), Arg.Any<DateOnly>(), Arg.Any<CancellationToken>())
-            .Returns(ci => Task.FromResult<ErrorOr<PostingPeriodLease>>(new PostingPeriodLease(Guid.NewGuid(), new DateOnly(2026, 10, 1), new DateOnly(2026, 10, 31))));
+            .Returns(
+                ci => Task.FromResult<ErrorOr<PostingPeriodLease>>(
+                    new PostingPeriodLease(Guid.NewGuid(), new DateOnly(2026, 10, 1), new DateOnly(2026, 10, 31))));
         _unitOfWork.BeginTransactionAsync(Arg.Any<CancellationToken>())
             .Returns(Task.CompletedTask);
         _unitOfWork.CommitTransactionAsync(Arg.Any<CancellationToken>())
@@ -109,10 +127,29 @@ public class RecordSaleCommandHandlerTests
 
     private RecordSaleCommandHandler CreateHandler()
     {
-        var replayReader = new SaleReplayReader(_saleRepository, _sessionAuthority, Substitute.For<ISuspensionAccessReader>(), _creditNoteRepository, _saleDtoBuilder);
-        return new(_customerResolver, _saleRepository, _saleDtoBuilder, _invoiceNumberAllocator, _unitOfWork, _postingPeriods, _tillPosting, ExpiryTestDoubles.Fence(), _licenceFence, _sessionAuthority,
+        var replayReader = new SaleReplayReader(
+            _saleRepository,
+            _sessionAuthority,
+            Substitute.For<ISuspensionAccessReader>(),
+            _creditNoteRepository,
+            _saleDtoBuilder);
+        return new(
+            _customerResolver,
+            _saleRepository,
+            _saleDtoBuilder,
+            _invoiceNumberAllocator,
+            _unitOfWork,
+            _postingPeriods,
+            _tillPosting,
+            ExpiryTestDoubles.Fence(),
+            _licenceFence,
+            _sessionAuthority,
             replayReader,
-            new SalePostingContextReader(_shopRepository, _membershipAuthority, new BusinessClock(_time), Substitute.For<IGstFilingProfileReader>()),
+            new SalePostingContextReader(
+                _shopRepository,
+                _membershipAuthority,
+                new BusinessClock(_time),
+                Substitute.For<IGstFilingProfileReader>()),
             new SaleLinePricer(_saleLineValidator, ExpiryTestDoubles.Guard(), _salePricingCalculator),
             new SaleCreditDecider(_customerRepository, _customerLedgerEntryRepository, _userRepository, replayReader),
             new SaleCreditNoteRedeemer(_creditNoteRepository),
@@ -139,7 +176,10 @@ public class RecordSaleCommandHandlerTests
             Arg.Any<CancellationToken>(),
             false,
             Arg.Any<SalesGstMode>())
-            .Returns(new SaleLineValidationResult(new List<ValidatedSaleLine> { line }, new Dictionary<Guid, string> { { item.Id, item.Name } }));
+            .Returns(
+                new SaleLineValidationResult(
+                    new List<ValidatedSaleLine> { line },
+                    new Dictionary<Guid, string> { { item.Id, item.Name } }));
         _customerResolver.ResolveAsync(shopId, customer.Id, null, true, PaymentMethod.Credit, Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<ErrorOr<Customer?>>(customer));
         return (command, customer);
@@ -151,7 +191,9 @@ public class RecordSaleCommandHandlerTests
         var (command, _, _) = ArrangeSingleLineSale();
         var node = System.Text.Json.Nodes.JsonNode.Parse(System.Text.Json.JsonSerializer.Serialize(command))!;
         node["Till"] = System.Text.Json.Nodes.JsonNode.Parse($"{{\"SessionId\":\"{Guid.NewGuid()}\",\"OverrideReason\":\"assistance\"}}");
-        node["TenderLines"] = System.Text.Json.Nodes.JsonNode.Parse("[{\"Method\":2,\"AppliedAmount\":118,\"CashTendered\":200,\"Change\":82}]");
+        node[
+            "TenderLines"] = System.Text.Json.Nodes.JsonNode.Parse(
+                "[{\"Method\":2,\"AppliedAmount\":118,\"CashTendered\":200,\"Change\":82}]");
         var withTill = node.Deserialize<RecordSaleCommand>()!;
         Assert.NotEqual(RecordSaleIdempotencyHasher.ComputeHash(command), RecordSaleIdempotencyHasher.ComputeHash(withTill));
     }
@@ -159,15 +201,32 @@ public class RecordSaleCommandHandlerTests
     [Fact]
     public void LegacyHash_Unchanged()
     {
-        var command = new RecordSaleCommand(TestSession(Guid.Parse("11111111-1111-1111-1111-111111111111"), Guid.Parse("22222222-2222-2222-2222-222222222222")), "legacy", null, null, null, PaymentMethod.Cash, 0m, 0m, []);
+        var command = new RecordSaleCommand(
+            TestSession(Guid.Parse("11111111-1111-1111-1111-111111111111"), Guid.Parse("22222222-2222-2222-2222-222222222222")),
+            "legacy",
+            null,
+            null,
+            null,
+            PaymentMethod.Cash,
+            0m,
+            0m,
+            []);
         Assert.Equal("1F0E553A7AC41E7C2A7D5FFBE327A07347AD8FDC9579C6F10D5B06DE47454DA4", RecordSaleIdempotencyHasher.ComputeHash(command));
-        Assert.Equal(RecordSaleIdempotencyHasher.ComputeHash(command), RecordSaleIdempotencyHasher.ComputeHash(command with { Till = null, TenderLines = null, ExpiryApprovals = null }));
-        Assert.NotEqual(RecordSaleIdempotencyHasher.ComputeHash(command), RecordSaleIdempotencyHasher.ComputeHash(command with { TenderLines = [] }));
-        Assert.NotEqual(RecordSaleIdempotencyHasher.ComputeHash(command), RecordSaleIdempotencyHasher.ComputeHash(command with { ExpiryApprovals = [] }));
+        Assert.Equal(
+            RecordSaleIdempotencyHasher.ComputeHash(command),
+            RecordSaleIdempotencyHasher.ComputeHash(command with { Till = null, TenderLines = null, ExpiryApprovals = null }));
+        Assert.NotEqual(
+            RecordSaleIdempotencyHasher.ComputeHash(command),
+            RecordSaleIdempotencyHasher.ComputeHash(command with { TenderLines = [] }));
+        Assert.NotEqual(
+            RecordSaleIdempotencyHasher.ComputeHash(command),
+            RecordSaleIdempotencyHasher.ComputeHash(command with { ExpiryApprovals = [] }));
         var approval = new ExpiryApprovalRequest(Guid.NewGuid(), 1, 7, 2, 2, "approved lot");
         var approved = command with { ExpiryApprovals = [approval] };
         Assert.NotEqual(RecordSaleIdempotencyHasher.ComputeHash(command), RecordSaleIdempotencyHasher.ComputeHash(approved));
-        Assert.NotEqual(RecordSaleIdempotencyHasher.ComputeHash(approved), RecordSaleIdempotencyHasher.ComputeHash(approved with { ExpiryApprovals = [approval with { Quantity = 2 }] }));
+        Assert.NotEqual(
+            RecordSaleIdempotencyHasher.ComputeHash(approved),
+            RecordSaleIdempotencyHasher.ComputeHash(approved with { ExpiryApprovals = [approval with { Quantity = 2 }] }));
     }
 
     [Fact]
@@ -176,12 +235,24 @@ public class RecordSaleCommandHandlerTests
         var (original, _, _) = ArrangeSingleLineSale();
         var amount = original.PaidAmount;
         var note = CreditNote.Issue(original.ShopId, Guid.NewGuid(), amount, "Return", "CN-TILL", null).Value;
-        _creditNoteRepository.GetByCodeForUpdateWithRedemptionsAsync(original.ShopId, note.Code, Arg.Any<CancellationToken>()).Returns(note);
+        _creditNoteRepository.GetByCodeForUpdateWithRedemptionsAsync(
+            original.ShopId,
+            note.Code,
+            Arg.Any<CancellationToken>()).Returns(note);
         var session = TillSession.Open(original.ShopId, Guid.NewGuid(), original.ActorUserId, "Front", "Cashier", original.ActorUserId,
             _time.Now, new BusinessClock(_time).Today("Asia/Kolkata"), "Asia/Kolkata", 1000m, null).Value;
-        _tillPosting.AcquireAsync(original.ShopId, original.ActorUserId, Arg.Any<TillPostingContext?>(), Arg.Any<DateOnly>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult<ErrorOr<TillSession?>>(session));
+        _tillPosting.AcquireAsync(
+            original.ShopId,
+            original.ActorUserId,
+            Arg.Any<TillPostingContext?>(),
+            Arg.Any<DateOnly>(),
+            Arg.Any<CancellationToken>()).Returns(Task.FromResult<ErrorOr<TillSession?>>(session));
         TillSourcePosting? source = null;
-        _tillPosting.AppendAsync(session, Arg.Do<TillSourcePosting>(x => source = x), original.ActorUserId, Arg.Any<CancellationToken>()).Returns(Task.FromResult<ErrorOr<Success>>(Result.Success));
+        _tillPosting.AppendAsync(
+            session,
+            Arg.Do<TillSourcePosting>(x => source = x),
+            original.ActorUserId,
+            Arg.Any<CancellationToken>()).Returns(Task.FromResult<ErrorOr<Success>>(Result.Success));
         var result = await CreateHandler().HandleAsync(original with
         {
             PaidAmount = 0m,
@@ -228,7 +299,11 @@ public class RecordSaleCommandHandlerTests
         _sessionAuthority.IsValidAsync(command.Session, Arg.Any<CancellationToken>()).Returns(false);
         var result = await CreateHandler().HandleAsync(command, default);
         Assert.Equal("Auth.SessionInvalidated", result.FirstError.Code);
-        await _saleRepository.DidNotReceive().GetByIdempotencyKeyAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await _saleRepository.DidNotReceive().GetByIdempotencyKeyAsync(
+            Arg.Any<Guid>(),
+            Arg.Any<Guid>(),
+            Arg.Any<string>(),
+            Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -295,7 +370,15 @@ public class RecordSaleCommandHandlerTests
     private static Shop DeclaredShop(TaxRegime regime, string? gstin)
     {
         var shop = Shop.Create("Main Shop", "42 MG Road", "Bengaluru", "Karnataka", "560001", null, null, gstin);
-        var declared = shop.DeclareTaxProfile(null, "29", regime, gstin, null, EInvoiceStatus.BelowThreshold, Guid.NewGuid(), DateTimeOffset.UtcNow);
+        var declared = shop.DeclareTaxProfile(
+            null,
+            "29",
+            regime,
+            gstin,
+            null,
+            EInvoiceStatus.BelowThreshold,
+            Guid.NewGuid(),
+            DateTimeOffset.UtcNow);
         Assert.False(declared.IsError);
         return shop;
     }
@@ -339,7 +422,18 @@ public class RecordSaleCommandHandlerTests
         bool creditNoteCustomerMismatchConfirmed = false) =>
         new(TestSession(actorId, shopId), idempotencyKey ?? $"sale-{Guid.NewGuid():N}", null, "Ravi Kumar", "+919876543210",
             PaymentMethod.Cash, quantity * 118m, 0m,
-            [new RecordSaleItemCommand(barcode, batchNumber, "Rice", quantity, 80m, 100m, 120m, 18m, false, inventoryBatchId ?? Guid.NewGuid(), HsnCode: hsnCode)],
+            [new RecordSaleItemCommand(
+                barcode,
+                batchNumber,
+                "Rice",
+                quantity,
+                80m,
+                100m,
+                120m,
+                18m,
+                false,
+                inventoryBatchId ?? Guid.NewGuid(),
+                HsnCode: hsnCode)],
             CreditNoteAppliedAmount: creditNoteAppliedAmount,
             CreditNoteRedemptions: creditNoteRedemptions ?? [],
             CreditNoteCustomerMismatchConfirmed: creditNoteCustomerMismatchConfirmed);
@@ -358,8 +452,14 @@ public class RecordSaleCommandHandlerTests
                 0m,
                 0m,
                 decimal.Round(line.Command.Quantity * line.Batch!.SalesPrice, 2, MidpointRounding.AwayFromZero),
-                decimal.Round(line.Command.Quantity * line.Batch!.SalesPrice * line.Batch!.TaxRatePercent / 100m, 2, MidpointRounding.AwayFromZero),
-                decimal.Round(line.Command.Quantity * line.Batch!.SalesPrice * (1 + line.Batch!.TaxRatePercent / 100m), 2, MidpointRounding.AwayFromZero),
+                decimal.Round(
+                    line.Command.Quantity * line.Batch!.SalesPrice * line.Batch!.TaxRatePercent / 100m,
+                    2,
+                    MidpointRounding.AwayFromZero),
+                decimal.Round(
+                    line.Command.Quantity * line.Batch!.SalesPrice * (1 + line.Batch!.TaxRatePercent / 100m),
+                    2,
+                    MidpointRounding.AwayFromZero),
                 0m,
                 0m,
                 null,
@@ -430,7 +530,10 @@ public class RecordSaleCommandHandlerTests
             Arg.Any<CancellationToken>(),
             false,
             Arg.Any<SalesGstMode>())
-            .Returns(new SaleLineValidationResult(new List<ValidatedSaleLine> { line }, new Dictionary<Guid, string> { { item.Id, item.Name } }));
+            .Returns(
+                new SaleLineValidationResult(
+                    new List<ValidatedSaleLine> { line },
+                    new Dictionary<Guid, string> { { item.Id, item.Name } }));
 
         var result = await CreateHandler().HandleAsync(command, CancellationToken.None);
 
@@ -450,7 +553,11 @@ public class RecordSaleCommandHandlerTests
         Received.InOrder(() =>
         {
             _unitOfWork.BeginTransactionAsync(Arg.Any<CancellationToken>());
-            _saleRepository.LockIdempotencyKeyAsync(command.ShopId, command.ActorUserId, command.IdempotencyKey, Arg.Any<CancellationToken>());
+            _saleRepository.LockIdempotencyKeyAsync(
+                command.ShopId,
+                command.ActorUserId,
+                command.IdempotencyKey,
+                Arg.Any<CancellationToken>());
             _licenceFence.EnterAsync(command.ShopId, LicenceAction.NewTrading, Arg.Any<CancellationToken>());
             _invoiceNumberAllocator.AllocateAsync(
                 Arg.Is<InvoiceSeriesKey>(key => key.SeriesCode == "A" && key.SellerRegistrationKey == "29AAPFU0939F1ZR"),
@@ -535,7 +642,10 @@ public class RecordSaleCommandHandlerTests
             Arg.Any<CancellationToken>(),
             false,
             Arg.Any<SalesGstMode>())
-            .Returns(new SaleLineValidationResult(new List<ValidatedSaleLine> { line }, new Dictionary<Guid, string> { { item.Id, item.Name } }));
+            .Returns(
+                new SaleLineValidationResult(
+                    new List<ValidatedSaleLine> { line },
+                    new Dictionary<Guid, string> { { item.Id, item.Name } }));
         return (command, batch, inventory);
     }
 
@@ -644,7 +754,10 @@ public class RecordSaleCommandHandlerTests
         Assert.True(result.IsError);
         Assert.Equal(Errors.Sale.CreditNoteRedemptionsSplitMismatch.Code, result.FirstError.Code);
         await _saleRepository.DidNotReceive().AddAsync(Arg.Any<Sale>(), Arg.Any<CancellationToken>());
-        await _creditNoteRepository.DidNotReceive().GetByCodeForUpdateWithRedemptionsAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await _creditNoteRepository.DidNotReceive().GetByCodeForUpdateWithRedemptionsAsync(
+            Arg.Any<Guid>(),
+            Arg.Any<string>(),
+            Arg.Any<CancellationToken>());
         await _creditNoteRepository.DidNotReceive().AddRedemptionAsync(Arg.Any<CreditNoteRedemption>(), Arg.Any<CancellationToken>());
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
@@ -754,7 +867,10 @@ public class RecordSaleCommandHandlerTests
             Arg.Any<CancellationToken>(),
             false,
             Arg.Any<SalesGstMode>())
-            .Returns(new SaleLineValidationResult(new List<ValidatedSaleLine> { line }, new Dictionary<Guid, string> { { item.Id, item.Name } }));
+            .Returns(
+                new SaleLineValidationResult(
+                    new List<ValidatedSaleLine> { line },
+                    new Dictionary<Guid, string> { { item.Id, item.Name } }));
 
         _creditNoteRepository.GetByCodeForUpdateWithRedemptionsAsync(shopId, expiredCreditNote.Code, Arg.Any<CancellationToken>())
             .Returns(expiredCreditNote);
@@ -1198,7 +1314,15 @@ public class RecordSaleCommandHandlerTests
         var inv1 = MakeInventory(shopId, item1.Id);
         var inv2 = MakeInventory(shopId, item2.Id);
 
-        var command = new RecordSaleCommand(TestSession(actorId, shopId), $"sale-{Guid.NewGuid():N}", null, null, null, PaymentMethod.UPI, 905m, 0m,
+        var command = new RecordSaleCommand(
+            TestSession(actorId, shopId),
+            $"sale-{Guid.NewGuid():N}",
+            null,
+            null,
+            null,
+            PaymentMethod.UPI,
+            905m,
+            0m,
             [new RecordSaleItemCommand("BC-001", "B-01", "Rice", 5m, 80m, 100m, 120m, 18m, false, batch1.Id, HsnCode: "1006"),
              new RecordSaleItemCommand("BC-002", "B-02", "Dal", 3m, 60m, 80m, 100m, 5m, false, batch2.Id, HsnCode: "0713")]);
 
@@ -1233,7 +1357,15 @@ public class RecordSaleCommandHandlerTests
         var item = MakeItem(shopId, "BC-001");
         var batch = MakeBatch(shopId, item.Id, "B-01");
         var inventory = MakeInventory(shopId, item.Id);
-        var command = new RecordSaleCommand(TestSession(actorId, shopId), $"sale-{Guid.NewGuid():N}", null, "Guest Raj", "+919999999999", PaymentMethod.Cash, 590m, 0m,
+        var command = new RecordSaleCommand(
+            TestSession(actorId, shopId),
+            $"sale-{Guid.NewGuid():N}",
+            null,
+            "Guest Raj",
+            "+919999999999",
+            PaymentMethod.Cash,
+            590m,
+            0m,
             [new RecordSaleItemCommand("BC-001", "B-01", "Rice", 5m, 80m, 100m, 120m, 18m, false, batch.Id, HsnCode: "1006")]);
         var line = new ValidatedSaleLine(command.Items[0], item, batch, inventory, false);
 
@@ -1244,7 +1376,10 @@ public class RecordSaleCommandHandlerTests
             Arg.Any<CancellationToken>(),
             false,
             Arg.Any<SalesGstMode>())
-            .Returns(new SaleLineValidationResult(new List<ValidatedSaleLine> { line }, new Dictionary<Guid, string> { { item.Id, item.Name } }));
+            .Returns(
+                new SaleLineValidationResult(
+                    new List<ValidatedSaleLine> { line },
+                    new Dictionary<Guid, string> { { item.Id, item.Name } }));
 
         Sale? capturedSale = null;
         await _saleRepository.AddAsync(Arg.Do<Sale>(s => capturedSale = s), Arg.Any<CancellationToken>());
@@ -1271,7 +1406,15 @@ public class RecordSaleCommandHandlerTests
         var inv1 = MakeInventory(shopId, item1.Id);
         var inv2 = MakeInventory(shopId, item2.Id);
 
-        var command = new RecordSaleCommand(TestSession(actorId, shopId), $"sale-{Guid.NewGuid():N}", null, "Guest", "+911111111111", PaymentMethod.Cash, 905m, 0m,
+        var command = new RecordSaleCommand(
+            TestSession(actorId, shopId),
+            $"sale-{Guid.NewGuid():N}",
+            null,
+            "Guest",
+            "+911111111111",
+            PaymentMethod.Cash,
+            905m,
+            0m,
             [
                 new RecordSaleItemCommand("BC-001", "B-01", "Rice", 5m, 80m, 100m, 120m, 18m, false, batch1.Id, HsnCode: "1006"),
                 new RecordSaleItemCommand("BC-002", "B-02", "Dal", 3m, 60m, 80m, 100m, 5m, false, batch2.Id, HsnCode: "0713"),
@@ -1308,7 +1451,15 @@ public class RecordSaleCommandHandlerTests
         var batch = MakeBatch(shopId, item.Id, "B-01");
         var inventory = MakeInventory(shopId, item.Id);
 
-        var command = new RecordSaleCommand(TestSession(actorId, shopId), $"sale-{Guid.NewGuid():N}", null, "Walk In", "+919999999999", PaymentMethod.Credit, 78m, 40m,
+        var command = new RecordSaleCommand(
+            TestSession(actorId, shopId),
+            $"sale-{Guid.NewGuid():N}",
+            null,
+            "Walk In",
+            "+919999999999",
+            PaymentMethod.Credit,
+            78m,
+            40m,
             [new RecordSaleItemCommand("BC-001", "B-01", "Rice", 1m, 80m, 100m, 120m, 18m, false, batch.Id, HsnCode: "1006")]);
         var line = new ValidatedSaleLine(command.Items[0], item, batch, inventory, false);
         var itemNameById = new Dictionary<Guid, string> { { item.Id, item.Name } };
@@ -1322,7 +1473,13 @@ public class RecordSaleCommandHandlerTests
             Arg.Any<SalesGstMode>())
             .Returns(new SaleLineValidationResult(new List<ValidatedSaleLine> { line }, itemNameById));
 
-        _customerResolver.ResolveAsync(shopId, command.CustomerId, command.CustomerPhone, true, PaymentMethod.Credit, Arg.Any<CancellationToken>())
+        _customerResolver.ResolveAsync(
+            shopId,
+            command.CustomerId,
+            command.CustomerPhone,
+            true,
+            PaymentMethod.Credit,
+            Arg.Any<CancellationToken>())
             .Returns(Errors.Sale.CreditCustomerNotFound);
 
         var handler = CreateHandler();
@@ -1390,7 +1547,10 @@ public class RecordSaleCommandHandlerTests
             Arg.Any<CancellationToken>(),
             false,
             Arg.Any<SalesGstMode>())
-            .Returns(new SaleLineValidationResult(new List<ValidatedSaleLine> { line }, new Dictionary<Guid, string> { { item.Id, item.Name } }));
+            .Returns(
+                new SaleLineValidationResult(
+                    new List<ValidatedSaleLine> { line },
+                    new Dictionary<Guid, string> { { item.Id, item.Name } }));
         _customerResolver.ResolveAsync(shopId, customer.Id, null, true, PaymentMethod.Credit, Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<ErrorOr<Customer?>>(customer));
 
@@ -1445,10 +1605,14 @@ public class RecordSaleCommandHandlerTests
         var inventory = MakeInventory(shopId, item.Id);
         var command = MakeCommand(shopId, actorId) with
         {
-            SaleDiscount = new Intelibill.Domain.ValueObjects.InstantDiscount(Intelibill.Domain.ValueObjects.InstantDiscountType.Percentage, 10m),
+            SaleDiscount = new Intelibill.Domain.ValueObjects.InstantDiscount(
+                Intelibill.Domain.ValueObjects.InstantDiscountType.Percentage,
+                10m),
             Items = [MakeCommand(shopId, actorId, inventoryBatchId: batch.Id).Items[0] with
             {
-                ItemDiscount = new Intelibill.Domain.ValueObjects.InstantDiscount(Intelibill.Domain.ValueObjects.InstantDiscountType.Flat, 2m),
+                ItemDiscount = new Intelibill.Domain.ValueObjects.InstantDiscount(
+                    Intelibill.Domain.ValueObjects.InstantDiscountType.Flat,
+                    2m),
             }],
             PaidAmount = 106.2m,
         };
@@ -1467,7 +1631,23 @@ public class RecordSaleCommandHandlerTests
         _salePricingCalculator.CalculateAsync(Arg.Any<SalePricingCalculationRequest>(), Arg.Any<CancellationToken>())
             .Returns(new SalePricingCalculationResult(
                 [
-                    new SalePricingLineCalculation(batch.Id, 1m, 80m, 100m, 18m, false, 100m, 2m, 8m, 90m, 16.2m, 106.2m, 10m, 10m, batchRuleId, 5m),
+                    new SalePricingLineCalculation(
+                        batch.Id,
+                        1m,
+                        80m,
+                        100m,
+                        18m,
+                        false,
+                        100m,
+                        2m,
+                        8m,
+                        90m,
+                        16.2m,
+                        106.2m,
+                        10m,
+                        10m,
+                        batchRuleId,
+                        5m),
                 ],
                 100m, 90m, 16.2m, 10m, 106.2m,
                 new SalePricingConfiguredSaleRule(configuredRuleId, DiscountRuleType.SalePercentage, 8m, null),
@@ -1560,7 +1740,14 @@ public class RecordSaleCommandHandlerTests
         var item = MakeItem(shopId, "BC-MISMATCH");
         var batch = MakeBatch(shopId, item.Id, "B-MISMATCH");
         var inventory = MakeInventory(shopId, item.Id);
-        var creditNote = CreditNote.Issue(shopId, Guid.NewGuid(), 500m, "Return", "CN-MISMATCH", null, linkedCustomerId: linkedCustomerId).Value;
+        var creditNote = CreditNote.Issue(
+            shopId,
+            Guid.NewGuid(),
+            500m,
+            "Return",
+            "CN-MISMATCH",
+            null,
+            linkedCustomerId: linkedCustomerId).Value;
         var command = MakeCommand(
             shopId,
             actorId,
@@ -1602,7 +1789,14 @@ public class RecordSaleCommandHandlerTests
         var item = MakeItem(shopId, "BC-CONFIRM");
         var batch = MakeBatch(shopId, item.Id, "B-CONFIRM");
         var inventory = MakeInventory(shopId, item.Id);
-        var creditNote = CreditNote.Issue(shopId, Guid.NewGuid(), 500m, "Return", "CN-CONFIRM", null, linkedCustomerId: linkedCustomerId).Value;
+        var creditNote = CreditNote.Issue(
+            shopId,
+            Guid.NewGuid(),
+            500m,
+            "Return",
+            "CN-CONFIRM",
+            null,
+            linkedCustomerId: linkedCustomerId).Value;
         var command = MakeCommand(
             shopId,
             actorId,
@@ -1652,7 +1846,12 @@ public class RecordSaleCommandHandlerTests
         var inventory = MakeInventory(shopId, item.Id);
 
         // qty=1, price=100, tax=18% → total=118, paid=78, due=40
-        var command = new RecordSaleCommand(TestSession(actorId ?? Guid.NewGuid(), shopId), $"sale-{Guid.NewGuid():N}", customer.Id, null, null,
+        var command = new RecordSaleCommand(
+            TestSession(actorId ?? Guid.NewGuid(), shopId),
+            $"sale-{Guid.NewGuid():N}",
+            customer.Id,
+            null,
+            null,
             PaymentMethod.Credit, PaidAmount: 78m, DueAmount: 40m,
             [new RecordSaleItemCommand("BC-001", "B-01", "Rice", 1m, 80m, 100m, 120m, 18m, false, batch.Id, HsnCode: "1006")],
             CreditOverride: creditOverride);
@@ -1742,7 +1941,12 @@ public class RecordSaleCommandHandlerTests
     public async Task HandleAsync_WhenStaffOverridesTheLimit_IsRefused()
     {
         var actorId = Guid.NewGuid();
-        var (command, _) = ArrangeCreditSale(CreditPolicyMode.Enforced, 100m, 70m, new CreditOverrideRequest("regular", 70m), actorId: actorId);
+        var (command, _) = ArrangeCreditSale(
+            CreditPolicyMode.Enforced,
+            100m,
+            70m,
+            new CreditOverrideRequest("regular", 70m),
+            actorId: actorId);
         var staff = MemberWithRole(command.ShopId, ShopRole.Staff);
         _userRepository.GetByIdWithDetailsAsync(actorId, Arg.Any<CancellationToken>()).Returns(staff);
 
@@ -1756,7 +1960,12 @@ public class RecordSaleCommandHandlerTests
     public async Task HandleAsync_WhenManagerOverridesTheLimit_PostsAndAuditsTheApproval()
     {
         var actorId = Guid.NewGuid();
-        var (command, _) = ArrangeCreditSale(CreditPolicyMode.Enforced, 100m, 70m, new CreditOverrideRequest("  Festival order  ", 75m), actorId: actorId);
+        var (command, _) = ArrangeCreditSale(
+            CreditPolicyMode.Enforced,
+            100m,
+            70m,
+            new CreditOverrideRequest("  Festival order  ", 75m),
+            actorId: actorId);
         var manager = MemberWithRole(command.ShopId, ShopRole.Manager);
         _userRepository.GetByIdWithDetailsAsync(actorId, Arg.Any<CancellationToken>()).Returns(manager);
         Sale? posted = null;
@@ -1818,6 +2027,8 @@ public class RecordSaleCommandHandlerTests
         var withOverride = plain with { CreditOverride = new CreditOverrideRequest("ok", 10m) };
 
         Assert.NotEqual(RecordSaleIdempotencyHasher.ComputeHash(plain), RecordSaleIdempotencyHasher.ComputeHash(withOverride));
-        Assert.Equal(RecordSaleIdempotencyHasher.ComputeHash(plain), RecordSaleIdempotencyHasher.ComputeHash(plain with { CreditOverride = null }));
+        Assert.Equal(
+            RecordSaleIdempotencyHasher.ComputeHash(plain),
+            RecordSaleIdempotencyHasher.ComputeHash(plain with { CreditOverride = null }));
     }
 }

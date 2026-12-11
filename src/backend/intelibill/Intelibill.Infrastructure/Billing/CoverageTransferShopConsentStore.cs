@@ -59,7 +59,14 @@ internal sealed partial class CoverageTransferShopConsentStore(
 
         var kind = action == CoverageTransferShopAction.Accept ? Accepted : Revoked;
         var hash = SignedServiceAssertion.Digest(JsonSerializer.SerializeToUtf8Bytes(
-            new { t.TransferId, kind, decision.ExpectedProposalRevision, decision.ExpectedTermsDigest, decision.ExpectedAuthorityRevision }));
+            new
+            {
+                t.TransferId,
+                kind,
+                decision.ExpectedProposalRevision,
+                decision.ExpectedTermsDigest,
+                decision.ExpectedAuthorityRevision
+            }));
         if (events.SingleOrDefault(e => e.ActorId == owner.ActorId && e.OperationKey == decision.OperationKey) is { } replay)
         {
             return replay.TransferId != t.TransferId || replay.RequestHash != hash ? MerchantBillingErrors.PayloadMismatch

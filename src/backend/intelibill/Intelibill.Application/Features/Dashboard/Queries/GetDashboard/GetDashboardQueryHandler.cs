@@ -82,7 +82,11 @@ public sealed class GetDashboardQueryHandler(
         var timeZoneId = shop.BusinessTimeZoneId;
         var summary = await saleRepository.GetHistorySummaryAsync(query.ShopId, appliedFrom, appliedTo, cancellationToken);
         var salesTrendBuckets = await saleRepository.GetDailySalesTrendAsync(query.ShopId, appliedFrom, appliedTo, cancellationToken);
-        var expenseTrendBuckets = await expenseRepository.GetDailyExpenseTrendAsync(query.ShopId, appliedFrom, appliedTo, cancellationToken);
+        var expenseTrendBuckets = await expenseRepository.GetDailyExpenseTrendAsync(
+            query.ShopId,
+            appliedFrom,
+            appliedTo,
+            cancellationToken);
         var latestSales = await saleRepository.GetLatestDashboardSalesAsync(query.ShopId, cancellationToken);
         var expenseTotal = await expenseRepository.GetSumByShopAndDateRangeAsync(query.ShopId, appliedFrom, appliedTo, cancellationToken);
         var stockValue = await inventoryBatchRepository.GetStockValueAtCostByShopAsync(query.ShopId, cancellationToken);

@@ -52,7 +52,12 @@ public sealed class ExpiryPolicyService(
         var state = await policies.GetStateAsync(shopId, ct);
         var defaults = await policies.GetLatestRevisionAsync(shopId, null, null, ct);
         var initial = await policies.GetInitialRevisionAsync(shopId, ct);
-        if (state is null || defaults?.Policy is null || !defaults.Policy.IsValid() || defaults.CatalogVersion != state.DefaultPolicyVersion || initial?.Policy != Intelibill.Domain.ValueObjects.ExpiryPolicy.Default || initial.ItemId is not null || initial.PreFeatureBaseline != state.PreFeatureBaseline)
+        if (state is null
+            || defaults?.Policy is null
+                || !defaults.Policy.IsValid()
+                    || defaults.CatalogVersion != state.DefaultPolicyVersion
+                        || initial?.Policy != Intelibill.Domain.ValueObjects.ExpiryPolicy.Default
+                            || initial.ItemId is not null || initial.PreFeatureBaseline != state.PreFeatureBaseline)
         {
             return Errors.Expiry.HistoryUnknown;
         }

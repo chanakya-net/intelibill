@@ -9,5 +9,11 @@ public interface IOfflineExpiryEvidenceRepository
     Task<IReadOnlyList<InventoryBatch>> GetCapturePageAsync(Guid shopId, Guid? after, int pageSize, CancellationToken ct);
     /// <summary>Every issued catalog version must still have its policy or date revision.</summary>
     Task<bool> HasRetainedCatalogAsync(Guid shopId, long catalogVersion, CancellationToken ct);
-    Task<bool> HasRelevantChangeAsync(Guid shopId, Guid itemId, Guid batchId, long catalogVersion, DateTimeOffset asOf, CancellationToken ct);
+    Task<bool> HasRelevantChangeAsync(
+        Guid shopId,
+        Guid itemId,
+        Guid batchId,
+        long catalogVersion,
+        DateTimeOffset asOf,
+        CancellationToken ct);
 }

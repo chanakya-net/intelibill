@@ -43,7 +43,8 @@ public class ReserveInvoiceLeaseCommandHandlerTests
                 _reservedSeries = call.ArgAt<InvoiceSeriesKey>(0);
                 _reservedCount = call.ArgAt<int>(1);
                 var prefix = InvoiceNumberFormat.Prefix(_reservedSeries.SeriesCode, _reservedSeries.FiscalYear);
-                return Task.FromResult<ErrorOr<ReservedInvoiceRange>>(new ReservedInvoiceRange(_sequenceId, prefix, 201, 200 + _reservedCount.Value));
+                return Task.FromResult<ErrorOr<ReservedInvoiceRange>>(
+                    new ReservedInvoiceRange(_sequenceId, prefix, 201, 200 + _reservedCount.Value));
             });
     }
 
@@ -60,13 +61,17 @@ public class ReserveInvoiceLeaseCommandHandlerTests
             _permitIssuer,
             _gstFilingProfileReader);
 
-    private (User Actor, Shop Shop) Arrange(ShopRole role = ShopRole.Owner, bool declared = true, EInvoiceStatus eInvoice = EInvoiceStatus.BelowThreshold)
+    private (User Actor, Shop Shop) Arrange(
+        ShopRole role = ShopRole.Owner,
+        bool declared = true,
+        EInvoiceStatus eInvoice = EInvoiceStatus.BelowThreshold)
     {
         var actor = User.CreateWithEmail("owner@test.com", "hash", "Owner", "User");
         var shop = Shop.Create("Main", "Address", "City", "Karnataka", "560001", null, null, Gstin);
         if (declared)
         {
-            Assert.False(shop.DeclareTaxProfile(null, "29", TaxRegime.Regular, Gstin, null, eInvoice, actor.Id, DateTimeOffset.UtcNow).IsError);
+            Assert.False(
+                shop.DeclareTaxProfile(null, "29", TaxRegime.Regular, Gstin, null, eInvoice, actor.Id, DateTimeOffset.UtcNow).IsError);
         }
 
         actor.AddShopMembership(ShopMembership.Create(shop.Id, actor.Id, role, true));
@@ -79,7 +84,9 @@ public class ReserveInvoiceLeaseCommandHandlerTests
     [Fact]
     public async Task HandleAsync_WhenUserMissing_ReturnsNotFound()
     {
-        var result = await CreateHandler().HandleAsync(new ReserveInvoiceLeaseCommand(Guid.NewGuid(), Guid.NewGuid(), "device-1", 200), CancellationToken.None);
+        var result = await CreateHandler().HandleAsync(
+            new ReserveInvoiceLeaseCommand(Guid.NewGuid(), Guid.NewGuid(), "device-1", 200),
+            CancellationToken.None);
 
         Assert.Equal(Errors.Auth.UserNotFound.Code, result.FirstError.Code);
     }
@@ -89,7 +96,9 @@ public class ReserveInvoiceLeaseCommandHandlerTests
     {
         var (actor, _) = Arrange();
 
-        var result = await CreateHandler().HandleAsync(new ReserveInvoiceLeaseCommand(actor.Id, Guid.NewGuid(), "device-1", 200), CancellationToken.None);
+        var result = await CreateHandler().HandleAsync(
+            new ReserveInvoiceLeaseCommand(actor.Id, Guid.NewGuid(), "device-1", 200),
+            CancellationToken.None);
 
         Assert.Equal(Errors.Shop.MembershipNotFound.Code, result.FirstError.Code);
     }
@@ -99,7 +108,9 @@ public class ReserveInvoiceLeaseCommandHandlerTests
     {
         var (actor, shop) = Arrange(ShopRole.Staff);
 
-        var result = await CreateHandler().HandleAsync(new ReserveInvoiceLeaseCommand(actor.Id, shop.Id, "device-1", 200), CancellationToken.None);
+        var result = await CreateHandler().HandleAsync(
+            new ReserveInvoiceLeaseCommand(actor.Id, shop.Id, "device-1", 200),
+            CancellationToken.None);
 
         Assert.Equal(Errors.InvoiceLease.UserNotAuthorized.Code, result.FirstError.Code);
     }
@@ -109,7 +120,9 @@ public class ReserveInvoiceLeaseCommandHandlerTests
     {
         var (actor, shop) = Arrange(declared: false);
 
-        var result = await CreateHandler().HandleAsync(new ReserveInvoiceLeaseCommand(actor.Id, shop.Id, "device-1", null), CancellationToken.None);
+        var result = await CreateHandler().HandleAsync(
+            new ReserveInvoiceLeaseCommand(actor.Id, shop.Id, "device-1", null),
+            CancellationToken.None);
 
         Assert.Equal(Errors.Invoice.TaxProfileRequired.Code, result.FirstError.Code);
         await _allocator.DidNotReceive().ReserveRangeAsync(Arg.Any<InvoiceSeriesKey>(), Arg.Any<int>(), Arg.Any<CancellationToken>());
@@ -122,7 +135,9 @@ public class ReserveInvoiceLeaseCommandHandlerTests
     {
         var (actor, shop) = Arrange(eInvoice: EInvoiceStatus.Required);
 
-        var result = await CreateHandler().HandleAsync(new ReserveInvoiceLeaseCommand(actor.Id, shop.Id, "device-1", null), CancellationToken.None);
+        var result = await CreateHandler().HandleAsync(
+            new ReserveInvoiceLeaseCommand(actor.Id, shop.Id, "device-1", null),
+            CancellationToken.None);
 
         Assert.Equal(Errors.Invoice.EInvoiceUnsupported.Code, result.FirstError.Code);
         await _allocator.DidNotReceive().ReserveRangeAsync(Arg.Any<InvoiceSeriesKey>(), Arg.Any<int>(), Arg.Any<CancellationToken>());
@@ -137,7 +152,8 @@ public class ReserveInvoiceLeaseCommandHandlerTests
         await _invoiceLeaseRepository.AddAsync(Arg.Do<InvoiceLease>(lease => added = lease), Arg.Any<CancellationToken>());
         var clock = new FixedClock(new DateTimeOffset(2026, 6, 10, 10, 0, 0, TimeSpan.Zero));
 
-        var result = await CreateHandler(clock).HandleAsync(new ReserveInvoiceLeaseCommand(actor.Id, shop.Id, "device-1", null, sessionId), CancellationToken.None);
+        var result = await CreateHandler(
+            clock).HandleAsync(new ReserveInvoiceLeaseCommand(actor.Id, shop.Id, "device-1", null, sessionId), CancellationToken.None);
 
         Assert.False(result.IsError);
         Assert.Equal(
@@ -153,7 +169,9 @@ public class ReserveInvoiceLeaseCommandHandlerTests
         Assert.Equal(Gstin, added.SellerProfile!.Seller.Gstin);
         Assert.Equal("A", added.SellerProfile.SeriesCode);
         Assert.Equal("A/2627/000201", added.FormatInvoiceNumber(added.RangeStart));
-        Assert.Equal(("2026-27", "A/2627/", 6, 201, 400), (result.Value.FiscalYear, result.Value.Prefix, result.Value.NumberPadding, result.Value.RangeStart, result.Value.RangeEnd));
+        Assert.Equal(
+            ("2026-27", "A/2627/", 6, 201, 400),
+            (result.Value.FiscalYear, result.Value.Prefix, result.Value.NumberPadding, result.Value.RangeStart, result.Value.RangeEnd));
         Received.InOrder(() =>
         {
             _unitOfWork.BeginTransactionAsync(Arg.Any<CancellationToken>());
@@ -172,7 +190,9 @@ public class ReserveInvoiceLeaseCommandHandlerTests
         InvoiceLease? added = null;
         await _invoiceLeaseRepository.AddAsync(Arg.Do<InvoiceLease>(lease => added = lease), Arg.Any<CancellationToken>());
 
-        var result = await CreateHandler().HandleAsync(new ReserveInvoiceLeaseCommand(actor.Id, shop.Id, "device-1", null, null), CancellationToken.None);
+        var result = await CreateHandler().HandleAsync(
+            new ReserveInvoiceLeaseCommand(actor.Id, shop.Id, "device-1", null, null),
+            CancellationToken.None);
 
         // The device prints offline invoices under the identity the server will issue them under.
         Assert.False(result.IsError);
@@ -192,7 +212,9 @@ public class ReserveInvoiceLeaseCommandHandlerTests
         _allocator.ReserveRangeAsync(Arg.Any<InvoiceSeriesKey>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<ErrorOr<ReservedInvoiceRange>>(Errors.Invoice.SeriesRegisteredToAnotherShop));
 
-        var result = await CreateHandler().HandleAsync(new ReserveInvoiceLeaseCommand(actor.Id, shop.Id, "device-1", null), CancellationToken.None);
+        var result = await CreateHandler().HandleAsync(
+            new ReserveInvoiceLeaseCommand(actor.Id, shop.Id, "device-1", null),
+            CancellationToken.None);
 
         Assert.Equal(Errors.Invoice.SeriesRegisteredToAnotherShop.Code, result.FirstError.Code);
         await _invoiceLeaseRepository.DidNotReceive().AddAsync(Arg.Any<InvoiceLease>(), Arg.Any<CancellationToken>());
@@ -214,7 +236,8 @@ public class ReserveInvoiceLeaseCommandHandlerTests
         InvoiceLease? added = null;
         await _invoiceLeaseRepository.AddAsync(Arg.Do<InvoiceLease>(lease => added = lease), Arg.Any<CancellationToken>());
 
-        var result = await CreateHandler(new FixedClock(now)).HandleAsync(new ReserveInvoiceLeaseCommand(actor.Id, shop.Id, "device-1", null), CancellationToken.None);
+        var result = await CreateHandler(
+            new FixedClock(now)).HandleAsync(new ReserveInvoiceLeaseCommand(actor.Id, shop.Id, "device-1", null), CancellationToken.None);
 
         Assert.False(result.IsError);
         Assert.Equal(now, added!.ReservedAt);

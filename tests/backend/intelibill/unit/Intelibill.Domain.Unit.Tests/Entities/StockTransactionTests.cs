@@ -68,7 +68,17 @@ public class StockTransactionTests
     [InlineData(-2, true)]
     public void CancellationMovement_OnlyRestoresStock(decimal quantity, bool invalid)
     {
-        var result = StockTransaction.Create(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), StockTransactionType.SaleCancellation, quantity, null, null, DateTimeOffset.UtcNow, Guid.NewGuid(), Guid.NewGuid());
+        var result = StockTransaction.Create(
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            StockTransactionType.SaleCancellation,
+            quantity,
+            null,
+            null,
+            DateTimeOffset.UtcNow,
+            Guid.NewGuid(),
+            Guid.NewGuid());
         Assert.Equal(invalid, result.IsError);
         if (!invalid)
         {

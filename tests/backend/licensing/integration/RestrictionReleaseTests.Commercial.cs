@@ -79,7 +79,9 @@ public sealed partial class RestrictionReleaseTests
         using var list = await admin.SendAsync(HttpMethod.Get, cases);
         Assert.True(list.IsSuccessStatusCode, await list.Content.ReadAsStringAsync());
         var review = (await list.Content.ReadFromJsonAsync<JsonElement>())[0];
-        using var decision = await ComplimentaryGrantFixture.PostAsync(admin, $"{cases}/{review.GetProperty("caseId").GetGuid():D}/decisions",
+        using var decision = await ComplimentaryGrantFixture.PostAsync(
+            admin,
+            $"{cases}/{review.GetProperty("caseId").GetGuid():D}/decisions",
             new ReviewPaymentCommand(Guid.NewGuid(), 0, "ReferForRefundReview", "Review held payment.", "FIXTURE-879"));
         Assert.True(decision.StatusCode == HttpStatusCode.Created, await decision.Content.ReadAsStringAsync());
         await ReconcileAsync(fixture, rig.Payer.ShopId);

@@ -23,6 +23,7 @@ public sealed partial class CoverageTransferApprovalTests
         Assert.False((command with { PrepareDigest = null }).IsValid());
         Assert.False((receipt with { Phase = CoverageTransferApprovalsV1.Prepare }).IsValid());
         Assert.False((receipt with { Outcome = "Refused" }).IsValid());
-        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<TransferCommandV1>(json[..^1] + ",\"more\":true}", EntitlementSnapshotsV1.Json));
+        Assert.Throws<JsonException>(
+            () => JsonSerializer.Deserialize<TransferCommandV1>(json[..^1] + ",\"more\":true}", EntitlementSnapshotsV1.Json));
     }
 }

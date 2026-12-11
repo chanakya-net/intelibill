@@ -15,7 +15,14 @@ public sealed partial class BillingController
     [HttpGet(SlotConsentRoute)]
     [LicenceAction(LicenceAction.Billing)]
     public Task<IActionResult> ReadSlotConsent(Guid accountId, Guid shopId, Guid assignmentId, [FromServices] IMerchantCoverageSlots slots,
-        CancellationToken ct) => SlotDecisionAsync(accountId, shopId, assignmentId, ShopAffiliationConsentAction.Read, Guid.Empty, slots, ct);
+        CancellationToken ct) => SlotDecisionAsync(
+            accountId,
+            shopId,
+            assignmentId,
+            ShopAffiliationConsentAction.Read,
+            Guid.Empty,
+            slots,
+            ct);
 
     [HttpPost(SlotConsentRoute + "/{decision}")]
     [RequestSizeLimit(1024)]

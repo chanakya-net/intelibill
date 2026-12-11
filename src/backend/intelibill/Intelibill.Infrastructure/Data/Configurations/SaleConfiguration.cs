@@ -14,7 +14,9 @@ internal sealed class SaleConfiguration : IEntityTypeConfiguration<Sale>
         builder.ToTable("sales", table =>
         {
             table.HasCheckConstraint("ck_sales_status", "status IN (0, 1)");
-            table.HasCheckConstraint("ck_sales_till_evidence", "(till_session_id IS NULL AND tender_lines IS NULL AND till_override_reason IS NULL) OR (till_session_id IS NOT NULL AND tender_lines IS NOT NULL AND jsonb_typeof(tender_lines) = 'array' AND jsonb_array_length(tender_lines) <= 1)");
+            table.HasCheckConstraint(
+                "ck_sales_till_evidence",
+                "(till_session_id IS NULL AND tender_lines IS NULL AND till_override_reason IS NULL) OR (till_session_id IS NOT NULL AND tender_lines IS NOT NULL AND jsonb_typeof(tender_lines) = 'array' AND jsonb_array_length(tender_lines) <= 1)");
         });
 
         builder.HasKey(s => s.Id);
@@ -145,10 +147,14 @@ internal sealed class SaleConfiguration : IEntityTypeConfiguration<Sale>
             .HasConversion(InvoiceDocumentJson.Converter<IssuedInvoiceSnapshot>(), InvoiceDocumentJson.Comparer<IssuedInvoiceSnapshot>());
 
         builder.Property(s => s.ExpiryDecisions).HasColumnType("jsonb")
-            .HasConversion(InvoiceDocumentJson.Converter<IReadOnlyList<SaleExpiryDecision>>(), InvoiceDocumentJson.Comparer<IReadOnlyList<SaleExpiryDecision>>());
+            .HasConversion(
+                InvoiceDocumentJson.Converter<IReadOnlyList<SaleExpiryDecision>>(),
+                InvoiceDocumentJson.Comparer<IReadOnlyList<SaleExpiryDecision>>());
         builder.Property(s => s.TillOverrideReason).HasMaxLength(500);
         builder.Property(s => s.TenderLines).HasColumnType("jsonb")
-            .HasConversion(InvoiceDocumentJson.Converter<IReadOnlyList<TenderLine>>(), InvoiceDocumentJson.Comparer<IReadOnlyList<TenderLine>>());
+            .HasConversion(
+                InvoiceDocumentJson.Converter<IReadOnlyList<TenderLine>>(),
+                InvoiceDocumentJson.Comparer<IReadOnlyList<TenderLine>>());
         builder.HasOne<TillSession>().WithMany().HasForeignKey(s => new { s.TillSessionId, s.ShopId })
             .HasPrincipalKey(t => new { t.Id, t.ShopId }).OnDelete(DeleteBehavior.Restrict);
 

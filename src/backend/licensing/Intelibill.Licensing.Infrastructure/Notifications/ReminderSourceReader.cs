@@ -31,7 +31,13 @@ internal sealed class ReminderSourceReader(
             return new("SourceNoLongerCurrent");
         }
 
-        var source = (await NotificationPlanSourceQueries.ReadTermsByIdAsync(db, facts, job.AccountId, [job.SourceId], now, ct)).SingleOrDefault();
+        var source = (await NotificationPlanSourceQueries.ReadTermsByIdAsync(
+            db,
+            facts,
+            job.AccountId,
+            [job.SourceId],
+            now,
+            ct)).SingleOrDefault();
         if (source is null)
         {
             return new("SourceNoLongerCurrent");

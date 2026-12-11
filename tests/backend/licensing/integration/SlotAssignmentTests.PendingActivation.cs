@@ -37,14 +37,23 @@ public sealed partial class SlotAssignmentTests
 
         // An immediate account restriction stays deliverable to the over-capacity shop and leaves its slot unactivated.
         using var security = await RestrictionPropagationTests.SignInSecurityAsync(delivery);
-        var restriction = await RestrictionPropagationTests.ApplySuspensionAsync(security, p.Account, "Account", null, "Trading", February14);
+        var restriction = await RestrictionPropagationTests.ApplySuspensionAsync(
+            security,
+            p.Account,
+            "Account",
+            null,
+            "Trading",
+            February14);
         await DeliverSingleSnapshotAsync(fixture, await LatestSnapshotAsync(fixture, shop.ShopId), expectOutcome: "Applied");
         Assert.Equal("Licence.TradingRestricted", await FencedTradingAsync(fixture, shop.ShopId));
         Assert.Equal(0L, await ActivationsAsync(fixture, shop.ShopId));
 
         // The sibling's release advances the shared account head before the target reconciles.
         var releasePath = $"/api/admin/accounts/{p.Account:D}/restrictions/{restriction:D}/release";
-        using var released = await ComplimentaryGrantFixture.PostAsync(security, releasePath, await RestrictionReleaseTests.PreviewReleaseAsync(security, releasePath));
+        using var released = await ComplimentaryGrantFixture.PostAsync(
+            security,
+            releasePath,
+            await RestrictionReleaseTests.PreviewReleaseAsync(security, releasePath));
         Assert.Equal(HttpStatusCode.Created, released.StatusCode);
         await DeliverSingleSnapshotAsync(fixture, await LatestSnapshotAsync(fixture, sibling.ShopId), expectOutcome: "Applied");
         Assert.Equal("Unrestricted", await delivery.MerchantScalarAsync(
@@ -75,7 +84,9 @@ public sealed partial class SlotAssignmentTests
     private static async Task<Guid> LatestSnapshotAsync(SubscriptionRenewalFixture fixture, Guid shop) => (Guid)(await fixture.ScalarAsync(
         $"SELECT event_id FROM entitlement_snapshots WHERE shop_id='{shop}' ORDER BY shop_revision DESC LIMIT 1"))!;
 
-    private static async Task<long> ActivationsAsync(SubscriptionRenewalFixture fixture, Guid shop) => (long)(await fixture.Checkout.Delivery
+    private static async Task<long> ActivationsAsync(
+        SubscriptionRenewalFixture fixture,
+        Guid shop) => (long)(await fixture.Checkout.Delivery
         .MerchantScalarAsync($"SELECT count(*) FROM coverage_slot_activations WHERE shop_id='{shop}'"))!;
 
     // The shop's real fenced NewTrading decision on the merchant decision clock.

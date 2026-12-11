@@ -552,7 +552,9 @@ public class ItemsControllerTests
             ? new ClaimsIdentity()
             : new ClaimsIdentity(claims.Concat(new[]
             {
-                new Claim(ClaimTypes.NameIdentifier, claims.FirstOrDefault(x => x.Type == JwtRegisteredClaimNames.Sub)?.Value ?? Guid.NewGuid().ToString()),
+                new Claim(
+                    ClaimTypes.NameIdentifier,
+                    claims.FirstOrDefault(x => x.Type == JwtRegisteredClaimNames.Sub)?.Value ?? Guid.NewGuid().ToString()),
                 new Claim("sid", Guid.NewGuid().ToString()),
                 new Claim("security_version", "1"),
                 new Claim("scope_version", "1"),

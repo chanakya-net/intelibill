@@ -73,7 +73,9 @@ public sealed class PaymentReceipt : BaseEntity
         var reference = Normalize(externalReference);
         if (reference is { Length: > MaxExternalReferenceLength })
         {
-            return Error.Validation("Payment.ReferenceTooLong", $"Payment reference must not exceed {MaxExternalReferenceLength} characters.");
+            return Error.Validation(
+                "Payment.ReferenceTooLong",
+                $"Payment reference must not exceed {MaxExternalReferenceLength} characters.");
         }
 
         var trimmedNotes = Normalize(notes);

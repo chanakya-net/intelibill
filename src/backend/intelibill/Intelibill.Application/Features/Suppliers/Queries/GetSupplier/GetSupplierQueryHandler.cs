@@ -22,7 +22,9 @@ public sealed class GetSupplierQueryHandler(IUserRepository users, ISupplierRepo
             return Errors.Shop.MembershipNotFound;
         }
 
-        var supplier = (await suppliers.FindAsync(s => s.ShopId == query.ShopId && s.Id == query.SupplierId, cancellationToken)).SingleOrDefault();
+        var supplier = (await suppliers.FindAsync(
+            s => s.ShopId == query.ShopId && s.Id == query.SupplierId,
+            cancellationToken)).SingleOrDefault();
         if (supplier is null || supplier.ShopId != query.ShopId)
         {
             return Errors.Supplier.SupplierNotFound;

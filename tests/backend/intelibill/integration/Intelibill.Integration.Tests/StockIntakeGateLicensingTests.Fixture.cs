@@ -104,10 +104,25 @@ public sealed partial class StockIntakeGateLicensingTests(PostgreSqlTestFixture 
         var db = connection ?? owned!;
         var now = _clock.Now;
         var proofTime = verified ?? now;
-        var suspension = securityEffectiveAt is null ? null : new CustomerSuspensionV1("Security", securityEffectiveAt.Value, "Fixture restriction");
+        var suspension = securityEffectiveAt is null ? null : new CustomerSuspensionV1(
+            "Security",
+            securityEffectiveAt.Value,
+            "Fixture restriction");
         var snapshot = new EntitlementSnapshotV1(1, EntitlementSnapshotsV1.PolicyVersion, Guid.NewGuid(),
             binding.Account, binding.Shop, binding.Request, new(revision, proofTime, restriction, releasedRevision),
-            new(revision, proofTime, state, binding.Term, "Paid", proofTime.AddDays(-1), end, end, 2, 3, suspension, ReleasedRevision: shopReleasedRevision));
+            new(
+                revision,
+                proofTime,
+                state,
+                binding.Term,
+                "Paid",
+                proofTime.AddDays(-1),
+                end,
+                end,
+                2,
+                3,
+                suspension,
+                ReleasedRevision: shopReleasedRevision));
         var body = JsonSerializer.SerializeToUtf8Bytes(snapshot, EntitlementSnapshotsV1.Json);
         var proof = new VerifiedServiceAssertion(Guid.NewGuid(), "test-key", "test-public-key", now, now.AddMinutes(1),
             SignedServiceAssertion.Digest(body), "fixture-verified-assertion");

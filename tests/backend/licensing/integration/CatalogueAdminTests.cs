@@ -81,7 +81,10 @@ public sealed partial class CatalogueAdminTests(LicensingPostgreSqlFixture datab
               AND annual_price_paise IS NULL AND included_shops IS NULL AND members_per_shop IS NULL
               AND extra_shops_offered IS NULL AND customer_terms_version IS NULL AND monthly_price_paise = 149900
             """));
-        Assert.Equal(1L, await fixture.ScalarAsync($"SELECT count(*) FROM catalogue_draft_changes WHERE target_id IN (SELECT id FROM plan_versions WHERE plan_id = '{planId}')"));
+        Assert.Equal(
+            1L,
+            await fixture.ScalarAsync(
+                $"SELECT count(*) FROM catalogue_draft_changes WHERE target_id IN (SELECT id FROM plan_versions WHERE plan_id = '{planId}')"));
     }
 
     [Fact]

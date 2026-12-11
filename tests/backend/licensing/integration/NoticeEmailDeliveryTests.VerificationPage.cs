@@ -14,7 +14,10 @@ public sealed partial class NoticeEmailDeliveryTests
     public async Task HolderMustExplicitlyConsentWithAnActiveProof(string scenario, HttpStatusCode expected)
     {
         var clock = new BillingDelegationClock { Now = ShopTrialFixture.Start };
-        await using var fixture = await EntitlementDeliveryFixture.StartAsync(database, licensingExtras: mailpit.BillingSettings(), businessClock: clock);
+        await using var fixture = await EntitlementDeliveryFixture.StartAsync(
+            database,
+            licensingExtras: mailpit.BillingSettings(),
+            businessClock: clock);
         var owner = await SignInAsync(fixture.Hosts);
         var account = await CreateAccountAsync(owner.Client);
         var address = BillingAccountsFixture.UniqueEmail();

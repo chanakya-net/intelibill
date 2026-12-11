@@ -92,7 +92,12 @@ internal sealed partial class CoverageExceptionAcknowledgements(
             return true;
         }
 
-        return c.Kind == "Revoked" ? await ApplyRevocationAsync(row, c, isOutgoing, now, ct) : await ApplyAcceptanceAsync(row, c, isOutgoing, now, ct);
+        return c.Kind == "Revoked" ? await ApplyRevocationAsync(
+            row,
+            c,
+            isOutgoing,
+            now,
+            ct) : await ApplyAcceptanceAsync(row, c, isOutgoing, now, ct);
     }
 
     private async Task<bool> ApplyRevocationAsync(
@@ -159,7 +164,13 @@ internal sealed partial class CoverageExceptionAcknowledgements(
 
         var cmd = JsonSerializer.Deserialize<CoverageExceptionCommandV1>(prep.Payload, EntitlementSnapshotsV1.Json)!;
         var abortEventId = await QueueCommandAsync(
-                cmd with { EventId = Guid.NewGuid(), Phase = CoverageReplacementExceptionsV1.AbortKind, PrepareDigest = null, ExpectedMerchantPermitDigest = null, },
+                cmd with
+                {
+                    EventId = Guid.NewGuid(),
+                    Phase = CoverageReplacementExceptionsV1.AbortKind,
+                    PrepareDigest = null,
+                    ExpectedMerchantPermitDigest = null,
+                },
                 ct);
         await db.Set<CoverageReplacementExceptionApprovalRecord>()
             .Where(

@@ -35,7 +35,11 @@ internal sealed partial class PaymentStore
             row.MfaVerifiedAt, command.Reason, command.Evidence, row.TermId);
     }
 
-    public async Task<bool> SameDecisionAsync(Guid account, PaymentReviewDecision decision, ReviewPaymentCommand command, CancellationToken ct)
+    public async Task<bool> SameDecisionAsync(
+        Guid account,
+        PaymentReviewDecision decision,
+        ReviewPaymentCommand command,
+        CancellationToken ct)
     {
         var row = await FindReviewDecisionRowAsync(account, decision.OperationKey, true, ct);
         return row is not null && CryptographicOperations.FixedTimeEquals(

@@ -54,7 +54,8 @@ public sealed class TillSourceSettlementService(ITillSessionPolicy policy, ITill
             return (TillSession?)null;
         }
 
-        if (actualDelta == 0 || (actualDelta > 0 ? TillSettlementDisposition.MoneyReceived : TillSettlementDisposition.MoneyPaid) != evidence.Disposition)
+        if (actualDelta == 0
+            || (actualDelta > 0 ? TillSettlementDisposition.MoneyReceived : TillSettlementDisposition.MoneyPaid) != evidence.Disposition)
         {
             return Errors.Till.SettlementDirectionInvalid;
         }

@@ -58,11 +58,14 @@ public sealed partial class PaymentReviewTests
         using var guest = rig.Fixture.Hosts.Licensing.CreateClient();
         using var anonymous = await guest.GetAsync(path);
         Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
-        using var crossAccount = await finance.SendAsync(HttpMethod.Get, path.Replace(account.ToString("D"), Guid.NewGuid().ToString("D"), StringComparison.Ordinal));
+        using var crossAccount = await finance.SendAsync(
+            HttpMethod.Get,
+            path.Replace(account.ToString("D"), Guid.NewGuid().ToString("D"), StringComparison.Ordinal));
         Assert.Equal(HttpStatusCode.NotFound, crossAccount.StatusCode);
         using var noCsrf = await finance.SendAsync(HttpMethod.Post, path + "/decisions", command);
         Assert.Equal(HttpStatusCode.Forbidden, noCsrf.StatusCode);
-        Task<object?> Revision() => rig.Fixture.Delivery.SourceScalarAsync("SELECT revision FROM public.billing_finance_cursor WHERE singleton");
+        Task<object?> Revision() => rig.Fixture.Delivery.SourceScalarAsync(
+            "SELECT revision FROM public.billing_finance_cursor WHERE singleton");
         var before = (long)(await Revision())!;
         using var first = await RaceDecisionsAsync(rig.Fixture, finance, path + "/decisions", command,
             command with { operationKey = Guid.NewGuid() });
@@ -77,9 +80,15 @@ public sealed partial class PaymentReviewTests
         Assert.Equal(HttpStatusCode.OK, replay.StatusCode);
         Assert.Equal(saved.GetRawText(), (await replay.Content.ReadFromJsonAsync<JsonElement>()).GetRawText());
         Assert.Equal(before + 1, await Revision());
-        using var stale = await ComplimentaryGrantFixture.PostAsync(finance, path + "/decisions", command with { operationKey = Guid.NewGuid() });
+        using var stale = await ComplimentaryGrantFixture.PostAsync(
+            finance,
+            path + "/decisions",
+            command with { operationKey = Guid.NewGuid() });
         Assert.Equal(HttpStatusCode.Conflict, stale.StatusCode);
-        using var changed = await ComplimentaryGrantFixture.PostAsync(finance, path + "/decisions", command with { evidence = "OTHER-REFERENCE" });
+        using var changed = await ComplimentaryGrantFixture.PostAsync(
+            finance,
+            path + "/decisions",
+            command with { evidence = "OTHER-REFERENCE" });
         Assert.Equal(HttpStatusCode.Conflict, changed.StatusCode);
         using var owner = await rig.Fixture.Trial.Catalogue.SignInOwnerAsync();
         using var denied = await ComplimentaryGrantFixture.PostAsync(owner, path + "/decisions", command);

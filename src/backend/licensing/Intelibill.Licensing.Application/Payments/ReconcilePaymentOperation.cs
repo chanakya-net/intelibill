@@ -92,7 +92,11 @@ public sealed partial class ReconcilePaymentOperation(
         }, ct);
     }
 
-    private async Task<RecoveryObservation?> ObserveAsync(StoredPaymentAttempt attempt, Claim claim, CancellationToken ct, IPaymentGateway? gateway = null)
+    private async Task<RecoveryObservation?> ObserveAsync(
+        StoredPaymentAttempt attempt,
+        Claim claim,
+        CancellationToken ct,
+        IPaymentGateway? gateway = null)
     {
         gateway ??= gateways.ForPin(attempt.Pin);
         if (gateway is null || gateway.Pin != attempt.Pin)

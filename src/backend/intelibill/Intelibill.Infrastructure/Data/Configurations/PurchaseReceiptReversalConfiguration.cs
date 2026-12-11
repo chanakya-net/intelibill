@@ -22,8 +22,11 @@ internal sealed class PurchaseReceiptReversalConfiguration : IEntityTypeConfigur
         b.Property(x => x.Quantity).HasPrecision(18, 3);
         b.Property(x => x.EffectiveAmount).HasPrecision(10, 2);
         b.HasIndex(x => x.ReceiptValueId).IsUnique();
-        b.HasOne<PurchaseReceiptValue>().WithMany().HasPrincipalKey(x => new { x.Id, x.ShopId }).HasForeignKey(x => new { x.ReceiptValueId, x.ShopId }).OnDelete(DeleteBehavior.Restrict);
-        b.HasOne<StockTransaction>().WithMany().HasPrincipalKey(x => new { x.Id, x.ShopId }).HasForeignKey(x => new { x.StockTransactionId, x.ShopId }).OnDelete(DeleteBehavior.Restrict);
-        b.HasOne<SupplierLedgerEntry>().WithMany().HasPrincipalKey(x => new { x.Id, x.ShopId }).HasForeignKey(x => new { x.SupplierLedgerEntryId, x.ShopId }).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<PurchaseReceiptValue>().WithMany().HasPrincipalKey(
+            x => new { x.Id, x.ShopId }).HasForeignKey(x => new { x.ReceiptValueId, x.ShopId }).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<StockTransaction>().WithMany().HasPrincipalKey(
+            x => new { x.Id, x.ShopId }).HasForeignKey(x => new { x.StockTransactionId, x.ShopId }).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<SupplierLedgerEntry>().WithMany().HasPrincipalKey(
+            x => new { x.Id, x.ShopId }).HasForeignKey(x => new { x.SupplierLedgerEntryId, x.ShopId }).OnDelete(DeleteBehavior.Restrict);
     }
 }

@@ -113,7 +113,11 @@ public sealed class SubmitRecoveryBundleCommandHandler(
         var scope = new FinancialOperationScope(command.ShopId, FinancialOperationType.OfflineRecoverySubmission, context.OperationKey)
         {
             SuspensionAction = LicenceAction.Recovery,
-            RecheckReplayAuthority = ct => operatorAuthorizer.AuthorizeOperatorAsync(command.ShopId, command.ActorUserId, command.Session, ct),
+            RecheckReplayAuthority = ct => operatorAuthorizer.AuthorizeOperatorAsync(
+                command.ShopId,
+                command.ActorUserId,
+                command.Session,
+                ct),
             RecheckBeforeCommit = ct => operatorAuthorizer.AuthorizeOperatorAsync(command.ShopId, command.ActorUserId, command.Session, ct),
         };
 
@@ -136,7 +140,10 @@ public sealed class SubmitRecoveryBundleCommandHandler(
         List<OfflineSaleSyncCommand> invoices,
         CancellationToken cancellationToken)
     {
-        if (await submissionRepository.LockDeviceIntakeAsync(context.ShopId, context.DeviceId, cancellationToken) == RowLockOutcome.TimedOut)
+        if (await submissionRepository.LockDeviceIntakeAsync(
+            context.ShopId,
+            context.DeviceId,
+            cancellationToken) == RowLockOutcome.TimedOut)
         {
             return Errors.Reconciliation.ConcurrentChange;
         }
@@ -190,7 +197,13 @@ public sealed class SubmitRecoveryBundleCommandHandler(
         var submission = received!.Submission;
         var incomingLease = received.IncomingLease;
 
-        var held = new HeldInvoice(context, submission.ClientSaleId, submission.InvoiceNumber, submission.Id, submission.SubmittedByUserId, now);
+        var held = new HeldInvoice(
+            context,
+            submission.ClientSaleId,
+            submission.InvoiceNumber,
+            submission.Id,
+            submission.SubmittedByUserId,
+            now);
         var storedSale = OfflineSubmissionPayload.TryReadValidated(context.ShopId, submission);
         if (storedSale is null)
         {
@@ -221,7 +234,11 @@ public sealed class SubmitRecoveryBundleCommandHandler(
             }
         }
 
-        var existing = await saleRepository.GetByClientSaleIdAsync(context.ShopId, submission.DeviceId, submission.ClientSaleId, cancellationToken);
+        var existing = await saleRepository.GetByClientSaleIdAsync(
+            context.ShopId,
+            submission.DeviceId,
+            submission.ClientSaleId,
+            cancellationToken);
         if (existing is not null)
         {
             return await ResolveAlreadyPostedAsync(held, submission, existing, cancellationToken);
@@ -237,7 +254,13 @@ public sealed class SubmitRecoveryBundleCommandHandler(
         CancellationToken cancellationToken)
     {
         var assess = await AssessLicenceAsync(
-            review.FencedLicence, review.Submission, review.StoredSale, review.Lease, review.Now, existingHistoryHold: true, cancellationToken);
+            review.FencedLicence,
+            review.Submission,
+            review.StoredSale,
+            review.Lease,
+            review.Now,
+            existingHistoryHold: true,
+            cancellationToken);
         if (assess is { Decision: OfflineLicenceHistoryDecision.Denied, Error: { } deniedErr })
         {
             return deniedErr;
@@ -259,7 +282,13 @@ public sealed class SubmitRecoveryBundleCommandHandler(
         CancellationToken cancellationToken)
     {
         var assess = await AssessLicenceAsync(
-            review.FencedLicence, review.Submission, review.StoredSale, review.Lease, review.Now, existingHistoryHold: false, cancellationToken);
+            review.FencedLicence,
+            review.Submission,
+            review.StoredSale,
+            review.Lease,
+            review.Now,
+            existingHistoryHold: false,
+            cancellationToken);
         if (assess is { Decision: OfflineLicenceHistoryDecision.Denied, Error: { } deniedErr })
         {
             return deniedErr;
@@ -282,7 +311,14 @@ public sealed class SubmitRecoveryBundleCommandHandler(
     {
         if (!string.Equals(existing.RequestHash, submission.PayloadHash, StringComparison.Ordinal))
         {
-            return await OpenCaseAsync(held, existing.Id, ReconciliationIssueType.ValidationConflict, Errors.Sale.IdempotencyConflict, null, null, cancellationToken);
+            return await OpenCaseAsync(
+                held,
+                existing.Id,
+                ReconciliationIssueType.ValidationConflict,
+                Errors.Sale.IdempotencyConflict,
+                null,
+                null,
+                cancellationToken);
         }
 
         if (submission.SaleId is null)
@@ -290,7 +326,13 @@ public sealed class SubmitRecoveryBundleCommandHandler(
             submission.LinkSale(existing.Id);
             await unitOfWork.SaveChangesAsync(cancellationToken);
         }
-        return new RecoveryInvoiceResultDto(submission.ClientSaleId, submission.InvoiceNumber, RecoveryInvoiceStatus.AlreadyPosted, null, existing.Id, []);
+        return new RecoveryInvoiceResultDto(
+            submission.ClientSaleId,
+            submission.InvoiceNumber,
+            RecoveryInvoiceStatus.AlreadyPosted,
+            null,
+            existing.Id,
+            []);
     }
 
     /// <summary>
@@ -324,13 +366,27 @@ public sealed class SubmitRecoveryBundleCommandHandler(
 
         if (OfflineSaleSyncHelpers.CheckArithmetic(storedSale) is { } arithmetic)
         {
-            return await OpenCaseAsync(held, null, arithmetic.IssueType, arithmetic.Error, arithmetic.Message, pendingObs, cancellationToken);
+            return await OpenCaseAsync(
+                held,
+                null,
+                arithmetic.IssueType,
+                arithmetic.Error,
+                arithmetic.Message,
+                pendingObs,
+                cancellationToken);
         }
 
         var expiry = await expiryAuthority.ValidateFrozenAsync(held.Context.ShopId, storedSale, review.Now, cancellationToken);
         if (expiry.IsError)
         {
-            return await OpenCaseAsync(held, null, ReconciliationIssueType.ExpiryReview, expiry.FirstError, null, pendingObs, cancellationToken);
+            return await OpenCaseAsync(
+                held,
+                null,
+                ReconciliationIssueType.ExpiryReview,
+                expiry.FirstError,
+                null,
+                pendingObs,
+                cancellationToken);
         }
 
         if (OfflineIssueTimingPolicy.Evaluate(review.Lease, storedSale.SoldAt, submission.ReceivedAt) is { } timing
@@ -345,7 +401,13 @@ public sealed class SubmitRecoveryBundleCommandHandler(
         }
 
         return await OpenCaseAsync(
-            held, null, ReconciliationIssueType.RecoveryReview, Errors.OfflineReconciliation.RecoveryReviewRequired, null, null, cancellationToken);
+            held,
+            null,
+            ReconciliationIssueType.RecoveryReview,
+            Errors.OfflineReconciliation.RecoveryReviewRequired,
+            null,
+            null,
+            cancellationToken);
     }
 
     private async Task<OfflineLicenceHistoryResult?> AssessLicenceAsync(

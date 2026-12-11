@@ -29,7 +29,10 @@ public sealed class SimulatorPurchaseBrowserTests(LicensingPostgreSqlFixture dat
         var evidence = Environment.GetEnvironmentVariable("SIMULATOR_PURCHASE_EVIDENCE_DIR");
         Assert.False(string.IsNullOrWhiteSpace(evidence), "Set SIMULATOR_PURCHASE_EVIDENCE_DIR.");
         Directory.CreateDirectory(evidence);
-        await using var fixture = await SimulatorPurchaseFixture.StartAsync(database, new BillingDelegationClock { Now = SimulatorPurchaseFixture.WholeSecondStart }, browser: true);
+        await using var fixture = await SimulatorPurchaseFixture.StartAsync(
+            database,
+            new BillingDelegationClock { Now = SimulatorPurchaseFixture.WholeSecondStart },
+            browser: true);
         var (payer, quote) = await PrepareAsync(fixture);
         var run = new Run(Path.Combine(ProjectPaths.Root, "src/frontend/intelibill"), evidence, payer.Email, quote);
         using var staged = new MerchantWebBuild(run.Frontend);
@@ -79,7 +82,9 @@ public sealed class SimulatorPurchaseBrowserTests(LicensingPostgreSqlFixture dat
 
     private async Task RunAsync(Run run, string origin, string phase, CancellationToken ct)
     {
-        var start = new ProcessStartInfo("bun") { WorkingDirectory = run.Frontend, RedirectStandardOutput = true, RedirectStandardError = true };
+        var start = new ProcessStartInfo(
+            "bun")
+        { WorkingDirectory = run.Frontend, RedirectStandardOutput = true, RedirectStandardError = true };
         foreach (var arg in new[] { "x", "playwright", "test", "--config", Configuration, "--grep", "@" + phase })
         {
             start.ArgumentList.Add(arg);
@@ -92,7 +97,8 @@ public sealed class SimulatorPurchaseBrowserTests(LicensingPostgreSqlFixture dat
         start.Environment["SIMULATOR_PURCHASE_EVIDENCE_DIR"] = run.Evidence;
         start.Environment["SIMULATOR_PURCHASE_ACCOUNT"] = run.Quote.AccountId.ToString("D");
         start.Environment["SIMULATOR_PURCHASE_ORDER"] = run.Quote.OrderId.ToString("D");
-        start.Environment["SIMULATOR_PURCHASE_TOTAL"] = "₹" + (run.Quote.AmountPaise / 100m).ToString("N2", CultureInfo.GetCultureInfo("en-IN"));
+        start.Environment[
+            "SIMULATOR_PURCHASE_TOTAL"] = "₹" + (run.Quote.AmountPaise / 100m).ToString("N2", CultureInfo.GetCultureInfo("en-IN"));
         await using var browser = new OwnedProcess(start);
         var stdout = browser.Process.StandardOutput.ReadToEndAsync(ct);
         var stderr = browser.Process.StandardError.ReadToEndAsync(ct);

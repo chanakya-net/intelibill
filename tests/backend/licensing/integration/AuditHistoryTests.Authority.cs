@@ -121,7 +121,9 @@ public sealed partial class AuditHistoryTests
         using var refused = await merchant.GetAsync(new Uri(Audit, UriKind.Relative));
         Assert.Equal(HttpStatusCode.Unauthorized, refused.StatusCode);
 
-        await ExecuteAsync(runtime, "UPDATE admin_sessions SET revoked_at = last_seen_at WHERE admin_id <> (SELECT owner_id FROM initial_admin_bootstrap)");
+        await ExecuteAsync(
+            runtime,
+            "UPDATE admin_sessions SET revoked_at = last_seen_at WHERE admin_id <> (SELECT owner_id FROM initial_admin_bootstrap)");
         await AssertStatusAsync(invitee, Audit, HttpStatusCode.Unauthorized);
         clock.Advance(TimeSpan.FromMinutes(15));
         await AssertStatusAsync(owner, Audit, HttpStatusCode.Unauthorized);

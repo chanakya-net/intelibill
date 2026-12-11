@@ -113,7 +113,9 @@ public sealed partial class CoverageReplacementTests
 
     private static async Task SignInAtPermitTimeAsync(AccessStatusFixture.Merchant north)
     {
-        north.Client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", await BillingDelegationTests.LoginAsync(north.Client, north.Email));
+        north.Client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(
+            "Bearer",
+            await BillingDelegationTests.LoginAsync(north.Client, north.Email));
         using var switched = await north.Client.PostAsJsonAsync("/api/shops/switch", new { shopId = north.ShopId });
         switched.EnsureSuccessStatusCode();
         north.Client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer",

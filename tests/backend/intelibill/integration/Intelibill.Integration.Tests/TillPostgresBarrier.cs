@@ -12,7 +12,12 @@ internal sealed class TillPostgresBarrier : IAsyncDisposable
     private bool _released;
     private TillPostgresBarrier(NpgsqlConnection connection, string table) { _connection = connection; _table = table; }
 
-    public static async Task<TillPostgresBarrier> CreateAsync(string connection, string table, Guid shop, string condition = "TRUE", string timing = "AFTER INSERT")
+    public static async Task<TillPostgresBarrier> CreateAsync(
+        string connection,
+        string table,
+        Guid shop,
+        string condition = "TRUE",
+        string timing = "AFTER INSERT")
     {
         // Table comes only from test literals; the random identifier isolates trigger cleanup.
         var result = new TillPostgresBarrier(new NpgsqlConnection(connection), table);
@@ -37,7 +42,9 @@ internal sealed class TillPostgresBarrier : IAsyncDisposable
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
         while (true)
         {
-            await using var command = new NpgsqlCommand("SELECT pid FROM pg_stat_activity WHERE wait_event_type='Lock' AND @blocker=ANY(pg_blocking_pids(pid)) LIMIT 1", _connection);
+            await using var command = new NpgsqlCommand(
+                "SELECT pid FROM pg_stat_activity WHERE wait_event_type='Lock' AND @blocker=ANY(pg_blocking_pids(pid)) LIMIT 1",
+                _connection);
             command.Parameters.AddWithValue("blocker", blockerPid);
             var value = await command.ExecuteScalarAsync(timeout.Token);
             if (value is int pid)
@@ -64,7 +71,9 @@ internal sealed class TillPostgresBarrier : IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         await ReleaseAsync();
-        await using var command = new NpgsqlCommand($"DROP TRIGGER IF EXISTS {_name} ON {_table}; DROP FUNCTION IF EXISTS {_name}();", _connection);
+        await using var command = new NpgsqlCommand(
+            $"DROP TRIGGER IF EXISTS {_name} ON {_table}; DROP FUNCTION IF EXISTS {_name}();",
+            _connection);
         await command.ExecuteNonQueryAsync();
         await _connection.DisposeAsync();
     }

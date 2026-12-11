@@ -85,7 +85,8 @@ public sealed partial class SafeDiagnosticWriter(ILogger<SafeDiagnosticWriter> l
 
     [LoggerMessage(
         Level = LogLevel.Error,
-        Message = "Unexpected failure {ErrorCode} on {Method} {Route}, answered {Status} (response started: {ResponseStarted}), trace {TraceId}. "
+        Message =
+            "Unexpected failure {ErrorCode} on {Method} {Route}, answered {Status} (response started: {ResponseStarted}), trace {TraceId}. "
             + "Exception {ExceptionTypes}, SQLSTATE {SqlState}, provider status {ProviderStatus}, frames {ExceptionFrames}")]
     private static partial void LogUnexpected(
         ILogger logger,

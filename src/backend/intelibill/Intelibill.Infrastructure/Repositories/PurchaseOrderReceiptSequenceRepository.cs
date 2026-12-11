@@ -6,7 +6,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Intelibill.Infrastructure.Repositories;
 
-internal sealed class PurchaseOrderReceiptSequenceRepository : RepositoryBase<PurchaseOrderReceiptSequence>, IPurchaseOrderReceiptSequenceRepository
+internal sealed class PurchaseOrderReceiptSequenceRepository :
+    RepositoryBase<PurchaseOrderReceiptSequence>,
+    IPurchaseOrderReceiptSequenceRepository
 {
     private readonly ApplicationDbContext _context;
 

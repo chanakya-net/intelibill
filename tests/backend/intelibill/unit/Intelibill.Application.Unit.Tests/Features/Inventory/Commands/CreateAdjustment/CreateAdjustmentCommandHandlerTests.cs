@@ -262,7 +262,20 @@ public sealed class CreateAdjustmentCommandHandlerTests
         var shop = Shop.Create("Main", "Address", "City", "State", "560001", null, null, null);
         actor.AddShopMembership(ShopMembership.Create(shop.Id, actor.Id, ShopRole.Owner, true));
 
-        var batch = InventoryBatch.Create(shop.Id, Guid.NewGuid(), "B-VOID", 5m, 50m, 80m, 70m, 5m, false, null, null, null, actor.Id).Value;
+        var batch = InventoryBatch.Create(
+            shop.Id,
+            Guid.NewGuid(),
+            "B-VOID",
+            5m,
+            50m,
+            80m,
+            70m,
+            5m,
+            false,
+            null,
+            null,
+            null,
+            actor.Id).Value;
         batch.Void(actor.Id);
 
         _userRepository.GetByIdWithDetailsAsync(actor.Id, Arg.Any<CancellationToken>()).Returns(actor);
@@ -292,7 +305,20 @@ public sealed class CreateAdjustmentCommandHandlerTests
         var actor = User.CreateWithEmail("owner@test.com", "hash", "Owner", "User");
         var shop = Shop.Create("Main", "Address", "City", "State", "560001", null, null, null);
         actor.AddShopMembership(ShopMembership.Create(shop.Id, actor.Id, ShopRole.Owner, true));
-        var batch = InventoryBatch.Create(shop.Id, Guid.NewGuid(), "B-1", 10m, 80m, 120m, 110m, 5m, false, null, null, null, actor.Id).Value;
+        var batch = InventoryBatch.Create(
+            shop.Id,
+            Guid.NewGuid(),
+            "B-1",
+            10m,
+            80m,
+            120m,
+            110m,
+            5m,
+            false,
+            null,
+            null,
+            null,
+            actor.Id).Value;
         _userRepository.GetByIdWithDetailsAsync(actor.Id, Arg.Any<CancellationToken>()).Returns(actor);
         _batchRepository.GetByIdAsync(batch.Id, Arg.Any<CancellationToken>()).Returns(batch);
         _itemRepository.GetByIdsAsync(shop.Id, Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>()).Returns(new List<Item>());

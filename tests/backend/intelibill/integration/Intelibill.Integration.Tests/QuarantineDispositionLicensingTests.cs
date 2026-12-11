@@ -50,7 +50,8 @@ public sealed partial class QuarantineDispositionLicensingTests : ExpiryDisposit
         Assert.True(disposed.IsSuccessStatusCode, await disposed.Content.ReadAsStringAsync());
         batch = await BatchAsync(sale);
         Assert.Equal((6m, 0m, 6m), (batch.Quantity, batch.QuarantinedQuantity, batch.UnquarantinedQuantity));
-        var loss = Assert.Single(await QueryAsync(db => db.InventoryAdjustments.Where(x => x.InventoryBatchId == sale.BatchId).ToListAsync()));
+        var loss = Assert.Single(
+            await QueryAsync(db => db.InventoryAdjustments.Where(x => x.InventoryBatchId == sale.BatchId).ToListAsync()));
         Assert.Equal((1m, 80m), (loss.Quantity, loss.CostImpact));
         var change = await QueryAsync(db => db.BatchDispositionChanges.SingleAsync(x => x.Id == loss.DispositionChangeId));
         Assert.Equal(root, change.RootChangeId);
@@ -194,7 +195,9 @@ public sealed partial class QuarantineDispositionLicensingTests : ExpiryDisposit
         Assert.Equal(committed, (await replay.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("changeId").GetGuid());
         using var lookup = await LookupAsync(shop, key);
         Assert.True(lookup.IsSuccessStatusCode, await lookup.Content.ReadAsStringAsync());
-        Assert.Equal(committed, (await lookup.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("response").GetProperty("changeId").GetGuid());
+        Assert.Equal(
+            committed,
+            (await lookup.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("response").GetProperty("changeId").GetGuid());
         using var mismatch = await DisposeAsync(shop, sale.BatchId, root, version, 2m, key, "Release");
         await AssertProblemAsync(mismatch, HttpStatusCode.Conflict, "Operation.PayloadMismatch");
         using var fresh = await DisposeAsync(shop, sale.BatchId, root, batch.Version, 1m, action: "Release");
@@ -259,7 +262,11 @@ public sealed partial class QuarantineDispositionLicensingTests : ExpiryDisposit
         using var invited = await SendAsync(shop, HttpMethod.Post, $"/api/shops/{shopId}/invitations", new { email, role = "Manager" });
         Assert.True(invited.IsSuccessStatusCode, await invited.Content.ReadAsStringAsync());
         var invitation = await IdentityTestMailbox.ReadInvitationAsync(Factory, email);
-        using var accepted = await SendAsync(member, HttpMethod.Post, $"/api/invitations/{invitation.Id}/accept", new { token = invitation.Token });
+        using var accepted = await SendAsync(
+            member,
+            HttpMethod.Post,
+            $"/api/invitations/{invitation.Id}/accept",
+            new { token = invitation.Token });
         Assert.True(accepted.IsSuccessStatusCode, await accepted.Content.ReadAsStringAsync());
         using var scoped = await SendAsync(member, HttpMethod.Post, "/api/shops/switch", new { shopId });
         Assert.True(scoped.IsSuccessStatusCode, await scoped.Content.ReadAsStringAsync());

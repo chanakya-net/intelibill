@@ -60,6 +60,8 @@ public sealed partial class ShopSetupGateLicensingTests
     private static async Task SwitchAsync(HttpClient client, Guid shop)
     {
         using var response = await client.PostAsJsonAsync("/api/shops/switch", new { shopId = shop }, Ct);
-        client.DefaultRequestHeaders.Authorization = new("Bearer", (await ReadSuccessAsync(response)).GetProperty("accessToken").GetString());
+        client.DefaultRequestHeaders.Authorization = new(
+            "Bearer",
+            (await ReadSuccessAsync(response)).GetProperty("accessToken").GetString());
     }
 }

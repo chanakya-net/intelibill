@@ -137,7 +137,9 @@ public sealed partial class CoverageTransferConsentTests
     // One private evidence row per independent subscription on each side, readable only in its own account scope.
     private static async Task AssertEvidenceIsPrivateAsync(Scenario s, Guid id)
     {
-        Assert.Equal(1L, await s.F.CountAsync("coverage_transfer_evidence", $"transfer_id='{id}' AND side='Source' AND term_id='{s.Term}'"));
+        Assert.Equal(
+            1L,
+            await s.F.CountAsync("coverage_transfer_evidence", $"transfer_id='{id}' AND side='Source' AND term_id='{s.Term}'"));
         Assert.Equal(1L, await s.F.CountAsync("coverage_transfer_evidence",
             $"transfer_id='{id}' AND side='Destination' AND term_id='{s.DestinationTerm}'"));
         Assert.Equal(1L, await RuntimeCountAsync(s, s.Source.Account, "coverage_transfer_evidence", "side='Source'"));

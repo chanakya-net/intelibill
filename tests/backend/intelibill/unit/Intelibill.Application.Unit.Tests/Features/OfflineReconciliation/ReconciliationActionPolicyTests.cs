@@ -45,7 +45,10 @@ public sealed class ReconciliationActionPolicyTests
             issue, envelope, ShopRole.Owner, Owner, licenceHistoryRetryVerified: true, licenceHistorySaleLinkVerified: true);
         Assert.Equal([ReconciliationAction.LinkExistingSale, ReconciliationAction.Escalate], preferLink);
 
-        var absentEnvelope = Case(ReconciliationIssueType.LicenseHistoryReview, "OfflineLicenceHistory.EvidenceMissing", submissionId: null);
+        var absentEnvelope = Case(
+            ReconciliationIssueType.LicenseHistoryReview,
+            "OfflineLicenceHistory.EvidenceMissing",
+            submissionId: null);
         Assert.Equal([ReconciliationAction.Escalate], ReconciliationActionPolicy.AvailableActions(
             absentEnvelope, null, ShopRole.Owner, Owner, licenceHistoryRetryVerified: true, licenceHistorySaleLinkVerified: true));
     }
@@ -78,7 +81,14 @@ public sealed class ReconciliationActionPolicyTests
     {
         var consumed = StockCase(printed: 5m, consumed: 5m);
         var noBatch = ReconciliationIssue.Create(
-            ShopId, Guid.NewGuid(), "client-1", "device-1", ReconciliationIssueType.StockVariance, "offline_sync.stock_shortage", "short", Cashier,
+            ShopId,
+            Guid.NewGuid(),
+            "client-1",
+            "device-1",
+            ReconciliationIssueType.StockVariance,
+            "offline_sync.stock_shortage",
+            "short",
+            Cashier,
             itemId: Guid.NewGuid(), inventoryBatchId: null, printedQuantity: 5m, availableQuantity: 3m, consumedQuantity: 3m);
 
         Assert.Equal([ReconciliationAction.Escalate], ReconciliationActionPolicy.AvailableActions(consumed, null, ShopRole.Owner, Owner));
@@ -102,7 +112,11 @@ public sealed class ReconciliationActionPolicyTests
         var actions = ReconciliationActionPolicy.AvailableActions(issue, envelope, ShopRole.Owner, Owner);
 
         Assert.Equal(
-            [ReconciliationAction.RetryHistoricalLease, ReconciliationAction.ReconcileTillSale, ReconciliationAction.LinkExistingSale, ReconciliationAction.Escalate],
+            [
+                ReconciliationAction.RetryHistoricalLease,
+                ReconciliationAction.ReconcileTillSale,
+                ReconciliationAction.LinkExistingSale,
+                ReconciliationAction.Escalate],
             actions);
     }
 
@@ -181,7 +195,9 @@ public sealed class ReconciliationActionPolicyTests
         issue.Escalate(Owner, Now);
         envelope.LinkSale(Guid.NewGuid());
 
-        Assert.Equal([ReconciliationAction.LinkExistingSale], ReconciliationActionPolicy.AvailableActions(issue, envelope, ShopRole.Owner, Owner));
+        Assert.Equal(
+            [ReconciliationAction.LinkExistingSale],
+            ReconciliationActionPolicy.AvailableActions(issue, envelope, ShopRole.Owner, Owner));
     }
 
     [Fact]
@@ -192,7 +208,14 @@ public sealed class ReconciliationActionPolicyTests
         var saleId = Guid.NewGuid();
         envelope.LinkSale(saleId);
         var issue = ReconciliationIssue.Create(
-            ShopId, saleId, "client-1", "device-1", ReconciliationIssueType.PricingVariance, "offline_sync.pricing_variance", "price", Cashier,
+            ShopId,
+            saleId,
+            "client-1",
+            "device-1",
+            ReconciliationIssueType.PricingVariance,
+            "offline_sync.pricing_variance",
+            "price",
+            Cashier,
             invoiceNumber: "INV-2026-27-000001", offlineSubmissionId: envelope.Id);
 
         Assert.Equal(
@@ -206,10 +229,19 @@ public sealed class ReconciliationActionPolicyTests
         var variance = Case(ReconciliationIssueType.PricingVariance, "offline_sync.variance");
         variance.Escalate(Owner, Now);
         var arithmetic = ReconciliationIssue.Create(
-            ShopId, Guid.NewGuid(), "client-1", "device-1", ReconciliationIssueType.ArithmeticConflict, "Sale.OfflineArithmeticMismatch", "math", Cashier);
+            ShopId,
+            Guid.NewGuid(),
+            "client-1",
+            "device-1",
+            ReconciliationIssueType.ArithmeticConflict,
+            "Sale.OfflineArithmeticMismatch",
+            "math",
+            Cashier);
         arithmetic.Escalate(Owner, Now);
 
-        Assert.Equal([ReconciliationAction.AcknowledgeVariance], ReconciliationActionPolicy.AvailableActions(variance, null, ShopRole.Owner, Owner));
+        Assert.Equal(
+            [ReconciliationAction.AcknowledgeVariance],
+            ReconciliationActionPolicy.AvailableActions(variance, null, ShopRole.Owner, Owner));
         Assert.Empty(ReconciliationActionPolicy.AvailableActions(arithmetic, null, ShopRole.Owner, Owner));
     }
 

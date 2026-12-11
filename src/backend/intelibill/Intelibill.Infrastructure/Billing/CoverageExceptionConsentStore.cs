@@ -29,7 +29,8 @@ internal sealed partial class CoverageExceptionConsentStore(
         Guid key,
         CancellationToken ct)
     {
-        var leg = shopId == row.OutgoingShopId ? CoverageReplacementExceptionsV1.OutgoingLeg : shopId == row.IncomingShopId ? CoverageReplacementExceptionsV1.IncomingLeg : null;
+        var leg = shopId == row.OutgoingShopId ? CoverageReplacementExceptionsV1.OutgoingLeg : shopId == row
+            .IncomingShopId ? CoverageReplacementExceptionsV1.IncomingLeg : null;
         if (leg is null)
         {
             return ShopAffiliationConsentErrors.OwnerRequired;
@@ -192,7 +193,17 @@ internal sealed partial class CoverageExceptionConsentStore(
     {
         var id = Guid.NewGuid();
         {
-            var statementRow = CreateCoverageExceptionConsentEventRecordForSave(id, shopId, row, leg, affiliationId, owner, key, kind, now, seats);
+            var statementRow = CreateCoverageExceptionConsentEventRecordForSave(
+                id,
+                shopId,
+                row,
+                leg,
+                affiliationId,
+                owner,
+                key,
+                kind,
+                now,
+                seats);
             await using (var statementWrite = await db.CreateStatementWriteAsync(ct))
             {
                 statementWrite.Add(statementRow);

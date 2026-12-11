@@ -213,6 +213,11 @@ internal sealed class RefundAttemptDispatcher(LicensingDbContext db, IPaymentGat
         long AmountPaise, long PaymentAmountPaise, string Currency, bool Sent, string? RefundReference, string? CandidateReference)
     {
         internal RefundRequest ToRequest() => new(new(ProviderId, ProviderAccountId, Environment, ConfigurationVersion),
-            PaymentReference, AmountPaise, Currency, ReservationId, OrderReference, new(AccountId, OrderId, AttemptId, PaymentAmountPaise, Currency));
+            PaymentReference,
+            AmountPaise,
+            Currency,
+            ReservationId,
+            OrderReference,
+            new(AccountId, OrderId, AttemptId, PaymentAmountPaise, Currency));
     }
 }

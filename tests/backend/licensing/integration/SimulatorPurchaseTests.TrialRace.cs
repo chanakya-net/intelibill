@@ -18,7 +18,9 @@ public sealed partial class SimulatorPurchaseTests
     [Fact]
     public async Task TrialWaitingBehindFulfilmentLosesToThePaidTerm()
     {
-        await using var fixture = await SimulatorPurchaseFixture.StartAsync(database, new BillingDelegationClock { Now = SimulatorPurchaseFixture.WholeSecondStart });
+        await using var fixture = await SimulatorPurchaseFixture.StartAsync(
+            database,
+            new BillingDelegationClock { Now = SimulatorPurchaseFixture.WholeSecondStart });
         var (payer, account, _, quote) = await fixture.AcceptedQuoteAsync(1);
         var attempt = (await StartAsync(payer.Client, quote, HttpStatusCode.Created)).GetProperty("attemptId").GetGuid();
         await CaptureAsync(payer.Client, quote, attempt);
@@ -49,7 +51,9 @@ public sealed partial class SimulatorPurchaseTests
     [Fact]
     public async Task FulfilmentWaitingBehindTrialRetainsMoneyForReview()
     {
-        await using var fixture = await SimulatorPurchaseFixture.StartAsync(database, new BillingDelegationClock { Now = ShopTrialFixture.Start });
+        await using var fixture = await SimulatorPurchaseFixture.StartAsync(
+            database,
+            new BillingDelegationClock { Now = ShopTrialFixture.Start });
         var (payer, _, _, quote) = await fixture.AcceptedQuoteAsync(1);
         var attempt = (await StartAsync(payer.Client, quote, HttpStatusCode.Created)).GetProperty("attemptId").GetGuid();
         await CaptureAsync(payer.Client, quote, attempt);

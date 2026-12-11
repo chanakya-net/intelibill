@@ -79,7 +79,10 @@ public sealed class ReceivePurchaseOrderCommandHandler(
             return await PostingTransaction.RunAsync(unitOfWork, ReceiveAsync, cancellationToken);
         }
 
-        var scope = new FinancialOperationScope(command.ActiveShopId, FinancialOperationType.PurchaseOrderReceipt, operationId.ToString("D"))
+        var scope = new FinancialOperationScope(
+            command.ActiveShopId,
+            FinancialOperationType.PurchaseOrderReceipt,
+            operationId.ToString("D"))
         {
             RecheckBeforeCommit = CheckWriteAsync,
             RecheckReplayAuthority = CheckAuthorityAsync,
@@ -111,7 +114,10 @@ public sealed class ReceivePurchaseOrderCommandHandler(
             return expiryLock.Errors;
         }
 
-        var po = await purchaseOrderRepository.GetReceiptDetailForUpdateAsync(command.ActiveShopId, command.PurchaseOrderId, cancellationToken);
+        var po = await purchaseOrderRepository.GetReceiptDetailForUpdateAsync(
+            command.ActiveShopId,
+            command.PurchaseOrderId,
+            cancellationToken);
         if (await checkWrite(cancellationToken) is { } afterLocks)
         {
             return afterLocks;
@@ -173,7 +179,12 @@ public sealed class ReceivePurchaseOrderCommandHandler(
             var line = po.Lines.FirstOrDefault(l => l.Id == input.PurchaseOrderLineId);
             if (line is null)
             {
-                errors.Add(PurchaseOrderReceiptErrors.ForLine(Errors.PurchaseOrder.ReceiptLineNotFound, input.ClientLineId, index, "purchaseOrderLineId"));
+                errors.Add(
+                    PurchaseOrderReceiptErrors.ForLine(
+                        Errors.PurchaseOrder.ReceiptLineNotFound,
+                        input.ClientLineId,
+                        index,
+                        "purchaseOrderLineId"));
             }
             else
             {
@@ -187,31 +198,55 @@ public sealed class ReceivePurchaseOrderCommandHandler(
             {
                 foreach (var row in group)
                 {
-                    errors.Add(PurchaseOrderReceiptErrors.ForLine(Errors.PurchaseOrder.ReceiptQuantityOverRemaining, row.Input.ClientLineId, row.Index, "quantity"));
+                    errors.Add(
+                        PurchaseOrderReceiptErrors.ForLine(
+                            Errors.PurchaseOrder.ReceiptQuantityOverRemaining,
+                            row.Input.ClientLineId,
+                            row.Index,
+                            "quantity"));
                 }
             }
         }
-        foreach (var group in resolvedLines.GroupBy(l => (l.Line.ItemId, BatchNumber: l.Input.BatchNumber.Trim())).Where(g => g.Count() > 1))
+        foreach (var group in resolvedLines.GroupBy(
+            l => (l.Line.ItemId, BatchNumber: l.Input.BatchNumber.Trim())).Where(g => g.Count() > 1))
         {
             foreach (var row in group)
             {
-                errors.Add(PurchaseOrderReceiptErrors.ForLine(Errors.Inventory.BatchNumberAlreadyExists, row.Input.ClientLineId, row.Index, "batchNumber"));
+                errors.Add(
+                    PurchaseOrderReceiptErrors.ForLine(
+                        Errors.Inventory.BatchNumberAlreadyExists,
+                        row.Input.ClientLineId,
+                        row.Index,
+                        "batchNumber"));
             }
         }
 
-        var items = await itemRepository.GetByIdsAsync(command.ActiveShopId, resolvedLines.Select(l => l.Line.ItemId).Distinct().ToList(), cancellationToken);
+        var items = await itemRepository.GetByIdsAsync(
+            command.ActiveShopId,
+            resolvedLines.Select(l => l.Line.ItemId).Distinct().ToList(),
+            cancellationToken);
         foreach (var row in resolvedLines)
         {
             var item = items.SingleOrDefault(i => i.Id == row.Line.ItemId && i.ShopId == command.ActiveShopId);
             if (item is null)
             {
-                errors.Add(PurchaseOrderReceiptErrors.ForLine(Errors.PurchaseOrder.LineItemNotFound, row.Input.ClientLineId, row.Index, "purchaseOrderLineId"));
+                errors.Add(
+                    PurchaseOrderReceiptErrors.ForLine(
+                        Errors.PurchaseOrder.LineItemNotFound,
+                        row.Input.ClientLineId,
+                        row.Index,
+                        "purchaseOrderLineId"));
                 continue;
             }
             var quantity = QuantityPolicy.Validate(row.Input.Quantity, item.QuantityScale, item.Uom);
             if (quantity.IsError)
             {
-                errors.Add(PurchaseOrderReceiptErrors.ForLine(Errors.Inventory.FromQuantityCheck(quantity.FirstError, item.Uom, item.QuantityScale), row.Input.ClientLineId, row.Index, "quantity"));
+                errors.Add(
+                    PurchaseOrderReceiptErrors.ForLine(
+                        Errors.Inventory.FromQuantityCheck(quantity.FirstError, item.Uom, item.QuantityScale),
+                        row.Input.ClientLineId,
+                        row.Index,
+                        "quantity"));
             }
         }
         return errors.Count > 0 ? errors : resolvedLines;

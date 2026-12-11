@@ -77,7 +77,9 @@ public sealed partial class CommercialAcceptanceTests
         var preview = await RefundApprovalTests.PreviewAsync(finance, account, request, TransferRefund, "Preserve");
         await RefundApprovalTests.ReadAsync(await RefundApprovalTests.ApproveAsync(finance, account, request,
             RefundApprovalTests.Command(preview, TransferRefund, "Preserve")), HttpStatusCode.Created);
-        using var processed = await ComplimentaryGrantFixture.PostAsync(finance, RefundApprovalTests.RequestPath(account, request) + "/simulator",
+        using var processed = await ComplimentaryGrantFixture.PostAsync(
+            finance,
+            RefundApprovalTests.RequestPath(account, request) + "/simulator",
             new { outcome = "Processed" });
         Assert.Equal(HttpStatusCode.OK, processed.StatusCode);
         await RefundReconciliationTests.PumpRefundsAsync(s.F);
@@ -85,7 +87,11 @@ public sealed partial class CommercialAcceptanceTests
 
         var adminPath = $"/api/admin/accounts/{account:D}/orders/{doc.Order:D}/billing-documents";
         var pdf = InvoiceCorrectionTests.DistinctPdf("CommercialAcceptance post-transfer correction v2");
-        var meta = InvoiceCorrectionTests.SupersedeMetadata(pdf, "commercial-acceptance-v2.pdf", InvoiceCorrectionTests.SecondIssuer, InvoiceCorrectionTests.SecondReference,
+        var meta = InvoiceCorrectionTests.SupersedeMetadata(
+            pdf,
+            "commercial-acceptance-v2.pdf",
+            InvoiceCorrectionTests.SecondIssuer,
+            InvoiceCorrectionTests.SecondReference,
             InvoiceAttachmentTests.IssueDate, InvoiceCorrectionTests.SecondReason);
         var saved = await InvoiceCorrectionTests.SupersedeAsync(finance, adminPath, doc.Version, meta,
             InvoiceCorrectionTests.Digest(await InvoiceCorrectionTests.PreviewSupersedeAsync(finance, adminPath, doc.Version, meta)), pdf);

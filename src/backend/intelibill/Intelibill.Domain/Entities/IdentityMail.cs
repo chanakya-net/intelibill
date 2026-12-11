@@ -26,11 +26,37 @@ public sealed class IdentityMail : BaseEntity
     public DateTimeOffset? CompletedAt { get; private set; }
     private IdentityMail() { }
     public static IdentityMail Create(Guid? challengeId, string destination, string encryptedContent, DateTimeOffset expiresAt) => new()
-    { ChallengeId = challengeId, Destination = destination, EncryptedContent = encryptedContent, ExpiresAt = expiresAt, NextAttemptAt = DateTimeOffset.UtcNow };
-    public static IdentityMail CreateForInvitation(Guid invitationId, string destination, string encryptedContent, DateTimeOffset expiresAt) => new()
-    { InvitationId = invitationId, Destination = destination, EncryptedContent = encryptedContent, ExpiresAt = expiresAt, NextAttemptAt = DateTimeOffset.UtcNow };
-    public static IdentityMail CreateForPasswordReset(Guid passwordResetTokenId, string destination, string encryptedContent, DateTimeOffset expiresAt) => new()
-    { PasswordResetTokenId = passwordResetTokenId, Destination = destination, EncryptedContent = encryptedContent, ExpiresAt = expiresAt, NextAttemptAt = DateTimeOffset.UtcNow };
+    {
+        ChallengeId = challengeId,
+        Destination = destination,
+        EncryptedContent = encryptedContent,
+        ExpiresAt = expiresAt,
+        NextAttemptAt = DateTimeOffset.UtcNow
+    };
+    public static IdentityMail CreateForInvitation(
+        Guid invitationId,
+        string destination,
+        string encryptedContent,
+        DateTimeOffset expiresAt) => new()
+        {
+            InvitationId = invitationId,
+            Destination = destination,
+            EncryptedContent = encryptedContent,
+            ExpiresAt = expiresAt,
+            NextAttemptAt = DateTimeOffset.UtcNow
+        };
+    public static IdentityMail CreateForPasswordReset(
+        Guid passwordResetTokenId,
+        string destination,
+        string encryptedContent,
+        DateTimeOffset expiresAt) => new()
+        {
+            PasswordResetTokenId = passwordResetTokenId,
+            Destination = destination,
+            EncryptedContent = encryptedContent,
+            ExpiresAt = expiresAt,
+            NextAttemptAt = DateTimeOffset.UtcNow
+        };
     public void Complete(DateTimeOffset now) { CompletedAt = now; EncryptedContent = string.Empty; }
     public void Failed(DateTimeOffset now) { Attempts++; NextAttemptAt = now.AddSeconds(Math.Min(900, 30 * Math.Pow(2, Attempts))); }
 }

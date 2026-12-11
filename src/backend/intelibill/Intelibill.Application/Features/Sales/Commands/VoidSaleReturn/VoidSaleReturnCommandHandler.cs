@@ -24,7 +24,10 @@ public sealed class VoidSaleReturnCommandHandler(
     ICreditNoteRepository creditNoteRepository,
     ISaleReturnMutationCoordinator mutationCoordinator,
     IUnitOfWork unitOfWork,
-    IBusinessClock businessClock, TillSourceSettlementService settlement, IFinancialOperationExecutor executor, Intelibill.Application.Features.Expiry.BatchDispositionService dispositions)
+    IBusinessClock businessClock,
+    TillSourceSettlementService settlement,
+    IFinancialOperationExecutor executor,
+    Intelibill.Application.Features.Expiry.BatchDispositionService dispositions)
 {
     [LicenceAction(LicenceAction.SourceCorrection)]
     public async Task<ErrorOr<Success>> HandleAsync(
@@ -69,7 +72,11 @@ public sealed class VoidSaleReturnCommandHandler(
         return result.IsError ? result.Errors : Result.Success;
     }
 
-    private Task<ErrorOr<SaleReturnOperationOutcome>> ExecuteAsync(VoidSaleReturnCommand command, Shop shop, bool ownsTransaction, CancellationToken ct)
+    private Task<ErrorOr<SaleReturnOperationOutcome>> ExecuteAsync(
+        VoidSaleReturnCommand command,
+        Shop shop,
+        bool ownsTransaction,
+        CancellationToken ct)
     {
         TillSession? session = null;
         return mutationCoordinator.ExecuteAsync(command.ShopId, token => ResolveSaleAsync(command, token), async token =>
@@ -147,8 +154,12 @@ public sealed class VoidSaleReturnCommandHandler(
         var voidDate = businessClock.GetBusinessDate(processedAt, shop.BusinessTimeZoneId);
 
         // The batch lock precedes every inventory read.
-        await dispositions.LockBatchesAsync(command.ShopId, saleReturn.Items.Where(x => x.QuarantineChangeId.HasValue && saleItemsById.ContainsKey(x.SaleItemId))
-            .Select(x => saleItemsById[x.SaleItemId]).Where(x => x.InventoryBatchId.HasValue).Select(x => x.InventoryBatchId!.Value), cancellationToken);
+        await dispositions.LockBatchesAsync(
+            command.ShopId,
+            saleReturn.Items.Where(x => x.QuarantineChangeId.HasValue && saleItemsById.ContainsKey(x.SaleItemId))
+            .Select(
+                x => saleItemsById[
+                    x.SaleItemId]).Where(x => x.InventoryBatchId.HasValue).Select(x => x.InventoryBatchId!.Value), cancellationToken);
         var stockReversals = await stockPoster.ReverseStockUnderBatchLockAsync(
             command,
             saleReturn,

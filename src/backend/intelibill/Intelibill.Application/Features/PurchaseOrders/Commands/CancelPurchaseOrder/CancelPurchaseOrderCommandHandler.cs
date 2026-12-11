@@ -44,7 +44,9 @@ public sealed class CancelPurchaseOrderCommandHandler(
             ct => CompleteAsync(command, ct), cancellationToken);
     }
 
-    private async Task<ErrorOr<PurchaseOrderDetailDto>> CompleteAsync(CancelPurchaseOrderCommand command, CancellationToken cancellationToken)
+    private async Task<ErrorOr<PurchaseOrderDetailDto>> CompleteAsync(
+        CancelPurchaseOrderCommand command,
+        CancellationToken cancellationToken)
     {
         var licence = await licenceFence.EnterForSessionAsync(authority, command.Session, command.ActorUserId,
             command.ActiveShopId, LicenceAction.SourceCorrection, cancellationToken);

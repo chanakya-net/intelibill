@@ -64,13 +64,19 @@ public sealed partial class FullPaymentAcceptanceTests
         Assert.Equal((long)purchase.Shops.Length, await fixture.CountAsync("payment_fulfilment_deliveries", order));
         foreach (var shop in purchase.Shops)
         {
-            Assert.Equal(1L, await fixture.CountAsync("payment_fulfilment_shops", $"{order} AND shop_id = '{shop.ShopId:D}' AND term_id = '{term:D}'"));
+            Assert.Equal(
+                1L,
+                await fixture.CountAsync("payment_fulfilment_shops", $"{order} AND shop_id = '{shop.ShopId:D}' AND term_id = '{term:D}'"));
         }
 
         Assert.Equal(1L, await fixture.CountAsync("payment_attempts", order));
         Assert.Equal(1L, await fixture.CountAsync("development_gateway_sessions",
             $"attempt_id IN (SELECT attempt_id FROM payment_attempts WHERE {order})"));
-        Assert.Equal(1L, await fixture.CountAsync("verified_payments", $"{order} AND amount_paise = {quote.AmountPaise} AND currency = '{quote.Currency}'"));
+        Assert.Equal(
+            1L,
+            await fixture.CountAsync(
+                "verified_payments",
+                $"{order} AND amount_paise = {quote.AmountPaise} AND currency = '{quote.Currency}'"));
     }
 
     private static async Task<EntitlementSnapshotV1[]> SnapshotsAsync(SimulatorPurchaseFixture fixture, Purchase purchase)
@@ -123,18 +129,35 @@ public sealed partial class FullPaymentAcceptanceTests
         var order = $"order_id = '{purchase.Quote.OrderId:D}'";
         var counts = new Dictionary<string, long>();
         foreach (var table in new[] { "payment_attempts", "verified_payments", "manual_payment_receipts",
-            "payment_fulfilments", "payment_fulfilment_shops", "payment_fulfilment_deliveries", "payment_confirmations", "unmatched_payments" })
+            "payment_fulfilments",
+            "payment_fulfilment_shops",
+            "payment_fulfilment_deliveries",
+            "payment_confirmations",
+            "unmatched_payments" })
         {
             counts[table] = await fixture.CountAsync(table, order);
         }
 
-        counts["providerSessions"] = await fixture.CountAsync("development_gateway_sessions", $"attempt_id IN (SELECT attempt_id FROM payment_attempts WHERE {order})");
-        counts["providerCaptures"] = await fixture.CountAsync("development_gateway_payments", $"provider_order_reference IN (SELECT provider_order_reference FROM development_gateway_sessions WHERE attempt_id IN (SELECT attempt_id FROM payment_attempts WHERE {order}))");
+        counts[
+            "providerSessions"] = await fixture.CountAsync(
+                "development_gateway_sessions",
+                $"attempt_id IN (SELECT attempt_id FROM payment_attempts WHERE {order})");
+        counts[
+            "providerCaptures"] = await fixture.CountAsync(
+                "development_gateway_payments",
+                $"provider_order_reference IN (SELECT provider_order_reference FROM development_gateway_sessions WHERE attempt_id IN (SELECT attempt_id FROM payment_attempts WHERE {order}))");
         var confirmations = await ConfirmationsAsync(purchase);
         var receipts = new List<object>();
         foreach (var row in confirmations)
         {
-            receipts.Add(new { facts = await FactsAsync(fixture, row.Receipt.ConfirmationId), sha256 = Convert.ToHexStringLower(SHA256.HashData(row.Bytes)) });
+            receipts.Add(
+                new
+                {
+                    facts = await FactsAsync(
+                    fixture,
+                    row.Receipt.ConfirmationId),
+                    sha256 = Convert.ToHexStringLower(SHA256.HashData(row.Bytes))
+                });
         }
 
         var delivery = new List<object>();
@@ -145,8 +168,10 @@ public sealed partial class FullPaymentAcceptanceTests
                 snapshot.EventId,
                 snapshot.ShopId,
                 snapshot.Shop,
-                merchantRevision = await fixture.Delivery.MerchantScalarAsync($"SELECT revision FROM shop_license_states WHERE shop_id = '{snapshot.ShopId:D}'"),
-                signedAcknowledgement = await fixture.Delivery.SourceScalarAsync($"SELECT convert_from(payload, 'UTF8') FROM entitlement_merchant_inbox WHERE event_id = '{snapshot.EventId:D}' AND kind = 'Acknowledgement'")
+                merchantRevision = await fixture.Delivery.MerchantScalarAsync(
+                    $"SELECT revision FROM shop_license_states WHERE shop_id = '{snapshot.ShopId:D}'"),
+                signedAcknowledgement = await fixture.Delivery.SourceScalarAsync(
+                    $"SELECT convert_from(payload, 'UTF8') FROM entitlement_merchant_inbox WHERE event_id = '{snapshot.EventId:D}' AND kind = 'Acknowledgement'")
             });
         }
 

@@ -131,9 +131,15 @@ public sealed partial class ScheduledCancellationTests
         Assert.Equal("1,1,0", await ScopedAsync(settings, null, owner.ShopId, null));
         Assert.Equal("1,1,0", await ScopedAsync(settings, account, null, null));
         Assert.Equal("1,1,1", await ScopedAsync(settings, account, null, owner.UserId));
-        foreach (var table in new[] { "scheduled_subscription_changes", "scheduled_subscription_change_shops", "subscription_cancellation_receipts" })
+        foreach (var table in new[] {
+            "scheduled_subscription_changes",
+            "scheduled_subscription_change_shops",
+            "subscription_cancellation_receipts" })
         {
-            foreach (var command in new[] { $"UPDATE {table} SET change_id = change_id", $"DELETE FROM {table}", $"TRUNCATE {table} CASCADE" })
+            foreach (var command in new[] {
+                $"UPDATE {table} SET change_id = change_id",
+                $"DELETE FROM {table}",
+                $"TRUNCATE {table} CASCADE" })
             {
                 var exception = await Assert.ThrowsAsync<PostgresException>(() =>
                     LicensingPostgreSqlFixture.ExecuteAsync(fixture.Hosts.LicensingOwner, command));

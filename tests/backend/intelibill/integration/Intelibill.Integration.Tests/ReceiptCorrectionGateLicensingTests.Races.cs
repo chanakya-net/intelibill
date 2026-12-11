@@ -79,7 +79,10 @@ public sealed partial class ReceiptCorrectionGateLicensingTests
             HttpStatusCode.Forbidden, "Licence.SecuritySuspended");
         using var allowed = await CorrectAsync(unrelated, other.Receipt, await ReceiptVersionAsync(other.Receipt), 1010, NewKey());
         Assert.Equal(10m, (await ReadSuccessAsync(allowed)).GetProperty("delta").GetDecimal());
-        _output.WriteLine("Account projection waiter PID {0}, posting blocker PID {1}. The posting committed, its result was withheld, and the unrelated shop completed.", waiter, blocker);
+        _output.WriteLine(
+            "Account projection waiter PID {0}, posting blocker PID {1}. The posting committed, its result was withheld, and the unrelated shop completed.",
+            waiter,
+            blocker);
     }
 
     private async Task<int> WaitForBlockedRequestAsync(Task request, int blocker)

@@ -12,8 +12,16 @@ public sealed partial class AccessTimelineTests
     {
         await using var run = await StartPermitRunAsync();
         using var platform = await SignInPlatformAsync(run.Fixture);
-        using var manager = await SignInRoleAsync(run.Fixture, platform, "licensing-manager", "access-timeline-receipt-manager@example.test");
-        using var security = await SignInRoleAsync(run.Fixture, platform, "security-administrator", "access-timeline-receipt-security@example.test");
+        using var manager = await SignInRoleAsync(
+            run.Fixture,
+            platform,
+            "licensing-manager",
+            "access-timeline-receipt-manager@example.test");
+        using var security = await SignInRoleAsync(
+            run.Fixture,
+            platform,
+            "security-administrator",
+            "access-timeline-receipt-security@example.test");
 
         var queued = (await ShopAsync(manager, run.Account)).GetProperty("propagation");
         Assert.Equal(("Pending", "AwaitingAcknowledgement"),
@@ -32,7 +40,11 @@ public sealed partial class AccessTimelineTests
         await run.DeliverAsync();
         await AssertPermitAsync(manager, run, permit, outstanding: 1, synchronized: syncedAt);
 
-        var restriction = await RestrictionReleaseTests.SuspendAsync(security, $"/api/admin/accounts/{run.Account:D}/restrictions", "Account", null);
+        var restriction = await RestrictionReleaseTests.SuspendAsync(
+            security,
+            $"/api/admin/accounts/{run.Account:D}/restrictions",
+            "Account",
+            null);
         var row = Single(await ItemsAsync(security, TimelinePath(run.Account)), "SuspensionRecorded", restriction);
         var decision = Assert.Single(row.GetProperty("receipts").EnumerateArray());
         Assert.Equal((run.Owner.ShopId, "Pending"), (decision.GetProperty("shopId").GetGuid(), decision.GetProperty("state").GetString()));
@@ -62,7 +74,10 @@ public sealed partial class AccessTimelineTests
         await AssertLicensingOnlyAsync(run, manager, security);
     }
 
-    private static async Task AssertPermitAsync(SessionRefreshCookieBrowser admin, DevicePermitObservationTests.Run run, DevicePermitObservationTests.Permit permit,
+    private static async Task AssertPermitAsync(
+        SessionRefreshCookieBrowser admin,
+        DevicePermitObservationTests.Run run,
+        DevicePermitObservationTests.Permit permit,
         int outstanding, DateTimeOffset? synchronized)
     {
         run.Clock.Now = outstanding == 0 ? run.Clock.Now : permit.ValidUntil - Microsecond;

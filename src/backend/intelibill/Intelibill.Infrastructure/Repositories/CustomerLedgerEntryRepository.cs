@@ -9,7 +9,10 @@ namespace Intelibill.Infrastructure.Repositories;
 internal sealed class CustomerLedgerEntryRepository(ApplicationDbContext context)
     : RepositoryBase<CustomerLedgerEntry>(context), ICustomerLedgerEntryRepository
 {
-    public async Task<IReadOnlyList<CustomerLedgerEntry>> GetByCustomerAsync(Guid shopId, Guid customerId, CancellationToken cancellationToken = default) =>
+    public async Task<IReadOnlyList<CustomerLedgerEntry>> GetByCustomerAsync(
+        Guid shopId,
+        Guid customerId,
+        CancellationToken cancellationToken = default) =>
         await DbSet
             .Where(e => e.ShopId == shopId && e.CustomerId == customerId)
             .OrderByDescending(e => e.EntryDate)

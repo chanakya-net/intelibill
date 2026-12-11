@@ -31,13 +31,81 @@ public sealed class SaleCancellationPolicyTests
         batches.GetByIdAsync(batch.Id, Arg.Any<CancellationToken>()).Returns(batch);
         inventory.GetByItemAsync(shop, item, Arg.Any<CancellationToken>()).Returns(stock);
         returns.GetBySaleAsync(shop, Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(Array.Empty<SaleReturn>());
-        redemptions.FindAsync(Arg.Any<Expression<Func<CreditNoteRedemption, bool>>>(), Arg.Any<CancellationToken>()).Returns(Array.Empty<CreditNoteRedemption>());
-        periods.GetRangeAsync(shop, Arg.Any<DateOnly>(), Arg.Any<DateOnly>(), Arg.Any<CancellationToken>()).Returns(Array.Empty<PostingPeriod>());
-        SaleLineInput Line(decimal q, string name) => new(shop, service ? SaleLineType.Service : SaleLineType.Goods, service ? null : item, service ? null : batch.Id, service ? Guid.NewGuid() : null, name, "SUGAR", q, 60, 100, 100, 0, false, false);
-        var sale = Sale.Record(shop, actor, "KEY", "HASH", "A/2627/000001", duplicate ? [Line(1, "Sugar"), Line(1, "Sugar")] : [Line(1, "Sugar"), Line(2, "Salt")], null, null, null, PaymentMethod.Cash, duplicate ? 200m : 300m, 0, now, BusinessDay.InDefaultZone(now)).Value;
+        redemptions.FindAsync(
+            Arg.Any<Expression<Func<CreditNoteRedemption, bool>>>(),
+            Arg.Any<CancellationToken>()).Returns(Array.Empty<CreditNoteRedemption>());
+        periods.GetRangeAsync(
+            shop,
+            Arg.Any<DateOnly>(),
+            Arg.Any<DateOnly>(),
+            Arg.Any<CancellationToken>()).Returns(Array.Empty<PostingPeriod>());
+        SaleLineInput Line(
+            decimal q,
+            string name) => new(
+                shop,
+                service ? SaleLineType.Service : SaleLineType.Goods,
+                service ? null : item,
+                service ? null : batch.Id,
+                service ? Guid.NewGuid() : null,
+                name,
+                "SUGAR",
+                q,
+                60,
+                100,
+                100,
+                0,
+                false,
+                false);
+        var sale = Sale.Record(
+            shop,
+            actor,
+            "KEY",
+            "HASH",
+            "A/2627/000001",
+            duplicate ? [Line(1, "Sugar"), Line(1, "Sugar")] : [Line(1, "Sugar"), Line(2, "Salt")],
+            null,
+            null,
+            null,
+            PaymentMethod.Cash,
+            duplicate ? 200m : 300m,
+            0,
+            now,
+            BusinessDay.InDefaultZone(now)).Value;
         sale.AttachInvoiceDocument(
-            new(2, InvoiceDocumentType.Receipt, now, sale.BusinessDate, 2026, "A", sale.InvoiceNumber, new("Seller", "Shop", "Address", "29", "Karnataka", null, TaxRegime.Unregistered), new(null, null, null, null, null, null), "29", "Karnataka", false, false,
-            sale.Items.Select((x, i) => new InvoiceDocumentLine(i + 1, x.LineName, null, "KGS", x.Quantity, 100, 0, x.TotalAmount, 0, false, [], x.TotalAmount)).ToArray(), new(sale.TotalAmount, 0, [], 0, 0, sale.TotalAmount), [], InvoiceSignatureMode.AuthorisedSignatory, "component-split/1"),
+            new(
+                2,
+                InvoiceDocumentType.Receipt,
+                now,
+                sale.BusinessDate,
+                2026,
+                "A",
+                sale.InvoiceNumber,
+                new("Seller", "Shop", "Address", "29", "Karnataka", null, TaxRegime.Unregistered),
+                new(null, null, null, null, null, null),
+                "29",
+                "Karnataka",
+                false,
+                false,
+            sale.Items.Select(
+                (
+                    x,
+                    i) => new InvoiceDocumentLine(
+                        i + 1,
+                        x.LineName,
+                        null,
+                        "KGS",
+                        x.Quantity,
+                        100,
+                        0,
+                        x.TotalAmount,
+                        0,
+                        false,
+                        [],
+                        x.TotalAmount)).ToArray(),
+                        new(sale.TotalAmount, 0, [], 0, 0, sale.TotalAmount),
+                        [],
+                        InvoiceSignatureMode.AuthorisedSignatory,
+                        "component-split/1"),
             GstReturnMonth.Of(sale.BusinessDate));
         return sale;
     }
@@ -45,7 +113,9 @@ public sealed class SaleCancellationPolicyTests
     public async Task ReversedPersistedCollectionOrder_MatchesFrozenLineFacts()
     {
         var s = Fixture();
-        var list = (List<SaleItem>)typeof(Sale).GetField("_items", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.GetValue(s)!;
+        var list = (List<SaleItem>)typeof(Sale).GetField(
+            "_items",
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.GetValue(s)!;
         list.Reverse();
         var e = await Policy.EvaluateAsync(s.ShopId, s, BusinessDay.InDefaultZone(now), CancellationToken.None);
         Assert.True(e.Eligible);
@@ -64,7 +134,9 @@ public sealed class SaleCancellationPolicyTests
     {
         var s = Fixture(true);
         var document = s.InvoiceDocument!;
-        typeof(Sale).GetProperty(nameof(Sale.InvoiceDocument))!.SetValue(s, document with { Lines = [document.Lines[0], document.Lines[1] with { Uom = "OTH" }] });
+        typeof(Sale).GetProperty(
+            nameof(
+                Sale.InvoiceDocument))!.SetValue(s, document with { Lines = [document.Lines[0], document.Lines[1] with { Uom = "OTH" }] });
         var e = await Policy.EvaluateAsync(s.ShopId, s, BusinessDay.InDefaultZone(now), CancellationToken.None);
         Assert.False(e.Eligible);
         Assert.Contains(e.Reasons, x => x.Code == "SaleCancellation.SnapshotMismatch");
@@ -89,7 +161,9 @@ public sealed class SaleCancellationPolicyTests
         var s = Fixture();
         var note = CreditNote.Issue(s.ShopId, Guid.NewGuid(), 10m, "Original credit", "CREDIT", null).Value;
         var redemption = note.Redeem(s.ShopId, s.Id, 10m).Value;
-        redemptions.FindAsync(Arg.Any<Expression<Func<CreditNoteRedemption, bool>>>(), Arg.Any<CancellationToken>()).Returns(new[] { redemption });
+        redemptions.FindAsync(
+            Arg.Any<Expression<Func<CreditNoteRedemption, bool>>>(),
+            Arg.Any<CancellationToken>()).Returns(new[] { redemption });
         var e = await Policy.EvaluateAsync(s.ShopId, s, BusinessDay.InDefaultZone(now), CancellationToken.None);
         Assert.Contains(e.Reasons, x => x.Code == "SaleCancellation.CreditRestorationRequired");
         Assert.Equal(10m, e.CreditRestorationAmount);

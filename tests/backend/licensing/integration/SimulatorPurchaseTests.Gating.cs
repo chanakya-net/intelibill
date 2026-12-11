@@ -17,7 +17,9 @@ public sealed partial class SimulatorPurchaseTests
     [InlineData("Disabled")]
     public async Task LegacyBootstrapIsUnavailableOutsideLocalSimulatorMode(string? mode)
     {
-        await using var fixture = await SimulatorPurchaseFixture.StartAsync(database, new BillingDelegationClock { Now = ShopTrialFixture.Start },
+        await using var fixture = await SimulatorPurchaseFixture.StartAsync(
+            database,
+            new BillingDelegationClock { Now = ShopTrialFixture.Start },
             settings: new Dictionary<string, string?> { ["Payments:Mode"] = mode });
         var (payer, _, _, quote) = await fixture.AcceptedQuoteAsync(1);
 
@@ -36,7 +38,9 @@ public sealed partial class SimulatorPurchaseTests
     [Fact]
     public async Task ProviderIdentifiersAndStatusesStayInsideAdapters()
     {
-        await using var fixture = await SimulatorPurchaseFixture.StartAsync(database, new BillingDelegationClock { Now = ShopTrialFixture.Start });
+        await using var fixture = await SimulatorPurchaseFixture.StartAsync(
+            database,
+            new BillingDelegationClock { Now = ShopTrialFixture.Start });
         var (payer, _, _, quote) = await fixture.AcceptedQuoteAsync(1);
         var started = await StartAsync(payer.Client, quote, HttpStatusCode.Created);
         var attempt = started.GetProperty("attemptId").GetGuid();
@@ -69,7 +73,9 @@ public sealed partial class SimulatorPurchaseTests
     [InlineData("Production", "LocalSimulator")]
     public async Task PersistedSimulatorRecoveryFollowsItsPinAndLocalEnvironment(string environment, string mode)
     {
-        await using var fixture = await SimulatorPurchaseFixture.StartAsync(database, new BillingDelegationClock { Now = ShopTrialFixture.Start });
+        await using var fixture = await SimulatorPurchaseFixture.StartAsync(
+            database,
+            new BillingDelegationClock { Now = ShopTrialFixture.Start });
         var (payer, _, _, quote) = await fixture.AcceptedQuoteAsync(1);
         var started = await StartAsync(payer.Client, quote, HttpStatusCode.Created);
         var attempt = started.GetProperty("attemptId").GetGuid();

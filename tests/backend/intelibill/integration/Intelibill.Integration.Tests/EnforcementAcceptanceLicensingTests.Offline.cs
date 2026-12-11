@@ -27,7 +27,13 @@ public sealed partial class EnforcementAcceptanceLicensingTests
         var barcode = await BatchBarcodeAsync(batch);
         _clock.Now = end.AddMinutes(5);
 
-        var payload = OfflinePayload(device, invoice, barcode, batch, soldAt: end.AddMicroseconds(-1), OfflineIssuer.Of(client.DefaultRequestHeaders.Authorization!.Parameter!));
+        var payload = OfflinePayload(
+            device,
+            invoice,
+            barcode,
+            batch,
+            soldAt: end.AddMicroseconds(-1),
+            OfflineIssuer.Of(client.DefaultRequestHeaders.Authorization!.Parameter!));
         using var sync = await client.PostAsJsonAsync("/api/sales/offline-sync", payload, Ct);
         var status = (await ReadSuccessAsync(sync)).GetProperty("results").EnumerateArray().Single()
             .GetProperty("status").GetString();
@@ -61,10 +67,16 @@ public sealed partial class EnforcementAcceptanceLicensingTests
         return await db.InventoryBatches.Where(x => x.Id == batch).Select(x => x.Item.Barcode).SingleAsync(Ct);
     }
 
-    private static object OfflinePayload(string device, string invoice, string barcode, Guid batch, DateTimeOffset soldAt, Guid issuer) => new
-    {
-        deviceId = device,
-        sales = new[] { new
+    private static object OfflinePayload(
+        string device,
+        string invoice,
+        string barcode,
+        Guid batch,
+        DateTimeOffset soldAt,
+        Guid issuer) => new
+        {
+            deviceId = device,
+            sales = new[] { new
         {
             clientSaleId = $"offline-{Guid.NewGuid():N}", invoiceNumber = invoice, soldAt,
             paymentMethod = (int)PaymentMethod.Cash, paidAmount = 2m, dueAmount = 0m,
@@ -79,5 +91,5 @@ public sealed partial class EnforcementAcceptanceLicensingTests
                 taxAmount = 0m, totalAmount = 2m, itemDiscountOverrideType = 0, itemDiscountOverrideValue = 0m,
             } },
         } },
-    };
+        };
 }

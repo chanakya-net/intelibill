@@ -81,7 +81,10 @@ public sealed partial class EntitlementDeliveryTests
             $"SELECT attempts FROM public.entitlement_outbox WHERE event_id = '{snapshot.EventId:D}'"));
     }
 
-    internal static async Task DiscardAcknowledgementResponseAsync(EntitlementDeliveryFixture fixture, EntitlementSnapshotV1 snapshot, int retrySeconds = 5)
+    internal static async Task DiscardAcknowledgementResponseAsync(
+        EntitlementDeliveryFixture fixture,
+        EntitlementSnapshotV1 snapshot,
+        int retrySeconds = 5)
     {
         fixture.Transport.AfterCommit = (request, response, _) =>
         {

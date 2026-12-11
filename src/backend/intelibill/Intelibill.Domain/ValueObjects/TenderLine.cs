@@ -31,7 +31,8 @@ public sealed record TenderLine(ReceiptTenderMethod Method, decimal AppliedAmoun
         }
 
         if (CashTendered is { } tendered && Change is { } change &&
-            (!TillMoney.IsValid(tendered) || !TillMoney.IsValid(change) || change < 0 || tendered < AppliedAmount || tendered - change != AppliedAmount))
+            (!TillMoney.IsValid(
+                tendered) || !TillMoney.IsValid(change) || change < 0 || tendered < AppliedAmount || tendered - change != AppliedAmount))
         {
             return Error.Validation("Till.CashPairInvalid", "Tendered cash less change must equal the applied amount.");
         }
@@ -42,7 +43,9 @@ public sealed record TenderLine(ReceiptTenderMethod Method, decimal AppliedAmoun
     {
         if (!TillMoney.IsValid(amount) || amount < 0 || (amount == 0 ? lines.Count != 0 : lines.Count != 1))
         {
-            return Error.Validation("Till.SingleTenderRequired", "Exactly one tender is required for a positive external amount; mixed tender is unavailable.");
+            return Error.Validation(
+                "Till.SingleTenderRequired",
+                "Exactly one tender is required for a positive external amount; mixed tender is unavailable.");
         }
 
         if (lines.Count == 0)
@@ -56,6 +59,9 @@ public sealed record TenderLine(ReceiptTenderMethod Method, decimal AppliedAmoun
             return valid.Errors;
         }
 
-        return lines[0].AppliedAmount == amount ? Result.Success : Error.Validation("Till.TenderAmountMismatch", "Tender must equal the external settlement amount.");
+        return lines[
+            0].AppliedAmount == amount ? Result.Success : Error.Validation(
+                "Till.TenderAmountMismatch",
+                "Tender must equal the external settlement amount.");
     }
 }

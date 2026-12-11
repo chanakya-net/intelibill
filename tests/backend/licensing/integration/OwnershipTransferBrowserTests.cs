@@ -54,7 +54,8 @@ public sealed class OwnershipTransferBrowserTests(LicensingPostgreSqlFixture dat
         Assert.Equal(rows[0].AccountId, rows[1].AccountId);
         Assert.Equal(shopRoles, await ShopAuthoritiesAsync(fixture));
         Assert.Equal(1L, await BillingAccountsFixture.CountAsync(database, fixture, "SELECT count(*) FROM billing_ownership_acceptances"));
-        output.WriteLine("PostgreSQL confirmed one Owner, former Owner now Manager, one accepted transfer, and unchanged shop authority rows.");
+        output.WriteLine(
+            "PostgreSQL confirmed one Owner, former Owner now Manager, one accepted transfer, and unchanged shop authority rows.");
 
         output.WriteLine($"Sanitized local fixture observations: {evidence}");
     }
@@ -68,7 +69,12 @@ public sealed class OwnershipTransferBrowserTests(LicensingPostgreSqlFixture dat
             RedirectStandardOutput = true,
             RedirectStandardError = true,
         };
-        foreach (var arg in new[] { "x", "playwright", "test", "--config", "../../../tests/backend/licensing/browser/playwright.ownership-transfer.config.ts" })
+        foreach (var arg in new[] {
+            "x",
+            "playwright",
+            "test",
+            "--config",
+            "../../../tests/backend/licensing/browser/playwright.ownership-transfer.config.ts" })
         {
             start.ArgumentList.Add(arg);
         }

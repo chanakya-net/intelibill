@@ -39,7 +39,13 @@ public sealed class GetReconciliationCasesQueryHandler(
         var pageSize = query.PageSize < 1 ? DefaultPageSize : Math.Min(query.PageSize, MaxPageSize);
         var creator = ReconciliationActor.VisibleCreator(role.Value, query.ActorUserId);
 
-        var (items, totalCount) = await issueRepository.GetPageAsync(query.ShopId, filter.Value, creator, page, pageSize, cancellationToken);
+        var (items, totalCount) = await issueRepository.GetPageAsync(
+            query.ShopId,
+            filter.Value,
+            creator,
+            page,
+            pageSize,
+            cancellationToken);
         var unresolved = await issueRepository.CountUnresolvedAsync(query.ShopId, creator, cancellationToken);
 
         return new ReconciliationCasePageDto(

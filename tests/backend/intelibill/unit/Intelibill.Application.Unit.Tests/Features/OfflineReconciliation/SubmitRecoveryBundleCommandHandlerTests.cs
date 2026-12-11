@@ -54,7 +54,10 @@ public sealed class SubmitRecoveryBundleCommandHandlerTests
         _userRepository.GetByIdWithDetailsAsync(_staff.Id, Arg.Any<CancellationToken>()).Returns(_staff);
 
         // The staff member issued invoices on the device; the former member held a membership but never used it.
-        _shopRepository.GetMembershipsForUsersInShopsAsync(Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
+        _shopRepository.GetMembershipsForUsersInShopsAsync(
+            Arg.Any<IReadOnlyList<Guid>>(),
+            Arg.Any<IReadOnlyList<Guid>>(),
+            Arg.Any<CancellationToken>())
             .Returns(call =>
             {
                 var userId = call.ArgAt<IReadOnlyList<Guid>>(0).Single();
@@ -71,7 +74,8 @@ public sealed class SubmitRecoveryBundleCommandHandlerTests
             .Returns(call =>
             {
                 var candidate = call.Arg<OfflineSubmission>();
-                var stored = _envelopes.FirstOrDefault(e => e.ClientSaleId == candidate.ClientSaleId && e.PayloadHash == candidate.PayloadHash);
+                var stored = _envelopes.FirstOrDefault(
+                    e => e.ClientSaleId == candidate.ClientSaleId && e.PayloadHash == candidate.PayloadHash);
                 if (stored is not null)
                 {
                     return stored;
@@ -86,7 +90,9 @@ public sealed class SubmitRecoveryBundleCommandHandlerTests
         _issueRepository.GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(call => _issues.FirstOrDefault(i => i.Id == call.Arg<Guid>()));
         _issueRepository.FindUnresolvedByEnvelopeAsync(_shop.Id, Arg.Any<Guid>(), Arg.Any<CancellationToken>())
-            .Returns(call => _issues.FirstOrDefault(i => i.OfflineSubmissionId == call.ArgAt<Guid>(1) && i.Status != ReconciliationCaseStatus.Resolved));
+            .Returns(
+                call => _issues.FirstOrDefault(
+                    i => i.OfflineSubmissionId == call.ArgAt<Guid>(1) && i.Status != ReconciliationCaseStatus.Resolved));
         _eventRepository.When(r => r.AddAsync(Arg.Any<ReconciliationCaseEvent>(), Arg.Any<CancellationToken>()))
             .Do(call => _events.Add(call.Arg<ReconciliationCaseEvent>()));
 
@@ -107,7 +113,16 @@ public sealed class SubmitRecoveryBundleCommandHandlerTests
     public async Task ChecksumMismatch_RejectsBundle()
     {
         var command = Command([Invoice(issuedBy: _staff.Id)]);
-        var edited = command with { Bundle = command.Bundle with { InvoicesJson = command.Bundle.InvoicesJson.Replace("118", "11.8", StringComparison.Ordinal) } };
+        var edited = command with
+        {
+            Bundle = command.Bundle with
+            {
+                InvoicesJson = command.Bundle.InvoicesJson.Replace(
+            "118",
+            "11.8",
+            StringComparison.Ordinal)
+            }
+        };
 
         var result = await Handle(edited);
 
@@ -232,7 +247,8 @@ public sealed class SubmitRecoveryBundleCommandHandlerTests
     {
         _poster.CheckStructure(Arg.Is<OfflineSaleSyncCommand>(s => s.ClientSaleId == "client-2")).Returns(Errors.Sale.ItemsRequired);
 
-        var result = await Handle(Command([Invoice(clientSaleId: " ", issuedBy: _staff.Id), Invoice(clientSaleId: "client-2", issuedBy: _staff.Id)]));
+        var result = await Handle(
+            Command([Invoice(clientSaleId: " ", issuedBy: _staff.Id), Invoice(clientSaleId: "client-2", issuedBy: _staff.Id)]));
 
         Assert.Equal(Errors.Sale.ClientSaleIdRequired.Code, Assert.Single(result.Value.Results[0].Errors).Code);
         Assert.Equal(Errors.Sale.ItemsRequired.Code, Assert.Single(result.Value.Results[1].Errors).Code);
@@ -278,7 +294,14 @@ public sealed class SubmitRecoveryBundleCommandHandlerTests
         await Handle(Command([Invoice(issuedBy: null)]));
         var escalated = Assert.Single(_issues);
         _issueRepository.FindOpenIssueIdAsync(
-                _shop.Id, "client-1", DeviceId, ReconciliationIssueType.ProvenanceReview, Arg.Any<string>(), Arg.Any<string>(), escalated.OfflineSubmissionId, Arg.Any<CancellationToken>())
+                _shop.Id,
+                "client-1",
+                DeviceId,
+                ReconciliationIssueType.ProvenanceReview,
+                Arg.Any<string>(),
+                Arg.Any<string>(),
+                escalated.OfflineSubmissionId,
+                Arg.Any<CancellationToken>())
             .Returns(escalated.Id);
 
         var again = await Handle(Command([Invoice(issuedBy: null)], operationId: "recovery-2"));
@@ -318,7 +341,9 @@ public sealed class SubmitRecoveryBundleCommandHandlerTests
         Assert.Null(envelope.SaleId);
         var invoice = Invoice(issuedBy: _staff.Id);
         Assert.Equal(OfflineSaleSyncIdempotencyHasher.ComputeHash(_shop.Id, DeviceId, invoice), envelope.PayloadHash);
-        Assert.Equal(envelope.PayloadHash, OfflineSaleSyncIdempotencyHasher.ComputeHash(_shop.Id, DeviceId, OfflineSubmissionPayload.Deserialize(envelope.PayloadJson)!));
+        Assert.Equal(
+            envelope.PayloadHash,
+            OfflineSaleSyncIdempotencyHasher.ComputeHash(_shop.Id, DeviceId, OfflineSubmissionPayload.Deserialize(envelope.PayloadJson)!));
 
         var issue = Assert.Single(_issues);
         Assert.Equal(row.CaseId, issue.Id);
@@ -410,7 +435,17 @@ public sealed class SubmitRecoveryBundleCommandHandlerTests
     [Fact]
     public async Task ClaimInAnotherFiscalYear_OpensTimingReview()
     {
-        var lastYearLease = InvoiceLease.Create(_shop.Id, Guid.NewGuid(), DeviceId, 2025, "INV-2026-27-", 1, 50, 6, Now.AddDays(-9), Now.AddDays(-2));
+        var lastYearLease = InvoiceLease.Create(
+            _shop.Id,
+            Guid.NewGuid(),
+            DeviceId,
+            2025,
+            "INV-2026-27-",
+            1,
+            50,
+            6,
+            Now.AddDays(-9),
+            Now.AddDays(-2));
         _leaseRepository.FindReservedRangeAsync(_shop.Id, DeviceId, InvoiceNumber, Arg.Any<CancellationToken>()).Returns(lastYearLease);
 
         var result = await Handle(Command([Invoice(issuedBy: _staff.Id)]));
@@ -451,7 +486,8 @@ public sealed class SubmitRecoveryBundleCommandHandlerTests
         var line = Assert.Single(stored.Items);
         Assert.Equal("Goods", line.LineType);
         Assert.Null(line.ServiceId);
-        _poster.Received().CheckStructure(Arg.Is<OfflineSaleSyncCommand>(s => s.Items.All(l => l.LineType == "Goods" && l.ServiceId == null)));
+        _poster.Received().CheckStructure(
+            Arg.Is<OfflineSaleSyncCommand>(s => s.Items.All(l => l.LineType == "Goods" && l.ServiceId == null)));
     }
 
     [Fact]
@@ -470,7 +506,15 @@ public sealed class SubmitRecoveryBundleCommandHandlerTests
             .Do(call => hashes.Add(call.ArgAt<string>(3)));
 
         await Handle(command);
-        await Handle(command with { Bundle = command.Bundle with { Checksum = command.Bundle.Checksum.ToUpperInvariant(), DeviceId = $" {DeviceId} " } });
+        await Handle(
+            command with
+            {
+                Bundle = command.Bundle with
+                {
+                    Checksum = command.Bundle.Checksum.ToUpperInvariant(),
+                    DeviceId = $" {DeviceId} "
+                }
+            });
         var other = Command([Invoice(clientSaleId: "client-2", issuedBy: _staff.Id)]);
         await Handle(other);
 
@@ -658,7 +702,28 @@ public sealed class SubmitRecoveryBundleCommandHandlerTests
             null,
             null,
             null,
-            [new OfflineSaleSyncLineCommand("BC-1", "B-1", "Rice", 1m, 80m, 100m, 120m, 18m, false, _batchId, 100m, 0m, 0m, 100m, 18m, 118m, null, null, InstantDiscountType.None, 0m, null)],
+            [new OfflineSaleSyncLineCommand(
+                "BC-1",
+                "B-1",
+                "Rice",
+                1m,
+                80m,
+                100m,
+                120m,
+                18m,
+                false,
+                _batchId,
+                100m,
+                0m,
+                0m,
+                100m,
+                18m,
+                118m,
+                null,
+                null,
+                InstantDiscountType.None,
+                0m,
+                null)],
             CalculationVersion: 1,
             IssuedByUserId: issuedBy);
     }
@@ -718,7 +783,19 @@ public sealed class SubmitRecoveryBundleCommandHandlerTests
             0m,
             118m,
             18m,
-            [SaleItem.CreateGoods(_shop.Id, Guid.NewGuid(), _batchId, lineName: "Rice", lineCode: "BC-1", 1m, 80m, 100m, 120m, 18m, false, false)],
+            [SaleItem.CreateGoods(
+                _shop.Id,
+                Guid.NewGuid(),
+                _batchId,
+                lineName: "Rice",
+                lineCode: "BC-1",
+                1m,
+                80m,
+                100m,
+                120m,
+                18m,
+                false,
+                false)],
             source: SaleSource.Offline,
             clientSaleId: "client-1",
             deviceId: DeviceId,
@@ -740,7 +817,11 @@ public sealed class SubmitRecoveryBundleCommandHandlerTests
     private static IOfflineExpiryAuthority ExpiryAuthority()
     {
         var authority = Substitute.For<IOfflineExpiryAuthority>();
-        authority.ValidateFrozenAsync(Arg.Any<Guid>(), Arg.Any<OfflineSaleSyncCommand>(), Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>())
+        authority.ValidateFrozenAsync(
+            Arg.Any<Guid>(),
+            Arg.Any<OfflineSaleSyncCommand>(),
+            Arg.Any<DateTimeOffset>(),
+            Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<ErrorOr<IReadOnlyList<SaleExpiryDecision>>>(Array.Empty<SaleExpiryDecision>()));
         return authority;
     }

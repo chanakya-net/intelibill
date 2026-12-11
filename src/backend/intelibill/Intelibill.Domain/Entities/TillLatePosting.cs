@@ -41,7 +41,9 @@ public sealed class TillLatePosting : BaseEntity
             evidenceStatus is not ("Unknown" or "Recorded") || tenderLines.Count > 1 ||
             (evidenceStatus == "Unknown" && tenderLines.Count != 0))
         {
-            return Error.Validation("Till.LatePostingInvalid", "A supplemental posting requires valid references, evidence and a manager reason.");
+            return Error.Validation(
+                "Till.LatePostingInvalid",
+                "A supplemental posting requires valid references, evidence and a manager reason.");
         }
 
         foreach (var line in tenderLines)

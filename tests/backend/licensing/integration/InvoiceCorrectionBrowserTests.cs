@@ -217,14 +217,23 @@ public sealed class InvoiceCorrectionBrowserTests(LicensingPostgreSqlFixture dat
 
         await File.WriteAllTextAsync(Path.Combine(evidence, "browser-postgres.json"), JsonSerializer.Serialize(new
         {
-            boundary = "Shipping admin and merchant web builds, real merchant and licensing APIs, real PostgreSQL, development simulator payment and local PDF fixtures only. No live provider verification.",
+            boundary =
+                "Shipping admin and merchant web builds, real merchant and licensing APIs, real PostgreSQL, development simulator payment and local PDF fixtures only. No live provider verification.",
             sourceAccount,
             destinationAccount = activeAccount,
             orderId,
             documentVersions = rows.Count,
             paymentConfirmations = 1,
             v1 = new { versionId = rows[0].VersionId, sha256 = v1Hash, byteLength = v1Length, bytesMatch = true },
-            v2 = new { versionId = rows[1].VersionId, supersedesVersionId = rows[1].Predecessor, sha256 = v2Hash, byteLength = v2Length, bytesMatch = true },
+            v2 = new
+            {
+                versionId = rows[
+                1].VersionId,
+                supersedesVersionId = rows[1].Predecessor,
+                sha256 = v2Hash,
+                byteLength = v2Length,
+                bytesMatch = true
+            },
             adminIndexSha256,
             merchantBuildId,
             merchantIndexSha256,

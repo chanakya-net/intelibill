@@ -21,7 +21,10 @@ public sealed class GetCustomersQueryHandler(
         return await EnrichAsync(query.ShopId, customers, cancellationToken);
     }
 
-    internal async Task<ErrorOr<IReadOnlyList<CustomerDto>>> EnrichAsync(Guid shopId, IReadOnlyList<Intelibill.Domain.Entities.Customer> customers, CancellationToken cancellationToken)
+    internal async Task<ErrorOr<IReadOnlyList<CustomerDto>>> EnrichAsync(
+        Guid shopId,
+        IReadOnlyList<Intelibill.Domain.Entities.Customer> customers,
+        CancellationToken cancellationToken)
     {
         var customerIds = customers.Select(c => c.Id).ToList();
         var balances = await customerLedgerEntryRepository.GetCustomerBalancesAsync(

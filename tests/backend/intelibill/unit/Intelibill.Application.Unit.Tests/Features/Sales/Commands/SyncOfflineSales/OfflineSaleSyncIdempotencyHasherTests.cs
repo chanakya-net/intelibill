@@ -15,7 +15,10 @@ public class OfflineSaleSyncIdempotencyHasherTests
     private static readonly Guid IssuerId = Guid.Parse("5a3c2e1f-7b6d-4c8e-9f0a-1b2c3d4e5f60");
 
     // The hash of the baseline version-1 payload issued by IssuerId.
-    private static readonly string BaseHash = OfflineSaleSyncIdempotencyHasher.ComputeHash(ShopId, "device-1", Sale(calculationVersion: 1, issuedByUserId: IssuerId));
+    private static readonly string BaseHash = OfflineSaleSyncIdempotencyHasher.ComputeHash(
+        ShopId,
+        "device-1",
+        Sale(calculationVersion: 1, issuedByUserId: IssuerId));
 
     [Fact]
     public void ExpiryProof_BindsEverySuppliedField()
@@ -31,9 +34,22 @@ public class OfflineSaleSyncIdempotencyHasherTests
         var restored = OfflineSubmissionPayload.Deserialize(OfflineSubmissionPayload.Serialize(frozen))!;
         Assert.Equal(proof, restored.Items[0].ExpiryEvidence);
         Assert.Equal(hash, OfflineSaleSyncIdempotencyHasher.ComputeHash(ShopId, "device-1", restored));
-        foreach (var changed in new[] { proof with { EvidenceId = Guid.NewGuid() }, proof with { CatalogVersion = 4 }, proof with { PolicyVersion = 3 }, proof with { BusinessDate = new(2026, 10, 21) }, proof with { ExpiryDate = null }, proof with { DecisionCode = "Allowed" } })
+        foreach (var changed in new[] {
+            proof with { EvidenceId = Guid.NewGuid() },
+            proof with { CatalogVersion = 4 },
+            proof with { PolicyVersion = 3 },
+            proof with {
+            BusinessDate = new(
+            2026,
+            10,
+            21) }, proof with { ExpiryDate = null }, proof with { DecisionCode = "Allowed" } })
         {
-            Assert.NotEqual(hash, OfflineSaleSyncIdempotencyHasher.ComputeHash(ShopId, "device-1", frozen with { Items = [frozen.Items[0] with { ExpiryEvidence = changed }] }));
+            Assert.NotEqual(
+                hash,
+                OfflineSaleSyncIdempotencyHasher.ComputeHash(
+                    ShopId,
+                    "device-1",
+                    frozen with { Items = [frozen.Items[0] with { ExpiryEvidence = changed }] }));
         }
     }
 
@@ -50,13 +66,24 @@ public class OfflineSaleSyncIdempotencyHasherTests
     [Fact]
     public void IssuedByUserId_ChangesHash()
     {
-        var withoutIssuer = OfflineSaleSyncIdempotencyHasher.ComputeHash(ShopId, "device-1", Sale(calculationVersion: 1, issuedByUserId: null));
-        var withIssuer = OfflineSaleSyncIdempotencyHasher.ComputeHash(ShopId, "device-1", Sale(calculationVersion: 1, issuedByUserId: IssuerId));
-        var otherIssuer = OfflineSaleSyncIdempotencyHasher.ComputeHash(ShopId, "device-1", Sale(calculationVersion: 1, issuedByUserId: Guid.NewGuid()));
+        var withoutIssuer = OfflineSaleSyncIdempotencyHasher.ComputeHash(
+            ShopId,
+            "device-1",
+            Sale(calculationVersion: 1, issuedByUserId: null));
+        var withIssuer = OfflineSaleSyncIdempotencyHasher.ComputeHash(
+            ShopId,
+            "device-1",
+            Sale(calculationVersion: 1, issuedByUserId: IssuerId));
+        var otherIssuer = OfflineSaleSyncIdempotencyHasher.ComputeHash(
+            ShopId,
+            "device-1",
+            Sale(calculationVersion: 1, issuedByUserId: Guid.NewGuid()));
 
         Assert.NotEqual(withoutIssuer, withIssuer);
         Assert.NotEqual(withIssuer, otherIssuer);
-        Assert.Equal(withIssuer, OfflineSaleSyncIdempotencyHasher.ComputeHash(ShopId, "device-1", Sale(calculationVersion: 1, issuedByUserId: IssuerId)));
+        Assert.Equal(
+            withIssuer,
+            OfflineSaleSyncIdempotencyHasher.ComputeHash(ShopId, "device-1", Sale(calculationVersion: 1, issuedByUserId: IssuerId)));
     }
 
     [Fact]
@@ -108,9 +135,13 @@ public class OfflineSaleSyncIdempotencyHasherTests
         var sale = Sale(1, IssuerId);
         var node = System.Text.Json.Nodes.JsonNode.Parse(JsonSerializer.Serialize(sale))!;
         node["Till"] = System.Text.Json.Nodes.JsonNode.Parse($"{{\"SessionId\":\"{Guid.NewGuid()}\"}}");
-        node["TenderLines"] = System.Text.Json.Nodes.JsonNode.Parse("[{\"Method\":2,\"AppliedAmount\":118,\"CashTendered\":200,\"Change\":82}]");
+        node[
+            "TenderLines"] = System.Text.Json.Nodes.JsonNode.Parse(
+                "[{\"Method\":2,\"AppliedAmount\":118,\"CashTendered\":200,\"Change\":82}]");
         var frozen = node.Deserialize<OfflineSaleSyncCommand>()!;
-        Assert.NotEqual(OfflineSaleSyncIdempotencyHasher.ComputeHash(ShopId, "device-1", sale), OfflineSaleSyncIdempotencyHasher.ComputeHash(ShopId, "device-1", frozen));
+        Assert.NotEqual(
+            OfflineSaleSyncIdempotencyHasher.ComputeHash(ShopId, "device-1", sale),
+            OfflineSaleSyncIdempotencyHasher.ComputeHash(ShopId, "device-1", frozen));
     }
 
     [Fact]
@@ -144,7 +175,12 @@ public class OfflineSaleSyncIdempotencyHasherTests
             sale with { TenderLines = null },
         };
         Assert.All(changes, changed => Assert.NotEqual(hash, OfflineSaleSyncIdempotencyHasher.ComputeHash(ShopId, "device-1", changed)));
-        var trimmed = sale with { Till = sale.Till with { OverrideReason = "assistance" }, TenderLines = [sale.TenderLines[0] with { ExternalReference = "ref" }] };
+        var trimmed = sale with
+        {
+            Till = sale.Till with { OverrideReason = "assistance" },
+            TenderLines = [sale.TenderLines[
+            0] with { ExternalReference = "ref" }]
+        };
         Assert.Equal(hash, OfflineSaleSyncIdempotencyHasher.ComputeHash(ShopId, "device-1", trimmed));
         Assert.DoesNotContain("till", OfflineSubmissionPayload.Serialize(Sale(1)), StringComparison.OrdinalIgnoreCase);
     }
@@ -272,11 +308,18 @@ public class OfflineSaleSyncIdempotencyHasherTests
         Assert.Null(OfflineSubmissionPayload.TryReadValidatedSync(ShopId, syncService, new string('F', 64), service));
 
         var invalidGoodsWithService = goods with { Items = [goods.Items[0] with { ServiceId = serviceId }] };
-        Assert.Null(OfflineSubmissionPayload.TryReadValidatedSync(ShopId, Make(OfflineSubmissionSource.Sync, invalidGoodsWithService), BaseHash, invalidGoodsWithService));
+        Assert.Null(
+            OfflineSubmissionPayload.TryReadValidatedSync(
+                ShopId,
+                Make(OfflineSubmissionSource.Sync, invalidGoodsWithService),
+                BaseHash,
+                invalidGoodsWithService));
 
         // Recovery-originated receipts stay strictly v1 goods-only even when a direct sync command carries matching service lines.
-        Assert.Null(OfflineSubmissionPayload.TryReadValidatedSync(ShopId, Make(OfflineSubmissionSource.Recovery, service), BaseHash, service));
-        Assert.Null(OfflineSubmissionPayload.TryReadValidatedSync(ShopId, Make(OfflineSubmissionSource.Recovery, goods), BaseHash, service));
+        Assert.Null(
+            OfflineSubmissionPayload.TryReadValidatedSync(ShopId, Make(OfflineSubmissionSource.Recovery, service), BaseHash, service));
+        Assert.Null(
+            OfflineSubmissionPayload.TryReadValidatedSync(ShopId, Make(OfflineSubmissionSource.Recovery, goods), BaseHash, service));
 
         var lowercaseGoods = Make(OfflineSubmissionSource.Recovery, goods with { Items = [goods.Items[0] with { LineType = "goods" }] });
         Assert.NotNull(OfflineSubmissionPayload.TryReadValidatedSync(ShopId, lowercaseGoods, BaseHash, goods));

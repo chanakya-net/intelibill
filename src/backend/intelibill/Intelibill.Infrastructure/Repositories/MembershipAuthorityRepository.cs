@@ -108,7 +108,8 @@ internal sealed class MembershipAuthorityRepository(ApplicationDbContext db, IUn
 
     private async Task<RowLockOutcome> WithinBudgetAsync(IQueryable<Guid> lockQuery, CancellationToken ct)
     {
-        var transaction = db.Database.CurrentTransaction ?? throw new InvalidOperationException("Authority row locks require an open transaction.");
+        var transaction = db.Database.CurrentTransaction ?? throw new InvalidOperationException(
+            "Authority row locks require an open transaction.");
         var previous = await db.ReadLockTimeoutAsync(ct);
         await transaction.CreateSavepointAsync(LockSavepoint, ct);
         try

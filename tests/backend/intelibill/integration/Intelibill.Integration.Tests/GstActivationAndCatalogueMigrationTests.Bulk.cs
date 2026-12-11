@@ -379,7 +379,9 @@ public sealed partial class GstActivationAndCatalogueMigrationTests
         // Verify PostgreSQL state: 458 approved, 42 still pending, ₹100 selling price / 10 qty / ₹60 cost untouched.
         await using (var db = Open(Migrator))
         {
-            var approvedCount = await db.Items.CountAsync(i => i.ShopId == actor.Shop && i.SalesGstApprovedRevision == activationRevision, Ct);
+            var approvedCount = await db.Items.CountAsync(
+                i => i.ShopId == actor.Shop && i.SalesGstApprovedRevision == activationRevision,
+                Ct);
             var pendingCount = await db.Items.CountAsync(i => i.ShopId == actor.Shop && i.SalesGstApprovedRevision == null, Ct);
             Assert.Equal(458, approvedCount);
             Assert.Equal(42, pendingCount);

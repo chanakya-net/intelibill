@@ -137,7 +137,9 @@ public sealed class StockAdjustmentPoster(
             : batch.SubtractQuantity(command.Quantity, command.ActorUserId);
     }
 
-    private static ErrorOr<Success> ApplyInventoryAdjustment(Intelibill.Domain.Entities.Inventory inventory, CreateAdjustmentCommand command)
+    private static ErrorOr<Success> ApplyInventoryAdjustment(
+        Intelibill.Domain.Entities.Inventory inventory,
+        CreateAdjustmentCommand command)
     {
         return command.Direction == InventoryAdjustmentDirection.Increase
             ? inventory.AddQuantity(command.Quantity, command.ActorUserId)

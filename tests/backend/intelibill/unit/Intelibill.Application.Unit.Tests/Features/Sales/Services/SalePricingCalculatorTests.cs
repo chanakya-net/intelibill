@@ -48,7 +48,17 @@ public class SalePricingCalculatorTests
     {
         var result = await CreateCalculatorWithRules([]).CalculateAsync(new SalePricingCalculationRequest(
             ShopId, SaleTime,
-            [Line(quantity: .5m, salesPrice: firstPrice, taxRatePercent: 18m, taxIncluded: inclusive, costPrice: 190m), Line(quantity: 1.25m, salesPrice: secondPrice, taxRatePercent: 5m, taxIncluded: inclusive, costPrice: 40m)],
+            [Line(
+                quantity: .5m,
+                salesPrice: firstPrice,
+                taxRatePercent: 18m,
+                taxIncluded: inclusive,
+                costPrice: 190m), Line(
+                    quantity: 1.25m,
+                    salesPrice: secondPrice,
+                    taxRatePercent: 5m,
+                    taxIncluded: inclusive,
+                    costPrice: 40m)],
             new InstantDiscount(InstantDiscountType.Flat, 20m)));
         Assert.False(result.IsError);
         Assert.Equal(5m, result.Value.Lines[0].SaleDiscountAmount);
@@ -267,8 +277,20 @@ public class SalePricingCalculatorTests
             ShopId,
             SaleTime,
             [
-                Line(inventoryBatchId: eligibleBatch, quantity: 1m, salesPrice: 100m, taxRatePercent: 0m, taxIncluded: false, costPrice: 40m),
-                Line(inventoryBatchId: ineligibleBatch, quantity: 1m, salesPrice: 50m, taxRatePercent: 0m, taxIncluded: false, costPrice: 50m),
+                Line(
+                    inventoryBatchId: eligibleBatch,
+                    quantity: 1m,
+                    salesPrice: 100m,
+                    taxRatePercent: 0m,
+                    taxIncluded: false,
+                    costPrice: 40m),
+                Line(
+                    inventoryBatchId: ineligibleBatch,
+                    quantity: 1m,
+                    salesPrice: 50m,
+                    taxRatePercent: 0m,
+                    taxIncluded: false,
+                    costPrice: 50m),
             ],
             SaleDiscount: None()));
 
@@ -346,8 +368,20 @@ public class SalePricingCalculatorTests
             ShopId,
             SaleTime,
             [
-                Line(inventoryBatchId: sharedBatchId, quantity: 1m, salesPrice: 50m, taxRatePercent: 0m, taxIncluded: false, costPrice: 40m),
-                Line(inventoryBatchId: sharedBatchId, quantity: 1m, salesPrice: 150m, taxRatePercent: 0m, taxIncluded: false, costPrice: 50m),
+                Line(
+                    inventoryBatchId: sharedBatchId,
+                    quantity: 1m,
+                    salesPrice: 50m,
+                    taxRatePercent: 0m,
+                    taxIncluded: false,
+                    costPrice: 40m),
+                Line(
+                    inventoryBatchId: sharedBatchId,
+                    quantity: 1m,
+                    salesPrice: 150m,
+                    taxRatePercent: 0m,
+                    taxIncluded: false,
+                    costPrice: 50m),
             ],
             SaleDiscount: new InstantDiscount(InstantDiscountType.Flat, 20m)));
 

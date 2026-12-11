@@ -52,7 +52,8 @@ public sealed partial class LicenceActionClassificationTests(PostgreSqlTestFixtu
 {
     [Theory]
     [InlineData(typeof(InventoryController), nameof(InventoryController.CorrectReceiptCost), LicenceAction.SourceCorrection)]
-    [InlineData(typeof(CorrectReceiptCostCommandHandler), nameof(CorrectReceiptCostCommandHandler.HandleAsync), LicenceAction.SourceCorrection)]
+    [InlineData(typeof(CorrectReceiptCostCommandHandler), nameof(
+        CorrectReceiptCostCommandHandler.HandleAsync), LicenceAction.SourceCorrection)]
     [InlineData(typeof(InventoryController), nameof(InventoryController.CountStock), LicenceAction.GeneralStock)]
     [InlineData(typeof(CorrectStockCountCommandHandler), nameof(CorrectStockCountCommandHandler.HandleAsync), LicenceAction.GeneralStock)]
     [InlineData(typeof(InventoryController), nameof(InventoryController.CreateAdjustment), LicenceAction.GeneralStock)]
@@ -61,7 +62,10 @@ public sealed partial class LicenceActionClassificationTests(PostgreSqlTestFixtu
     [InlineData(typeof(BatchDispositionsController), nameof(BatchDispositionsController.Get), LicenceAction.History)]
     [InlineData(typeof(FinancialOperationsController), nameof(FinancialOperationsController.GetFinancialOperation), LicenceAction.Recovery)]
     [InlineData(typeof(GetFinancialOperationQueryHandler), nameof(GetFinancialOperationQueryHandler.Handle), LicenceAction.Recovery)]
-    public void Source_correction_disposition_and_general_stock_keep_distinct_classifications(Type type, string methodName, LicenceAction action) =>
+    public void Source_correction_disposition_and_general_stock_keep_distinct_classifications(
+        Type type,
+        string methodName,
+        LicenceAction action) =>
         Assert.Equal(action, type.GetMethod(methodName)?.GetCustomAttribute<LicenceActionAttribute>()?.Action);
 
     [Theory]
@@ -74,18 +78,22 @@ public sealed partial class LicenceActionClassificationTests(PostgreSqlTestFixtu
 
     [Theory]
     [InlineData(typeof(PurchaseOrdersController), nameof(PurchaseOrdersController.CreatePurchaseOrderDraft), LicenceAction.NewTrading)]
-    [InlineData(typeof(CreatePurchaseOrderDraftCommandHandler), nameof(CreatePurchaseOrderDraftCommandHandler.HandleAsync), LicenceAction.NewTrading)]
+    [InlineData(typeof(CreatePurchaseOrderDraftCommandHandler), nameof(
+        CreatePurchaseOrderDraftCommandHandler.HandleAsync), LicenceAction.NewTrading)]
     [InlineData(typeof(PurchaseOrdersController), nameof(PurchaseOrdersController.UpdatePurchaseOrderDraft), LicenceAction.NewTrading)]
-    [InlineData(typeof(UpdatePurchaseOrderDraftCommandHandler), nameof(UpdatePurchaseOrderDraftCommandHandler.HandleAsync), LicenceAction.NewTrading)]
+    [InlineData(typeof(UpdatePurchaseOrderDraftCommandHandler), nameof(
+        UpdatePurchaseOrderDraftCommandHandler.HandleAsync), LicenceAction.NewTrading)]
     [InlineData(typeof(PurchaseOrdersController), nameof(PurchaseOrdersController.PlacePurchaseOrder), LicenceAction.NewTrading)]
     [InlineData(typeof(PlacePurchaseOrderCommandHandler), nameof(PlacePurchaseOrderCommandHandler.HandleAsync), LicenceAction.NewTrading)]
     [InlineData(typeof(PurchaseOrdersController), nameof(PurchaseOrdersController.ReceivePurchaseOrder), LicenceAction.NewTrading)]
-    [InlineData(typeof(ReceivePurchaseOrderCommandHandler), nameof(ReceivePurchaseOrderCommandHandler.HandleAsync), LicenceAction.NewTrading)]
+    [InlineData(typeof(ReceivePurchaseOrderCommandHandler), nameof(
+        ReceivePurchaseOrderCommandHandler.HandleAsync), LicenceAction.NewTrading)]
     [InlineData(typeof(PurchaseOrdersController), nameof(PurchaseOrdersController.GetPurchaseOrderDetail), LicenceAction.History)]
     [InlineData(typeof(GetPurchaseOrderDetailQueryHandler), nameof(GetPurchaseOrderDetailQueryHandler.HandleAsync), LicenceAction.History)]
     [InlineData(typeof(PurchaseOrdersController), nameof(PurchaseOrdersController.GetPurchaseOrders), LicenceAction.History)]
     [InlineData(typeof(GetPurchaseOrdersQueryHandler), nameof(GetPurchaseOrdersQueryHandler.HandleAsync), LicenceAction.History)]
-    [InlineData(typeof(PurchaseOrdersController), nameof(PurchaseOrdersController.DeletePurchaseOrderDraft), LicenceAction.SourceCorrection)]
+    [InlineData(typeof(PurchaseOrdersController), nameof(
+        PurchaseOrdersController.DeletePurchaseOrderDraft), LicenceAction.SourceCorrection)]
     [InlineData(typeof(PurchaseOrdersController), nameof(PurchaseOrdersController.ClosePurchaseOrder), LicenceAction.SourceCorrection)]
     [InlineData(typeof(PurchaseOrdersController), nameof(PurchaseOrdersController.CancelPurchaseOrder), LicenceAction.SourceCorrection)]
     public void Purchasing_routes_and_handlers_distinguish_new_work_from_history_and_corrections(
@@ -132,7 +140,8 @@ public sealed partial class LicenceActionClassificationTests(PostgreSqlTestFixtu
     [InlineData(typeof(ItemsController), nameof(ItemsController.GetProductDetails), LicenceAction.History)]
     [InlineData(typeof(AddItemCommandHandler), nameof(AddItemCommandHandler.HandleAsync), LicenceAction.OperationalCapacity)]
     [InlineData(typeof(AddServiceCommandHandler), nameof(AddServiceCommandHandler.HandleAsync), LicenceAction.OperationalCapacity)]
-    [InlineData(typeof(GetProductDetailsByNameOrBarcodeQueryHandler), nameof(GetProductDetailsByNameOrBarcodeQueryHandler.HandleAsync), LicenceAction.History)]
+    [InlineData(typeof(GetProductDetailsByNameOrBarcodeQueryHandler), nameof(
+        GetProductDetailsByNameOrBarcodeQueryHandler.HandleAsync), LicenceAction.History)]
     [InlineData(typeof(CustomersController), nameof(CustomersController.AddCustomer), LicenceAction.OperationalCapacity)]
     [InlineData(typeof(AddCustomerCommandHandler), nameof(AddCustomerCommandHandler.HandleAsync), LicenceAction.OperationalCapacity)]
     [InlineData(typeof(SuppliersController), nameof(SuppliersController.AddSupplier), LicenceAction.OperationalCapacity)]
@@ -156,15 +165,21 @@ public sealed partial class LicenceActionClassificationTests(PostgreSqlTestFixtu
     [InlineData(typeof(BankAccountsController), nameof(BankAccountsController.UpdateBankAccount), LicenceAction.OperationalCapacity)]
     [InlineData(typeof(BankAccountsController), nameof(BankAccountsController.DeleteBankAccount), LicenceAction.OperationalCapacity)]
     [InlineData(typeof(GetShopSetupQueryHandler), nameof(GetShopSetupQueryHandler.HandleAsync), LicenceAction.History)]
-    [InlineData(typeof(UpdateShopSetupPreferencesCommandHandler), nameof(UpdateShopSetupPreferencesCommandHandler.HandleAsync), LicenceAction.BasicShopSetup)]
+    [InlineData(typeof(UpdateShopSetupPreferencesCommandHandler), nameof(
+        UpdateShopSetupPreferencesCommandHandler.HandleAsync), LicenceAction.BasicShopSetup)]
     [InlineData(typeof(CreateShopCommandHandler), nameof(CreateShopCommandHandler.HandleAsync), LicenceAction.OperationalCapacity)]
-    [InlineData(typeof(DeclareShopTaxProfileCommandHandler), nameof(DeclareShopTaxProfileCommandHandler.HandleAsync), LicenceAction.BasicShopSetup)]
+    [InlineData(typeof(DeclareShopTaxProfileCommandHandler), nameof(
+        DeclareShopTaxProfileCommandHandler.HandleAsync), LicenceAction.BasicShopSetup)]
     [InlineData(typeof(UpdateShopCommandHandler), nameof(UpdateShopCommandHandler.HandleAsync), LicenceAction.BasicShopSetup)]
-    [InlineData(typeof(UpdateShopBankDetailsCommandHandler), nameof(UpdateShopBankDetailsCommandHandler.HandleAsync), LicenceAction.OperationalCapacity)]
-    [InlineData(typeof(UpdateShopTillSettingsCommandHandler), nameof(UpdateShopTillSettingsCommandHandler.HandleAsync), LicenceAction.OperationalCapacity)]
+    [InlineData(typeof(UpdateShopBankDetailsCommandHandler), nameof(
+        UpdateShopBankDetailsCommandHandler.HandleAsync), LicenceAction.OperationalCapacity)]
+    [InlineData(typeof(UpdateShopTillSettingsCommandHandler), nameof(
+        UpdateShopTillSettingsCommandHandler.HandleAsync), LicenceAction.OperationalCapacity)]
     [InlineData(typeof(AddBankAccountCommandHandler), nameof(AddBankAccountCommandHandler.HandleAsync), LicenceAction.OperationalCapacity)]
-    [InlineData(typeof(UpdateBankAccountCommandHandler), nameof(UpdateBankAccountCommandHandler.HandleAsync), LicenceAction.OperationalCapacity)]
-    [InlineData(typeof(DeleteBankAccountCommandHandler), nameof(DeleteBankAccountCommandHandler.HandleAsync), LicenceAction.OperationalCapacity)]
+    [InlineData(typeof(UpdateBankAccountCommandHandler), nameof(
+        UpdateBankAccountCommandHandler.HandleAsync), LicenceAction.OperationalCapacity)]
+    [InlineData(typeof(DeleteBankAccountCommandHandler), nameof(
+        DeleteBankAccountCommandHandler.HandleAsync), LicenceAction.OperationalCapacity)]
     public void Shop_setup_and_operating_settings_have_distinct_classifications(Type type, string methodName, LicenceAction action) =>
         Assert.Equal(action, type.GetMethod(methodName)?.GetCustomAttribute<LicenceActionAttribute>()?.Action);
 

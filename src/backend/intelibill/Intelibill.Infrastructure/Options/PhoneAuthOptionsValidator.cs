@@ -43,7 +43,8 @@ internal sealed class PhoneAuthOptionsValidator(IHostEnvironment? environment = 
             // gateway needs neither. One without the other is neither route.
             if (string.IsNullOrWhiteSpace(options.DltEntityId) != string.IsNullOrWhiteSpace(options.DltTemplateId))
             {
-                errors.Add("'PhoneAuth:DltEntityId' and 'PhoneAuth:DltTemplateId' must be set together, or both left empty to use the international gateway.");
+                errors.Add(
+                    "'PhoneAuth:DltEntityId' and 'PhoneAuth:DltTemplateId' must be set together, or both left empty to use the international gateway.");
             }
         }
 

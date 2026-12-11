@@ -32,7 +32,10 @@ public sealed partial class BoundedOfflineAcceptanceTests
         ("Delete", UnknownAction),
     ];
 
-    private static void SetMerchantAndBusinessClocks(EntitlementDeliveryFixture fixture, BillingDelegationClock businessClock, DateTimeOffset at)
+    private static void SetMerchantAndBusinessClocks(
+        EntitlementDeliveryFixture fixture,
+        BillingDelegationClock businessClock,
+        DateTimeOffset at)
     {
         fixture.Hosts.Fixture.Clock.Now = at;
         businessClock.Now = at;
@@ -46,7 +49,11 @@ public sealed partial class BoundedOfflineAcceptanceTests
     /// backward and the cutoff is later than the notBefore of the permit the browser already holds.
     /// </summary>
     private static async Task<DateTimeOffset> ApplyAcknowledgedTradingSuspensionAsync(
-        EntitlementDeliveryFixture fixture, BillingDelegationClock businessClock, SessionRefreshCookieBrowser securityAdmin, Guid account, Guid shopId)
+        EntitlementDeliveryFixture fixture,
+        BillingDelegationClock businessClock,
+        SessionRefreshCookieBrowser securityAdmin,
+        Guid account,
+        Guid shopId)
     {
         var path = $"/api/admin/accounts/{account:D}/restrictions";
         var merchantNow = fixture.Hosts.Fixture.Clock.Now;
@@ -79,7 +86,12 @@ public sealed partial class BoundedOfflineAcceptanceTests
     /// replays, then requires the same row: a rewrite or delete-and-reinsert would change id or received_at.
     /// </summary>
     private static async Task<(SubmissionEvidence Submission, DateTimeOffset ReplayAt)> AssertReceiptSurvivesReplayRaceAsync(
-        EntitlementDeliveryFixture fixture, BillingDelegationClock businessClock, ReviewActors actors, HeldCase held, JsonElement wireSale, CancellationToken ct)
+        EntitlementDeliveryFixture fixture,
+        BillingDelegationClock businessClock,
+        ReviewActors actors,
+        HeldCase held,
+        JsonElement wireSale,
+        CancellationToken ct)
     {
         var before = await AssertHeldReviewDatabaseStateAsync(fixture, held);
         var caseBefore = await ReadCaseAsync(actors.Owner, held.CaseId, ct);
@@ -121,12 +133,22 @@ public sealed partial class BoundedOfflineAcceptanceTests
         Assert.NotNull(submission);
         Assert.Null(submission!.SaleId);
         Assert.Equal((held.Sale.InvoiceNumber, held.Sale.SoldAt, held.SyncAt, held.Permit.PermitId, held.Permit.GrantId),
-            (submission.InvoiceNumber, submission.ClaimedSoldAt, submission.ReceivedAt, submission.LicencePermitId, submission.LicenceGrantId));
+            (
+                submission.InvoiceNumber,
+                submission.ClaimedSoldAt,
+                submission.ReceivedAt,
+                submission.LicencePermitId,
+                submission.LicenceGrantId));
         return submission;
     }
 
     private static async Task<string> AssertMissedSuspensionProviderViewAsync(
-        EntitlementDeliveryFixture fixture, Guid account, Guid shopId, string invoiceNumber, DateTimeOffset permitValidUntil, DateTimeOffset replayAt)
+        EntitlementDeliveryFixture fixture,
+        Guid account,
+        Guid shopId,
+        string invoiceNumber,
+        DateTimeOffset permitValidUntil,
+        DateTimeOffset replayAt)
     {
         await DrainBothAsync(fixture);
         using var support = await ReviewedShopReopeningTests.SignInAsync(fixture, "support");
@@ -144,7 +166,12 @@ public sealed partial class BoundedOfflineAcceptanceTests
     }
 
     private static async Task VerifyReviewAccessAndActionsAsync(
-        EntitlementDeliveryFixture fixture, ReviewActors actors, HeldCase held, JsonElement wireSale, DateTimeOffset effectiveAt, CancellationToken ct)
+        EntitlementDeliveryFixture fixture,
+        ReviewActors actors,
+        HeldCase held,
+        JsonElement wireSale,
+        DateTimeOffset effectiveAt,
+        CancellationToken ct)
     {
         var original = await AssertManagersSeeEscalateOnlyCaseAsync(actors, held.CaseId, effectiveAt, ct);
         await AssertReviewActionsRefusedByCodeAsync(actors.Owner, held.CaseId, original.Version, ct);
@@ -170,7 +197,9 @@ public sealed partial class BoundedOfflineAcceptanceTests
             Assert.Contains("OfflineLicenceHistory.RestrictionConflict",
                 detail.GetProperty("reasonCodes").EnumerateArray().Select(x => x.GetString()));
             var history = detail.GetProperty("licenceHistory");
-            Assert.Equal((false, false), (history.GetProperty("retryEligible").GetBoolean(), history.GetProperty("linkEligible").GetBoolean()));
+            Assert.Equal(
+                (false, false),
+                (history.GetProperty("retryEligible").GetBoolean(), history.GetProperty("linkEligible").GetBoolean()));
             Assert.Equal(effectiveAt, history.GetProperty("observations")[0].GetProperty("sourceCompletionCutoff").GetDateTimeOffset());
             Assert.DoesNotContain("signedPermit", detail.GetRawText(), StringComparison.OrdinalIgnoreCase);
             views.Add(CaseView.From(detail));
@@ -260,7 +289,9 @@ public sealed partial class BoundedOfflineAcceptanceTests
             action = "Escalate",
             reason = "Staff escalates own held case",
         }, ct);
-        Assert.Equal("Escalated", (await EnforcementAcceptanceTests.ReadAsync(staffEscalate, HttpStatusCode.OK)).GetProperty("status").GetString());
+        Assert.Equal(
+            "Escalated",
+            (await EnforcementAcceptanceTests.ReadAsync(staffEscalate, HttpStatusCode.OK)).GetProperty("status").GetString());
     }
 
     private static async Task<CaseView> ReadCaseAsync(HttpClient viewer, Guid caseId, CancellationToken ct)

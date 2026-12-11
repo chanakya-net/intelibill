@@ -65,5 +65,6 @@ public sealed class TillSessionPolicyTests
         Assert.Throws<OptionsValidationException>(() => Create(new() { MixedTenderEnabled = true }));
     }
 
-    private TillSessionPolicy Create(TillSessionOptions options) => new(Microsoft.Extensions.Options.Options.Create(options), _shops, _tills);
+    private TillSessionPolicy Create(
+        TillSessionOptions options) => new(Microsoft.Extensions.Options.Options.Create(options), _shops, _tills);
 }

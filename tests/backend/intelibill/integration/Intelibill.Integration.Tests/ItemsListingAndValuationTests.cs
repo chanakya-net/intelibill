@@ -129,7 +129,9 @@ public sealed class ItemsListingAndValuationTests(PostgreSqlTestFixture fixture)
         Assert.Equal(expectedCriticalStock, nameSearchSummary.GetProperty("criticalStockCount").GetInt32());
         Assert.Equal(expectedTotalStockValue, nameSearchSummary.GetProperty("totalStockValueAtSalesPrice").GetDecimal());
 
-        using var barcodeSearchRequest = new HttpRequestMessage(HttpMethod.Get, $"/api/items?search={Uri.EscapeDataString(fixture.OutOfStockBarcode)}");
+        using var barcodeSearchRequest = new HttpRequestMessage(
+            HttpMethod.Get,
+            $"/api/items?search={Uri.EscapeDataString(fixture.OutOfStockBarcode)}");
         barcodeSearchRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", fixture.OwnerToken);
 
         var barcodeSearchResponse = await client.SendAsync(barcodeSearchRequest);
@@ -145,7 +147,9 @@ public sealed class ItemsListingAndValuationTests(PostgreSqlTestFixture fixture)
         Assert.Equal(expectedCriticalStock, barcodeSearchSummary.GetProperty("criticalStockCount").GetInt32());
         Assert.Equal(expectedTotalStockValue, barcodeSearchSummary.GetProperty("totalStockValueAtSalesPrice").GetDecimal());
 
-        using var descriptionSearchRequest = new HttpRequestMessage(HttpMethod.Get, $"/api/items?search={Uri.EscapeDataString(fixture.InStockDescription)}");
+        using var descriptionSearchRequest = new HttpRequestMessage(
+            HttpMethod.Get,
+            $"/api/items?search={Uri.EscapeDataString(fixture.InStockDescription)}");
         descriptionSearchRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", fixture.OwnerToken);
 
         var descriptionSearchResponse = await client.SendAsync(descriptionSearchRequest);
@@ -154,7 +158,9 @@ public sealed class ItemsListingAndValuationTests(PostgreSqlTestFixture fixture)
         Assert.Equal(1, descriptionSearch.GetProperty("totalCount").GetInt32());
         Assert.Equal(fixture.InStockName, descriptionSearch.GetProperty("items").EnumerateArray().Single().GetProperty("name").GetString());
 
-        using var uomSearchRequest = new HttpRequestMessage(HttpMethod.Get, $"/api/items?search={Uri.EscapeDataString(fixture.ReorderUom)}");
+        using var uomSearchRequest = new HttpRequestMessage(
+            HttpMethod.Get,
+            $"/api/items?search={Uri.EscapeDataString(fixture.ReorderUom)}");
         uomSearchRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", fixture.OwnerToken);
 
         var uomSearchResponse = await client.SendAsync(uomSearchRequest);
@@ -163,7 +169,9 @@ public sealed class ItemsListingAndValuationTests(PostgreSqlTestFixture fixture)
         Assert.Equal(1, uomSearch.GetProperty("totalCount").GetInt32());
         Assert.Equal(fixture.ReorderName, uomSearch.GetProperty("items").EnumerateArray().Single().GetProperty("name").GetString());
 
-        using var hsnCodeSearchRequest = new HttpRequestMessage(HttpMethod.Get, $"/api/items?search={Uri.EscapeDataString(fixture.OutOfStockHsnCode)}");
+        using var hsnCodeSearchRequest = new HttpRequestMessage(
+            HttpMethod.Get,
+            $"/api/items?search={Uri.EscapeDataString(fixture.OutOfStockHsnCode)}");
         hsnCodeSearchRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", fixture.OwnerToken);
 
         var hsnCodeSearchResponse = await client.SendAsync(hsnCodeSearchRequest);

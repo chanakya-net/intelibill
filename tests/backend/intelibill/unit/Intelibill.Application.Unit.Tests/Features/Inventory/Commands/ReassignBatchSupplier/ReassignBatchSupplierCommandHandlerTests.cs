@@ -33,11 +33,40 @@ public class ReassignBatchSupplierCommandHandlerTests
         owner.AddShopMembership(ShopMembership.Create(shop.Id, owner.Id, ShopRole.Owner, true));
 
         var systemSupplier = Supplier.CreateUnknownSystemSupplier(shop.Id);
-        var realSupplier = Supplier.Create(shop.Id, "Real Supplier", null, null, new(null, null, null), TestSupplierProfiles.Karnataka, true, false);
+        var realSupplier = Supplier.Create(
+            shop.Id,
+            "Real Supplier",
+            null,
+            null,
+            new(null, null, null),
+            TestSupplierProfiles.Karnataka,
+            true,
+            false);
 
         var item = Item.Create(shop.Id, "Rice", null, "kg", "111", true, owner.Id);
-        var batch = InventoryBatch.Create(shop.Id, item.Id, "B-1", 5m, 10m, 15m, 14m, 5m, false, null, null, systemSupplier.Id, owner.Id).Value;
-        var entry = SupplierLedgerEntry.Create(shop.Id, systemSupplier.Id, batch.Id, SupplierLedgerEntryType.GoodsReceived, 50m, DateOnly.FromDateTime(DateTime.UtcNow), null, owner.Id).Value;
+        var batch = InventoryBatch.Create(
+            shop.Id,
+            item.Id,
+            "B-1",
+            5m,
+            10m,
+            15m,
+            14m,
+            5m,
+            false,
+            null,
+            null,
+            systemSupplier.Id,
+            owner.Id).Value;
+        var entry = SupplierLedgerEntry.Create(
+            shop.Id,
+            systemSupplier.Id,
+            batch.Id,
+            SupplierLedgerEntryType.GoodsReceived,
+            50m,
+            DateOnly.FromDateTime(DateTime.UtcNow),
+            null,
+            owner.Id).Value;
 
         _userRepository.GetByIdWithDetailsAsync(owner.Id, Arg.Any<CancellationToken>()).Returns(owner);
         _inventoryBatchRepository.GetByIdAsync(batch.Id, Arg.Any<CancellationToken>()).Returns(batch);
@@ -47,7 +76,9 @@ public class ReassignBatchSupplierCommandHandlerTests
 
         var handler = CreateHandler();
 
-        var result = await handler.HandleAsync(new ReassignBatchSupplierCommand(owner.Id, shop.Id, batch.Id, realSupplier.Id, Session: null), CancellationToken.None);
+        var result = await handler.HandleAsync(
+            new ReassignBatchSupplierCommand(owner.Id, shop.Id, batch.Id, realSupplier.Id, Session: null),
+            CancellationToken.None);
 
         Assert.False(result.IsError);
         Assert.Equal(realSupplier.Id, batch.SupplierId);
@@ -64,20 +95,71 @@ public class ReassignBatchSupplierCommandHandlerTests
         owner.AddShopMembership(ShopMembership.Create(shop.Id, owner.Id, ShopRole.Owner, true));
 
         var systemSupplier = Supplier.CreateUnknownSystemSupplier(shop.Id);
-        var realSupplier = Supplier.Create(shop.Id, "Real Supplier", null, null, new(null, null, null), TestSupplierProfiles.Karnataka, true, false);
-        var batch = InventoryBatch.Create(shop.Id, Guid.NewGuid(), "B-1", 5m, 10m, 15m, 14m, 5m, false, null, null, systemSupplier.Id, owner.Id).Value;
-        var goods = SupplierLedgerEntry.Create(shop.Id, systemSupplier.Id, batch.Id, SupplierLedgerEntryType.GoodsReceived, 50m, DateOnly.FromDateTime(DateTime.UtcNow), null, owner.Id).Value;
-        var correction = SupplierLedgerEntry.Create(shop.Id, systemSupplier.Id, batch.Id, SupplierLedgerEntryType.CostAdjusted, 5m, DateOnly.FromDateTime(DateTime.UtcNow), null, owner.Id).Value;
-        var receiptValue = PurchaseReceiptValue.Create(shop.Id, batch.Id, batch.ItemId, systemSupplier.Id, 5m, 50m, null, DateTimeOffset.UtcNow, owner.Id).Value;
+        var realSupplier = Supplier.Create(
+            shop.Id,
+            "Real Supplier",
+            null,
+            null,
+            new(null, null, null),
+            TestSupplierProfiles.Karnataka,
+            true,
+            false);
+        var batch = InventoryBatch.Create(
+            shop.Id,
+            Guid.NewGuid(),
+            "B-1",
+            5m,
+            10m,
+            15m,
+            14m,
+            5m,
+            false,
+            null,
+            null,
+            systemSupplier.Id,
+            owner.Id).Value;
+        var goods = SupplierLedgerEntry.Create(
+            shop.Id,
+            systemSupplier.Id,
+            batch.Id,
+            SupplierLedgerEntryType.GoodsReceived,
+            50m,
+            DateOnly.FromDateTime(DateTime.UtcNow),
+            null,
+            owner.Id).Value;
+        var correction = SupplierLedgerEntry.Create(
+            shop.Id,
+            systemSupplier.Id,
+            batch.Id,
+            SupplierLedgerEntryType.CostAdjusted,
+            5m,
+            DateOnly.FromDateTime(DateTime.UtcNow),
+            null,
+            owner.Id).Value;
+        var receiptValue = PurchaseReceiptValue.Create(
+            shop.Id,
+            batch.Id,
+            batch.ItemId,
+            systemSupplier.Id,
+            5m,
+            50m,
+            null,
+            DateTimeOffset.UtcNow,
+            owner.Id).Value;
 
         _userRepository.GetByIdWithDetailsAsync(owner.Id, Arg.Any<CancellationToken>()).Returns(owner);
         _inventoryBatchRepository.GetByIdAsync(batch.Id, Arg.Any<CancellationToken>()).Returns(batch);
-        _supplierLedgerEntryRepository.GetByBatchAsync(shop.Id, batch.Id, Arg.Any<CancellationToken>()).Returns(new[] { goods, correction });
+        _supplierLedgerEntryRepository.GetByBatchAsync(
+            shop.Id,
+            batch.Id,
+            Arg.Any<CancellationToken>()).Returns(new[] { goods, correction });
         _purchaseReceiptValueRepository.GetByBatchAsync(shop.Id, batch.Id, Arg.Any<CancellationToken>()).Returns(receiptValue);
         _supplierRepository.GetByIdAsync(systemSupplier.Id, Arg.Any<CancellationToken>()).Returns(systemSupplier);
         _supplierRepository.GetByIdAsync(realSupplier.Id, Arg.Any<CancellationToken>()).Returns(realSupplier);
 
-        var result = await CreateHandler().HandleAsync(new ReassignBatchSupplierCommand(owner.Id, shop.Id, batch.Id, realSupplier.Id, Session: null), CancellationToken.None);
+        var result = await CreateHandler().HandleAsync(
+            new ReassignBatchSupplierCommand(owner.Id, shop.Id, batch.Id, realSupplier.Id, Session: null),
+            CancellationToken.None);
 
         Assert.False(result.IsError);
         Assert.Equal(realSupplier.Id, goods.SupplierId);
@@ -92,12 +174,27 @@ public class ReassignBatchSupplierCommandHandlerTests
         var owner = User.CreateWithEmail("owner@test.com", "hash", "Owner", "User");
         var shop = Shop.Create("Main", "Address", "City", "State", "560001", null, null, null);
         owner.AddShopMembership(ShopMembership.Create(shop.Id, owner.Id, ShopRole.Owner, true));
-        var batch = InventoryBatch.Create(shop.Id, Guid.NewGuid(), "B-1", 5m, 10m, 15m, 14m, 5m, false, null, null, Guid.NewGuid(), owner.Id).Value;
+        var batch = InventoryBatch.Create(
+            shop.Id,
+            Guid.NewGuid(),
+            "B-1",
+            5m,
+            10m,
+            15m,
+            14m,
+            5m,
+            false,
+            null,
+            null,
+            Guid.NewGuid(),
+            owner.Id).Value;
         batch.Void(owner.Id);
         _userRepository.GetByIdWithDetailsAsync(owner.Id, Arg.Any<CancellationToken>()).Returns(owner);
         _inventoryBatchRepository.GetByIdAsync(batch.Id, Arg.Any<CancellationToken>()).Returns(batch);
 
-        var result = await CreateHandler().HandleAsync(new ReassignBatchSupplierCommand(owner.Id, shop.Id, batch.Id, Guid.NewGuid(), Session: null), CancellationToken.None);
+        var result = await CreateHandler().HandleAsync(
+            new ReassignBatchSupplierCommand(owner.Id, shop.Id, batch.Id, Guid.NewGuid(), Session: null),
+            CancellationToken.None);
 
         Assert.Equal(Errors.Inventory.BatchAlreadyVoided.Code, result.FirstError.Code);
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
@@ -105,7 +202,13 @@ public class ReassignBatchSupplierCommandHandlerTests
 
     private ReassignBatchSupplierCommandHandler CreateHandler() =>
         new(_userRepository, _inventoryBatchRepository, _purchaseReceiptValueRepository, _paymentReceiptRepository,
-            BusinessTestDoubles.AnyShop(), _postingPeriods, BusinessTestDoubles.RealClock(), _unitOfWork, _supplierLock, LicenceTestDoubles.ObserveOnly(), Substitute.For<ILiveSessionAuthority>(),
+            BusinessTestDoubles.AnyShop(),
+            _postingPeriods,
+            BusinessTestDoubles.RealClock(),
+            _unitOfWork,
+            _supplierLock,
+            LicenceTestDoubles.ObserveOnly(),
+            Substitute.For<ILiveSessionAuthority>(),
             new BatchSupplierLedgerReassigner(_supplierLedgerEntryRepository, _supplierRepository));
 
     private readonly ISupplierReturnMutationLock _supplierLock = AcquiringSupplierLock();
@@ -124,10 +227,48 @@ public class ReassignBatchSupplierCommandHandlerTests
         var shop = Shop.Create("Main", "Address", "City", "State", "560001", null, null, null);
         owner.AddShopMembership(ShopMembership.Create(shop.Id, owner.Id, ShopRole.Owner, true));
         var placeholder = Supplier.CreateUnknownSystemSupplier(shop.Id);
-        var target = Supplier.Create(shop.Id, "Real Supplier", null, null, new(null, null, null), TestSupplierProfiles.Karnataka, true, false);
-        var batch = InventoryBatch.Create(shop.Id, Guid.NewGuid(), "B-1", 5m, 10m, 15m, 14m, 5m, false, null, null, placeholder.Id, owner.Id).Value;
-        var goods = SupplierLedgerEntry.Create(shop.Id, placeholder.Id, batch.Id, SupplierLedgerEntryType.GoodsReceived, 50m, DateOnly.FromDateTime(DateTime.UtcNow), null, owner.Id).Value;
-        var receipt = PurchaseReceiptValue.Create(shop.Id, batch.Id, batch.ItemId, placeholder.Id, 5m, 50m, null, DateTimeOffset.UtcNow, owner.Id).Value;
+        var target = Supplier.Create(
+            shop.Id,
+            "Real Supplier",
+            null,
+            null,
+            new(null, null, null),
+            TestSupplierProfiles.Karnataka,
+            true,
+            false);
+        var batch = InventoryBatch.Create(
+            shop.Id,
+            Guid.NewGuid(),
+            "B-1",
+            5m,
+            10m,
+            15m,
+            14m,
+            5m,
+            false,
+            null,
+            null,
+            placeholder.Id,
+            owner.Id).Value;
+        var goods = SupplierLedgerEntry.Create(
+            shop.Id,
+            placeholder.Id,
+            batch.Id,
+            SupplierLedgerEntryType.GoodsReceived,
+            50m,
+            DateOnly.FromDateTime(DateTime.UtcNow),
+            null,
+            owner.Id).Value;
+        var receipt = PurchaseReceiptValue.Create(
+            shop.Id,
+            batch.Id,
+            batch.ItemId,
+            placeholder.Id,
+            5m,
+            50m,
+            null,
+            DateTimeOffset.UtcNow,
+            owner.Id).Value;
         _userRepository.GetByIdWithDetailsAsync(owner.Id, Arg.Any<CancellationToken>()).Returns(owner);
         _inventoryBatchRepository.GetByIdAsync(batch.Id, Arg.Any<CancellationToken>()).Returns(batch);
         _supplierLedgerEntryRepository.GetByBatchAsync(shop.Id, batch.Id, Arg.Any<CancellationToken>()).Returns(new[] { goods });
@@ -142,7 +283,9 @@ public class ReassignBatchSupplierCommandHandlerTests
     {
         var x = ArrangeReceiptUnderPlaceholder();
 
-        var result = await CreateHandler().HandleAsync(new ReassignBatchSupplierCommand(x.Owner.Id, x.Shop.Id, x.Batch.Id, x.Target.Id, Session: null), CancellationToken.None);
+        var result = await CreateHandler().HandleAsync(
+            new ReassignBatchSupplierCommand(x.Owner.Id, x.Shop.Id, x.Batch.Id, x.Target.Id, Session: null),
+            CancellationToken.None);
 
         Assert.False(result.IsError);
         Received.InOrder(() =>
@@ -161,7 +304,9 @@ public class ReassignBatchSupplierCommandHandlerTests
         _supplierLock.LockAsync(x.Shop.Id, x.Placeholder.Id, Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
             .Returns(RowLockOutcome.TimedOut);
 
-        var result = await CreateHandler().HandleAsync(new ReassignBatchSupplierCommand(x.Owner.Id, x.Shop.Id, x.Batch.Id, x.Target.Id, Session: null), CancellationToken.None);
+        var result = await CreateHandler().HandleAsync(
+            new ReassignBatchSupplierCommand(x.Owner.Id, x.Shop.Id, x.Batch.Id, x.Target.Id, Session: null),
+            CancellationToken.None);
 
         Assert.Equal(Errors.PurchaseReceipt.Busy.Code, result.FirstError.Code);
         Assert.Equal(ErrorOr.ErrorType.Conflict, result.FirstError.Type);
@@ -176,12 +321,21 @@ public class ReassignBatchSupplierCommandHandlerTests
     public async Task HandleAsync_BatchWithoutAReceiptRow_TakesNoSupplierLock()
     {
         var x = ArrangeReceiptUnderPlaceholder();
-        _purchaseReceiptValueRepository.GetByBatchAsync(x.Shop.Id, x.Batch.Id, Arg.Any<CancellationToken>()).Returns((PurchaseReceiptValue?)null);
+        _purchaseReceiptValueRepository.GetByBatchAsync(
+            x.Shop.Id,
+            x.Batch.Id,
+            Arg.Any<CancellationToken>()).Returns((PurchaseReceiptValue?)null);
 
-        var result = await CreateHandler().HandleAsync(new ReassignBatchSupplierCommand(x.Owner.Id, x.Shop.Id, x.Batch.Id, x.Target.Id, Session: null), CancellationToken.None);
+        var result = await CreateHandler().HandleAsync(
+            new ReassignBatchSupplierCommand(x.Owner.Id, x.Shop.Id, x.Batch.Id, x.Target.Id, Session: null),
+            CancellationToken.None);
 
         Assert.False(result.IsError);
-        await _supplierLock.DidNotReceive().LockAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>());
+        await _supplierLock.DidNotReceive().LockAsync(
+            Arg.Any<Guid>(),
+            Arg.Any<Guid>(),
+            Arg.Any<IReadOnlyCollection<Guid>>(),
+            Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -192,20 +346,46 @@ public class ReassignBatchSupplierCommandHandlerTests
         owner.AddShopMembership(ShopMembership.Create(shop.Id, owner.Id, ShopRole.Owner, true));
 
         var systemSupplier = Supplier.CreateUnknownSystemSupplier(shop.Id);
-        var realSupplier = Supplier.Create(shop.Id, "Real Supplier", null, null, new(null, null, null), TestSupplierProfiles.Karnataka, true, false);
+        var realSupplier = Supplier.Create(
+            shop.Id,
+            "Real Supplier",
+            null,
+            null,
+            new(null, null, null),
+            TestSupplierProfiles.Karnataka,
+            true,
+            false);
 
         var item = Item.Create(shop.Id, "Rice", null, "kg", "111", true, owner.Id);
-        var batch = InventoryBatch.Create(shop.Id, item.Id, "FREE-1", 5m, 0m, 15m, 14m, 5m, false, null, null, systemSupplier.Id, owner.Id).Value;
+        var batch = InventoryBatch.Create(
+            shop.Id,
+            item.Id,
+            "FREE-1",
+            5m,
+            0m,
+            15m,
+            14m,
+            5m,
+            false,
+            null,
+            null,
+            systemSupplier.Id,
+            owner.Id).Value;
 
         _userRepository.GetByIdWithDetailsAsync(owner.Id, Arg.Any<CancellationToken>()).Returns(owner);
         _inventoryBatchRepository.GetByIdAsync(batch.Id, Arg.Any<CancellationToken>()).Returns(batch);
-        _supplierLedgerEntryRepository.GetByBatchAsync(shop.Id, batch.Id, Arg.Any<CancellationToken>()).Returns(Array.Empty<SupplierLedgerEntry>());
+        _supplierLedgerEntryRepository.GetByBatchAsync(
+            shop.Id,
+            batch.Id,
+            Arg.Any<CancellationToken>()).Returns(Array.Empty<SupplierLedgerEntry>());
         _supplierRepository.GetByIdAsync(systemSupplier.Id, Arg.Any<CancellationToken>()).Returns(systemSupplier);
         _supplierRepository.GetByIdAsync(realSupplier.Id, Arg.Any<CancellationToken>()).Returns(realSupplier);
 
         var handler = CreateHandler();
 
-        var result = await handler.HandleAsync(new ReassignBatchSupplierCommand(owner.Id, shop.Id, batch.Id, realSupplier.Id, Session: null), CancellationToken.None);
+        var result = await handler.HandleAsync(
+            new ReassignBatchSupplierCommand(owner.Id, shop.Id, batch.Id, realSupplier.Id, Session: null),
+            CancellationToken.None);
 
         Assert.False(result.IsError);
         Assert.Equal(realSupplier.Id, batch.SupplierId);
@@ -222,15 +402,33 @@ public class ReassignBatchSupplierCommandHandlerTests
 
         var systemSupplier = Supplier.CreateUnknownSystemSupplier(shop.Id);
         var item = Item.Create(shop.Id, "Rice", null, "kg", "111", true, owner.Id);
-        var batch = InventoryBatch.Create(shop.Id, item.Id, "B-1", 5m, 10m, 15m, 14m, 5m, false, null, null, systemSupplier.Id, owner.Id).Value;
+        var batch = InventoryBatch.Create(
+            shop.Id,
+            item.Id,
+            "B-1",
+            5m,
+            10m,
+            15m,
+            14m,
+            5m,
+            false,
+            null,
+            null,
+            systemSupplier.Id,
+            owner.Id).Value;
 
         _userRepository.GetByIdWithDetailsAsync(owner.Id, Arg.Any<CancellationToken>()).Returns(owner);
         _inventoryBatchRepository.GetByIdAsync(batch.Id, Arg.Any<CancellationToken>()).Returns(batch);
-        _supplierLedgerEntryRepository.GetByBatchAsync(shop.Id, batch.Id, Arg.Any<CancellationToken>()).Returns(Array.Empty<SupplierLedgerEntry>());
+        _supplierLedgerEntryRepository.GetByBatchAsync(
+            shop.Id,
+            batch.Id,
+            Arg.Any<CancellationToken>()).Returns(Array.Empty<SupplierLedgerEntry>());
 
         var handler = CreateHandler();
 
-        var result = await handler.HandleAsync(new ReassignBatchSupplierCommand(owner.Id, shop.Id, batch.Id, Guid.NewGuid(), Session: null), CancellationToken.None);
+        var result = await handler.HandleAsync(
+            new ReassignBatchSupplierCommand(owner.Id, shop.Id, batch.Id, Guid.NewGuid(), Session: null),
+            CancellationToken.None);
 
         Assert.True(result.IsError);
         Assert.Equal(Errors.Inventory.SupplierLedgerEntryInvalid.Code, result.FirstError.Code);
@@ -243,12 +441,36 @@ public class ReassignBatchSupplierCommandHandlerTests
         var shop = Shop.Create("Main", "Address", "City", "State", "560001", null, null, null);
         owner.AddShopMembership(ShopMembership.Create(shop.Id, owner.Id, ShopRole.Owner, true));
 
-        var supplier = Supplier.Create(shop.Id, "Real Supplier", null, null, new(null, null, null), TestSupplierProfiles.Karnataka, true, false);
-        var newSupplier = Supplier.Create(shop.Id, "Real Supplier 2", null, null, new(null, null, null), TestSupplierProfiles.Karnataka, true, false);
+        var supplier = Supplier.Create(
+            shop.Id,
+            "Real Supplier",
+            null,
+            null,
+            new(null, null, null),
+            TestSupplierProfiles.Karnataka,
+            true,
+            false);
+        var newSupplier = Supplier.Create(
+            shop.Id,
+            "Real Supplier 2",
+            null,
+            null,
+            new(null, null, null),
+            TestSupplierProfiles.Karnataka,
+            true,
+            false);
 
         var item = Item.Create(shop.Id, "Rice", null, "kg", "111", true, owner.Id);
         var batch = InventoryBatch.Create(shop.Id, item.Id, "B-1", 5m, 10m, 15m, 14m, 5m, false, null, null, supplier.Id, owner.Id).Value;
-        var entry = SupplierLedgerEntry.Create(shop.Id, supplier.Id, batch.Id, SupplierLedgerEntryType.GoodsReceived, 50m, DateOnly.FromDateTime(DateTime.UtcNow), null, owner.Id).Value;
+        var entry = SupplierLedgerEntry.Create(
+            shop.Id,
+            supplier.Id,
+            batch.Id,
+            SupplierLedgerEntryType.GoodsReceived,
+            50m,
+            DateOnly.FromDateTime(DateTime.UtcNow),
+            null,
+            owner.Id).Value;
 
         _userRepository.GetByIdWithDetailsAsync(owner.Id, Arg.Any<CancellationToken>()).Returns(owner);
         _inventoryBatchRepository.GetByIdAsync(batch.Id, Arg.Any<CancellationToken>()).Returns(batch);
@@ -258,7 +480,9 @@ public class ReassignBatchSupplierCommandHandlerTests
 
         var handler = CreateHandler();
 
-        var result = await handler.HandleAsync(new ReassignBatchSupplierCommand(owner.Id, shop.Id, batch.Id, newSupplier.Id, Session: null), CancellationToken.None);
+        var result = await handler.HandleAsync(
+            new ReassignBatchSupplierCommand(owner.Id, shop.Id, batch.Id, newSupplier.Id, Session: null),
+            CancellationToken.None);
 
         Assert.True(result.IsError);
         Assert.Equal(Errors.Supplier.CannotReassignFromRealSupplier.Code, result.FirstError.Code);
@@ -275,7 +499,9 @@ public class ReassignBatchSupplierCommandHandlerTests
 
         var handler = CreateHandler();
 
-        var result = await handler.HandleAsync(new ReassignBatchSupplierCommand(manager.Id, shop.Id, Guid.NewGuid(), Guid.NewGuid(), Session: null), CancellationToken.None);
+        var result = await handler.HandleAsync(
+            new ReassignBatchSupplierCommand(manager.Id, shop.Id, Guid.NewGuid(), Guid.NewGuid(), Session: null),
+            CancellationToken.None);
 
         Assert.True(result.IsError);
         Assert.Equal(Errors.Supplier.UserIsNotOwner.Code, result.FirstError.Code);
@@ -288,23 +514,66 @@ public class ReassignBatchSupplierCommandHandlerTests
         var shop = Shop.Create("Main", "Address", "City", "State", "560001", null, null, null);
         owner.AddShopMembership(ShopMembership.Create(shop.Id, owner.Id, ShopRole.Owner, true));
         var systemSupplier = Supplier.CreateUnknownSystemSupplier(shop.Id);
-        var realSupplier = Supplier.Create(shop.Id, "Real Supplier", null, null, new(null, null, null), TestSupplierProfiles.Karnataka, true, false);
-        var batch = InventoryBatch.Create(shop.Id, Guid.NewGuid(), "B-1", 5m, 10m, 15m, 14m, 5m, false, null, null, systemSupplier.Id, owner.Id).Value;
-        var goods = SupplierLedgerEntry.Create(shop.Id, systemSupplier.Id, batch.Id, SupplierLedgerEntryType.GoodsReceived, 50m, new DateOnly(2026, 6, 10), null, owner.Id).Value;
-        var correction = SupplierLedgerEntry.Create(shop.Id, systemSupplier.Id, batch.Id, SupplierLedgerEntryType.CostAdjusted, 5m, new DateOnly(2026, 7, 2), null, owner.Id).Value;
+        var realSupplier = Supplier.Create(
+            shop.Id,
+            "Real Supplier",
+            null,
+            null,
+            new(null, null, null),
+            TestSupplierProfiles.Karnataka,
+            true,
+            false);
+        var batch = InventoryBatch.Create(
+            shop.Id,
+            Guid.NewGuid(),
+            "B-1",
+            5m,
+            10m,
+            15m,
+            14m,
+            5m,
+            false,
+            null,
+            null,
+            systemSupplier.Id,
+            owner.Id).Value;
+        var goods = SupplierLedgerEntry.Create(
+            shop.Id,
+            systemSupplier.Id,
+            batch.Id,
+            SupplierLedgerEntryType.GoodsReceived,
+            50m,
+            new DateOnly(2026, 6, 10),
+            null,
+            owner.Id).Value;
+        var correction = SupplierLedgerEntry.Create(
+            shop.Id,
+            systemSupplier.Id,
+            batch.Id,
+            SupplierLedgerEntryType.CostAdjusted,
+            5m,
+            new DateOnly(2026, 7, 2),
+            null,
+            owner.Id).Value;
         _userRepository.GetByIdWithDetailsAsync(owner.Id, Arg.Any<CancellationToken>()).Returns(owner);
         _inventoryBatchRepository.GetByIdAsync(batch.Id, Arg.Any<CancellationToken>()).Returns(batch);
-        _supplierLedgerEntryRepository.GetByBatchAsync(shop.Id, batch.Id, Arg.Any<CancellationToken>()).Returns(new[] { goods, correction });
+        _supplierLedgerEntryRepository.GetByBatchAsync(
+            shop.Id,
+            batch.Id,
+            Arg.Any<CancellationToken>()).Returns(new[] { goods, correction });
         _supplierRepository.GetByIdAsync(systemSupplier.Id, Arg.Any<CancellationToken>()).Returns(systemSupplier);
         _supplierRepository.GetByIdAsync(realSupplier.Id, Arg.Any<CancellationToken>()).Returns(realSupplier);
         _postingPeriods.AuthorizeForWriteAsync(
                 shop.Id,
-                Arg.Is<IReadOnlyCollection<DateOnly>>(d => d.Contains(new DateOnly(2026, 6, 10)) && d.Contains(new DateOnly(2026, 7, 2)) && d.Count == 3),
+                Arg.Is<IReadOnlyCollection<DateOnly>>(
+                    d => d.Contains(new DateOnly(2026, 6, 10)) && d.Contains(new DateOnly(2026, 7, 2)) && d.Count == 3),
                 Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<ErrorOr.ErrorOr<IReadOnlyList<PostingPeriodLease>>>(
                 Errors.PostingPeriod.Closed(new DateOnly(2026, 6, 1))));
 
-        var result = await CreateHandler().HandleAsync(new ReassignBatchSupplierCommand(owner.Id, shop.Id, batch.Id, realSupplier.Id, Session: null), CancellationToken.None);
+        var result = await CreateHandler().HandleAsync(
+            new ReassignBatchSupplierCommand(owner.Id, shop.Id, batch.Id, realSupplier.Id, Session: null),
+            CancellationToken.None);
 
         Assert.Equal(Errors.PostingPeriod.ClosedCode, result.FirstError.Code);
         Assert.Equal(systemSupplier.Id, goods.SupplierId);

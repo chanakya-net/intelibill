@@ -36,8 +36,12 @@ internal sealed class NotificationEmailDeliveryConfiguration : IEntityTypeConfig
         builder
             .Property(row => row.Id)
             .ValueGeneratedNever();
-        builder.HasOne<NotificationJob>().WithMany().HasForeignKey(row => new { row.AccountId, row.JobId }).HasPrincipalKey(row => new { row.AccountId, row.Id }).OnDelete(DeleteBehavior.Restrict);
-        builder.HasOne<BillingNoticeContact>().WithMany().HasForeignKey(row => new { row.AccountId, row.ProofContactId }).HasPrincipalKey(row => new { row.AccountId, row.Id }).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<NotificationJob>().WithMany().HasForeignKey(
+            row => new { row.AccountId, row.JobId }).HasPrincipalKey(
+                row => new { row.AccountId, row.Id }).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<BillingNoticeContact>().WithMany().HasForeignKey(
+            row => new { row.AccountId, row.ProofContactId }).HasPrincipalKey(
+                row => new { row.AccountId, row.Id }).OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(row => row.JobId).IsUnique();
         builder.HasIndex(row => row.ProofContactId).IsUnique();
         builder.HasIndex(row => row.NextAttemptAt).HasFilter("state IN ('Pending','RetryPending')");

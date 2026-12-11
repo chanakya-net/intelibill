@@ -123,7 +123,9 @@ public sealed partial class ShopSetupTests
 
         var serviceSample = await GetWithDiscountBudgetAsync(client, $"/api/shops/{shop}/setup/sample");
         Assert.Equal("Service", serviceSample.GetProperty("lineType").GetString());
-        Assert.Equal("Viable service", serviceSample.GetProperty("document").GetProperty("lines")[0].GetProperty("description").GetString());
+        Assert.Equal(
+            "Viable service",
+            serviceSample.GetProperty("document").GetProperty("lines")[0].GetProperty("description").GetString());
 
         using var deactivate = await client.PostAsync($"/api/services/{viableService}/deactivate", null);
         Assert.Equal(HttpStatusCode.NoContent, deactivate.StatusCode);
@@ -230,7 +232,11 @@ public sealed partial class ShopSetupTests
         _ = await ReadAsync(await client.PostAsJsonAsync($"/api/sales/{saleId}/returns", new
         {
             payoutDestination = (int)ReturnPayoutDestination.Refund,
-            items = new[] { new { saleItemId, quantity = 2m, lineType = (int)SaleLineType.Goods, condition = (int)SaleReturnCondition.Restockable } }
+            items = new[] { new {
+                saleItemId,
+                quantity = 2m,
+                lineType = (int)SaleLineType.Goods,
+                condition = (int)SaleReturnCondition.Restockable } }
         }));
         Assert.Contains("Expiry.Quarantined", Reasons(await GetStatusAsync(client, shop)));
     }
@@ -294,7 +300,11 @@ public sealed partial class ShopSetupTests
         Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
     }
 
-    private static async Task<Guid> AddServiceAsync(HttpClient client, string name = "Setup service", decimal taxRate = 0m, string? hsn = null)
+    private static async Task<Guid> AddServiceAsync(
+        HttpClient client,
+        string name = "Setup service",
+        decimal taxRate = 0m,
+        string? hsn = null)
     {
         var service = await ReadAsync(await client.PostAsJsonAsync("/api/services", new
         {
@@ -308,7 +318,12 @@ public sealed partial class ShopSetupTests
         return service.GetProperty("serviceId").GetGuid();
     }
 
-    private static async Task<Guid> ReceiveGoodsAsync(HttpClient client, string barcode, string uom, decimal quantity, DateOnly? expiryDate = null)
+    private static async Task<Guid> ReceiveGoodsAsync(
+        HttpClient client,
+        string barcode,
+        string uom,
+        decimal quantity,
+        DateOnly? expiryDate = null)
     {
         var receipt = await ReadAsync(await client.PostAsJsonAsync("/api/inventory/inbound", new
         {

@@ -49,7 +49,8 @@ public sealed class ExportJobHandlersTests
     [InlineData(ExportJobKind.Gstr1, """{"returnType":"gstr1","period":"2026-04","format":"json"}""")]
     [InlineData(ExportJobKind.Gstr2b, """{"period":"2026-04","kind":"ims-advice","format":"xlsx"}""")]
     [InlineData(ExportJobKind.Gstr3b, """{"period":"2026-Q2","format":"pdf","view":"current"}""")]
-    [InlineData(ExportJobKind.AuditSearch, """{"from":"2026-01-01T00:00:00.000Z","to":"2026-12-31T23:59:59.999Z","action":"Sale.Cancelled"}""")]
+    [InlineData(ExportJobKind
+        .AuditSearch, """{"from":"2026-01-01T00:00:00.000Z","to":"2026-12-31T23:59:59.999Z","action":"Sale.Cancelled"}""")]
     [InlineData(ExportJobKind.AuditSearch, """{"from":"2026-01-01","to":"2026-01-31","format":"csv"}""")]
     public void RequestValidator_AcceptsValidParametersForEveryKind(ExportJobKind kind, string json)
     {

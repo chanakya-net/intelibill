@@ -86,7 +86,8 @@ public sealed partial class LegacyQueueRecoveryLicensingTests(PostgreSqlTestFixt
         {
             batchId = (await db.InventoryBatches.SingleAsync(b => b.ShopId == actor.Shop, Ct)).Id;
         }
-        var invoice = JsonNode.Parse(vectors.GetProperty("unversionedPreDocument").GetProperty("expectedSyncRequestJson").GetString()!)!.AsObject();
+        var invoice = JsonNode.Parse(
+            vectors.GetProperty("unversionedPreDocument").GetProperty("expectedSyncRequestJson").GetString()!)!.AsObject();
         invoice["invoiceNumber"] = "A/2627/000002";
         invoice["soldAt"] = "2027-01-20T11:50:00.000Z";
         invoice["issuedByUserId"] = actor.User.ToString("D");

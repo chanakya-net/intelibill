@@ -17,7 +17,9 @@ namespace Intelibill.Licensing.Infrastructure.Subscriptions;
 /// SQL-owned capacity-change quote evidence. Every read runs inside the delegation transaction, so row-level security
 /// limits it to the delegated account and the live owner; the term facts come from fulfilment, never the catalogue.
 /// </summary>
-internal sealed partial class CapacityChangeQuoteStore(LicensingDbContext db, SubscriptionAccessFactsReader reader) : ICapacityChangeQuoteStore
+internal sealed partial class CapacityChangeQuoteStore(
+    LicensingDbContext db,
+    SubscriptionAccessFactsReader reader) : ICapacityChangeQuoteStore
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 

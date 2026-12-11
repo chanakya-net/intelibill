@@ -6,7 +6,14 @@ namespace Intelibill.Licensing.Application.AdminIdentities;
 public sealed record AdminCapabilityUpdate(string?[]? Capabilities, uint ExpectedVersion, string? Reason,
     bool Confirmed, bool Disable = false);
 
-public sealed record AdminCapabilitiesRow(Guid Id, string Email, uint Version, string[] Capabilities, bool MfaEnrolled, bool Disabled, bool IsCurrent);
+public sealed record AdminCapabilitiesRow(
+    Guid Id,
+    string Email,
+    uint Version,
+    string[] Capabilities,
+    bool MfaEnrolled,
+    bool Disabled,
+    bool IsCurrent);
 public sealed record AdminCapabilitiesPage(IReadOnlyList<AdminCapabilitiesRow> Items, Guid? NextCursor);
 
 public interface IAdminCapabilitiesStore

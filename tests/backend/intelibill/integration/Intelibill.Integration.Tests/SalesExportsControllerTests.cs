@@ -87,7 +87,12 @@ public sealed class SalesExportsControllerTests(PostgreSqlTestFixture fixture) :
         return (body.GetProperty("activeShopId").GetGuid(), body.GetProperty("accessToken").GetString()!);
     }
 
-    private static async Task<JsonElement> AddInventoryAsync(HttpClient client, string token, string barcode, string batchNumber, decimal quantity)
+    private static async Task<JsonElement> AddInventoryAsync(
+        HttpClient client,
+        string token,
+        string barcode,
+        string batchNumber,
+        decimal quantity)
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, "/api/inventory/inbound");
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
@@ -464,7 +469,9 @@ public sealed class SalesExportsControllerTests(PostgreSqlTestFixture fixture) :
         await SetWalkInAsync(client, shopId, "CashLedger", 1);
         var changed = await TrackTallyTodayAsync(client);
         var sale = Assert.Single(changed.Descendants("VOUCHER"), row => row.Attribute("REMOTEID")?.Value == saleId.ToString("D"));
-        var cancelled = Assert.Single(changed.Descendants("VOUCHER"), row => row.Attribute("REMOTEID")?.Value == $"{saleId:D}-walkin-payment");
+        var cancelled = Assert.Single(
+            changed.Descendants("VOUCHER"),
+            row => row.Attribute("REMOTEID")?.Value == $"{saleId:D}-walkin-payment");
 
         Assert.Equal("Alter", sale.Attribute("ACTION")?.Value);
         Assert.Equal("Cash", sale.Element("PARTYLEDGERNAME")?.Value);

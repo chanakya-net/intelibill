@@ -58,7 +58,9 @@ public sealed partial class CancellationWithdrawalTests(LicensingPostgreSqlFixtu
 
         Assert.Equal(paidFacts, await PaidFactsAsync(fixture.Hosts, term));
         fixture.Hosts.StatusClock.Now = EndsAt.AddTicks(-10);
-        Assert.Equal(otherBefore.GetProperty("term").GetRawText(), (await ScheduledCancellationFixture.StatusAsync(other)).GetProperty("term").GetRawText());
+        Assert.Equal(
+            otherBefore.GetProperty("term").GetRawText(),
+            (await ScheduledCancellationFixture.StatusAsync(other)).GetProperty("term").GetRawText());
         Assert.Equal(otherTerm, TermOf(await AccountStatusAsync(payer, account), otherTerm).GetProperty("termId").GetGuid());
     }
 

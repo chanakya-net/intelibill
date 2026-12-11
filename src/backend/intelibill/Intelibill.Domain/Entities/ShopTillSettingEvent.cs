@@ -11,6 +11,22 @@ public sealed class ShopTillSettingEvent : BaseEntity
     public Guid ActorUserId { get; private set; }
     public string Reason { get; private set; } = string.Empty;
     private ShopTillSettingEvent() { }
-    internal static ShopTillSettingEvent Record(Guid shopId, bool previous, bool enabled, int version, Guid actor, string reason, DateTimeOffset now) =>
-        new() { ShopId = shopId, PreviousEnabled = previous, Enabled = enabled, Version = version, ActorUserId = actor, Reason = reason, CreatedAt = now };
+    internal static ShopTillSettingEvent Record(
+        Guid shopId,
+        bool previous,
+        bool enabled,
+        int version,
+        Guid actor,
+        string reason,
+        DateTimeOffset now) =>
+        new()
+        {
+            ShopId = shopId,
+            PreviousEnabled = previous,
+            Enabled = enabled,
+            Version = version,
+            ActorUserId = actor,
+            Reason = reason,
+            CreatedAt = now
+        };
 }

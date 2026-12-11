@@ -10,7 +10,8 @@ public class ChangeMyPasswordCommandValidatorTests
 
     [Fact]
     public void Validate_WhenCurrentPasswordEmpty_ReturnsError() =>
-        _v.TestValidate(new ChangeMyPasswordCommand(Guid.NewGuid(), "", "NewPass1234!")).ShouldHaveValidationErrorFor(x => x.CurrentPassword);
+        _v.TestValidate(
+            new ChangeMyPasswordCommand(Guid.NewGuid(), "", "NewPass1234!")).ShouldHaveValidationErrorFor(x => x.CurrentPassword);
 
     [Fact]
     public void Validate_WhenNewPasswordTooShort_ReturnsError() =>
@@ -18,7 +19,8 @@ public class ChangeMyPasswordCommandValidatorTests
 
     [Fact]
     public void Validate_WhenNewPasswordSameAsCurrent_ReturnsError() =>
-        _v.TestValidate(new ChangeMyPasswordCommand(Guid.NewGuid(), "SamePass1!", "SamePass1!")).ShouldHaveValidationErrorFor(x => x.NewPassword);
+        _v.TestValidate(
+            new ChangeMyPasswordCommand(Guid.NewGuid(), "SamePass1!", "SamePass1!")).ShouldHaveValidationErrorFor(x => x.NewPassword);
 
     [Fact]
     public void Validate_WhenValid_NoErrors() =>

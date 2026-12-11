@@ -88,7 +88,10 @@ public sealed partial class NoticeEmailDeliveryTests
         Assert.DoesNotContain(logs.Events, entry => entry.Contains("confidential-fixture-reply") || entry.Contains(address));
     }
 
-    private Task<EntitlementDeliveryFixture> FixedLeaseFixtureAsync(int port, BillingDelegationClock clock, AdminInvitationTests.CapturedLogs? logs = null)
+    private Task<EntitlementDeliveryFixture> FixedLeaseFixtureAsync(
+        int port,
+        BillingDelegationClock clock,
+        AdminInvitationTests.CapturedLogs? logs = null)
     {
         var options = mailpit.BillingSettings();
         options["AdminMail:Host"] = "127.0.0.1";

@@ -346,7 +346,11 @@ public class AuthSessionServiceTests
         Assert.True(result.IsError);
         Assert.Equal(Errors.Auth.InvalidRefreshToken.Code, result.FirstError.Code);
         await _sessions.DidNotReceive().LockUserAuthorityAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
-        await _sessions.DidNotReceive().RevokeAsync(Arg.Any<AuthSession>(), Arg.Any<string>(), Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>());
+        await _sessions.DidNotReceive().RevokeAsync(
+            Arg.Any<AuthSession>(),
+            Arg.Any<string>(),
+            Arg.Any<DateTimeOffset>(),
+            Arg.Any<CancellationToken>());
         await _sessions.DidNotReceive().CommitAsync(Arg.Any<CancellationToken>());
     }
 
@@ -379,7 +383,11 @@ public class AuthSessionServiceTests
         var result = await Service().RotateAsync("held", null, CancellationToken.None);
 
         Assert.True(result.IsError);
-        await _sessions.DidNotReceive().RevokeAsync(Arg.Any<AuthSession>(), Arg.Any<string>(), Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>());
+        await _sessions.DidNotReceive().RevokeAsync(
+            Arg.Any<AuthSession>(),
+            Arg.Any<string>(),
+            Arg.Any<DateTimeOffset>(),
+            Arg.Any<CancellationToken>());
         await _sessions.DidNotReceive().CommitAsync(Arg.Any<CancellationToken>());
     }
 
@@ -502,7 +510,11 @@ public class AuthSessionServiceTests
         var result = await Service().SignOutAsync("never-issued", CancellationToken.None);
 
         Assert.True(result.IsError);
-        await _sessions.DidNotReceive().RevokeAsync(Arg.Any<AuthSession>(), Arg.Any<string>(), Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>());
+        await _sessions.DidNotReceive().RevokeAsync(
+            Arg.Any<AuthSession>(),
+            Arg.Any<string>(),
+            Arg.Any<DateTimeOffset>(),
+            Arg.Any<CancellationToken>());
         await _sessions.DidNotReceive().CommitAsync(Arg.Any<CancellationToken>());
     }
 
@@ -585,7 +597,14 @@ public class AuthSessionServiceTests
     public async Task ListAsync_MarksTheRequestingDeviceAndHidesEndedOnes()
     {
         var user = VerifiedOwner(out var shop);
-        var current = AuthSession.Start(user.Id, 1, Epoch, shop.Id, new DeviceMetadata("Counter tablet", "203.0.113.4"), Now, Now.AddDays(7));
+        var current = AuthSession.Start(
+            user.Id,
+            1,
+            Epoch,
+            shop.Id,
+            new DeviceMetadata("Counter tablet", "203.0.113.4"),
+            Now,
+            Now.AddDays(7));
         var other = AuthSession.Start(user.Id, 1, Epoch, null, DeviceMetadata.Unknown, Now.AddMinutes(-5), Now.AddDays(7));
         var ended = AuthSession.Start(user.Id, 1, Epoch, null, DeviceMetadata.Unknown, Now, Now.AddDays(7));
         ended.Revoke("user-revoked", Now);
@@ -616,7 +635,11 @@ public class AuthSessionServiceTests
 
         Assert.True(result.IsError);
         Assert.Equal(Errors.Auth.SessionNotFound.Code, result.FirstError.Code);
-        await _sessions.DidNotReceive().RevokeAsync(Arg.Any<AuthSession>(), Arg.Any<string>(), Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>());
+        await _sessions.DidNotReceive().RevokeAsync(
+            Arg.Any<AuthSession>(),
+            Arg.Any<string>(),
+            Arg.Any<DateTimeOffset>(),
+            Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -651,7 +674,12 @@ public class AuthSessionServiceTests
 
     private RefreshToken GivenRefreshCredential(User user, Guid sessionId, DateTimeOffset? expiresAt = null)
     {
-        var held = RefreshToken.Issue(user.Id, sessionId, user.SecurityVersion, RefreshTokenSecrets.Hash("held"), expiresAt ?? Now.AddDays(7));
+        var held = RefreshToken.Issue(
+            user.Id,
+            sessionId,
+            user.SecurityVersion,
+            RefreshTokenSecrets.Hash("held"),
+            expiresAt ?? Now.AddDays(7));
         _refreshTokens.FindOwnerByHashAsync(RefreshTokenSecrets.Hash("held"), Arg.Any<CancellationToken>())
             .Returns(new RefreshTokenOwner(held.Id, user.Id, sessionId));
         _refreshTokens.LockAsync(held.Id, Arg.Any<CancellationToken>()).Returns(held);

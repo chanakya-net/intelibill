@@ -27,7 +27,10 @@ try
                 Reply(await OnboardingBrowserProbe.ReadEnrollmentAsync(factory, request.GetProperty("email").GetString()!));
                 break;
             case "snapshot":
-                Reply(await OnboardingBrowserProbe.ReadSnapshotAsync(factory.MigratorConnectionString, request.GetProperty("shopId").GetGuid()));
+                Reply(
+                    await OnboardingBrowserProbe.ReadSnapshotAsync(
+                        factory.MigratorConnectionString,
+                        request.GetProperty("shopId").GetGuid()));
                 break;
             case "seed-legacy-batch-rate":
                 await SeedLegacyBatchRateAsync(factory.MigratorConnectionString,

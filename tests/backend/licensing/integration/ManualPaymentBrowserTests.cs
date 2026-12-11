@@ -87,7 +87,10 @@ public sealed class ManualPaymentBrowserTests(LicensingPostgreSqlFixture databas
         const string trigger = "initial_admin_bootstrap_terminal";
         await using var suspend = new NpgsqlCommand($"ALTER TABLE {table} DISABLE TRIGGER {trigger}", connection, transaction);
         await suspend.ExecuteNonQueryAsync(ct);
-        await using var update = new NpgsqlCommand($"UPDATE {table} SET admin_origin = $1 WHERE consumed_at IS NOT NULL", connection, transaction);
+        await using var update = new NpgsqlCommand(
+            $"UPDATE {table} SET admin_origin = $1 WHERE consumed_at IS NOT NULL",
+            connection,
+            transaction);
         update.Parameters.AddWithValue(origin);
         Assert.Equal(1, await update.ExecuteNonQueryAsync(ct));
         await using var restore = new NpgsqlCommand($"ALTER TABLE {table} ENABLE TRIGGER {trigger}", connection, transaction);
@@ -115,7 +118,12 @@ public sealed class ManualPaymentBrowserTests(LicensingPostgreSqlFixture databas
         return start;
     }
 
-    private static async Task CoordinateAsync(Process process, SimulatorPurchaseFixture fixture, SimulatorPurchaseFixture.Purchase purchase, string temporary, CancellationToken ct)
+    private static async Task CoordinateAsync(
+        Process process,
+        SimulatorPurchaseFixture fixture,
+        SimulatorPurchaseFixture.Purchase purchase,
+        string temporary,
+        CancellationToken ct)
     {
         var auth = fixture.Hosts.Fixture.Clock;
         var normalFixtureTime = auth.Now;
@@ -142,7 +150,8 @@ public sealed class ManualPaymentBrowserTests(LicensingPostgreSqlFixture databas
         await fixture.Delivery.DrainAsync(source: false);
         var paidOrder = await SimulatorPurchaseFixture.StatusAsync(purchase.Payer.Client, purchase.Quote);
         var acknowledged = await CountAcknowledgedAsync(fixture, purchase.Quote.OrderId);
-        await File.WriteAllTextAsync(Path.Combine(Environment.GetEnvironmentVariable("MANUAL_PAYMENT_EVIDENCE_DIR")!, "delivery-proof.json"),
+        await File.WriteAllTextAsync(
+            Path.Combine(Environment.GetEnvironmentVariable("MANUAL_PAYMENT_EVIDENCE_DIR")!, "delivery-proof.json"),
             JsonSerializer.Serialize(new
             {
                 acknowledged,
@@ -165,13 +174,19 @@ public sealed class ManualPaymentBrowserTests(LicensingPostgreSqlFixture databas
         return !process.HasExited;
     }
 
-    private static async Task RecordAsync(SimulatorPurchaseFixture fixture, SimulatorPurchaseFixture.Purchase purchase, string root, string evidence,
+    private static async Task RecordAsync(
+        SimulatorPurchaseFixture fixture,
+        SimulatorPurchaseFixture.Purchase purchase,
+        string root,
+        string evidence,
         CancellationToken ct)
     {
         var where = $"order_id = '{purchase.Quote.OrderId:D}'";
         var receipts = await fixture.CountAsync("manual_payment_receipts", where);
         var attempts = await fixture.CountAsync("payment_attempts", where);
-        var fulfilments = await fixture.CountAsync("payment_fulfilments", where + " AND manual_receipt_id IS NOT NULL AND attempt_id IS NULL");
+        var fulfilments = await fixture.CountAsync(
+            "payment_fulfilments",
+            where + " AND manual_receipt_id IS NOT NULL AND attempt_id IS NULL");
         var terms = await fixture.CountAsync("subscription_term_facts", $"""
             basis = 'Paid' AND term_id IN (SELECT term_id FROM public.payment_fulfilments WHERE {where})
             """);
@@ -179,7 +194,11 @@ public sealed class ManualPaymentBrowserTests(LicensingPostgreSqlFixture databas
         var deliveries = await fixture.CountAsync("payment_fulfilment_deliveries", where);
         var acknowledged = await CountAcknowledgedAsync(fixture, purchase.Quote.OrderId);
         Assert.Equal((1L, 0L, 1L, 1L, 3L, 3L, 3L), (receipts, attempts, fulfilments, terms, shops, deliveries, acknowledged));
-        SimulatorPurchaseFixture.AssertStatus(await SimulatorPurchaseFixture.StatusAsync(purchase.Payer.Client, purchase.Quote), "Verified", "Fulfilled", "Applied");
+        SimulatorPurchaseFixture.AssertStatus(
+            await SimulatorPurchaseFixture.StatusAsync(purchase.Payer.Client, purchase.Quote),
+            "Verified",
+            "Fulfilled",
+            "Applied");
         var index = await File.ReadAllBytesAsync(Path.Combine(root, "dist/ADMIN/browser/index.html"), ct);
         var git = new ProcessStartInfo("git") { WorkingDirectory = ProjectPaths.Root, RedirectStandardOutput = true };
         git.ArgumentList.Add("rev-parse");

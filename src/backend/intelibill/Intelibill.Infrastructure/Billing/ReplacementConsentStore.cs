@@ -134,7 +134,14 @@ internal sealed class ReplacementConsentStore(ApplicationDbContext db, ShopAffil
                     AND (s.term_id IS NULL OR s.access_ends_at<={now})))
             """).SingleOrDefaultAsync(ct);
 
-    private async Task SaveAsync(CoverageReplacementV1 row, Owner owner, string kind, Guid key, DateTimeOffset now, Seats seats, CancellationToken ct)
+    private async Task SaveAsync(
+        CoverageReplacementV1 row,
+        Owner owner,
+        string kind,
+        Guid key,
+        DateTimeOffset now,
+        Seats seats,
+        CancellationToken ct)
     {
         var id = Guid.NewGuid();
         // Raw SQL reason: Pending EF conversion: preserve this legacy atomic write and its existing authorization and failure boundary.
@@ -151,8 +158,23 @@ internal sealed class ReplacementConsentStore(ApplicationDbContext db, ShopAffil
             return;
         }
 
-        var receipt = new ReplacementConsentV1(1, id, row.ReplacementId, row.AccountId, row.TermId, row.IncomingShopId, row.IncomingAffiliationId,
-            owner.ActorId, owner.MembershipId, owner.Version, seats.ActiveMembers, seats.SeatHash, row.MemberAllowance, row.EffectiveAt, now, kind);
+        var receipt = new ReplacementConsentV1(
+            1,
+            id,
+            row.ReplacementId,
+            row.AccountId,
+            row.TermId,
+            row.IncomingShopId,
+            row.IncomingAffiliationId,
+            owner.ActorId,
+            owner.MembershipId,
+            owner.Version,
+            seats.ActiveMembers,
+            seats.SeatHash,
+            row.MemberAllowance,
+            row.EffectiveAt,
+            now,
+            kind);
         var bytes = JsonSerializer.SerializeToUtf8Bytes(receipt, EntitlementSnapshotsV1.Json);
         await new LeasedHttpOutbox(db).AppendAsync(id, row.AccountId, row.IncomingShopId, CoverageReplacementsV1.Kind, bytes,
             SignedServiceAssertion.Digest(bytes), EntitlementSnapshotsV1.Instant(transportClock), ct);
@@ -185,8 +207,15 @@ internal sealed class ReplacementConsentStore(ApplicationDbContext db, ShopAffil
     }
 
     private sealed record Seats(int ActiveMembers, string SeatHash);
-    private sealed record ConsentEvent(Guid ReplacementId, Guid ActorId, Guid MembershipId, long AuthorityVersion, string Kind, Guid OperationKey)
+    private sealed record ConsentEvent(
+        Guid ReplacementId,
+        Guid ActorId,
+        Guid MembershipId,
+        long AuthorityVersion,
+        string Kind,
+        Guid OperationKey)
     {
-        internal bool Matches(Owner owner) => ActorId == owner.ActorId && MembershipId == owner.MembershipId && AuthorityVersion == owner.Version;
+        internal bool Matches(
+            Owner owner) => ActorId == owner.ActorId && MembershipId == owner.MembershipId && AuthorityVersion == owner.Version;
     }
 }

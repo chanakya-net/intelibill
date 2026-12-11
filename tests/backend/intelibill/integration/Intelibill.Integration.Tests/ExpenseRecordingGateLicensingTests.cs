@@ -88,10 +88,14 @@ public sealed partial class ExpenseRecordingGateLicensingTests
         await ApplyAsync(binding, end, 2, "Trading");
         using var replay = await client.PostAsJsonAsync("/api/expenses", payload, Ct);
         Assert.Equal(id, (await ReadSuccessAsync(replay)).GetProperty("id").GetGuid());
-        await AssertProblemAsync(await client.PostAsJsonAsync("/api/expenses", payload with { operationKey = Guid.NewGuid().ToString() }, Ct),
+        await AssertProblemAsync(
+            await client.PostAsJsonAsync("/api/expenses", payload with { operationKey = Guid.NewGuid().ToString() }, Ct),
             HttpStatusCode.Forbidden, "Licence.TradingRestricted");
         await ApplyAsync(binding, end, 3, "Security");
-        await AssertProblemAsync(await client.PostAsJsonAsync("/api/expenses", payload, Ct), HttpStatusCode.Forbidden, "Licence.SecuritySuspended");
+        await AssertProblemAsync(
+            await client.PostAsJsonAsync("/api/expenses", payload, Ct),
+            HttpStatusCode.Forbidden,
+            "Licence.SecuritySuspended");
         await using var db = Open(Migrator);
         Assert.Equal(1, await db.Expenses.CountAsync(x => x.ShopId == shop, Ct));
         Assert.Equal(1, await db.OperationReceipts.CountAsync(x => x.ShopId == shop, Ct));

@@ -25,7 +25,12 @@ public sealed class ShopSetupSampleBuilder(
     private const int PageSize = 32;
     private static readonly InstantDiscount NoDiscount = new(InstantDiscountType.None, 0m);
 
-    internal async Task<ShopSetupCandidates> EvaluateAsync(Shop shop, ShopSetupFacts facts, InvoiceSellerProfile? profile, Guid actor, CancellationToken ct)
+    internal async Task<ShopSetupCandidates> EvaluateAsync(
+        Shop shop,
+        ShopSetupFacts facts,
+        InvoiceSellerProfile? profile,
+        Guid actor,
+        CancellationToken ct)
     {
         var now = clock.UtcNow;
         var date = clock.GetBusinessDay(now, shop.BusinessTimeZoneId);
@@ -107,7 +112,11 @@ public sealed class ShopSetupSampleBuilder(
                 break;
             }
 
-            var expiry = await expiryGuard.BeginEvaluationAsync(context.ShopId, context.Day.Date, goods.Select(candidate => candidate.Item.Id), ct);
+            var expiry = await expiryGuard.BeginEvaluationAsync(
+                context.ShopId,
+                context.Day.Date,
+                goods.Select(candidate => candidate.Item.Id),
+                ct);
             foreach (var candidate in goods)
             {
                 var stock = ResolveQuantity(candidate, expiry.EvaluateBatch(candidate.Batch));

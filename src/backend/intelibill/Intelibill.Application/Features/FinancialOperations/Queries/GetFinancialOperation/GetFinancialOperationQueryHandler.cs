@@ -60,7 +60,8 @@ public sealed class GetFinancialOperationQueryHandler(
         }
 
         if (operationType is FinancialOperationType.CustomerPayment or FinancialOperationType.SupplierPayment
-            or FinancialOperationType.SupplierReturn or FinancialOperationType.SupplierReturnCredit or FinancialOperationType.PurchaseReceiptReversal
+            or FinancialOperationType.SupplierReturn or FinancialOperationType.SupplierReturnCredit or FinancialOperationType
+                .PurchaseReceiptReversal
             or FinancialOperationType.ReceiptCostCorrection or FinancialOperationType.BatchDisposition
             or FinancialOperationType.SaleReturn or FinancialOperationType.SaleReturnVoid
             or FinancialOperationType.SaleCancellation or FinancialOperationType.PurchaseOrderReceipt

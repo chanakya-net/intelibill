@@ -19,7 +19,12 @@ public class ExportSalesQueryHandlerTests
     public ExportSalesQueryHandlerTests()
     {
         _readStore.OpenSnapshotAsync(Arg.Any<CancellationToken>()).Returns(_snapshot);
-        _snapshot.CountAsync(Arg.Any<Guid>(), Arg.Any<ExportWindow>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(new ExportCounts(0, 0));
+        _snapshot.CountAsync(
+            Arg.Any<Guid>(),
+            Arg.Any<ExportWindow>(),
+            Arg.Any<string>(),
+            Arg.Any<string>(),
+            Arg.Any<CancellationToken>()).Returns(new ExportCounts(0, 0));
     }
 
     private readonly IUserRepository _userRepository = Substitute.For<IUserRepository>();
@@ -297,7 +302,24 @@ public class ExportSalesQueryHandlerTests
                 DateOnly.FromDateTime(DateTime.UtcNow),
                 SalesExportLevel.LineItems),
             Array.Empty<SalesExportSummaryRowDto>(),
-            [new SalesExportLineItemRowDto("INV-001", DateTimeOffset.UtcNow, DateOnly.FromDateTime(DateTime.UtcNow), "Alice", "Apple", 1m, 10m, 0m, 0m, 5m, 10m, 0.5m, 10.5m, false, 0m, null, null)],
+            [new SalesExportLineItemRowDto(
+                "INV-001",
+                DateTimeOffset.UtcNow,
+                DateOnly.FromDateTime(DateTime.UtcNow),
+                "Alice",
+                "Apple",
+                1m,
+                10m,
+                0m,
+                0m,
+                5m,
+                10m,
+                0.5m,
+                10.5m,
+                false,
+                0m,
+                null,
+                null)],
             Array.Empty<SalesExportTaxBreakupDto>(),
             []);
         var expectedResult = new SalesExportResult([1, 2, 3], "application/pdf", "sales.pdf");
@@ -342,7 +364,27 @@ public class ExportSalesQueryHandlerTests
         var ownerMembership = MakeMembership(shop.Id, user.Id, ShopRole.Owner);
 
         var rows = Enumerable.Range(1, 2001)
-            .Select(i => new SalesExportSummaryRowDto($"INV-{i:D4}", DateTimeOffset.UtcNow, DateOnly.FromDateTime(DateTime.UtcNow), null, "Cash", 0m, 0m, 0m, 0m, 0m, 0m, 0m, null, 0m, 0m, 0m, 0m, false, 0))
+            .Select(
+                i => new SalesExportSummaryRowDto(
+                    $"INV-{i:D4}",
+                    DateTimeOffset.UtcNow,
+                    DateOnly.FromDateTime(DateTime.UtcNow),
+                    null,
+                    "Cash",
+                    0m,
+                    0m,
+                    0m,
+                    0m,
+                    0m,
+                    0m,
+                    0m,
+                    null,
+                    0m,
+                    0m,
+                    0m,
+                    0m,
+                    false,
+                    0))
             .ToArray();
 
         var dataset = new SalesExportDatasetDto(
@@ -372,7 +414,12 @@ public class ExportSalesQueryHandlerTests
             SalesExportLevel.Summary,
             Arg.Any<CancellationToken>()).Returns(dataset);
 
-        _snapshot.CountAsync(Arg.Any<Guid>(), Arg.Any<ExportWindow>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(new ExportCounts(2001, 4002));
+        _snapshot.CountAsync(
+            Arg.Any<Guid>(),
+            Arg.Any<ExportWindow>(),
+            Arg.Any<string>(),
+            Arg.Any<string>(),
+            Arg.Any<CancellationToken>()).Returns(new ExportCounts(2001, 4002));
         var handler = CreateHandler();
         var query = new ExportSalesQuery(
             user.Id,
@@ -387,7 +434,14 @@ public class ExportSalesQueryHandlerTests
         Assert.True(result.IsError);
         Assert.Equal("Export.PdfRowLimitExceeded", result.FirstError.Code);
         await _pdfRenderer.DidNotReceive().RenderAsync(Arg.Any<SalesExportDatasetDto>(), Arg.Any<CancellationToken>());
-        await _datasetBuilder.DidNotReceive().BuildAsync(Arg.Any<IExportReadSnapshot>(), Arg.Any<Shop>(), Arg.Any<User>(), Arg.Any<DateOnly>(), Arg.Any<DateOnly>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await _datasetBuilder.DidNotReceive().BuildAsync(
+            Arg.Any<IExportReadSnapshot>(),
+            Arg.Any<Shop>(),
+            Arg.Any<User>(),
+            Arg.Any<DateOnly>(),
+            Arg.Any<DateOnly>(),
+            Arg.Any<string>(),
+            Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -407,10 +461,30 @@ public class ExportSalesQueryHandlerTests
                 DateOnly.FromDateTime(DateTime.UtcNow),
                 SalesExportLevel.LineItems),
             Array.Empty<SalesExportSummaryRowDto>(),
-            [new SalesExportLineItemRowDto("INV-001", DateTimeOffset.UtcNow, DateOnly.FromDateTime(DateTime.UtcNow), "Alice", "Apple", 1m, 10m, 0m, 0m, 5m, 10m, 0.5m, 10.5m, false, 0m, null, null)],
+            [new SalesExportLineItemRowDto(
+                "INV-001",
+                DateTimeOffset.UtcNow,
+                DateOnly.FromDateTime(DateTime.UtcNow),
+                "Alice",
+                "Apple",
+                1m,
+                10m,
+                0m,
+                0m,
+                5m,
+                10m,
+                0.5m,
+                10.5m,
+                false,
+                0m,
+                null,
+                null)],
             Array.Empty<SalesExportTaxBreakupDto>(),
             []);
-        var expectedResult = new SalesExportResult([1, 2, 3], "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "sales.xlsx");
+        var expectedResult = new SalesExportResult(
+            [1, 2, 3],
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            "sales.xlsx");
 
         _userRepository.GetByIdAsync(user.Id, Arg.Any<CancellationToken>()).Returns(user);
         _shopRepository.GetByIdAsync(shop.Id, Arg.Any<CancellationToken>()).Returns(shop);
@@ -452,7 +526,25 @@ public class ExportSalesQueryHandlerTests
         var ownerMembership = MakeMembership(shop.Id, user.Id, ShopRole.Owner);
 
         var rows = Enumerable.Range(1, 2001)
-            .Select(i => new SalesExportLineItemRowDto($"INV-{i:D4}", DateTimeOffset.UtcNow, DateOnly.FromDateTime(DateTime.UtcNow), null, "Item", 1m, 1m, 0m, 0m, 0m, 1m, 0m, 1m, false, 0m, null, null))
+            .Select(
+                i => new SalesExportLineItemRowDto(
+                    $"INV-{i:D4}",
+                    DateTimeOffset.UtcNow,
+                    DateOnly.FromDateTime(DateTime.UtcNow),
+                    null,
+                    "Item",
+                    1m,
+                    1m,
+                    0m,
+                    0m,
+                    0m,
+                    1m,
+                    0m,
+                    1m,
+                    false,
+                    0m,
+                    null,
+                    null))
             .ToArray();
 
         var dataset = new SalesExportDatasetDto(
@@ -482,7 +574,12 @@ public class ExportSalesQueryHandlerTests
             SalesExportLevel.LineItems,
             Arg.Any<CancellationToken>()).Returns(dataset);
 
-        _snapshot.CountAsync(Arg.Any<Guid>(), Arg.Any<ExportWindow>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(new ExportCounts(2001, 4002));
+        _snapshot.CountAsync(
+            Arg.Any<Guid>(),
+            Arg.Any<ExportWindow>(),
+            Arg.Any<string>(),
+            Arg.Any<string>(),
+            Arg.Any<CancellationToken>()).Returns(new ExportCounts(2001, 4002));
         var handler = CreateHandler();
         var query = new ExportSalesQuery(
             user.Id,
@@ -508,13 +605,36 @@ public class ExportSalesQueryHandlerTests
         var shop = MakeShop();
         _userRepository.GetByIdAsync(user.Id, Arg.Any<CancellationToken>()).Returns(user);
         _shopRepository.GetByIdAsync(shop.Id, Arg.Any<CancellationToken>()).Returns(shop);
-        _shopRepository.GetMembershipAsync(user.Id, shop.Id, Arg.Any<CancellationToken>()).Returns(MakeMembership(shop.Id, user.Id, ShopRole.Owner));
-        _snapshot.CountAsync(shop.Id, Arg.Any<ExportWindow>(), Arg.Any<string>(), format, Arg.Any<CancellationToken>()).Returns(new ExportCounts(output, sources));
-        var result = await CreateHandler().Handle(new(user.Id, shop.Id, format, level, new(2026, 6, 1), new(2026, 6, 30)), CancellationToken.None);
+        _shopRepository.GetMembershipAsync(
+            user.Id,
+            shop.Id,
+            Arg.Any<CancellationToken>()).Returns(MakeMembership(shop.Id, user.Id, ShopRole.Owner));
+        _snapshot.CountAsync(
+            shop.Id,
+            Arg.Any<ExportWindow>(),
+            Arg.Any<string>(),
+            format,
+            Arg.Any<CancellationToken>()).Returns(new ExportCounts(output, sources));
+        var result = await CreateHandler().Handle(
+            new(user.Id, shop.Id, format, level, new(2026, 6, 1), new(2026, 6, 30)),
+            CancellationToken.None);
         Assert.True(result.IsError);
         Assert.Equal(code, result.FirstError.Code);
-        await _datasetBuilder.DidNotReceive().BuildAsync(Arg.Any<IExportReadSnapshot>(), Arg.Any<Shop>(), Arg.Any<User>(), Arg.Any<DateOnly>(), Arg.Any<DateOnly>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
-        await _snapshot.DidNotReceive().ReadPageAsync(Arg.Any<Guid>(), Arg.Any<ExportWindow>(), Arg.Any<string>(), Arg.Any<ExportCursor>(), Arg.Any<int>(), Arg.Any<CancellationToken>());
+        await _datasetBuilder.DidNotReceive().BuildAsync(
+            Arg.Any<IExportReadSnapshot>(),
+            Arg.Any<Shop>(),
+            Arg.Any<User>(),
+            Arg.Any<DateOnly>(),
+            Arg.Any<DateOnly>(),
+            Arg.Any<string>(),
+            Arg.Any<CancellationToken>());
+        await _snapshot.DidNotReceive().ReadPageAsync(
+            Arg.Any<Guid>(),
+            Arg.Any<ExportWindow>(),
+            Arg.Any<string>(),
+            Arg.Any<ExportCursor>(),
+            Arg.Any<int>(),
+            Arg.Any<CancellationToken>());
         await _snapshot.Received(1).DisposeAsync();
         await _pdfRenderer.DidNotReceive().RenderAsync(Arg.Any<SalesExportDatasetDto>(), Arg.Any<CancellationToken>());
         await _excelRenderer.DidNotReceive().RenderAsync(Arg.Any<SalesExportDatasetDto>(), Arg.Any<CancellationToken>());
@@ -530,16 +650,49 @@ public class ExportSalesQueryHandlerTests
         using var cancellation = new CancellationTokenSource();
         _userRepository.GetByIdAsync(user.Id, Arg.Any<CancellationToken>()).Returns(user);
         _shopRepository.GetByIdAsync(shop.Id, Arg.Any<CancellationToken>()).Returns(shop);
-        _shopRepository.GetMembershipAsync(user.Id, shop.Id, Arg.Any<CancellationToken>()).Returns(MakeMembership(shop.Id, user.Id, ShopRole.Owner));
-        _snapshot.CountAsync(shop.Id, Arg.Any<ExportWindow>(), SalesExportLevel.Summary, "pdf", Arg.Any<CancellationToken>()).Returns(new ExportCounts(2000, 4000));
+        _shopRepository.GetMembershipAsync(
+            user.Id,
+            shop.Id,
+            Arg.Any<CancellationToken>()).Returns(MakeMembership(shop.Id, user.Id, ShopRole.Owner));
+        _snapshot.CountAsync(
+            shop.Id,
+            Arg.Any<ExportWindow>(),
+            SalesExportLevel.Summary,
+            "pdf",
+            Arg.Any<CancellationToken>()).Returns(new ExportCounts(2000, 4000));
         var disposed = false;
 #pragma warning disable CA2012 // NSubstitute configures the ValueTask call; it does not consume it.
         _snapshot.DisposeAsync().Returns(_ => { disposed = true; return ValueTask.CompletedTask; });
 #pragma warning restore CA2012
-        var dataset = new SalesExportDatasetDto(new(shop.Name, null, null, "User", DateTimeOffset.UtcNow, new(2026, 6, 1), new(2026, 6, 30), "summary"), [], [], [], []);
-        _datasetBuilder.BuildAsync(_snapshot, shop, user, Arg.Any<DateOnly>(), Arg.Any<DateOnly>(), "summary", Arg.Any<CancellationToken>()).Returns(_ => { if (cancel) { cancellation.Cancel(); } return dataset; });
-        _pdfRenderer.RenderAsync(dataset, Arg.Any<CancellationToken>()).Returns(_ => { Assert.True(disposed); return new SalesExportResult([1], "application/pdf", "test.pdf"); });
-        var operation = () => CreateHandler().Handle(new(user.Id, shop.Id, "pdf", "summary", new(2026, 6, 1), new(2026, 6, 30)), cancellation.Token);
+        var dataset = new SalesExportDatasetDto(
+            new(shop.Name, null, null, "User", DateTimeOffset.UtcNow, new(2026, 6, 1), new(2026, 6, 30), "summary"),
+            [],
+            [],
+            [],
+            []);
+        _datasetBuilder.BuildAsync(
+            _snapshot,
+            shop,
+            user,
+            Arg.Any<DateOnly>(),
+            Arg.Any<DateOnly>(),
+            "summary",
+            Arg.Any<CancellationToken>()).Returns(_ =>
+            {
+                if (cancel)
+                {
+                    cancellation.Cancel();
+                }
+                return dataset;
+            });
+        _pdfRenderer.RenderAsync(dataset, Arg.Any<CancellationToken>()).Returns(_ =>
+        {
+            Assert.True(disposed);
+            return new SalesExportResult([1], "application/pdf", "test.pdf");
+        });
+        var operation = () => CreateHandler().Handle(
+            new(user.Id, shop.Id, "pdf", "summary", new(2026, 6, 1), new(2026, 6, 30)),
+            cancellation.Token);
         if (cancel)
         {
             await Assert.ThrowsAnyAsync<OperationCanceledException>(operation);

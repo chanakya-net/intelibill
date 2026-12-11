@@ -63,7 +63,9 @@ public sealed partial class CataloguePublicationTests
         Assert.Fail("The draft save did not wait on its PostgreSQL row lock.");
     }
 
-    private static async Task<JsonElement> CreateSuccessorConcurrentlyAsync(CatalogueAdminFixture fixture, SessionRefreshCookieBrowser first,
+    private static async Task<JsonElement> CreateSuccessorConcurrentlyAsync(
+        CatalogueAdminFixture fixture,
+        SessionRefreshCookieBrowser first,
         SessionRefreshCookieBrowser second, Guid plan, object successor)
     {
         await using var connection = new NpgsqlConnection(fixture.Superuser.ConnectionString);

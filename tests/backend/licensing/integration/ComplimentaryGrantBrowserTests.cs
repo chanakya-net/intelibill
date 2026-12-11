@@ -58,7 +58,11 @@ public sealed class ComplimentaryGrantBrowserTests(LicensingPostgreSqlFixture da
         var run = new BrowserRun(adminRoot, adminWeb.Origin, merchantWeb.Origin, "", evidence, seeded);
         try
         {
-            var proof = await CataloguePublicationBrowserTests.WriteBootstrapProofAsync(licensing.Services, secrets.FullName, adminWeb.Origin, timeout.Token);
+            var proof = await CataloguePublicationBrowserTests.WriteBootstrapProofAsync(
+                licensing.Services,
+                secrets.FullName,
+                adminWeb.Origin,
+                timeout.Token);
             await RunPhaseAsync(run with { Proof = proof }, "grant", timeout.Token);
         }
         finally
@@ -86,7 +90,10 @@ public sealed class ComplimentaryGrantBrowserTests(LicensingPostgreSqlFixture da
         NpgsqlConnectionStringBuilder licensing,
         LicensingSlotLease slot)
     {
-        var (ownerEmail, staffEmail, payerEmail) = (BillingAccountsFixture.UniqueEmail(), BillingAccountsFixture.UniqueEmail(), BillingAccountsFixture.UniqueEmail());
+        var (ownerEmail, staffEmail, payerEmail) = (
+            BillingAccountsFixture.UniqueEmail(),
+            BillingAccountsFixture.UniqueEmail(),
+            BillingAccountsFixture.UniqueEmail());
         await BillingDelegationTests.SeedMerchantAsync(merchant.Services, ownerEmail);
         var staff = await BillingDelegationTests.SeedMerchantAsync(merchant.Services, staffEmail);
         var payer = await BillingDelegationTests.SeedMerchantAsync(merchant.Services, payerEmail);
@@ -127,7 +134,9 @@ public sealed class ComplimentaryGrantBrowserTests(LicensingPostgreSqlFixture da
     private static async Task<HttpClient> ClientAsync(MerchantStartupProbeFactory merchant, string email)
     {
         var client = merchant.CreateClient();
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", await BillingDelegationTests.LoginAsync(client, email));
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(
+            "Bearer",
+            await BillingDelegationTests.LoginAsync(client, email));
         return client;
     }
 
@@ -206,7 +215,8 @@ public sealed class ComplimentaryGrantBrowserTests(LicensingPostgreSqlFixture da
         Assert.Equal(ComplimentaryGrantFixture.Ends, root.GetProperty("grant").GetProperty("endsAt").GetDateTimeOffset());
         Assert.Equal(before, await FactsAsync(licensing));
         Assert.Equal(run.Seeded.Memberships, await MembershipsAsync(slot));
-        var stock = (long)(await LicensingPostgreSqlFixture.ReadScalarAsync(database.Bootstrap(LicensingPostgreSqlFixture.MerchantDatabase, slot),
+        var stock = (long)(await LicensingPostgreSqlFixture.ReadScalarAsync(
+            database.Bootstrap(LicensingPostgreSqlFixture.MerchantDatabase, slot),
             $"SELECT count(*) FROM public.inventory_batches WHERE shop_id = '{run.Seeded.TradingShop:D}'"))!;
         Assert.Equal(1L, stock);
 
@@ -243,7 +253,8 @@ public sealed class ComplimentaryGrantBrowserTests(LicensingPostgreSqlFixture da
         {
             sha,
             merchantBuildId = merchantBuild.RootElement.GetProperty("appData").GetProperty("buildId").GetString(),
-            adminIndexSha256 = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(await File.ReadAllBytesAsync(adminIndex, ct))),
+            adminIndexSha256 = Convert.ToHexStringLower(
+                System.Security.Cryptography.SHA256.HashData(await File.ReadAllBytesAsync(adminIndex, ct))),
             lifecycleClock = new { start = ComplimentaryGrantFixture.Now, end = ComplimentaryGrantFixture.Ends },
             command = "bun x playwright test --config ../../../tests/backend/licensing/browser/" + Config,
             provenance = "Local fixture only: no live payment provider, production enforcement or external delivery",
@@ -252,8 +263,17 @@ public sealed class ComplimentaryGrantBrowserTests(LicensingPostgreSqlFixture da
 
     private async Task RunPhaseAsync(BrowserRun run, string phase, CancellationToken token)
     {
-        var start = new ProcessStartInfo("bun") { WorkingDirectory = run.Root, RedirectStandardOutput = true, RedirectStandardError = true };
-        foreach (var arg in new[] { "x", "playwright", "test", "--config", "../../../tests/backend/licensing/browser/" + Config, "--grep", "@" + phase })
+        var start = new ProcessStartInfo(
+            "bun")
+        { WorkingDirectory = run.Root, RedirectStandardOutput = true, RedirectStandardError = true };
+        foreach (var arg in new[] {
+            "x",
+            "playwright",
+            "test",
+            "--config",
+            "../../../tests/backend/licensing/browser/" + Config,
+            "--grep",
+            "@" + phase })
         {
             start.ArgumentList.Add(arg);
         }

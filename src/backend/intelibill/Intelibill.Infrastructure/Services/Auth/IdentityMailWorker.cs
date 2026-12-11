@@ -69,10 +69,15 @@ internal sealed partial class IdentityMailWorker(IServiceScopeFactory scopes, IL
         var content = queue.Decrypt(mail);
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeout.CancelAfter(TimeSpan.FromSeconds(30));
-        await scope.ServiceProvider.GetRequiredService<IEmailService>().SendIdentityAsync(mail.Destination, content.Subject, content.Body, timeout.Token);
+        await scope.ServiceProvider.GetRequiredService<IEmailService>().SendIdentityAsync(
+            mail.Destination,
+            content.Subject,
+            content.Body,
+            timeout.Token);
         mail.Complete(DateTimeOffset.UtcNow);
         await db.SaveChangesAsync(ct);
     }
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Identity email delivery failed; durable bounded retry remains scheduled. Inspect queue attempt counts.")]
+    [LoggerMessage(Level = LogLevel
+        .Warning, Message = "Identity email delivery failed; durable bounded retry remains scheduled. Inspect queue attempt counts.")]
     private static partial void LogDeliveryFailure(ILogger logger);
 }

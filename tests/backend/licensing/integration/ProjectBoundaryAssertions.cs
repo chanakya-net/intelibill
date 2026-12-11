@@ -157,7 +157,9 @@ internal static class ProjectBoundaryAssertions
             .SelectMany(root =>
             {
                 var manifest = Path.Combine(root, "Directory.Packages.props");
-                Assert.True(File.Exists(manifest), $"Missing isolating package manifest: {Path.GetRelativePath(ProjectPaths.Root, manifest)}");
+                Assert.True(
+                    File.Exists(manifest),
+                    $"Missing isolating package manifest: {Path.GetRelativePath(ProjectPaths.Root, manifest)}");
                 Assert.Equal("false", (string?)Load(manifest).Descendants("ManagePackageVersionsCentrally").SingleOrDefault());
                 return Directory.EnumerateFiles(root, "*.csproj", SearchOption.AllDirectories)
                     .Where(path => !path.Split(Path.DirectorySeparatorChar).Any(part => part is "bin" or "obj"));

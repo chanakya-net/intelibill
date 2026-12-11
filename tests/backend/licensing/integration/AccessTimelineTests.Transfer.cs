@@ -79,7 +79,10 @@ public sealed partial class AccessTimelineTests
     }
 
     /// <summary>Support reads the access decision; only Billing receives its approval and refund references.</summary>
-    private static async Task AssertRefundReferencesAsync(CoverageTransferConsentTests.Scenario s, Dictionary<string, string> seeds, Guid request)
+    private static async Task AssertRefundReferencesAsync(
+        CoverageTransferConsentTests.Scenario s,
+        Dictionary<string, string> seeds,
+        Guid request)
     {
         var catalogue = s.F.Checkout.Trial.Catalogue;
         using var support = await catalogue.SignInOperatorAsync(seeds[MoveSupport], MoveSupport);
@@ -165,7 +168,10 @@ public sealed partial class AccessTimelineTests
         using var manager = await ReviewedShopReopeningTests.SignInAsync(fixture);
         var route = $"/api/admin/accounts/{account:D}/closures/{closure:D}/shops/{owner.ShopId:D}/reopening";
         var impact = await ReviewedShopReopeningTests.PreviewAsync(manager, route);
-        using var saved = await ComplimentaryGrantFixture.PostAsync(manager, route, await ReviewedShopReopeningTests.CommandAsync(impact, owner));
+        using var saved = await ComplimentaryGrantFixture.PostAsync(
+            manager,
+            route,
+            await ReviewedShopReopeningTests.CommandAsync(impact, owner));
         Assert.True(saved.StatusCode == HttpStatusCode.Created, await saved.Content.ReadAsStringAsync());
     }
 }

@@ -85,7 +85,9 @@ public sealed partial class TillSessionGateLicensingTests(PostgreSqlTestFixture 
     private async Task<Binding> BindAsync(Guid shop)
     {
         await using var db = Open(Migrator);
-        var membership = await db.ShopMemberships.SingleAsync(x => x.ShopId == shop && x.Role == Intelibill.Domain.Enums.ShopRole.Owner, Ct);
+        var membership = await db.ShopMemberships.SingleAsync(
+            x => x.ShopId == shop && x.Role == Intelibill.Domain.Enums.ShopRole.Owner,
+            Ct);
         var binding = new Binding(shop, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
         var now = _clock.Now;
         foreach (var kind in new[] { "Granted", "Accepted" })

@@ -73,7 +73,9 @@ public sealed class CorrectStockCountCommandHandlerTests
                 && a.Notes == "Shelf count"),
             Arg.Any<CancellationToken>());
         await _stockCountRepository.Received(1).AddAsync(
-            Arg.Is<StockCount>(c => c.Delta == -2m && c.InventoryAdjustmentId == result.Value.AdjustmentId && c.StockTransactionId == result.Value.StockTransactionId),
+            Arg.Is<StockCount>(
+                c => c.Delta == -2m
+                    && c.InventoryAdjustmentId == result.Value.AdjustmentId && c.StockTransactionId == result.Value.StockTransactionId),
             Arg.Any<CancellationToken>());
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
@@ -207,7 +209,8 @@ public sealed class CorrectStockCountCommandHandlerTests
 
         Assert.False(result.IsError);
         await _operationExecutor.Received(1).ExecuteAsync(
-            Arg.Is<FinancialOperationScope>(s => s.OperationType == FinancialOperationType.StockCount && s.Key == "count-1" && s.ShopId == _shop.Id),
+            Arg.Is<FinancialOperationScope>(
+                s => s.OperationType == FinancialOperationType.StockCount && s.Key == "count-1" && s.ShopId == _shop.Id),
             _actor.Id,
             _batch.Id,
             Arg.Any<string>(),

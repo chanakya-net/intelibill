@@ -27,7 +27,10 @@ public sealed partial class ReviewedShopReopeningTests
             await DrainBothAsync(fixture);
         }
 
-        using var reopened = await ComplimentaryGrantFixture.PostAsync(manager, route, await CommandAsync(await PreviewAsync(manager, route), owner));
+        using var reopened = await ComplimentaryGrantFixture.PostAsync(
+            manager,
+            route,
+            await CommandAsync(await PreviewAsync(manager, route), owner));
         Assert.True(reopened.StatusCode == HttpStatusCode.Created, await reopened.Content.ReadAsStringAsync());
         var open = await fixture.LatestSnapshotAsync(owner.ShopId);
 
@@ -51,7 +54,8 @@ public sealed partial class ReviewedShopReopeningTests
             await AssertSnapshotDispositionAsync(fixture, open, "Superseded");
         }
         await AssertClosureHistoryAsync(fixture, manager, account, acknowledgeInOrder);
-        var page = await AccessTimelineTests.ReadAsync(await manager.SendAsync(HttpMethod.Get, AccessTimelineTests.TimelinePath(account, owner.ShopId)));
+        var page = await AccessTimelineTests.ReadAsync(
+            await manager.SendAsync(HttpMethod.Get, AccessTimelineTests.TimelinePath(account, owner.ShopId)));
         var receipts = page.GetProperty("items").EnumerateArray()
             .Where(row => row.GetProperty("family").GetString() == "Closure")
             .Select(row => Assert.Single(row.GetProperty("receipts").EnumerateArray())).ToArray();

@@ -31,7 +31,11 @@ public sealed partial class SubscriptionRenewalTests
             SELECT next_verification_at FROM entitlement_shop_heads WHERE shop_id = '{package.Payer.ShopId:D}'
             """)));
         await AssertDeliveredAllowanceAsync(delivery, package, 5);
-        SimulatorPurchaseFixture.AssertStatus(await SimulatorPurchaseFixture.StatusAsync(package.Payer.Client, quote), "Verified", "Fulfilled", "Applied");
+        SimulatorPurchaseFixture.AssertStatus(
+            await SimulatorPurchaseFixture.StatusAsync(package.Payer.Client, quote),
+            "Verified",
+            "Fulfilled",
+            "Applied");
 
         fixture.At(April30.AddMicroseconds(-1));
         await AssertPaidRulesAsync(package, expectedAllowance: 5, April30);

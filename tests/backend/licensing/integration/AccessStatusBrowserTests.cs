@@ -33,7 +33,10 @@ public sealed class AccessStatusBrowserTests(LicensingPostgreSqlFixture database
             "TRUNCATE public.rate_limit_buckets");
         var runtime = await new MfaEnrollmentTests(database).SignInDatabaseAsync(slot);
         using var signing = new BillingDelegationFixture(database, runtime.Database!, slot);
-        var licensing = new LicensingApiFactory(runtime, settings: CataloguePublicationBrowserTests.Settings(signing), configure: services =>
+        var licensing = new LicensingApiFactory(
+            runtime,
+            settings: CataloguePublicationBrowserTests.Settings(signing),
+            configure: services =>
             services.AddKeyedSingleton<TimeProvider>(StatusClockKey, new BillingDelegationClock { Now = EvaluatedAt }));
         var licensingStopped = false;
         try
@@ -54,7 +57,11 @@ public sealed class AccessStatusBrowserTests(LicensingPostgreSqlFixture database
             await using var merchantWeb = await StartMerchantWebAsync(staging.Root, merchantClient.BaseAddress!, timeout.Token);
             // The bootstrap proof is a local credential: it lives outside the evidence directory and is deleted after use.
             var secrets = Directory.CreateTempSubdirectory("intelibill-access-status-proof-");
-            var proof = await CataloguePublicationBrowserTests.WriteBootstrapProofAsync(licensing.Services, secrets.FullName, adminWeb.Origin, timeout.Token);
+            var proof = await CataloguePublicationBrowserTests.WriteBootstrapProofAsync(
+                licensing.Services,
+                secrets.FullName,
+                adminWeb.Origin,
+                timeout.Token);
             var browser = new BrowserRun(adminRoot, adminWeb.Origin, merchantWeb.Origin, proof, evidence, seeded);
             var termEvidence = await TermEvidenceAsync(database.Bootstrap(runtime.Database));
             try
@@ -107,7 +114,10 @@ public sealed class AccessStatusBrowserTests(LicensingPostgreSqlFixture database
         NpgsqlConnectionStringBuilder licensing,
         LicensingSlotLease slot)
     {
-        var (ownerEmail, staffEmail, payerEmail) = (BillingAccountsFixture.UniqueEmail(), BillingAccountsFixture.UniqueEmail(), BillingAccountsFixture.UniqueEmail());
+        var (ownerEmail, staffEmail, payerEmail) = (
+            BillingAccountsFixture.UniqueEmail(),
+            BillingAccountsFixture.UniqueEmail(),
+            BillingAccountsFixture.UniqueEmail());
         await BillingDelegationTests.SeedMerchantAsync(merchant.Services, ownerEmail);
         var staff = await BillingDelegationTests.SeedMerchantAsync(merchant.Services, staffEmail);
         var payer = await BillingDelegationTests.SeedMerchantAsync(merchant.Services, payerEmail);
@@ -148,7 +158,9 @@ public sealed class AccessStatusBrowserTests(LicensingPostgreSqlFixture database
     private static async Task<HttpClient> ClientAsync(MerchantStartupProbeFactory merchant, string email)
     {
         var client = merchant.CreateClient();
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", await BillingDelegationTests.LoginAsync(client, email));
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(
+            "Bearer",
+            await BillingDelegationTests.LoginAsync(client, email));
         return client;
     }
 
@@ -226,8 +238,17 @@ public sealed class AccessStatusBrowserTests(LicensingPostgreSqlFixture database
 
     private async Task RunPhaseAsync(BrowserRun run, string phase, CancellationToken token)
     {
-        var start = new ProcessStartInfo("bun") { WorkingDirectory = run.Root, RedirectStandardOutput = true, RedirectStandardError = true };
-        foreach (var arg in new[] { "x", "playwright", "test", "--config", "../../../tests/backend/licensing/browser/playwright.access-status.config.ts", "--grep", "@" + phase })
+        var start = new ProcessStartInfo(
+            "bun")
+        { WorkingDirectory = run.Root, RedirectStandardOutput = true, RedirectStandardError = true };
+        foreach (var arg in new[] {
+            "x",
+            "playwright",
+            "test",
+            "--config",
+            "../../../tests/backend/licensing/browser/playwright.access-status.config.ts",
+            "--grep",
+            "@" + phase })
         {
             start.ArgumentList.Add(arg);
         }

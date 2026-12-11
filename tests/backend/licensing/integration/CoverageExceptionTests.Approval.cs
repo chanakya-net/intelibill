@@ -83,7 +83,9 @@ public sealed partial class CoverageExceptionTests
         using var staleMfaRecover = await mgr1.SendAsync(HttpMethod.Get, AdminRecoverPath(p.Account, id, opKey));
         Assert.Equal(HttpStatusCode.Forbidden, staleMfaReplay.StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, staleMfaRecover.StatusCode);
-        Assert.Equal("Coverage.ExceptionRecentMfaRequired", (await CatalogueAdminFixture.BodyAsync(staleMfaReplay)).GetProperty("code").GetString());
+        Assert.Equal(
+            "Coverage.ExceptionRecentMfaRequired",
+            (await CatalogueAdminFixture.BodyAsync(staleMfaReplay)).GetProperty("code").GetString());
 
         // Fresh MFA sign-in restores access to recover the original key.
         using var freshMgr1 = await catalogue.SignInOperatorAsync(seed1, mgr1Email);

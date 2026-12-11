@@ -31,7 +31,8 @@ internal sealed record OfflineArithmeticVerdict(string Contract, IReadOnlyList<O
         var builder = new StringBuilder($"Offline invoice arithmetic ({Contract}) does not reconcile:");
         for (var i = 0; i < Mismatches.Count; i++)
         {
-            var entry = $" {Mismatches[i].Path} supplied {Format(Mismatches[i].Supplied)} expected {Format(Mismatches[i].Expected)} ({Mismatches[i].Code});";
+            var entry =
+                $" {Mismatches[i].Path} supplied {Format(Mismatches[i].Supplied)} expected {Format(Mismatches[i].Expected)} ({Mismatches[i].Code});";
             var suffix = i + 1 < Mismatches.Count ? $" +{Mismatches.Count - i - 1} more" : string.Empty;
             if (builder.Length + entry.Length + suffix.Length > maxLength)
             {

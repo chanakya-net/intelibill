@@ -41,7 +41,10 @@ public sealed partial class CoverageExceptionTests
         await using (var fence = await BillingAccountFence.HoldAsync(f.Hosts, p.Account))
         {
             approve = AdminApproveAsync(approver, p.Account, id, Guid.NewGuid(), approval, "Racing a grant for South");
-            confirm = ComplimentaryGrantFixture.PostAsync(granter, ComplimentaryGrantFixture.Base(p.Account), ComplimentaryGrantFixture.Confirm(grant, Guid.NewGuid()));
+            confirm = ComplimentaryGrantFixture.PostAsync(
+                granter,
+                ComplimentaryGrantFixture.Base(p.Account),
+                ComplimentaryGrantFixture.Confirm(grant, Guid.NewGuid()));
             Assert.Equal(2L, await fence.WaitForBlockedAsync(2));
         }
 

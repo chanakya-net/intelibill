@@ -50,7 +50,8 @@ internal static class InvoiceAttachmentPdfFixtures
     };
 
     private static byte[] Ascii85Fixture(string stream) =>
-        File.ReadAllBytes(Path.Combine(ProjectPaths.Root, "tests/backend/licensing/integration/Fixtures", $"invoice-attachment-ascii85-{stream}.pdf"));
+        File.ReadAllBytes(
+            Path.Combine(ProjectPaths.Root, "tests/backend/licensing/integration/Fixtures", $"invoice-attachment-ascii85-{stream}.pdf"));
 
     private static byte[] MissingAscii85End()
     {

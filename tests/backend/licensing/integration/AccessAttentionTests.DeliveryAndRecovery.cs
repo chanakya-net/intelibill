@@ -85,9 +85,21 @@ public sealed partial class AccessAttentionTests
 
         // 2. Seed all five distinct roles + a combined role (PlatformOwner + SecurityAdministrator) and a AdminRecovery
         //    open ReviewedReset plus redeemed, retired/superseded and self-service RecoveryCode controls.
-        using var support = await AccessTimelineTests.SignInRoleAsync(delivery, platform, "support", "access-attention-s3-support@example.test");
-        using var billing = await AccessTimelineTests.SignInRoleAsync(delivery, platform, "billing", "access-attention-s3-billing@example.test");
-        using var manager = await AccessTimelineTests.SignInRoleAsync(delivery, platform, "licensing-manager", "access-attention-s3-manager@example.test");
+        using var support = await AccessTimelineTests.SignInRoleAsync(
+            delivery,
+            platform,
+            "support",
+            "access-attention-s3-support@example.test");
+        using var billing = await AccessTimelineTests.SignInRoleAsync(
+            delivery,
+            platform,
+            "billing",
+            "access-attention-s3-billing@example.test");
+        using var manager = await AccessTimelineTests.SignInRoleAsync(
+            delivery,
+            platform,
+            "licensing-manager",
+            "access-attention-s3-manager@example.test");
         const string targetEmail = "access-attention-s3-target@example.test";
         _ = await InvoiceAttachmentTests.EnrollAsync(fixture.Checkout, platform, targetEmail, "support");
 

@@ -350,9 +350,13 @@ public sealed class AuditReadPathTests
     public async Task RebuildCommand_ValidatesAuthorizesAndDelegatesToRebuilder()
     {
         var validator = new RebuildAuditTableCommandValidator();
-        Assert.False(validator.Validate(new RebuildAuditTableCommand(ShopId, new DateOnly(2026, 12, 8), new DateOnly(2026, 12, 7))).IsValid);
-        Assert.False(validator.Validate(new RebuildAuditTableCommand(ShopId, new DateOnly(2026, 12, 1), new DateOnly(2026, 12, 9))).IsValid);
-        Assert.True(validator.Validate(new RebuildAuditTableCommand(ShopId, new DateOnly(2026, 12, 7), new DateOnly(2026, 12, 8), OwnerId)).IsValid);
+        Assert.False(
+            validator.Validate(new RebuildAuditTableCommand(ShopId, new DateOnly(2026, 12, 8), new DateOnly(2026, 12, 7))).IsValid);
+        Assert.False(
+            validator.Validate(new RebuildAuditTableCommand(ShopId, new DateOnly(2026, 12, 1), new DateOnly(2026, 12, 9))).IsValid);
+        Assert.True(
+            validator.Validate(
+                new RebuildAuditTableCommand(ShopId, new DateOnly(2026, 12, 7), new DateOnly(2026, 12, 8), OwnerId)).IsValid);
 
         var handler = new RebuildAuditTableCommandHandler(_shopRepository, _rebuilder, _readConfig);
 
@@ -389,7 +393,8 @@ public sealed class AuditReadPathTests
     private static AuditOutboxItem MakeOutboxItem(long id, DateTimeOffset occurredAt, string action, string entityId)
     {
         var eventId = Guid.CreateVersion7(occurredAt);
-        var payload = $$"""{"v":1,"id":"{{eventId:D}}","shopId":"{{ShopId:D}}","occurredAt":"{{occurredAt:O}}","actor":{"kind":"User","userId":"{{OwnerId:D}}","role":"Owner","deviceId":null},"action":"{{action}}","category":"Fact","entity":{"type":"Sale","id":"{{entityId}}"},"traceId":null}""";
+        var payload =
+            $$"""{"v":1,"id":"{{eventId:D}}","shopId":"{{ShopId:D}}","occurredAt":"{{occurredAt:O}}","actor":{"kind":"User","userId":"{{OwnerId:D}}","role":"Owner","deviceId":null},"action":"{{action}}","category":"Fact","entity":{"type":"Sale","id":"{{entityId}}"},"traceId":null}""";
         return new AuditOutboxItem(id, eventId, ShopId, occurredAt, payload);
     }
 

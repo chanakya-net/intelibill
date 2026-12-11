@@ -219,7 +219,10 @@ public sealed partial class LicenceHistoryReviewLicensingTests
             Assert.Equal(HttpStatusCode.Unauthorized, revokedReplay.StatusCode);
         }
 
-        using (var session2Replay = await ownerSession2.PostAsJsonAsync($"/api/offline-reconciliation/{caseId:D}/resolve", escalatePayload, Ct))
+        using (var session2Replay = await ownerSession2.PostAsJsonAsync(
+            $"/api/offline-reconciliation/{caseId:D}/resolve",
+            escalatePayload,
+            Ct))
         {
             await ReadSuccessAsync(session2Replay);
         }
@@ -231,9 +234,14 @@ public sealed partial class LicenceHistoryReviewLicensingTests
             m.ChangeAuthority(m.Role, MembershipStatus.Suspended);
             await db.SaveChangesAsync(Ct);
         }
-        using (var suspendedReplay = await ownerSession2.PostAsJsonAsync($"/api/offline-reconciliation/{caseId:D}/resolve", escalatePayload, Ct))
+        using (var suspendedReplay = await ownerSession2.PostAsJsonAsync(
+            $"/api/offline-reconciliation/{caseId:D}/resolve",
+            escalatePayload,
+            Ct))
         {
-            Assert.Contains(suspendedReplay.StatusCode, new[] { HttpStatusCode.Unauthorized, HttpStatusCode.Forbidden, HttpStatusCode.NotFound });
+            Assert.Contains(
+                suspendedReplay.StatusCode,
+                new[] { HttpStatusCode.Unauthorized, HttpStatusCode.Forbidden, HttpStatusCode.NotFound });
         }
 
         // 5d. Disabled login (user deactivated) blocks replay even if membership were active.
@@ -245,7 +253,10 @@ public sealed partial class LicenceHistoryReviewLicensingTests
             u.SetLoginEnabled(false);
             await db.SaveChangesAsync(Ct);
         }
-        using (var disabledReplay = await ownerSession2.PostAsJsonAsync($"/api/offline-reconciliation/{caseId:D}/resolve", escalatePayload, Ct))
+        using (var disabledReplay = await ownerSession2.PostAsJsonAsync(
+            $"/api/offline-reconciliation/{caseId:D}/resolve",
+            escalatePayload,
+            Ct))
         {
             Assert.Equal(HttpStatusCode.Unauthorized, disabledReplay.StatusCode);
         }
@@ -305,7 +316,9 @@ public sealed partial class LicenceHistoryReviewLicensingTests
 
         var detailUnavailable = await GetCaseDetailAsync(owner1, caseId);
         Assert.Equal("LicenseHistoryReview", detailUnavailable.GetProperty("issueType").GetString());
-        Assert.Equal(["Escalate"], detailUnavailable.GetProperty("availableActions").EnumerateArray().Select(x => x.GetString()!).ToArray());
+        Assert.Equal(
+            ["Escalate"],
+            detailUnavailable.GetProperty("availableActions").EnumerateArray().Select(x => x.GetString()!).ToArray());
         var historyBefore = detailUnavailable.GetProperty("licenceHistory");
         Assert.Equal("VerificationKeyUnavailable", historyBefore.GetProperty("currentSubreason").GetString());
         Assert.Equal(capturedPermitId, historyBefore.GetProperty("retainedPermitId").GetGuid());
@@ -321,7 +334,10 @@ public sealed partial class LicenceHistoryReviewLicensingTests
         var readyVersion = detailReady.GetProperty("version").GetUInt32();
 
         // 1. Close the original month (2027-01) between detail and resolve -> refusal, case stays open.
-        using (var close = await owner1.PostAsJsonAsync("/api/posting-periods/2027-01/close", new { operationKey = "close-jan", reason = "Month end" }, Ct))
+        using (var close = await owner1.PostAsJsonAsync(
+            "/api/posting-periods/2027-01/close",
+            new { operationKey = "close-jan", reason = "Month end" },
+            Ct))
         {
             await ReadSuccessAsync(close);
         }
@@ -339,7 +355,10 @@ public sealed partial class LicenceHistoryReviewLicensingTests
         }
 
         // Explicitly reopen January as owner.
-        using (var reopen = await owner1.PostAsJsonAsync("/api/posting-periods/2027-01/reopen", new { operationKey = "reopen-jan", reason = "Late verified invoice" }, Ct))
+        using (var reopen = await owner1.PostAsJsonAsync(
+            "/api/posting-periods/2027-01/reopen",
+            new { operationKey = "reopen-jan", reason = "Late verified invoice" },
+            Ct))
         {
             await ReadSuccessAsync(reopen);
         }
@@ -355,7 +374,10 @@ public sealed partial class LicenceHistoryReviewLicensingTests
         }, Ct))
         {
             Assert.Equal(HttpStatusCode.BadRequest, withdrawnRetry.StatusCode);
-            Assert.Contains("Reconciliation.ActionNotAllowed", await withdrawnRetry.Content.ReadAsStringAsync(Ct), StringComparison.Ordinal);
+            Assert.Contains(
+                "Reconciliation.ActionNotAllowed",
+                await withdrawnRetry.Content.ReadAsStringAsync(Ct),
+                StringComparison.Ordinal);
         }
         Volatile.Write(ref keyUnavailable, false);
 
@@ -492,7 +514,10 @@ public sealed partial class LicenceHistoryReviewLicensingTests
 
         // Advance into next month and close January (2027-01).
         _clock.Now = At("2027-02-01T12:00:00Z");
-        using (var close = await owner.PostAsJsonAsync("/api/posting-periods/2027-01/close", new { operationKey = "close-link", reason = "Closed period link test" }, Ct))
+        using (var close = await owner.PostAsJsonAsync(
+            "/api/posting-periods/2027-01/close",
+            new { operationKey = "close-link", reason = "Closed period link test" },
+            Ct))
         {
             await ReadSuccessAsync(close);
         }
@@ -553,7 +578,10 @@ public sealed partial class LicenceHistoryReviewLicensingTests
         }, Ct))
         {
             Assert.Equal(HttpStatusCode.BadRequest, linkOnline.StatusCode);
-            Assert.Contains("Reconciliation.SaleIdentityMismatch", await linkOnline.Content.ReadAsStringAsync(Ct), StringComparison.Ordinal);
+            Assert.Contains(
+                "Reconciliation.SaleIdentityMismatch",
+                await linkOnline.Content.ReadAsStringAsync(Ct),
+                StringComparison.Ordinal);
         }
 
         // Positive match in closed January: succeeds with ZERO economic or sequence changes!
@@ -687,10 +715,18 @@ public sealed partial class LicenceHistoryReviewLicensingTests
                 invoiceNumber: "A/2627/000002", offlineSubmissionId: envNew.Id);
             var var1 = ReconciliationIssue.Create(
                 shopA.Id, null, "client-new", "dev-mig", ReconciliationIssueType.PricingVariance,
-                "offline_sync.pricing_variance", "Price diff", Guid.NewGuid(), invoiceNumber: "A/2627/000002", offlineSubmissionId: envNew.Id);
+                "offline_sync.pricing_variance",
+                "Price diff",
+                Guid.NewGuid(),
+                invoiceNumber: "A/2627/000002",
+                offlineSubmissionId: envNew.Id);
             var var2 = ReconciliationIssue.Create(
                 shopA.Id, null, "client-new", "dev-mig", ReconciliationIssueType.DiscountVariance,
-                "offline_sync.discount_variance", "Discount diff", Guid.NewGuid(), invoiceNumber: "A/2627/000002", offlineSubmissionId: envNew.Id);
+                "offline_sync.discount_variance",
+                "Discount diff",
+                Guid.NewGuid(),
+                invoiceNumber: "A/2627/000002",
+                offlineSubmissionId: envNew.Id);
             migratorDb.ReconciliationIssues.AddRange(newCase, var1, var2);
             await migratorDb.SaveChangesAsync(Ct);
 
@@ -716,12 +752,18 @@ public sealed partial class LicenceHistoryReviewLicensingTests
             await runtimeConn.OpenAsync(Ct);
             await using (var txB = await runtimeConn.BeginTransactionAsync(Ct))
             {
-                await using (var setB = new NpgsqlCommand($"SELECT set_config('app.active_shop_id', '{shopB.Id:D}', true)", runtimeConn, txB))
+                await using (var setB = new NpgsqlCommand(
+                    $"SELECT set_config('app.active_shop_id', '{shopB.Id:D}', true)",
+                    runtimeConn,
+                    txB))
                 {
                     await setB.ExecuteNonQueryAsync(Ct);
                 }
 
-                await using (var countCmd = new NpgsqlCommand("SELECT count(*) FROM public.license_history_review_observations", runtimeConn, txB))
+                await using (var countCmd = new NpgsqlCommand(
+                    "SELECT count(*) FROM public.license_history_review_observations",
+                    runtimeConn,
+                    txB))
                 {
                     Assert.Equal(0L, (long)(await countCmd.ExecuteScalarAsync(Ct))!);
                 }
@@ -736,25 +778,36 @@ public sealed partial class LicenceHistoryReviewLicensingTests
 
             await using (var txA = await runtimeConn.BeginTransactionAsync(Ct))
             {
-                await using (var setA = new NpgsqlCommand($"SELECT set_config('app.active_shop_id', '{shopA.Id:D}', true)", runtimeConn, txA))
+                await using (var setA = new NpgsqlCommand(
+                    $"SELECT set_config('app.active_shop_id', '{shopA.Id:D}', true)",
+                    runtimeConn,
+                    txA))
                 {
                     await setA.ExecuteNonQueryAsync(Ct);
                 }
 
-                await using (var countCmd = new NpgsqlCommand("SELECT count(*) FROM public.license_history_review_observations", runtimeConn, txA))
+                await using (var countCmd = new NpgsqlCommand(
+                    "SELECT count(*) FROM public.license_history_review_observations",
+                    runtimeConn,
+                    txA))
                 {
                     Assert.Equal(1L, (long)(await countCmd.ExecuteScalarAsync(Ct))!);
                 }
 
                 await using var updateCmd = new NpgsqlCommand(
-                    $"UPDATE public.license_history_review_observations SET subreason = 'Edited' WHERE id = '{obs.Id:D}'", runtimeConn, txA);
+                    $"UPDATE public.license_history_review_observations SET subreason = 'Edited' WHERE id = '{obs.Id:D}'",
+                    runtimeConn,
+                    txA);
                 await Assert.ThrowsAsync<PostgresException>(() => updateCmd.ExecuteNonQueryAsync(Ct));
                 await txA.RollbackAsync(Ct);
             }
 
             await using (var txDel = await runtimeConn.BeginTransactionAsync(Ct))
             {
-                await using (var setA = new NpgsqlCommand($"SELECT set_config('app.active_shop_id', '{shopA.Id:D}', true)", runtimeConn, txDel))
+                await using (var setA = new NpgsqlCommand(
+                    $"SELECT set_config('app.active_shop_id', '{shopA.Id:D}', true)",
+                    runtimeConn,
+                    txDel))
                 {
                     await setA.ExecuteNonQueryAsync(Ct);
                 }
@@ -802,9 +855,21 @@ public sealed partial class LicenceHistoryReviewLicensingTests
             inner.ReadAuthAsync(shopId, userId, sessionId, now, ct);
         public Task<ErrorOr<T>> ExecuteInSavepointAsync<T>(string name, Func<Task<ErrorOr<T>>> action, CancellationToken ct) =>
             inner.ExecuteInSavepointAsync(name, action, ct);
-        public Task<bool> HasConflictingReceiptAsync(Guid shopId, string deviceId, string clientSaleId, string invoiceNumber, string payloadHash, CancellationToken ct) =>
+        public Task<bool> HasConflictingReceiptAsync(
+            Guid shopId,
+            string deviceId,
+            string clientSaleId,
+            string invoiceNumber,
+            string payloadHash,
+            CancellationToken ct) =>
             inner.HasConflictingReceiptAsync(shopId, deviceId, clientSaleId, invoiceNumber, payloadHash, ct);
-        public Task<Guid?> FindConflictingReceiptIdAsync(Guid shopId, string deviceId, string clientSaleId, string invoiceNumber, string payloadHash, CancellationToken ct) =>
+        public Task<Guid?> FindConflictingReceiptIdAsync(
+            Guid shopId,
+            string deviceId,
+            string clientSaleId,
+            string invoiceNumber,
+            string payloadHash,
+            CancellationToken ct) =>
             inner.FindConflictingReceiptIdAsync(shopId, deviceId, clientSaleId, invoiceNumber, payloadHash, ct);
         public Task<bool> HasGrantForLeaseAsync(Guid shopId, Guid leaseId, CancellationToken ct) =>
             inner.HasGrantForLeaseAsync(shopId, leaseId, ct);
@@ -821,11 +886,20 @@ public sealed partial class LicenceHistoryReviewLicensingTests
             inner.FindPermitAsync(shopId, snapshotId, ct);
         public Task<OfflineLicensePermit?> FindPermitByIdAsync(Guid shopId, Guid permitId, CancellationToken ct) =>
             inner.FindPermitByIdAsync(shopId, permitId, ct);
-        public Task<IReadOnlyList<LicenseGrantEvidence>> ReadGrantEvidenceAsync(Guid shopId, Guid accountId, Guid affiliationRequestId, CancellationToken ct) =>
+        public Task<IReadOnlyList<LicenseGrantEvidence>> ReadGrantEvidenceAsync(
+            Guid shopId,
+            Guid accountId,
+            Guid affiliationRequestId,
+            CancellationToken ct) =>
             inner.ReadGrantEvidenceAsync(shopId, accountId, affiliationRequestId, ct);
         public Task<DateTimeOffset?> ReadCoverageCutoffAsync(OfflineLicenseGrant grant, CancellationToken ct) =>
             inner.ReadCoverageCutoffAsync(grant, ct);
-        public Task<ErrorOr<Success>> RetainKeyAsync(Guid shopId, string keyId, byte[] publicKey, DateTimeOffset now, CancellationToken ct) =>
+        public Task<ErrorOr<Success>> RetainKeyAsync(
+            Guid shopId,
+            string keyId,
+            byte[] publicKey,
+            DateTimeOffset now,
+            CancellationToken ct) =>
             inner.RetainKeyAsync(shopId, keyId, publicKey, now, ct);
         public Task<byte[]?> FindKeyAsync(Guid shopId, string keyId, CancellationToken ct) =>
             hideKey() ? Task.FromResult<byte[]?>(null) : inner.FindKeyAsync(shopId, keyId, ct);

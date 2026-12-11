@@ -44,7 +44,9 @@ internal sealed partial class BillingOwnershipTransferStore
         var hash = SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(new { transfer, request }));
         if (await FindReceiptAsync(request.OperationKey, ct) is { } receipt)
         {
-            return CryptographicOperations.FixedTimeEquals(receipt.RequestHash, hash) ? receipt.ToOutcome() : Errors.Billing.OperationPayloadMismatch;
+            return CryptographicOperations.FixedTimeEquals(
+                receipt.RequestHash,
+                hash) ? receipt.ToOutcome() : Errors.Billing.OperationPayloadMismatch;
         }
 
         if (request.ExpectedVersion != 1)

@@ -127,7 +127,10 @@ public sealed partial class CancellationWithdrawalTests
 
     // The change table's own constraints refuse these forgeries; the withdrawal chain and receipt rules are the
     // withdraw handler's (WithdrawSubscriptionCancellationCommandHandler, SubscriptionCancellationEvidence).
-    private static async Task AssertForgedWithdrawalsRejectedAsync(EntitlementDeliveryFixture fixture, Guid withdrawnTerm, Guid scheduledTerm)
+    private static async Task AssertForgedWithdrawalsRejectedAsync(
+        EntitlementDeliveryFixture fixture,
+        Guid withdrawnTerm,
+        Guid scheduledTerm)
     {
         var forgeries = new (string Sql, string State)[]
         {
@@ -213,7 +216,9 @@ public sealed partial class CancellationWithdrawalTests
 
         using (var listed = await payer.Client.GetAsync(new Uri($"/api/billing/accounts/{account:D}/affiliations", UriKind.Relative)))
         {
-            Assert.Contains((await ReadAsync(listed)).GetProperty("terms").EnumerateArray(), row => row.GetProperty("termId").GetGuid() == term);
+            Assert.Contains(
+                (await ReadAsync(listed)).GetProperty("terms").EnumerateArray(),
+                row => row.GetProperty("termId").GetGuid() == term);
         }
 
         await ApplyRequestAsync(second, await RequestAsync(payer, second, account, term));

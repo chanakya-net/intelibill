@@ -20,7 +20,13 @@ public sealed class SalesExportDatasetBuilder : ISalesExportDatasetBuilder
         do
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var page = await snapshot.ReadPageAsync(shop.Id, new(startDate, endDate), level, cursor, ExportReadLimits.PageSize, cancellationToken);
+            var page = await snapshot.ReadPageAsync(
+                shop.Id,
+                new(startDate, endDate),
+                level,
+                cursor,
+                ExportReadLimits.PageSize,
+                cancellationToken);
             summaries.AddRange(page.SummaryRows);
             lines.AddRange(page.LineItemRows);
             taxes.AddRange(page.TaxBreakup);
@@ -34,7 +40,8 @@ public sealed class SalesExportDatasetBuilder : ISalesExportDatasetBuilder
             cursor = page.NextCursor ?? throw new InvalidOperationException("An incomplete export page requires a cursor.");
         } while (true);
 
-        returns = returns.OrderBy(a => a.PostedAt).ThenBy(a => a.ReturnNumber, StringComparer.Ordinal).ThenBy(a => a.Kind).ThenBy(a => a.SaleReturnId).ToList();
+        returns = returns.OrderBy(
+            a => a.PostedAt).ThenBy(a => a.ReturnNumber, StringComparer.Ordinal).ThenBy(a => a.Kind).ThenBy(a => a.SaleReturnId).ToList();
         var byInvoice = returns.GroupBy(a => a.InvoiceNumber).ToDictionary(g => g.Key, g => g.ToList());
         for (var index = 0; index < summaries.Count; index++)
         {

@@ -30,7 +30,11 @@ public sealed class BatchDispositionService(IBatchDispositionRepository journal,
     // One call, not one per batch: all item totals are locked before any batch row.
     public Task LockBatchesAsync(Guid shopId, IEnumerable<Guid> batchIds, CancellationToken ct) =>
         journal.LockBatchesAsync(shopId, batchIds.Distinct().ToArray(), ct);
-    public async Task<ErrorOr<RestorationDisposition>> EvaluateAsync(InventoryBatch batch, DateOnly date, decimal quantity, CancellationToken ct)
+    public async Task<ErrorOr<RestorationDisposition>> EvaluateAsync(
+        InventoryBatch batch,
+        DateOnly date,
+        decimal quantity,
+        CancellationToken ct)
     {
         var policy = await policies.GetEffectiveAsync(batch.ShopId, batch.ItemId, null, ct);
         if (!policy.HistoryKnown || policy.Policy is null)
@@ -160,7 +164,11 @@ public sealed class BatchDispositionService(IBatchDispositionRepository journal,
 
         return Result.Success;
     }
-    public async Task<ErrorOr<IReadOnlyList<BatchDispositionChange>>> HistoryAsync(Guid shopId, Guid actor, Guid batchId, CancellationToken ct)
+    public async Task<ErrorOr<IReadOnlyList<BatchDispositionChange>>> HistoryAsync(
+        Guid shopId,
+        Guid actor,
+        Guid batchId,
+        CancellationToken ct)
     {
         if (await shops.GetActiveRoleAsync(actor, shopId, ct) is null)
         {
@@ -191,7 +199,16 @@ public sealed class BatchDispositionService(IBatchDispositionRepository journal,
         }
 
         var posting = new DispositionPosting(shopId, actor, batchId, request, session!);
-        var hash = FinancialOperationHasher.Compute(new { batchId, request.ExpectedVersion, request.QuarantineChangeId, request.Action, request.Quantity, Reason = request.Reason.Trim() });
+        var hash = FinancialOperationHasher.Compute(
+            new
+            {
+                batchId,
+                request.ExpectedVersion,
+                request.QuarantineChangeId,
+                request.Action,
+                request.Quantity,
+                Reason = request.Reason.Trim()
+            });
         var scope = new FinancialOperationScope(shopId, FinancialOperationType.BatchDisposition, request.OperationKey.Trim())
         {
             RecheckReplayAuthority = token => CheckOwnerAsync(shopId, actor, session, token),
@@ -201,8 +218,16 @@ public sealed class BatchDispositionService(IBatchDispositionRepository journal,
             return await executor.ExecuteAsync<BatchDispositionResponse>(scope, actor, batchId, hash,
                 token => PostUnderFenceAsync(posting, token), ct);
         }
-        catch (Exception ex) when (uow.IsConcurrencyConflict(ex)) { uow.ClearChanges(); return Refused("BatchVersionConflict", "Concurrent stock change; reload."); }
-        catch (Exception ex) when (SqlState(ex) is "55P03" or "40P01" or "40001") { uow.ClearChanges(); return Refused("DispositionBusy", "Stock is busy; retry the same operation."); }
+        catch (Exception ex) when (uow.IsConcurrencyConflict(ex))
+        {
+            uow.ClearChanges();
+            return Refused("BatchVersionConflict", "Concurrent stock change; reload.");
+        }
+        catch (Exception ex) when (SqlState(ex) is "55P03" or "40P01" or "40001")
+        {
+            uow.ClearChanges();
+            return Refused("DispositionBusy", "Stock is busy; retry the same operation.");
+        }
     }
 
     private async Task<Error?> CheckOwnerAsync(Guid shopId, Guid actor, SessionClaims? session, CancellationToken ct)
@@ -421,7 +446,9 @@ public sealed class BatchDispositionService(IBatchDispositionRepository journal,
             !eligible.Allowed || eligible.RequiresApproval ||
             !await journal.HasDateCorrectionAsync(shopId, batch.Id, batch.ExpiryDate.Value, root.RecordedAt, ct))
         {
-            return Refused("ReleaseIneligible", "A separately audited valid nonexpired date and clean current policy decision are required.");
+            return Refused(
+                "ReleaseIneligible",
+                "A separately audited valid nonexpired date and clean current policy decision are required.");
         }
 
         return batch.ReleaseQuarantine(request.Quantity, actor);

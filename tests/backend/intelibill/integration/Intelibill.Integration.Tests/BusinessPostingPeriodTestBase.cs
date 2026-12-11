@@ -82,24 +82,29 @@ public abstract class BusinessPostingPeriodTestBase(
         },
     };
 
-    private protected static object OfflinePayload(string clientSaleId, string invoiceNumber, Stock stock, DateTimeOffset soldAt, Guid issuer) => new
-    {
-        clientSaleId,
-        invoiceNumber,
-        soldAt,
-        paymentMethod = (int)PaymentMethod.Cash,
-        paidAmount = 118m,
-        dueAmount = 0m,
-        subtotalBeforeDiscount = 100m,
-        totalBeforeDiscount = 118m,
-        totalDiscountAmount = 0m,
-        totalTaxAmount = 18m,
-        totalAmount = 118m,
-        saleDiscountOverrideType = (int)InstantDiscountType.None,
-        saleDiscountOverrideValue = 0m,
-        calculationVersion = 1,
-        issuedByUserId = issuer,
-        items = new[]
+    private protected static object OfflinePayload(
+        string clientSaleId,
+        string invoiceNumber,
+        Stock stock,
+        DateTimeOffset soldAt,
+        Guid issuer) => new
+        {
+            clientSaleId,
+            invoiceNumber,
+            soldAt,
+            paymentMethod = (int)PaymentMethod.Cash,
+            paidAmount = 118m,
+            dueAmount = 0m,
+            subtotalBeforeDiscount = 100m,
+            totalBeforeDiscount = 118m,
+            totalDiscountAmount = 0m,
+            totalTaxAmount = 18m,
+            totalAmount = 118m,
+            saleDiscountOverrideType = (int)InstantDiscountType.None,
+            saleDiscountOverrideValue = 0m,
+            calculationVersion = 1,
+            issuedByUserId = issuer,
+            items = new[]
         {
             new
             {
@@ -123,12 +128,16 @@ public abstract class BusinessPostingPeriodTestBase(
                 itemDiscountOverrideValue = 0m,
             },
         },
-    };
+        };
 
     private protected async Task<JsonElement> OfflineSyncAsync(Shop shop, object sale)
     {
         await LegacyOfflineExpiryHistory.SeedAsync(_factory, shop.Token);
-        using var response = await SendAsync(shop, HttpMethod.Post, "/api/sales/offline-sync", new { deviceId = "till-1", sales = new[] { sale } });
+        using var response = await SendAsync(
+            shop,
+            HttpMethod.Post,
+            "/api/sales/offline-sync",
+            new { deviceId = "till-1", sales = new[] { sale } });
         var content = await response.Content.ReadAsStringAsync();
         Assert.True(response.StatusCode == HttpStatusCode.OK, content);
         return JsonElement.Parse(content).GetProperty("results")[0].Clone();
@@ -565,7 +574,10 @@ public abstract class BusinessPostingPeriodTestBase(
     }
 
     private protected static Task<HttpResponseMessage> ExportAsync(Shop shop, string format, DateOnly from, DateOnly to) =>
-        SendAsync(shop, HttpMethod.Get, $"/api/exports/sales?format={format}&level=summary&startDate={from:yyyy-MM-dd}&endDate={to:yyyy-MM-dd}");
+        SendAsync(
+            shop,
+            HttpMethod.Get,
+            $"/api/exports/sales?format={format}&level=summary&startDate={from:yyyy-MM-dd}&endDate={to:yyyy-MM-dd}");
 
     private protected static async Task<IReadOnlyList<TallyVoucher>> TallyVouchersAsync(Shop shop, DateOnly from, DateOnly to)
     {
@@ -618,11 +630,15 @@ public abstract class BusinessPostingPeriodTestBase(
         QueryAsync(db => db.Sales.AsNoTracking().Where(x => x.InvoiceNumber == invoice).Select(x => x.Id).SingleAsync());
 
     private protected Task<Guid> SaleLineIdAsync(string invoice) =>
-        QueryAsync(db => db.Sales.AsNoTracking().Where(x => x.InvoiceNumber == invoice).SelectMany(x => x.Items).Select(i => i.Id).SingleAsync());
+        QueryAsync(
+            db => db.Sales.AsNoTracking().Where(x => x.InvoiceNumber == invoice).SelectMany(x => x.Items).Select(i => i.Id).SingleAsync());
 
     private protected static async Task<string> ProfitLossBodyAsync(Shop shop, DateOnly from, DateOnly to)
     {
-        using var response = await SendAsync(shop, HttpMethod.Get, $"/api/sales/profit-loss?from={from:yyyy-MM-dd}&to={to:yyyy-MM-dd}&pageSize=100");
+        using var response = await SendAsync(
+            shop,
+            HttpMethod.Get,
+            $"/api/sales/profit-loss?from={from:yyyy-MM-dd}&to={to:yyyy-MM-dd}&pageSize=100");
         var content = await response.Content.ReadAsStringAsync();
         Assert.True(response.StatusCode == HttpStatusCode.OK, content);
         return content;

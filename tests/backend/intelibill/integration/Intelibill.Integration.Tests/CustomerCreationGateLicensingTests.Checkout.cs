@@ -152,8 +152,24 @@ public sealed partial class CustomerCreationGateLicensingTests
 
     private static async Task AssertCreditAuthorityAsync(HttpClient owner, HttpClient staff, string path, bool suspended)
     {
-        var contact = new { name = "Existing", phoneNumber = "+919111111111", address = "Updated address", isActive = true, creditLimit = 10m, creditPolicyMode = "Enforced" };
-        var increase = new { contact.name, contact.phoneNumber, contact.address, contact.isActive, creditLimit = 20m, contact.creditPolicyMode };
+        var contact = new
+        {
+            name = "Existing",
+            phoneNumber = "+919111111111",
+            address = "Updated address",
+            isActive = true,
+            creditLimit = 10m,
+            creditPolicyMode = "Enforced"
+        };
+        var increase = new
+        {
+            contact.name,
+            contact.phoneNumber,
+            contact.address,
+            contact.isActive,
+            creditLimit = 20m,
+            contact.creditPolicyMode
+        };
         await AssertProblemAsync(await staff.PutAsJsonAsync(path, increase, Ct), HttpStatusCode.Forbidden,
             suspended ? "Licence.TradingRestricted" : "Customer.CreditSettingsChangeNotPermitted");
         if (suspended)

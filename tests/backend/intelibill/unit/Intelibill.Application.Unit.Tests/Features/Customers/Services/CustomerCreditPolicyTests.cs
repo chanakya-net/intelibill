@@ -11,7 +11,12 @@ public class CustomerCreditPolicyTests
     [Fact]
     public void NoNewDue_IsAlwaysAllowed_EvenForInactiveNoCreditCustomers()
     {
-        var result = CustomerCreditPolicy.Evaluate(new CustomerCreditState(false, CreditPolicyMode.NoCredit, 0m), 50m, 0m, null, ShopRole.Staff);
+        var result = CustomerCreditPolicy.Evaluate(
+            new CustomerCreditState(false, CreditPolicyMode.NoCredit, 0m),
+            50m,
+            0m,
+            null,
+            ShopRole.Staff);
 
         Assert.False(result.IsError);
         Assert.Equal(CreditDecisionKind.NoNewDue, result.Value.Kind);
@@ -20,7 +25,12 @@ public class CustomerCreditPolicyTests
     [Fact]
     public void InactiveCustomer_CannotTakeNewDue_EvenWithOwnerOverride()
     {
-        var result = CustomerCreditPolicy.Evaluate(Enforced100 with { IsActive = false }, 0m, 10m, new CreditOverrideRequest("trusted", 0m), ShopRole.Owner);
+        var result = CustomerCreditPolicy.Evaluate(
+            Enforced100 with { IsActive = false },
+            0m,
+            10m,
+            new CreditOverrideRequest("trusted", 0m),
+            ShopRole.Owner);
 
         Assert.True(result.IsError);
         Assert.Equal(Errors.CustomerCredit.CustomerInactive.Code, result.FirstError.Code);
@@ -29,7 +39,12 @@ public class CustomerCreditPolicyTests
     [Fact]
     public void NoCredit_RefusesAnyDue_AndCannotBeOverridden()
     {
-        var result = CustomerCreditPolicy.Evaluate(new CustomerCreditState(true, CreditPolicyMode.NoCredit, 0m), 0m, 1m, new CreditOverrideRequest("trusted", 0m), ShopRole.Owner);
+        var result = CustomerCreditPolicy.Evaluate(
+            new CustomerCreditState(true, CreditPolicyMode.NoCredit, 0m),
+            0m,
+            1m,
+            new CreditOverrideRequest("trusted", 0m),
+            ShopRole.Owner);
 
         Assert.True(result.IsError);
         Assert.Equal(Errors.CustomerCredit.NotExtended.Code, result.FirstError.Code);

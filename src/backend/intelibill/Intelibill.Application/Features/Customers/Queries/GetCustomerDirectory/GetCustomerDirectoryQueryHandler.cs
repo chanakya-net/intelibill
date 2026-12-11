@@ -20,7 +20,12 @@ public sealed class GetCustomerDirectoryQueryHandler(ICustomerRepository custome
         }
 
         var page = await customers.GetDirectoryAsync(query.ShopId, query.Filter, cancellationToken);
-        var enriched = await new GetCustomersQueryHandler(customers, ledger, sales, shops, clock).EnrichAsync(query.ShopId, page.Items, cancellationToken);
+        var enriched = await new GetCustomersQueryHandler(
+            customers,
+            ledger,
+            sales,
+            shops,
+            clock).EnrichAsync(query.ShopId, page.Items, cancellationToken);
         if (enriched.IsError)
         {
             return enriched.Errors;

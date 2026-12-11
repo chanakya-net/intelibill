@@ -42,7 +42,12 @@ public sealed partial class ScheduledCancellationTests
             """));
     }
 
-    private static async Task AssertAtomicRollbackAsync(EntitlementDeliveryFixture fixture, Merchant owner, string path, object command, Guid original)
+    private static async Task AssertAtomicRollbackAsync(
+        EntitlementDeliveryFixture fixture,
+        Merchant owner,
+        string path,
+        object command,
+        Guid original)
     {
         await LicensingPostgreSqlFixture.ExecuteAsync(fixture.Hosts.LicensingOwner, """
             ALTER TABLE public.entitlement_snapshots ADD CONSTRAINT refuse_cancellation_fixture CHECK (false) NOT VALID
@@ -51,7 +56,10 @@ public sealed partial class ScheduledCancellationTests
         {
             using var rejected = await owner.Client.PostAsJsonAsync(path, command);
             Assert.Equal(HttpStatusCode.ServiceUnavailable, rejected.StatusCode);
-            foreach (var table in new[] { "scheduled_subscription_changes", "scheduled_subscription_change_shops", "subscription_cancellation_receipts" })
+            foreach (var table in new[] {
+                "scheduled_subscription_changes",
+                "scheduled_subscription_change_shops",
+                "subscription_cancellation_receipts" })
             {
                 Assert.Equal(0L, await fixture.Trial.CountAsync(table));
             }

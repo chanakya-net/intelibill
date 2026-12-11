@@ -103,7 +103,17 @@ internal sealed class InvoiceBalanceReader(ApplicationDbContext context) : IInvo
             cancellationToken);
 
         var ids = receipts.Select(r => r.Id).ToArray();
-        var credits = await context.SupplierReturnCreditLines.AsNoTracking().Where(x => x.ShopId == shopId && ids.Contains(x.ReceiptValueId)).GroupBy(x => x.ReceiptValueId).Select(g => new { Id = g.Key, Amount = g.Sum(x => x.AcceptedAmount) }).ToDictionaryAsync(x => x.Id, x => x.Amount, cancellationToken);
+        var credits = await context.SupplierReturnCreditLines.AsNoTracking().Where(
+            x => x.ShopId == shopId
+                && ids.Contains(
+                    x.ReceiptValueId)).GroupBy(
+                        x => x.ReceiptValueId).Select(
+                            g => new
+                            {
+                                Id = g.Key,
+                                Amount = g.Sum(
+                                x => x.AcceptedAmount)
+                            }).ToDictionaryAsync(x => x.Id, x => x.Amount, cancellationToken);
 
         return receipts
             .Select(r =>

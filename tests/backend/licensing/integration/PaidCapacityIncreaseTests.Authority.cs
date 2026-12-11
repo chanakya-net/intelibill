@@ -54,7 +54,9 @@ public sealed partial class PaidCapacityIncreaseTests
         Assert.Equal(3, applied.GetProperty("purchasedCapacity").GetInt32());
         Assert.Equal(6, applied.GetProperty("memberAllowance").GetInt32());
         Assert.Equal(February29, applied.GetProperty("paidThrough").GetDateTimeOffset());
-        using var stale = await package.Payer.Client.PostAsJsonAsync(SimulatorPurchaseFixture.AttemptsPath(earlier), SimulatorPurchaseFixture.Start(earlier));
+        using var stale = await package.Payer.Client.PostAsJsonAsync(
+            SimulatorPurchaseFixture.AttemptsPath(earlier),
+            SimulatorPurchaseFixture.Start(earlier));
         Assert.Equal(HttpStatusCode.Conflict, stale.StatusCode);
         Assert.Equal("Billing.CheckoutSourceChanged", await CatalogueAdminFixture.CodeAsync(stale));
     }
@@ -115,7 +117,9 @@ public sealed partial class PaidCapacityIncreaseTests
         {
             using var conversion = await caller.Client.PostAsJsonAsync(path, request);
             Assert.Contains(conversion.StatusCode, new[] { HttpStatusCode.Forbidden, HttpStatusCode.NotFound });
-            using var start = await caller.Client.PostAsJsonAsync(SimulatorPurchaseFixture.AttemptsPath(order), SimulatorPurchaseFixture.Start(order));
+            using var start = await caller.Client.PostAsJsonAsync(
+                SimulatorPurchaseFixture.AttemptsPath(order),
+                SimulatorPurchaseFixture.Start(order));
             Assert.Equal(HttpStatusCode.Forbidden, start.StatusCode);
         }
         Assert.Equal(0L, await fixture.CountAsync("payment_attempts", $"order_id='{order.OrderId}'"));
@@ -148,7 +152,9 @@ public sealed partial class PaidCapacityIncreaseTests
             await delivery.DrainAsync(true);
             await delivery.DrainAsync(false);
         }
-        Assert.Equal(1L, await fixture.CountAsync("capacity_increases", $"order_id='{order.OrderId}' AND receipt_id IS NOT NULL AND state='Applied'"));
+        Assert.Equal(
+            1L,
+            await fixture.CountAsync("capacity_increases", $"order_id='{order.OrderId}' AND receipt_id IS NOT NULL AND state='Applied'"));
         Assert.Equal(1L, await fixture.CountAsync("unmatched_payments", $"order_id='{order.OrderId}' AND classification='DuplicateFunds'"));
         Assert.Equal(2L, await fixture.CountAsync("payment_confirmations", $"order_id='{order.OrderId}'"));
         Assert.Equal(February29, (await AccountTermAsync(package, term)).GetProperty("paidThrough").GetDateTimeOffset());

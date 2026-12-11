@@ -42,7 +42,12 @@ public sealed class PurchaseCostLineageTests(PostgreSqlTestFixture fixture) : IA
         var saleId = await SellAsync(client, shop.OwnerToken, receipt, 4m);
         var soldCost = await SoldCostAsync(saleId);
 
-        var response = await UpdatePricesAsync(client, shop.OwnerToken, receipt.BatchId, (await BatchAsync(client, shop.OwnerToken, receipt.BatchId)).Version, salesPrice: 130m);
+        var response = await UpdatePricesAsync(
+            client,
+            shop.OwnerToken,
+            receipt.BatchId,
+            (await BatchAsync(client, shop.OwnerToken, receipt.BatchId)).Version,
+            salesPrice: 130m);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         await using var scope = _factory.Services.CreateAsyncScope();
@@ -69,7 +74,12 @@ public sealed class PurchaseCostLineageTests(PostgreSqlTestFixture fixture) : IA
         var shop = await CreateShopAsync(client);
         var receipt = await ReceiveAsync(client, shop.OwnerToken, 10m, 1000m);
         var saleId = await SellAsync(client, shop.OwnerToken, receipt, 4m);
-        var edit = await UpdatePricesAsync(client, shop.OwnerToken, receipt.BatchId, (await BatchAsync(client, shop.OwnerToken, receipt.BatchId)).Version, salesPrice: 120m);
+        var edit = await UpdatePricesAsync(
+            client,
+            shop.OwnerToken,
+            receipt.BatchId,
+            (await BatchAsync(client, shop.OwnerToken, receipt.BatchId)).Version,
+            salesPrice: 120m);
         Assert.Equal(HttpStatusCode.OK, edit.StatusCode);
 
         var returnResponse = await ReturnAsync(client, shop.OwnerToken, saleId, 1m);
@@ -131,7 +141,13 @@ public sealed class PurchaseCostLineageTests(PostgreSqlTestFixture fixture) : IA
         var batch = await BatchAsync(client, shop.OwnerToken, receipt.BatchId);
         Assert.Equal(1000m, batch.ReceiptTotalCost);
 
-        var response = await CorrectCostAsync(client, shop.OwnerToken, batch.ReceiptValueId!.Value, batch.ReceiptVersion!.Value, 1100m, "Supplier invoice was ₹1100");
+        var response = await CorrectCostAsync(
+            client,
+            shop.OwnerToken,
+            batch.ReceiptValueId!.Value,
+            batch.ReceiptVersion!.Value,
+            1100m,
+            "Supplier invoice was ₹1100");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var body = await response.Content.ReadFromJsonAsync<JsonElement>();
@@ -170,12 +186,42 @@ public sealed class PurchaseCostLineageTests(PostgreSqlTestFixture fixture) : IA
         var receipt = await ReceiveAsync(client, shop.OwnerToken, 10m, 1000m);
         await SellAsync(client, shop.OwnerToken, receipt, 4m);
 
-        Assert.Equal(HttpStatusCode.OK, (await UpdatePricesAsync(client, shop.OwnerToken, receipt.BatchId, (await BatchAsync(client, shop.OwnerToken, receipt.BatchId)).Version, salesPrice: 130m)).StatusCode);
+        Assert.Equal(
+            HttpStatusCode.OK,
+            (await UpdatePricesAsync(
+                client,
+                shop.OwnerToken,
+                receipt.BatchId,
+                (await BatchAsync(client, shop.OwnerToken, receipt.BatchId)).Version,
+                salesPrice: 130m)).StatusCode);
         var batch = await BatchAsync(client, shop.OwnerToken, receipt.BatchId);
-        Assert.Equal(HttpStatusCode.OK, (await CorrectCostAsync(client, shop.OwnerToken, batch.ReceiptValueId!.Value, batch.ReceiptVersion!.Value, 1100m, "Invoice")).StatusCode);
-        Assert.Equal(HttpStatusCode.OK, (await UpdatePricesAsync(client, shop.OwnerToken, receipt.BatchId, (await BatchAsync(client, shop.OwnerToken, receipt.BatchId)).Version, salesPrice: 125m)).StatusCode);
+        Assert.Equal(
+            HttpStatusCode.OK,
+            (await CorrectCostAsync(
+                client,
+                shop.OwnerToken,
+                batch.ReceiptValueId!.Value,
+                batch.ReceiptVersion!.Value,
+                1100m,
+                "Invoice")).StatusCode);
+        Assert.Equal(
+            HttpStatusCode.OK,
+            (await UpdatePricesAsync(
+                client,
+                shop.OwnerToken,
+                receipt.BatchId,
+                (await BatchAsync(client, shop.OwnerToken, receipt.BatchId)).Version,
+                salesPrice: 125m)).StatusCode);
         batch = await BatchAsync(client, shop.OwnerToken, receipt.BatchId);
-        Assert.Equal(HttpStatusCode.OK, (await CorrectCostAsync(client, shop.OwnerToken, batch.ReceiptValueId!.Value, batch.ReceiptVersion!.Value, 1050m, "Credit for damaged cartons")).StatusCode);
+        Assert.Equal(
+            HttpStatusCode.OK,
+            (await CorrectCostAsync(
+                client,
+                shop.OwnerToken,
+                batch.ReceiptValueId!.Value,
+                batch.ReceiptVersion!.Value,
+                1050m,
+                "Credit for damaged cartons")).StatusCode);
 
         await using var scope = _factory.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -196,8 +242,22 @@ public sealed class PurchaseCostLineageTests(PostgreSqlTestFixture fixture) : IA
         var batch = await BatchAsync(client, shop.OwnerToken, receipt.BatchId);
         var key = $"receipt-cost-{Guid.NewGuid():N}";
 
-        var first = await CorrectCostAsync(client, shop.OwnerToken, batch.ReceiptValueId!.Value, batch.ReceiptVersion!.Value, 1100m, "Invoice", key);
-        var resend = await CorrectCostAsync(client, shop.OwnerToken, batch.ReceiptValueId!.Value, batch.ReceiptVersion!.Value, 1100m, "Invoice", key);
+        var first = await CorrectCostAsync(
+            client,
+            shop.OwnerToken,
+            batch.ReceiptValueId!.Value,
+            batch.ReceiptVersion!.Value,
+            1100m,
+            "Invoice",
+            key);
+        var resend = await CorrectCostAsync(
+            client,
+            shop.OwnerToken,
+            batch.ReceiptValueId!.Value,
+            batch.ReceiptVersion!.Value,
+            1100m,
+            "Invoice",
+            key);
 
         Assert.Equal(HttpStatusCode.OK, first.StatusCode);
         Assert.Equal(HttpStatusCode.OK, resend.StatusCode);
@@ -215,8 +275,20 @@ public sealed class PurchaseCostLineageTests(PostgreSqlTestFixture fixture) : IA
         var receipt = await ReceiveAsync(client, shop.OwnerToken, 10m, 1000m);
         var batch = await BatchAsync(client, shop.OwnerToken, receipt.BatchId);
 
-        var first = await CorrectCostAsync(client, shop.OwnerToken, batch.ReceiptValueId!.Value, batch.ReceiptVersion!.Value, 1100m, "Invoice");
-        var stale = await CorrectCostAsync(client, shop.OwnerToken, batch.ReceiptValueId!.Value, batch.ReceiptVersion!.Value, 1200m, "Second invoice");
+        var first = await CorrectCostAsync(
+            client,
+            shop.OwnerToken,
+            batch.ReceiptValueId!.Value,
+            batch.ReceiptVersion!.Value,
+            1100m,
+            "Invoice");
+        var stale = await CorrectCostAsync(
+            client,
+            shop.OwnerToken,
+            batch.ReceiptValueId!.Value,
+            batch.ReceiptVersion!.Value,
+            1200m,
+            "Second invoice");
 
         Assert.Equal(HttpStatusCode.OK, first.StatusCode);
         Assert.Equal(HttpStatusCode.Conflict, stale.StatusCode);
@@ -233,7 +305,13 @@ public sealed class PurchaseCostLineageTests(PostgreSqlTestFixture fixture) : IA
         var batch = await BatchAsync(client, shop.OwnerToken, receipt.BatchId);
         var managerToken = await AddMemberAndLoginAsync(client, shop.OwnerToken, shop.ShopId, "Manager");
 
-        var response = await CorrectCostAsync(client, managerToken, batch.ReceiptValueId!.Value, batch.ReceiptVersion!.Value, 1100m, "Invoice");
+        var response = await CorrectCostAsync(
+            client,
+            managerToken,
+            batch.ReceiptValueId!.Value,
+            batch.ReceiptVersion!.Value,
+            1100m,
+            "Invoice");
 
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
         await AssertPayableAsync(receipt.BatchId, 1000m);
@@ -246,7 +324,15 @@ public sealed class PurchaseCostLineageTests(PostgreSqlTestFixture fixture) : IA
         var shop = await CreateShopAsync(client);
         var receipt = await ReceiveAsync(client, shop.OwnerToken, 10m, 1000m);
         var batch = await BatchAsync(client, shop.OwnerToken, receipt.BatchId);
-        Assert.Equal(HttpStatusCode.OK, (await CorrectCostAsync(client, shop.OwnerToken, batch.ReceiptValueId!.Value, batch.ReceiptVersion!.Value, 1100m, "Invoice")).StatusCode);
+        Assert.Equal(
+            HttpStatusCode.OK,
+            (await CorrectCostAsync(
+                client,
+                shop.OwnerToken,
+                batch.ReceiptValueId!.Value,
+                batch.ReceiptVersion!.Value,
+                1100m,
+                "Invoice")).StatusCode);
 
         using var voidRequest = Authorized(HttpMethod.Post, $"/api/inventory/batches/{receipt.BatchId}/void", shop.OwnerToken);
         voidRequest.Content = JsonContent.Create(new { });
@@ -339,7 +425,13 @@ public sealed class PurchaseCostLineageTests(PostgreSqlTestFixture fixture) : IA
     }
 
     private static async Task<HttpResponseMessage> CorrectCostAsync(
-        HttpClient client, string token, Guid receiptValueId, uint expectedVersion, decimal revisedTotalCost, string reason, string? operationKey = null)
+        HttpClient client,
+        string token,
+        Guid receiptValueId,
+        uint expectedVersion,
+        decimal revisedTotalCost,
+        string reason,
+        string? operationKey = null)
     {
         using var request = Authorized(HttpMethod.Post, $"/api/inventory/receipts/{receiptValueId}/cost-corrections", token);
         request.Content = JsonContent.Create(new { expectedVersion, revisedTotalCost, reason, operationKey });
@@ -356,7 +448,8 @@ public sealed class PurchaseCostLineageTests(PostgreSqlTestFixture fixture) : IA
         return new BatchView(
             batch.GetProperty("version").GetUInt32(),
             batch.GetProperty("receiptValueId").ValueKind == JsonValueKind.Null ? null : batch.GetProperty("receiptValueId").GetGuid(),
-            batch.GetProperty("receiptTotalCost").ValueKind == JsonValueKind.Null ? null : batch.GetProperty("receiptTotalCost").GetDecimal(),
+            batch.GetProperty(
+                "receiptTotalCost").ValueKind == JsonValueKind.Null ? null : batch.GetProperty("receiptTotalCost").GetDecimal(),
             batch.GetProperty("receiptVersion").ValueKind == JsonValueKind.Null ? null : batch.GetProperty("receiptVersion").GetUInt32());
     }
 

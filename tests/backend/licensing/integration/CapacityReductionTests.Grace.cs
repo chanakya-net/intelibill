@@ -155,7 +155,9 @@ public sealed partial class CapacityReductionTests
         SimulatorPurchaseFixture.AssertStatus(verified, "Verified", "NeedsReview", "NotApplicable");
         Assert.Equal("Scheduled", (await ReadScheduleAsync(package, term)).State);
         Assert.Equal(1L, await fixture.CountAsync("subscription_coverage_terms"));
-        Assert.Equal(1L, await fixture.CountAsync("unmatched_payments", $"order_id = '{order.OrderId:D}' AND classification = 'TermUnavailable'"));
+        Assert.Equal(
+            1L,
+            await fixture.CountAsync("unmatched_payments", $"order_id = '{order.OrderId:D}' AND classification = 'TermUnavailable'"));
 
         // An unfailed payment attempt on the Scheduled reduction order still blocks post-grace RestoredAccess.
         using var blockedAfterCapture = await TryRenewalQuoteAsync(package, term, "Month");
@@ -258,7 +260,12 @@ public sealed partial class CapacityReductionTests
         // Suspend Shops[1] so the funded reduction enters NeedsReview at renewal, then release before post-grace restoration.
         using var security = await ReviewedShopReopeningTests.SignInAsync(delivery, "security-administrator");
         var restrictionsPath = $"/api/admin/accounts/{package.Account:D}/restrictions";
-        var restrictionId = await RestrictionReleaseTests.SuspendAsync(security, restrictionsPath, "Shop", package.Shops[1].ShopId, "Trading");
+        var restrictionId = await RestrictionReleaseTests.SuspendAsync(
+            security,
+            restrictionsPath,
+            "Shop",
+            package.Shops[1].ShopId,
+            "Trading");
         fixture.At(February29);
         await DrainReductionAsync(delivery);
         Assert.Equal("NeedsReview", (await ReadScheduleAsync(package, term)).State);

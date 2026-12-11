@@ -174,7 +174,10 @@ public sealed class AtomicRateLimitTests(PostgreSqlTestFixture fixture) : IAsync
         await using var holder = new NpgsqlConnection(_factory.MigratorConnectionString);
         await holder.OpenAsync();
         await using var transaction = await holder.BeginTransactionAsync();
-        await using (var lockRow = new NpgsqlCommand("SELECT 1 FROM rate_limit_buckets WHERE policy_id = @policy FOR UPDATE", holder, transaction))
+        await using (var lockRow = new NpgsqlCommand(
+            "SELECT 1 FROM rate_limit_buckets WHERE policy_id = @policy FOR UPDATE",
+            holder,
+            transaction))
         {
             lockRow.Parameters.AddWithValue("policy", budget.PolicyId);
             await lockRow.ExecuteScalarAsync();

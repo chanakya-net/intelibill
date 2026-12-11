@@ -71,7 +71,11 @@ public static class LeasedHttpOutboxSchema
                     WHERE b.transfer_id=m.event_id AND b.destination_account_id=m.account_id AND b.shop_id=m.shop_id)))
         """;
 
-    public static string Claim(bool recoverCapacity, bool recoverReductions = false, bool recoverExceptions = false, bool recoverTransfers = false) => $$"""
+    public static string Claim(
+        bool recoverCapacity,
+        bool recoverReductions = false,
+        bool recoverExceptions = false,
+        bool recoverTransfers = false) => $$"""
         CREATE OR REPLACE FUNCTION public.claim_entitlement_delivery(p_now timestamptz, p_lease uuid)
         RETURNS TABLE (event_id uuid, kind text, payload bytea, attempts integer)
         LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog AS $$

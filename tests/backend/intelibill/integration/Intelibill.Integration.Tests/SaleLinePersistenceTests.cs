@@ -119,7 +119,20 @@ public sealed class SaleLinePersistenceTests(PostgreSqlTestFixture fixture) : IA
             isActive: true,
             createdBy: actorId);
         var item = Item.Create(shopId, "Widget", null, "pcs", "BC-001", true, actorId);
-        var batch = InventoryBatch.Create(shopId, item.Id, "B-001", quantity: 10m, costPrice: 80m, mrp: 120m, salesPrice: 100m, taxRatePercent: 0m, taxIncluded: false, expiryDate: null, manufacturingDate: null, supplierId: null, createdBy: actorId).Value;
+        var batch = InventoryBatch.Create(
+            shopId,
+            item.Id,
+            "B-001",
+            quantity: 10m,
+            costPrice: 80m,
+            mrp: 120m,
+            salesPrice: 100m,
+            taxRatePercent: 0m,
+            taxIncluded: false,
+            expiryDate: null,
+            manufacturingDate: null,
+            supplierId: null,
+            createdBy: actorId).Value;
         var sale = Sale.Record(
             shopId,
             actorId,

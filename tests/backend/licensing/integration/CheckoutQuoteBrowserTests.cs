@@ -52,12 +52,21 @@ public sealed class CheckoutQuoteBrowserTests(LicensingPostgreSqlFixture databas
         }
         var version = await PublishPlanAsync(fixture);
         var expires = await CreateQuoteAsync(owner.Client, account, new(Guid.NewGuid(), version, "Month", [.. ids], 1, 1));
-        return new(Path.Combine(ProjectPaths.Root, "src/frontend/intelibill"), evidence, owner.Client.BaseAddress!, owner.Email, account, other, expires);
+        return new(
+            Path.Combine(ProjectPaths.Root, "src/frontend/intelibill"),
+            evidence,
+            owner.Client.BaseAddress!,
+            owner.Email,
+            account,
+            other,
+            expires);
     }
 
     private async Task RunAsync(BrowserFixture run, string origin, string phase, CancellationToken ct)
     {
-        var start = new ProcessStartInfo("bun") { WorkingDirectory = run.Frontend, RedirectStandardOutput = true, RedirectStandardError = true };
+        var start = new ProcessStartInfo(
+            "bun")
+        { WorkingDirectory = run.Frontend, RedirectStandardOutput = true, RedirectStandardError = true };
         foreach (var arg in new[] { "x", "playwright", "test", "--config", Configuration, "--grep", "@" + phase })
         {
             start.ArgumentList.Add(arg);
@@ -100,7 +109,8 @@ public sealed class CheckoutQuoteBrowserTests(LicensingPostgreSqlFixture databas
         Assert.Equal(8L, shops);
         Assert.Equal(0L, terms);
         Assert.Equal(0L, trials);
-        using var ngsw = JsonDocument.Parse(await File.ReadAllTextAsync(Path.Combine(run.Frontend, "dist/INVENTORY/browser/ngsw.json"), ct));
+        using var ngsw = JsonDocument.Parse(
+            await File.ReadAllTextAsync(Path.Combine(run.Frontend, "dist/INVENTORY/browser/ngsw.json"), ct));
         var git = new ProcessStartInfo("git") { WorkingDirectory = ProjectPaths.Root, RedirectStandardOutput = true };
         git.ArgumentList.Add("rev-parse");
         git.ArgumentList.Add("HEAD");

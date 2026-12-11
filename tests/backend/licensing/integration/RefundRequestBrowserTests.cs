@@ -138,7 +138,8 @@ public sealed class RefundRequestBrowserTests(LicensingPostgreSqlFixture databas
             command = "bun x playwright test --config " + Configuration,
             passed = 1,
             skipped = 0,
-            boundary = "Development simulator receipt fixture and shipping local merchant/admin builds only; no live payment provider verification.",
+            boundary =
+                "Development simulator receipt fixture and shipping local merchant/admin builds only; no live payment provider verification.",
         }, Indented), ct);
     }
 }

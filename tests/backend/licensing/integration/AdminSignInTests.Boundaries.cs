@@ -105,7 +105,11 @@ public sealed partial class AdminSignInTests
         await using var api = new LicensingApiFactory(runtime, clock: clock, settings: settings);
         var (browser, password, seed) = await MfaEnrollmentTests.EnrollSignInOwnerAsync(api, clock);
         using var owner = browser;
-        using var login = await PostAsync(browser, password, MfaEnrollmentTests.SignInOtp(seed, clock.GetUtcNow()), await ReadCsrfAsync(browser));
+        using var login = await PostAsync(
+            browser,
+            password,
+            MfaEnrollmentTests.SignInOtp(seed, clock.GetUtcNow()),
+            await ReadCsrfAsync(browser));
         var cookie = AccessCookie(login).Split('=', 2)[1];
         var token = new JwtSecurityTokenHandler().ReadJwtToken(cookie);
         var key = System.Security.Cryptography.HKDF.DeriveKey(System.Security.Cryptography.HashAlgorithmName.SHA256,

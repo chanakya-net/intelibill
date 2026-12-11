@@ -114,7 +114,9 @@ public sealed partial class EntitlementDeliveryTests(LicensingPostgreSqlFixture 
             new(accountRevision, now, restriction, null),
             new(shopRevision, now, "Active", Guid.NewGuid(), "Trial", now, now.AddDays(1), null, 1, 5));
 
-    internal static async Task<EntitlementAcknowledgementV1> SendReceiptAsync(EntitlementDeliveryFixture fixture, EntitlementSnapshotV1 snapshot)
+    internal static async Task<EntitlementAcknowledgementV1> SendReceiptAsync(
+        EntitlementDeliveryFixture fixture,
+        EntitlementSnapshotV1 snapshot)
     {
         var (response, ack) = await fixture.SendAsync(snapshot);
         using (response)

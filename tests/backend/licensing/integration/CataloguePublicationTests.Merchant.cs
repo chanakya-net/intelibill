@@ -116,7 +116,8 @@ public sealed partial class CataloguePublicationTests
         }
 
         signing.Clock.Now = fixture.Clock.GetUtcNow();
-        BillingAccountsFixture.ActorAssertion Sign(string path) => BillingAccountsFixture.Sign(signing, actor, PublishedCatalogueV1.Read, [],
+        BillingAccountsFixture.ActorAssertion Sign(
+            string path) => BillingAccountsFixture.Sign(signing, actor, PublishedCatalogueV1.Read, [],
             claims => claims["path"] = path);
         using var response = await BillingAccountsFixture.SendAsync(client, Sign(CustomerPlans), path: CustomerPlans);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);

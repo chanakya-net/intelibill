@@ -18,13 +18,20 @@ public sealed partial class AccessAttentionTests
     public async Task EndingExceptionsAndCapacityOpenTheirOwningWorkflow()
     {
         using var permitKey = TestRsaKeys.Create(TestRsaKeyPurpose.General);
-        await using var fixture = await CoverageExceptionTests.StartPermitFixtureAsync(database, permitKey, CapacityIncreaseQuoteTests.January31);
+        await using var fixture = await CoverageExceptionTests.StartPermitFixtureAsync(
+            database,
+            permitKey,
+            CapacityIncreaseQuoteTests.January31);
         AlignCredentialClock(fixture.Checkout.Delivery);
         var seedManager = fixture.Checkout.Trial.CatalogueManager!;
 
         // 1. Account A: consumed paid-slot handoff with a CourtesyBridge (must de-duplicate its complimentary_grants row).
         var (pkgA, termA) = await CoverageExceptionTests.PrepareWithTradingNorthAsync(fixture);
-        var permitA = await CoverageExceptionTests.IssueRealPermitAsync(fixture, pkgA.Shops[2], CoverageExceptionTests.EarlyStart, deliverObservation: true);
+        var permitA = await CoverageExceptionTests.IssueRealPermitAsync(
+            fixture,
+            pkgA.Shops[2],
+            CoverageExceptionTests.EarlyStart,
+            deliverObservation: true);
         var bridgeExceptionId = await CoverageExceptionTests.CreateConsentedExceptionAsync(
             fixture,
             pkgA,
@@ -75,7 +82,11 @@ public sealed partial class AccessAttentionTests
         await LicensingPostgreSqlFixture.ExecuteAsync(fixture.Checkout.Delivery.MerchantDb, "TRUNCATE public.rate_limit_buckets");
         fixture.At(CapacityIncreaseQuoteTests.January31);
         var (pkgD, termD) = await CoverageExceptionTests.PrepareWithTradingNorthAsync(fixture);
-        var permitD = await CoverageExceptionTests.IssueRealPermitAsync(fixture, pkgD.Shops[2], CoverageExceptionTests.EarlyStart, deliverObservation: true);
+        var permitD = await CoverageExceptionTests.IssueRealPermitAsync(
+            fixture,
+            pkgD.Shops[2],
+            CoverageExceptionTests.EarlyStart,
+            deliverObservation: true);
         var openProposalId = await CoverageExceptionTests.CreateConsentedExceptionAsync(
             fixture,
             pkgD,
@@ -100,7 +111,10 @@ public sealed partial class AccessAttentionTests
         var trialExtPath = $"/api/admin/accounts/{trialAccount:D}/shops/{trialOwner.ShopId:D}/trial-extensions";
         var ext1End = origTrialEnd.AddDays(5);
         var ext1Preview = await TrialExtensionTests.PreviewAsync(seedManager, trialExtPath, ext1End);
-        using (var ext1Res = await ComplimentaryGrantFixture.PostAsync(seedManager, trialExtPath, TrialExtensionTests.Confirm(ext1Preview, Guid.NewGuid())))
+        using (var ext1Res = await ComplimentaryGrantFixture.PostAsync(
+            seedManager,
+            trialExtPath,
+            TrialExtensionTests.Confirm(ext1Preview, Guid.NewGuid())))
         {
             Assert.True(ext1Res.StatusCode == HttpStatusCode.Created, await ext1Res.Content.ReadAsStringAsync());
         }
@@ -108,7 +122,10 @@ public sealed partial class AccessAttentionTests
         var ext2End = origTrialEnd.AddDays(10);
         var ext2Preview = await TrialExtensionTests.PreviewAsync(seedManager, trialExtPath, ext2End);
         Guid latestExtensionId;
-        using (var ext2Res = await ComplimentaryGrantFixture.PostAsync(seedManager, trialExtPath, TrialExtensionTests.Confirm(ext2Preview, Guid.NewGuid())))
+        using (var ext2Res = await ComplimentaryGrantFixture.PostAsync(
+            seedManager,
+            trialExtPath,
+            TrialExtensionTests.Confirm(ext2Preview, Guid.NewGuid())))
         {
             var ext2Body = await ext2Res.Content.ReadAsStringAsync();
             Assert.True(ext2Res.StatusCode == HttpStatusCode.Created, ext2Body);
@@ -123,7 +140,13 @@ public sealed partial class AccessAttentionTests
         var redEnd = await UtcScalarAsync(
             fixture,
             $"SELECT ends_at FROM public.subscription_coverage_terms WHERE term_id = '{redTerm:D}'");
-        var targetPlan = await CapacityReductionTests.PublishReductionPlanAsync(fixture, "single-shop", "AccessAttention Reduction Target", 1, 2, 6000);
+        var targetPlan = await CapacityReductionTests.PublishReductionPlanAsync(
+            fixture,
+            "single-shop",
+            "AccessAttention Reduction Target",
+            1,
+            2,
+            6000);
         var redPreview = await CapacityReductionTests.CreatePreviewAsync(redPkg, redTerm, targetPlan, 1, 3, 5, redEnd);
         var schedule = await CapacityReductionTests.ScheduleAsync(redPkg, redTerm, redPreview, [redPkg.Shops[0].ShopId]);
 

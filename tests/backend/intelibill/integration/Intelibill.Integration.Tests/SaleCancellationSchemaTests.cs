@@ -20,7 +20,13 @@ public sealed class SaleCancellationSchemaTests(PostgreSqlTestFixture fixture) :
     private ApplicationDbContext Context() => new(new DbContextOptionsBuilder<ApplicationDbContext>()
         .UseNpgsql(_database!.MigratorConnectionString).UseSnakeCaseNamingConvention().Options);
 
-    private sealed record Facts(Shop Shop, Sale Sale, SaleCancellation Cancellation, SaleCancellationLine Line, StockTransaction Movement, CustomerLedgerEntry Ledger);
+    private sealed record Facts(
+        Shop Shop,
+        Sale Sale,
+        SaleCancellation Cancellation,
+        SaleCancellationLine Line,
+        StockTransaction Movement,
+        CustomerLedgerEntry Ledger);
 
     private async Task<Facts> SeedAsync(bool persistCancellation = true, Guid? existingShopId = null)
     {
@@ -34,10 +40,42 @@ public sealed class SaleCancellationSchemaTests(PostgreSqlTestFixture fixture) :
         var batch = InventoryBatch.Create(shop.Id, item.Id, "LOT-1", 10m, 60m, 100m, 100m, 0m, false, null, null, null, actor).Value;
         var now = DateTimeOffset.UtcNow;
         var sale = Sale.Record(shop.Id, actor, Guid.NewGuid().ToString("N"), "HASH", Guid.NewGuid().ToString("N"),
-            [new SaleLineInput(shop.Id, SaleLineType.Goods, item.Id, batch.Id, null, "Sugar", "SUGAR", 2m, 60m, 100m, 100m, 0m, false, false)],
+            [new SaleLineInput(
+                shop.Id,
+                SaleLineType.Goods,
+                item.Id,
+                batch.Id,
+                null,
+                "Sugar",
+                "SUGAR",
+                2m,
+                60m,
+                100m,
+                100m,
+                0m,
+                false,
+                false)],
             customer.Id, "Frozen buyer", null, PaymentMethod.Cash, 80m, 120m, now, BusinessDay.InDefaultZone(now)).Value;
-        var ledger = CustomerLedgerEntry.Create(shop.Id, customer.Id, sale.Id, CustomerLedgerEntryType.SaleCancellationCredit, 120m, sale.BusinessDate, null, actor).Value;
-        var movement = StockTransaction.Create(shop.Id, item.Id, batch.Id, StockTransactionType.SaleCancellation, 2m, "SC", null, now, actor, actor).Value;
+        var ledger = CustomerLedgerEntry.Create(
+            shop.Id,
+            customer.Id,
+            sale.Id,
+            CustomerLedgerEntryType.SaleCancellationCredit,
+            120m,
+            sale.BusinessDate,
+            null,
+            actor).Value;
+        var movement = StockTransaction.Create(
+            shop.Id,
+            item.Id,
+            batch.Id,
+            StockTransactionType.SaleCancellation,
+            2m,
+            "SC",
+            null,
+            now,
+            actor,
+            actor).Value;
         var cancellation = NewCancellation(shop.Id, sale.Id, actor, ledger.Id,
             [new(shop.Id, sale.Id, sale.Items[0].Id, item.Id, batch.Id, movement.Id, 2m, "Sugar", "KGS", 60m, 200m, 120m)]);
         var line = Assert.Single(cancellation.Lines);
@@ -56,7 +94,12 @@ public sealed class SaleCancellationSchemaTests(PostgreSqlTestFixture fixture) :
         return new(shop, sale, cancellation, line, movement, ledger);
     }
 
-    private static SaleCancellation NewCancellation(Guid shop, Guid sale, Guid actor, Guid ledger, IReadOnlyList<SaleCancellationLineInput> lines) =>
+    private static SaleCancellation NewCancellation(
+        Guid shop,
+        Guid sale,
+        Guid actor,
+        Guid ledger,
+        IReadOnlyList<SaleCancellationLineInput> lines) =>
         SaleCancellation.Record(new(shop, sale, actor, Guid.NewGuid().ToString("N"), "Mistaken entry", DateTimeOffset.UtcNow,
             new DateOnly(2026, 11, 8), "Asia/Kolkata", "A/2627/000001", new DateOnly(2026, 11, 7),
             200m, 200m, 0m, 120m, 80m, ledger,
@@ -94,7 +137,9 @@ public sealed class SaleCancellationSchemaTests(PostgreSqlTestFixture fixture) :
         Assert.Single(await repository.GetPostedInRangeAsync(own.Shop.Id, day, day.AddDays(1), CancellationToken.None));
         Assert.Empty(await repository.GetPostedInRangeAsync(own.Shop.Id, day.AddDays(-1), day.AddDays(-1), CancellationToken.None));
         Assert.Empty(await repository.GetPostedInRangeAsync(own.Shop.Id, day.AddDays(1), day.AddDays(1), CancellationToken.None));
-        Assert.DoesNotContain(await repository.GetPostedInRangeAsync(own.Shop.Id, day, day, CancellationToken.None), x => x.Id == foreign.Cancellation.Id);
+        Assert.DoesNotContain(
+            await repository.GetPostedInRangeAsync(own.Shop.Id, day, day, CancellationToken.None),
+            x => x.Id == foreign.Cancellation.Id);
     }
 
     private static void AssertFrozenLine(SaleCancellation cancellation)
@@ -136,7 +181,19 @@ public sealed class SaleCancellationSchemaTests(PostgreSqlTestFixture fixture) :
         var facts = await SeedAsync();
         await using var db = Context();
         db.Add(NewCancellation(facts.Shop.Id, facts.Sale.Id, Guid.NewGuid(), facts.Ledger.Id,
-            [new(facts.Shop.Id, facts.Sale.Id, facts.Sale.Items[0].Id, facts.Line.ItemId, facts.Line.InventoryBatchId, facts.Movement.Id, 2m, "Sugar", "KGS", 60m, 200m, 120m)]));
+            [new(
+                facts.Shop.Id,
+                facts.Sale.Id,
+                facts.Sale.Items[0].Id,
+                facts.Line.ItemId,
+                facts.Line.InventoryBatchId,
+                facts.Movement.Id,
+                2m,
+                "Sugar",
+                "KGS",
+                60m,
+                200m,
+                120m)]));
         var error = await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
         Assert.Equal(PostgresErrorCodes.UniqueViolation, Assert.IsType<PostgresException>(error.InnerException).SqlState);
     }
@@ -157,10 +214,20 @@ public sealed class SaleCancellationSchemaTests(PostgreSqlTestFixture fixture) :
         var (sql, id, value) = target switch
         {
             "header-sale" => ("update sale_cancellations set sale_id=@value where id=@id", own.Cancellation.Id, foreign.Sale.Id),
-            "header-ledger" => ("update sale_cancellations set customer_ledger_entry_id=@value where id=@id", own.Cancellation.Id, foreign.Ledger.Id),
-            "line-header" => ("update sale_cancellation_lines set sale_cancellation_id=@value where id=@id", own.Line.Id, foreign.Cancellation.Id),
-            "line-sale-item" => ("update sale_cancellation_lines set sale_item_id=@value where id=@id", own.Line.Id, foreign.Sale.Items[0].Id),
-            "line-movement" => ("update sale_cancellation_lines set stock_transaction_id=@value where id=@id", own.Line.Id, foreign.Movement.Id),
+            "header-ledger" => (
+                "update sale_cancellations set customer_ledger_entry_id=@value where id=@id",
+                own.Cancellation.Id,
+                foreign.Ledger.Id),
+            "line-header" => (
+                "update sale_cancellation_lines set sale_cancellation_id=@value where id=@id",
+                own.Line.Id,
+                foreign.Cancellation.Id),
+            "line-sale-item" => ("update sale_cancellation_lines set sale_item_id=@value where id=@id", own.Line.Id, foreign.Sale.Items[
+                0].Id),
+            "line-movement" => (
+                "update sale_cancellation_lines set stock_transaction_id=@value where id=@id",
+                own.Line.Id,
+                foreign.Movement.Id),
             _ => ("update sale_cancellation_lines set inventory_batch_id=@value where id=@id", own.Line.Id, foreign.Line.InventoryBatchId),
         };
         await using var command = new NpgsqlCommand(sql, connection);
@@ -178,11 +245,27 @@ public sealed class SaleCancellationSchemaTests(PostgreSqlTestFixture fixture) :
         var original = facts.Sale.Items[0];
         var now = DateTimeOffset.UtcNow;
         var other = Sale.Record(facts.Shop.Id, Guid.NewGuid(), Guid.NewGuid().ToString("N"), "HASH", Guid.NewGuid().ToString("N"),
-            [new SaleLineInput(facts.Shop.Id, SaleLineType.Goods, original.ItemId, original.InventoryBatchId, null, "Sugar", "SUGAR", 2m, 60m, 100m, 100m, 0m, false, false)],
+            [new SaleLineInput(
+                facts.Shop.Id,
+                SaleLineType.Goods,
+                original.ItemId,
+                original.InventoryBatchId,
+                null,
+                "Sugar",
+                "SUGAR",
+                2m,
+                60m,
+                100m,
+                100m,
+                0m,
+                false,
+                false)],
             null, null, null, PaymentMethod.Cash, 200m, 0m, now, BusinessDay.InDefaultZone(now)).Value;
         db.Add(other);
         await db.SaveChangesAsync();
-        var error = await Assert.ThrowsAsync<PostgresException>(() => db.Database.ExecuteSqlAsync($"update sale_cancellation_lines set sale_item_id={other.Items[0].Id} where id={facts.Line.Id}"));
+        var error = await Assert.ThrowsAsync<PostgresException>(
+            () => db.Database.ExecuteSqlAsync(
+                $"update sale_cancellation_lines set sale_item_id={other.Items[0].Id} where id={facts.Line.Id}"));
         Assert.Equal(PostgresErrorCodes.ForeignKeyViolation, error.SqlState);
     }
 
@@ -200,7 +283,9 @@ public sealed class SaleCancellationSchemaTests(PostgreSqlTestFixture fixture) :
             scope.Parameters.AddWithValue("shop", own.Shop.Id.ToString());
             await scope.ExecuteScalarAsync();
         }
-        await using (var policy = new NpgsqlCommand("select c.relrowsecurity and c.relforcerowsecurity and exists(select 1 from pg_policies p where p.tablename=c.relname and p.qual is not null and p.with_check is not null) from pg_class c where c.relname=@table", connection))
+        await using (var policy = new NpgsqlCommand(
+            "select c.relrowsecurity and c.relforcerowsecurity and exists(select 1 from pg_policies p where p.tablename=c.relname and p.qual is not null and p.with_check is not null) from pg_class c where c.relname=@table",
+            connection))
         {
             policy.Parameters.AddWithValue("table", table);
             Assert.Equal(true, await policy.ExecuteScalarAsync());
@@ -221,7 +306,9 @@ public sealed class SaleCancellationSchemaTests(PostgreSqlTestFixture fixture) :
         await using var snapshot = new NpgsqlCommand($"select row_to_json(t)::text from {table} t where id=@id", admin);
         snapshot.Parameters.AddWithValue("id", id);
         var json = Assert.IsType<string>(await snapshot.ExecuteScalarAsync());
-        await using (var insert = new NpgsqlCommand($"insert into {table} select * from json_populate_record(null::{table}, @row::json)", connection))
+        await using (var insert = new NpgsqlCommand(
+            $"insert into {table} select * from json_populate_record(null::{table}, @row::json)",
+            connection))
         {
             insert.Parameters.AddWithValue("row", json);
             var error = await Assert.ThrowsAsync<PostgresException>(() => insert.ExecuteNonQueryAsync());

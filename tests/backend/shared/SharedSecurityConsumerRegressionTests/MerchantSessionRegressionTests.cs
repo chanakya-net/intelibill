@@ -19,7 +19,11 @@ public sealed partial class ConsumerTests
         using var host = new MerchantHost(database.MerchantRuntime);
         using var client = SecurityFixtures.HttpsClient(host);
         var auth = await LoginAsync(client, merchant.Email!);
-        var parent = await StoreLegacyRefreshAsync(merchant, auth.SessionId!.Value, auth.RefreshTokenExpiresAt, SecurityFixtures.LegacyHash);
+        var parent = await StoreLegacyRefreshAsync(
+            merchant,
+            auth.SessionId!.Value,
+            auth.RefreshTokenExpiresAt,
+            SecurityFixtures.LegacyHash);
 
         using var result = await RefreshAsync(client, SecurityFixtures.LegacyToken);
         var successor = await ReadRenewalAsync(result);

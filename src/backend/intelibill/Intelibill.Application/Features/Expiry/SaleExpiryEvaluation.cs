@@ -19,11 +19,25 @@ public sealed class SaleExpiryEvaluation(Guid shopId, DateOnly businessDate, IRe
         var policy = PolicyFor(batch.ItemId);
         if (!policy.HistoryKnown || policy.Policy is null)
         {
-            return new(false, "Expiry.HistoryUnknown", false, false, 0, policy.CatalogVersion, businessDate, batch.Quantity, batch.QuarantinedQuantity, 0);
+            return new(
+                false,
+                "Expiry.HistoryUnknown",
+                false,
+                false,
+                0,
+                policy.CatalogVersion,
+                businessDate,
+                batch.Quantity,
+                batch.QuarantinedQuantity,
+                0);
         }
 
         return ExpiryPolicyEvaluator.Evaluate(new(batch.Id, batch.ItemId, batch.ExpiryDate, batch.ManufacturingDate,
-            batch.Quantity, batch.QuarantinedQuantity, batch.IsVoided, batch.Item?.IsActive ?? true, batch.Version), policy.Policy, policy.CatalogVersion, businessDate);
+            batch.Quantity,
+            batch.QuarantinedQuantity,
+            batch.IsVoided,
+            batch.Item?.IsActive ?? true,
+            batch.Version), policy.Policy, policy.CatalogVersion, businessDate);
     }
 
     public IReadOnlyList<SaleExpiryLineDecision> EvaluateLines(IReadOnlyList<ValidatedSaleLine> lines) =>

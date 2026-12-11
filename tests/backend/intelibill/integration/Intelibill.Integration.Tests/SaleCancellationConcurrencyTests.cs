@@ -29,10 +29,15 @@ public sealed class SaleCancellationConcurrencyTests(PostgreSqlTestFixture fixtu
     {
         services.AddSingleton<SaleReturnConcurrencyTests.SaveBarrier>();
         services.AddScoped<UnitOfWork>();
-        services.AddScoped<IUnitOfWork>(sp => new BarrierUnitOfWork(sp.GetRequiredService<UnitOfWork>(), sp.GetRequiredService<ApplicationDbContext>(), sp.GetRequiredService<SaleReturnConcurrencyTests.SaveBarrier>()));
+        services.AddScoped<IUnitOfWork>(
+            sp => new BarrierUnitOfWork(
+                sp.GetRequiredService<UnitOfWork>(),
+                sp.GetRequiredService<ApplicationDbContext>(),
+                sp.GetRequiredService<SaleReturnConcurrencyTests.SaveBarrier>()));
         services.RemoveAll<IBusinessClock>();
         services.AddSingleton<SettableClock>();
-        services.AddSingleton<IBusinessClock>(sp => new Intelibill.Infrastructure.Services.Time.BusinessClock(sp.GetRequiredService<SettableClock>()));
+        services.AddSingleton<IBusinessClock>(
+            sp => new Intelibill.Infrastructure.Services.Time.BusinessClock(sp.GetRequiredService<SettableClock>()));
     });
     private sealed class SettableClock : TimeProvider
     {
@@ -44,14 +49,29 @@ public sealed class SaleCancellationConcurrencyTests(PostgreSqlTestFixture fixtu
     public void Dispose() { factory.Dispose(); GC.SuppressFinalize(this); }
 
     private sealed record Seed(HttpClient Client, Guid ShopId, Guid ActorId, Sale Sale, Guid BatchId, Guid CustomerId);
-    private async Task<Seed> SeedAsync(decimal paid = 200m, PaymentMethod method = PaymentMethod.Cash, bool split = false, decimal cost = 60m, decimal quantity = 2m)
+    private async Task<Seed> SeedAsync(
+        decimal paid = 200m,
+        PaymentMethod method = PaymentMethod.Cash,
+        bool split = false,
+        decimal cost = 60m,
+        decimal quantity = 2m)
     {
         var client = factory.CreateClient(new() { BaseAddress = new("https://localhost") });
-        var registration = await client.EnrollAsync(new { email = $"cancel-{Guid.NewGuid():N}@test.com", password = "Pass123!Aa", firstName = "Cancel", lastName = "Owner", phoneNumber = $"+91{Random.Shared.NextInt64(1000000000, 9999999999)}" });
+        var registration = await client.EnrollAsync(
+            new
+            {
+                email = $"cancel-{Guid.NewGuid():N}@test.com",
+                password = "Pass123!Aa",
+                firstName = "Cancel",
+                lastName = "Owner",
+                phoneNumber = $"+91{Random.Shared.NextInt64(1000000000, 9999999999)}"
+            });
         registration.EnsureSuccessStatusCode();
         var token = (await registration.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("accessToken").GetString()!;
         client.DefaultRequestHeaders.Authorization = new("Bearer", token);
-        var create = await client.PostAsJsonAsync("/api/shops", new { name = "Cancellation shop", address = "Address", city = "City", state = "Karnataka", pincode = "560001" });
+        var create = await client.PostAsJsonAsync(
+            "/api/shops",
+            new { name = "Cancellation shop", address = "Address", city = "City", state = "Karnataka", pincode = "560001" });
         create.EnsureSuccessStatusCode();
         token = (await create.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("accessToken").GetString()!;
         client.DefaultRequestHeaders.Authorization = new("Bearer", token);
@@ -66,18 +86,84 @@ public sealed class SaleCancellationConcurrencyTests(PostgreSqlTestFixture fixtu
         var stock = Inventory.Create(shop, item.Id, 8m, 0m, 100m, actor).Value;
         var now = factory.Services.GetRequiredService<IBusinessClock>().UtcNow;
         var total = quantity * 100m;
-        SaleLineInput Line(decimal q) => new(shop, SaleLineType.Goods, item.Id, batch.Id, null, "Frozen sugar", "SUGAR", q, cost, 100m, 100m, 0m, false, false);
-        var sale = Sale.Record(shop, actor, Guid.NewGuid().ToString("N"), "HASH", "A/2627/000001", split ? [Line(1m), Line(1m)] : [Line(quantity)], customer.Id, "Buyer", null, method, paid, total - paid, now, BusinessDay.InDefaultZone(now)).Value;
+        SaleLineInput Line(
+            decimal q) => new(
+                shop,
+                SaleLineType.Goods,
+                item.Id,
+                batch.Id,
+                null,
+                "Frozen sugar",
+                "SUGAR",
+                q,
+                cost,
+                100m,
+                100m,
+                0m,
+                false,
+                false);
+        var sale = Sale.Record(
+            shop,
+            actor,
+            Guid.NewGuid().ToString("N"),
+            "HASH",
+            "A/2627/000001",
+            split ? [Line(1m), Line(1m)] : [Line(quantity)],
+            customer.Id,
+            "Buyer",
+            null,
+            method,
+            paid,
+            total - paid,
+            now,
+            BusinessDay.InDefaultZone(now)).Value;
         sale.AttachInvoiceDocument(
             new(2, InvoiceDocumentType.Receipt, now, sale.BusinessDate, 2026, "A", sale.InvoiceNumber,
-            new("Frozen seller", "Shop", "Address", "29", "Karnataka", null, TaxRegime.Unregistered), new("Frozen buyer", null, null, null, null, null), "29", "Karnataka", false, false,
-            sale.Items.Select((x, i) => new InvoiceDocumentLine(i + 1, "Frozen sugar", null, "KGS", x.Quantity, 100m, 0m, x.TotalAmount, 0m, true, [], x.TotalAmount)).ToArray(),
-            new(0m, total, [], 0m, 0m, total), [InvoiceDeclaration.NotRegisteredUnderGst], InvoiceSignatureMode.AuthorisedSignatory, "component-split/1"),
+            new(
+                "Frozen seller",
+                "Shop",
+                "Address",
+                "29",
+                "Karnataka",
+                null,
+                TaxRegime.Unregistered), new("Frozen buyer", null, null, null, null, null), "29", "Karnataka", false, false,
+            sale.Items.Select(
+                (
+                    x,
+                    i) => new InvoiceDocumentLine(
+                        i + 1,
+                        "Frozen sugar",
+                        null,
+                        "KGS",
+                        x.Quantity,
+                        100m,
+                        0m,
+                        x.TotalAmount,
+                        0m,
+                        true,
+                        [],
+                        x.TotalAmount)).ToArray(),
+            new(
+                0m,
+                total,
+                [],
+                0m,
+                0m,
+                total), [InvoiceDeclaration.NotRegisteredUnderGst], InvoiceSignatureMode.AuthorisedSignatory, "component-split/1"),
             GstReturnMonth.Of(sale.BusinessDate));
         db.AddRange(customer, item, batch, stock, sale);
         if (paid < total)
         {
-            db.Add(CustomerLedgerEntry.Create(shop, customer.Id, sale.Id, CustomerLedgerEntryType.SaleDue, total - paid, sale.BusinessDate, null, actor).Value);
+            db.Add(
+                CustomerLedgerEntry.Create(
+                    shop,
+                    customer.Id,
+                    sale.Id,
+                    CustomerLedgerEntryType.SaleDue,
+                    total - paid,
+                    sale.BusinessDate,
+                    null,
+                    actor).Value);
         }
 
         await db.SaveChangesAsync();
@@ -86,7 +172,20 @@ public sealed class SaleCancellationConcurrencyTests(PostgreSqlTestFixture fixtu
         rollout.AllowedShopIds = [shop];
         return new(client, shop, actor, sale, batch.Id, customer.Id);
     }
-    private static object Request(Seed s, string key = "cancel-key", uint? version = null, bool goods = true, bool? cash = null, string reason = "Mistaken entry") => new { operationKey = key, expectedVersion = version ?? s.Sale.Version, reason, goodsRecoveredConfirmed = goods, cashRefundConfirmed = cash ?? s.Sale.PaidAmount > 0m };
+    private static object Request(
+        Seed s,
+        string key = "cancel-key",
+        uint? version = null,
+        bool goods = true,
+        bool? cash = null,
+        string reason = "Mistaken entry") => new
+        {
+            operationKey = key,
+            expectedVersion = version ?? s.Sale.Version,
+            reason,
+            goodsRecoveredConfirmed = goods,
+            cashRefundConfirmed = cash ?? s.Sale.PaidAmount > 0m
+        };
 
 
     private static Task<HttpResponseMessage> CancelAsync(Seed s, string key = "cancel-key") =>
@@ -95,16 +194,19 @@ public sealed class SaleCancellationConcurrencyTests(PostgreSqlTestFixture fixtu
     {
         payoutDestination = (int)ReturnPayoutDestination.Refund,
         notes = "Goods returned",
-        items = new[] { new { saleItemId = s.Sale.Items[0].Id, quantity = 2m, lineType = (int)SaleLineType.Goods, condition = (int)SaleReturnCondition.Restockable } }
+        items = new[] { new { saleItemId = s.Sale.Items[
+            0].Id, quantity = 2m, lineType = (int)SaleLineType.Goods, condition = (int)SaleReturnCondition.Restockable } }
     });
-    private static Task<HttpResponseMessage> CollectAsync(Seed s, bool allocated) => s.Client.PostAsJsonAsync($"/api/customers/{s.CustomerId}/payments", new
-    {
-        operationKey = "collect-key",
-        amount = 20m,
-        paymentDate = s.Sale.BusinessDate,
-        method = "Cash",
-        allocations = allocated ? new[] { new { targetId = s.Sale.Id, amount = 20m } } : []
-    });
+    private static Task<HttpResponseMessage> CollectAsync(
+        Seed s,
+        bool allocated) => s.Client.PostAsJsonAsync($"/api/customers/{s.CustomerId}/payments", new
+        {
+            operationKey = "collect-key",
+            amount = 20m,
+            paymentDate = s.Sale.BusinessDate,
+            method = "Cash",
+            allocations = allocated ? new[] { new { targetId = s.Sale.Id, amount = 20m } } : []
+        });
     private static bool Cancelling(ChangeTracker t) => t.Entries<SaleCancellation>().Any(e => e.State == EntityState.Added);
     private static bool Returning(ChangeTracker t) => t.Entries<SaleReturn>().Any(e => e.State == EntityState.Added);
     private static bool Collecting(ChangeTracker t) => t.Entries<PaymentReceipt>().Any(e => e.State == EntityState.Added);
@@ -120,7 +222,10 @@ public sealed class SaleCancellationConcurrencyTests(PostgreSqlTestFixture fixtu
             () => cancelFirst ? ReturnAsync(s) : CancelAsync(s));
         Assert.Equal(HttpStatusCode.OK, first.StatusCode);
         Assert.Equal(HttpStatusCode.Conflict, second.StatusCode);
-        Assert.Contains(cancelFirst ? "SaleReturn.SaleCancelled" : "ReturnHistoryBlocked", await second.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+        Assert.Contains(
+            cancelFirst ? "SaleReturn.SaleCancelled" : "ReturnHistoryBlocked",
+            await second.Content.ReadAsStringAsync(),
+            StringComparison.Ordinal);
         await AssertEffectsAsync(s, cancelFirst, 0m, 0, 0);
     }
 
@@ -160,7 +265,10 @@ public sealed class SaleCancellationConcurrencyTests(PostgreSqlTestFixture fixtu
     public async Task CancellationKeys_CommitOneImmutableCorrection(bool sameKey)
     {
         var s = await SeedAsync(80m);
-        var (first, second) = await RaceAsync(Cancelling, () => CancelAsync(s), () => CancelAsync(s, sameKey ? "cancel-key" : "another-key"));
+        var (first, second) = await RaceAsync(
+            Cancelling,
+            () => CancelAsync(s),
+            () => CancelAsync(s, sameKey ? "cancel-key" : "another-key"));
         Assert.Equal(HttpStatusCode.OK, first.StatusCode);
         Assert.Equal(sameKey ? HttpStatusCode.OK : HttpStatusCode.Conflict, second.StatusCode);
         if (sameKey)
@@ -250,7 +358,8 @@ public sealed class SaleCancellationConcurrencyTests(PostgreSqlTestFixture fixtu
         Assert.Single(await data.StockTransactions.ToListAsync());
         Assert.Single(await data.StockCounts.ToListAsync());
         Assert.Empty(await data.StockTransactions.Where(x => x.TransactionType == StockTransactionType.SaleCancellation).ToListAsync());
-        Assert.Empty(await data.CustomerLedgerEntries.Where(e => e.EntryType == CustomerLedgerEntryType.SaleCancellationCredit).ToListAsync());
+        Assert.Empty(
+            await data.CustomerLedgerEntries.Where(e => e.EntryType == CustomerLedgerEntryType.SaleCancellationCredit).ToListAsync());
     }
 
     [Fact]
@@ -271,8 +380,11 @@ public sealed class SaleCancellationConcurrencyTests(PostgreSqlTestFixture fixtu
         };
         try
         {
-            var handler = ActivatorUtilities.CreateInstance<Intelibill.Application.Features.Sales.Commands.RecordSaleReturn.RecordSaleReturnCommandHandler>(scope.ServiceProvider);
-            var response = await handler.HandleAsync(new(s.ActorId, s.ShopId, s.Sale.Id, ReturnPayoutDestination.Refund, null, null, null, null, null,
+            var handler = ActivatorUtilities
+                .CreateInstance<Intelibill.Application.Features.Sales.Commands.RecordSaleReturn.RecordSaleReturnCommandHandler>(
+                scope.ServiceProvider);
+            var response = await handler.HandleAsync(
+                new(s.ActorId, s.ShopId, s.Sale.Id, ReturnPayoutDestination.Refund, null, null, null, null, null,
                 [new(s.Sale.Items[0].Id, 2m, SaleLineType.Goods, SaleReturnCondition.Restockable, null, null)]), CancellationToken.None);
             Assert.True(response.IsError);
             Assert.Equal("SaleReturn.SaleCancelled", response.FirstError.Code);
@@ -296,10 +408,16 @@ public sealed class SaleCancellationConcurrencyTests(PostgreSqlTestFixture fixtu
         Assert.Equal(quantity, (await db.InventoryBatches.SingleAsync()).Quantity);
         Assert.Equal(quantity, (await db.Inventory.SingleAsync()).Quantity);
         Assert.Equal(cancelled ? SaleStatus.Cancelled : SaleStatus.Posted, (await db.Sales.SingleAsync()).Status);
-        Assert.Equal(balance, await scope.ServiceProvider.GetRequiredService<ICustomerLedgerEntryRepository>().GetCustomerBalanceAsync(s.ShopId, s.CustomerId));
+        Assert.Equal(
+            balance,
+            await scope.ServiceProvider.GetRequiredService<ICustomerLedgerEntryRepository>().GetCustomerBalanceAsync(
+                s.ShopId,
+                s.CustomerId));
         Assert.Equal(receipts, await db.PaymentReceipts.CountAsync());
         Assert.Equal(allocations, await db.PaymentAllocations.CountAsync());
-        Assert.Equal(cancelled && s.Sale.DueAmount > 0m ? 1 : 0, await db.CustomerLedgerEntries.CountAsync(e => e.EntryType == CustomerLedgerEntryType.SaleCancellationCredit));
+        Assert.Equal(
+            cancelled && s.Sale.DueAmount > 0m ? 1 : 0,
+            await db.CustomerLedgerEntries.CountAsync(e => e.EntryType == CustomerLedgerEntryType.SaleCancellationCredit));
         Assert.Equal(cancelled ? s.Sale.PaidAmount : 0m, cancellation?.CashRefundAmount ?? 0m);
         Assert.Equal(cancelled || returned is not null ? 1 : 0, await db.StockTransactions.CountAsync());
     }
@@ -356,7 +474,10 @@ public sealed class SaleCancellationConcurrencyTests(PostgreSqlTestFixture fixtu
     }
 
     private SaleReturnConcurrencyTests.SaveBarrier Barrier => factory.Services.GetRequiredService<SaleReturnConcurrencyTests.SaveBarrier>();
-    private sealed class BarrierUnitOfWork(UnitOfWork inner, ApplicationDbContext db, SaleReturnConcurrencyTests.SaveBarrier barrier) : IUnitOfWork
+    private sealed class BarrierUnitOfWork(
+        UnitOfWork inner,
+        ApplicationDbContext db,
+        SaleReturnConcurrencyTests.SaveBarrier barrier) : IUnitOfWork
     {
         public async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
         {
@@ -374,15 +495,23 @@ public sealed class SaleCancellationConcurrencyTests(PostgreSqlTestFixture fixtu
 
         public bool HasActiveTransaction => inner.HasActiveTransaction;
 
-        public Task CommitTransactionAsync(CancellationToken cancellationToken = default) => inner.CommitTransactionAsync(cancellationToken);
+        public Task CommitTransactionAsync(
+            CancellationToken cancellationToken = default) => inner.CommitTransactionAsync(cancellationToken);
 
-        public Task RollbackTransactionAsync(CancellationToken cancellationToken = default) => inner.RollbackTransactionAsync(cancellationToken);
+        public Task RollbackTransactionAsync(
+            CancellationToken cancellationToken = default) => inner.RollbackTransactionAsync(cancellationToken);
 
-        public Task CreateSavepointAsync(string name, CancellationToken cancellationToken = default) => inner.CreateSavepointAsync(name, cancellationToken);
+        public Task CreateSavepointAsync(
+            string name,
+            CancellationToken cancellationToken = default) => inner.CreateSavepointAsync(name, cancellationToken);
 
-        public Task RollbackToSavepointAsync(string name, CancellationToken cancellationToken = default) => inner.RollbackToSavepointAsync(name, cancellationToken);
+        public Task RollbackToSavepointAsync(
+            string name,
+            CancellationToken cancellationToken = default) => inner.RollbackToSavepointAsync(name, cancellationToken);
 
-        public Task ReleaseSavepointAsync(string name, CancellationToken cancellationToken = default) => inner.ReleaseSavepointAsync(name, cancellationToken);
+        public Task ReleaseSavepointAsync(
+            string name,
+            CancellationToken cancellationToken = default) => inner.ReleaseSavepointAsync(name, cancellationToken);
 
         public bool IsConcurrencyConflict(Exception exception) => inner.IsConcurrencyConflict(exception);
 

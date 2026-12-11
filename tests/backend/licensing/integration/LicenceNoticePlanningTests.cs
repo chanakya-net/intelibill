@@ -40,13 +40,17 @@ public sealed partial class LicenceNoticePlanningTests(LicensingPostgreSqlFixtur
 
         var expectedDueAt = ShopTrialFixture.Start.AddDays(11);
         Assert.Equal(1L, await WaitForScheduledCountAsync(trial.LicensingOwner, account, $"user:{payer.UserId:D}", expectedDueAt));
-        Assert.Equal(1L, await WaitForScheduledCountAsync(trial.LicensingOwner, secondAccount, $"user:{secondPayer.UserId:D}", expectedDueAt));
+        Assert.Equal(
+            1L,
+            await WaitForScheduledCountAsync(trial.LicensingOwner, secondAccount, $"user:{secondPayer.UserId:D}", expectedDueAt));
 
         // Revisiting after a new billing manager joins schedules that manager without duplicating the owner.
         var manager = await SignInAsync(trial.Hosts);
         await OwnershipTransferTests.InviteManagerAsync(payer.Client, account, manager.Client, manager.Email);
         Assert.Equal(1L, await WaitForScheduledCountAsync(trial.LicensingOwner, account, $"user:{manager.UserId:D}", expectedDueAt));
-        Assert.Equal(1L, await CountScheduledTrialThreeDayNoticesAsync(trial.LicensingOwner, account, $"user:{payer.UserId:D}", expectedDueAt));
+        Assert.Equal(
+            1L,
+            await CountScheduledTrialThreeDayNoticesAsync(trial.LicensingOwner, account, $"user:{payer.UserId:D}", expectedDueAt));
     }
 
     internal static async Task<NotificationPassResult> RunPlannerPassAsync(

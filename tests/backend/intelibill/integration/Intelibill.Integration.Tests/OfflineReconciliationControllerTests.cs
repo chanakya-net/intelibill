@@ -100,19 +100,27 @@ public sealed class OfflineReconciliationControllerTests : IAsyncLifetime, IDisp
         Assert.Equal(70m, before.Items.Single().TaxableAmount);
         Assert.Equal(80m, before.Items.Single().CostPrice);
         Assert.Equal(30m, before.Items.Single().ItemDiscountAmount);
-        var issue = await db.ReconciliationIssues.AsNoTracking().SingleAsync(r => r.ShopId == owner.ShopId && r.ClientSaleId == clientSaleId && r.Code == "offline_sync.below_recorded_cost");
+        var issue = await db.ReconciliationIssues.AsNoTracking().SingleAsync(
+            r => r.ShopId == owner.ShopId && r.ClientSaleId == clientSaleId && r.Code == "offline_sync.below_recorded_cost");
         var second = await SyncAsync(client, owner.Token, payload);
         Assert.Equal("duplicate", second.GetProperty("status").GetString());
         Assert.Equal(saleId, second.GetProperty("saleId").GetGuid());
         Assert.Equal(originalJson, JsonSerializer.Serialize(payload, WebJsonOptions));
         Assert.Equal(1, await db.Sales.CountAsync(s => s.ShopId == owner.ShopId && s.ClientSaleId == clientSaleId));
-        Assert.Equal(1, await db.ReconciliationIssues.CountAsync(r => r.ShopId == owner.ShopId && r.ClientSaleId == clientSaleId && r.Code == "offline_sync.below_recorded_cost"));
-        Assert.Equal(issue.Id, (await db.ReconciliationIssues.AsNoTracking().SingleAsync(r => r.ShopId == owner.ShopId && r.ClientSaleId == clientSaleId && r.Code == "offline_sync.below_recorded_cost")).Id);
+        Assert.Equal(
+            1,
+            await db.ReconciliationIssues.CountAsync(
+                r => r.ShopId == owner.ShopId && r.ClientSaleId == clientSaleId && r.Code == "offline_sync.below_recorded_cost"));
+        Assert.Equal(
+            issue.Id,
+            (await db.ReconciliationIssues.AsNoTracking().SingleAsync(
+                r => r.ShopId == owner.ShopId && r.ClientSaleId == clientSaleId && r.Code == "offline_sync.below_recorded_cost")).Id);
         var after = await db.Sales.AsNoTracking().Include(s => s.Items).SingleAsync(s => s.Id == saleId);
         Assert.Equal(expectedHash, after.RequestHash);
         Assert.Equal(document, JsonSerializer.Serialize(after.InvoiceDocument, WebJsonOptions));
         Assert.Equal(before.TotalAmount, after.TotalAmount);
-        var envelope = await db.OfflineSubmissions.AsNoTracking().SingleAsync(e => e.ShopId == owner.ShopId && e.ClientSaleId == clientSaleId);
+        var envelope = await db.OfflineSubmissions.AsNoTracking().SingleAsync(
+            e => e.ShopId == owner.ShopId && e.ClientSaleId == clientSaleId);
         Assert.Equal(expectedHash, envelope.PayloadHash);
         var stored = JsonSerializer.Deserialize<OfflineSaleSyncCommand>(envelope.PayloadJson, WebJsonOptions)!;
         Assert.Equal(1, stored.CalculationVersion);
@@ -148,14 +156,33 @@ public sealed class OfflineReconciliationControllerTests : IAsyncLifetime, IDisp
         await AssertProblemAsync(acknowledged, HttpStatusCode.BadRequest, Errors.Reconciliation.ActionNotAllowed.Code);
 
         Assert.Empty(detail.GetProperty("linkCandidates").EnumerateArray());
-        var recount = await CreateAdjustmentAsync(client, owner.Token, stock.BatchId, InventoryAdjustmentReason.StockCountCorrection, 2m, "Recounted the shelf");
+        var recount = await CreateAdjustmentAsync(
+            client,
+            owner.Token,
+            stock.BatchId,
+            InventoryAdjustmentReason.StockCountCorrection,
+            2m,
+            "Recounted the shelf");
         // A stock count is not procurement evidence, so the console never offers it.
         Assert.Empty((await GetCaseAsync(client, owner.Token, caseId)).GetProperty("linkCandidates").EnumerateArray());
-        var countLinked = await ResolveAsync(client, owner.Token, caseId, version, "LinkStockCorrection", "Recount shows two more", recount.Id);
+        var countLinked = await ResolveAsync(
+            client,
+            owner.Token,
+            caseId,
+            version,
+            "LinkStockCorrection",
+            "Recount shows two more",
+            recount.Id);
         await AssertProblemAsync(countLinked, HttpStatusCode.BadRequest, Errors.Reconciliation.LinkedAdjustmentInvalid.Code);
         await VoidAdjustmentAsync(client, owner.Token, recount.Id, "A count is not procurement evidence");
 
-        var found = await CreateAdjustmentAsync(client, owner.Token, stock.BatchId, InventoryAdjustmentReason.FoundStock, 2m, "Two found in the back room");
+        var found = await CreateAdjustmentAsync(
+            client,
+            owner.Token,
+            stock.BatchId,
+            InventoryAdjustmentReason.FoundStock,
+            2m,
+            "Two found in the back room");
 
         // The console offers exactly what the link accepts: the found stock, never a count.
         var withEvidence = await GetCaseAsync(client, owner.Token, caseId);
@@ -171,7 +198,14 @@ public sealed class OfflineReconciliationControllerTests : IAsyncLifetime, IDisp
             Assert.DoesNotContain("linkCandidates", await list.Content.ReadAsStringAsync(), StringComparison.Ordinal);
         }
 
-        var linked = await ResolveAsync(client, owner.Token, caseId, version, "LinkStockCorrection", "Found stock covers the shortage", found.Id);
+        var linked = await ResolveAsync(
+            client,
+            owner.Token,
+            caseId,
+            version,
+            "LinkStockCorrection",
+            "Found stock covers the shortage",
+            found.Id);
 
         Assert.Equal(HttpStatusCode.OK, linked.StatusCode);
         var resolved = await linked.Content.ReadFromJsonAsync<JsonElement>();
@@ -192,13 +226,17 @@ public sealed class OfflineReconciliationControllerTests : IAsyncLifetime, IDisp
         var movements = await db.StockTransactions.Where(t => t.InventoryBatchId == stock.BatchId).ToListAsync();
         var original = Assert.Single(movements, t => t.TransactionType == StockTransactionType.Out && t.Quantity == -3m);
         Assert.Equal(invoice, original.ReferenceNumber);
-        Assert.Single(movements, t => t.TransactionType == StockTransactionType.In && t.Quantity == 2m && t.ReferenceNumber == found.Number);
+        Assert.Single(
+            movements,
+            t => t.TransactionType == StockTransactionType.In && t.Quantity == 2m && t.ReferenceNumber == found.Number);
         var catchUp = Assert.Single(movements, t => t.TransactionType == StockTransactionType.Out && t.Quantity == -2m);
         Assert.Equal(invoice, catchUp.ReferenceNumber);
         Assert.Equal(owner.UserId, catchUp.CreatedBy);
         var issue = await db.ReconciliationIssues.SingleAsync(i => i.Id == caseId);
         Assert.Equal(catchUp.Id, issue.ResolutionStockTransactionId);
-        Assert.Equal(1, await db.ReconciliationCaseEvents.CountAsync(e => e.CaseId == caseId && e.Action == ReconciliationAction.LinkStockCorrection));
+        Assert.Equal(
+            1,
+            await db.ReconciliationCaseEvents.CountAsync(e => e.CaseId == caseId && e.Action == ReconciliationAction.LinkStockCorrection));
         Assert.Equal(1, await db.Sales.CountAsync(s => s.InvoiceNumber == invoice));
     }
 
@@ -214,7 +252,13 @@ public sealed class OfflineReconciliationControllerTests : IAsyncLifetime, IDisp
         await SyncAsync(client, owner.Token, Payload(clientSaleId, invoice, stock, 5m, DateTimeOffset.UtcNow, owner.UserId));
         var caseId = await FindCaseIdAsync(client, owner.Token, clientSaleId, "StockVariance");
         var version = (await GetCaseAsync(client, owner.Token, caseId)).GetProperty("version").GetUInt32();
-        var found = await CreateAdjustmentAsync(client, owner.Token, stock.BatchId, InventoryAdjustmentReason.FoundStock, 2m, "Supplier delivered two late");
+        var found = await CreateAdjustmentAsync(
+            client,
+            owner.Token,
+            stock.BatchId,
+            InventoryAdjustmentReason.FoundStock,
+            2m,
+            "Supplier delivered two late");
 
         using var first = CreateClient();
         using var second = CreateClient();
@@ -246,7 +290,10 @@ public sealed class OfflineReconciliationControllerTests : IAsyncLifetime, IDisp
 
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        Assert.Equal(1, await db.StockTransactions.CountAsync(t => t.InventoryBatchId == stock.BatchId && t.TransactionType == StockTransactionType.Out && t.Quantity == -2m));
+        Assert.Equal(
+            1,
+            await db.StockTransactions.CountAsync(
+                t => t.InventoryBatchId == stock.BatchId && t.TransactionType == StockTransactionType.Out && t.Quantity == -2m));
         Assert.Equal(0m, (await db.InventoryBatches.SingleAsync(b => b.Id == stock.BatchId)).Quantity);
         Assert.Equal(1, await db.ReconciliationCaseEvents.CountAsync(e => e.CaseId == caseId));
         foreach (var response in responses)
@@ -337,7 +384,10 @@ public sealed class OfflineReconciliationControllerTests : IAsyncLifetime, IDisp
         var staff = await AddStaffAsync(client, owner);
 
         var staffSaleId = NewClientSaleId();
-        var staffSync = await SyncAsync(client, staff.Token, Payload(staffSaleId, InvoiceAt(lease, 0), stock, 2m, DateTimeOffset.UtcNow, staff.UserId));
+        var staffSync = await SyncAsync(
+            client,
+            staff.Token,
+            Payload(staffSaleId, InvoiceAt(lease, 0), stock, 2m, DateTimeOffset.UtcNow, staff.UserId));
         Assert.Equal("SyncedWithWarnings", staffSync.GetProperty("status").GetString());
         var ownerSaleId = NewClientSaleId();
         await SyncAsync(client, owner.Token, Payload(ownerSaleId, InvoiceAt(lease, 1), stock, 1m, DateTimeOffset.UtcNow, owner.UserId));
@@ -401,7 +451,9 @@ public sealed class OfflineReconciliationControllerTests : IAsyncLifetime, IDisp
 
         var held = await SyncAsync(client, owner.Token, payload);
         Assert.Equal("NeedsReview", held.GetProperty("status").GetString());
-        Assert.Equal(Errors.OfflineReconciliation.HistoricalLeaseReviewRequired.Code, held.GetProperty("errors")[0].GetProperty("code").GetString());
+        Assert.Equal(
+            Errors.OfflineReconciliation.HistoricalLeaseReviewRequired.Code,
+            held.GetProperty("errors")[0].GetProperty("code").GetString());
         var caseId = held.GetProperty("reviewCaseId").GetGuid();
 
         var detail = await GetCaseAsync(client, owner.Token, caseId);
@@ -418,9 +470,17 @@ public sealed class OfflineReconciliationControllerTests : IAsyncLifetime, IDisp
         var line = Assert.Single(snapshot.GetProperty("lines").EnumerateArray());
         Assert.Equal(1m, line.GetProperty("quantity").GetDecimal());
         Assert.Equal("B-001", line.GetProperty("batchNumber").GetString());
-        Assert.Equal(["RetryHistoricalLease", "ReconcileTillSale", "LinkExistingSale", "Escalate"], Strings(detail.GetProperty("availableActions")));
+        Assert.Equal(
+            ["RetryHistoricalLease", "ReconcileTillSale", "LinkExistingSale", "Escalate"],
+            Strings(detail.GetProperty("availableActions")));
 
-        var retried = await ResolveAsync(client, owner.Token, caseId, detail.GetProperty("version").GetUInt32(), "RetryHistoricalLease", "Cashier was offline all week");
+        var retried = await ResolveAsync(
+            client,
+            owner.Token,
+            caseId,
+            detail.GetProperty("version").GetUInt32(),
+            "RetryHistoricalLease",
+            "Cashier was offline all week");
         Assert.Equal(HttpStatusCode.OK, retried.StatusCode);
         var resolved = await retried.Content.ReadFromJsonAsync<JsonElement>();
         Assert.Equal("Resolved", resolved.GetProperty("status").GetString());
@@ -444,7 +504,10 @@ public sealed class OfflineReconciliationControllerTests : IAsyncLifetime, IDisp
         var stored = OfflineSubmissionPayload.Deserialize(envelope.PayloadJson)!;
         Assert.Equal(envelope.PayloadHash, OfflineSaleSyncIdempotencyHasher.ComputeHash(owner.ShopId, Device, stored));
         Assert.Equal(9m, (await db.InventoryBatches.SingleAsync(b => b.Id == stock.BatchId)).Quantity);
-        Assert.Equal(1, await db.StockTransactions.CountAsync(t => t.InventoryBatchId == stock.BatchId && t.TransactionType == StockTransactionType.Out));
+        Assert.Equal(
+            1,
+            await db.StockTransactions.CountAsync(
+                t => t.InventoryBatchId == stock.BatchId && t.TransactionType == StockTransactionType.Out));
         var issue = await db.ReconciliationIssues.SingleAsync(i => i.Id == caseId);
         Assert.Equal(saleId, issue.SaleId);
         Assert.Equal(ReconciliationCaseStatus.Resolved, issue.Status);
@@ -475,7 +538,14 @@ public sealed class OfflineReconciliationControllerTests : IAsyncLifetime, IDisp
         Assert.Equal(236m, detail.GetProperty("submission").GetProperty("invoice").GetProperty("totalAmount").GetDecimal());
         Assert.Equal(["LinkExistingSale", "Escalate"], Strings(detail.GetProperty("availableActions")));
 
-        var linked = await ResolveAsync(client, owner.Token, caseId, detail.GetProperty("version").GetUInt32(), "LinkExistingSale", "The first upload is the printed bill", saleId);
+        var linked = await ResolveAsync(
+            client,
+            owner.Token,
+            caseId,
+            detail.GetProperty("version").GetUInt32(),
+            "LinkExistingSale",
+            "The first upload is the printed bill",
+            saleId);
         Assert.Equal(HttpStatusCode.OK, linked.StatusCode);
         var resolved = await linked.Content.ReadFromJsonAsync<JsonElement>();
         Assert.Equal("Resolved", resolved.GetProperty("status").GetString());
@@ -503,7 +573,10 @@ public sealed class OfflineReconciliationControllerTests : IAsyncLifetime, IDisp
         var staff = await AddStaffAsync(client, owner);
 
         // The cashier's earlier sync from the device is the device history that verifies them later.
-        var synced = await SyncAsync(client, staff.Token, Payload(NewClientSaleId(), InvoiceAt(lease, 0), stock, 1m, DateTimeOffset.UtcNow, staff.UserId));
+        var synced = await SyncAsync(
+            client,
+            staff.Token,
+            Payload(NewClientSaleId(), InvoiceAt(lease, 0), stock, 1m, DateTimeOffset.UtcNow, staff.UserId));
         Assert.Equal("created", synced.GetProperty("status").GetString());
         await RemoveMembershipAsync(client, owner, staff.UserId);
 
@@ -520,7 +593,9 @@ public sealed class OfflineReconciliationControllerTests : IAsyncLifetime, IDisp
         Assert.Equal("ReviewOpened", row.GetProperty("status").GetString());
         Assert.Equal(clientSaleId, row.GetProperty("clientSaleId").GetString());
         Assert.Equal(invoice, row.GetProperty("invoiceNumber").GetString());
-        Assert.Equal(Errors.OfflineReconciliation.RecoveryReviewRequired.Code, row.GetProperty("errors")[0].GetProperty("code").GetString());
+        Assert.Equal(
+            Errors.OfflineReconciliation.RecoveryReviewRequired.Code,
+            row.GetProperty("errors")[0].GetProperty("code").GetString());
         var caseId = row.GetProperty("caseId").GetGuid();
 
         using (var replayed = await SubmitBundleAsync(client, owner.Token, owner.ShopId, invoicesJson, operationId))
@@ -539,9 +614,17 @@ public sealed class OfflineReconciliationControllerTests : IAsyncLifetime, IDisp
         Assert.Equal(owner.UserId, submission.GetProperty("submittedBy").GetProperty("userId").GetGuid());
         Assert.Equal(operationId, submission.GetProperty("recoveryOperationId").GetString());
         Assert.Equal(lease.GetProperty("leaseId").GetGuid(), submission.GetProperty("originalLeaseId").GetGuid());
-        Assert.Equal(["RetryHistoricalLease", "ReconcileTillSale", "LinkExistingSale", "Escalate"], Strings(detail.GetProperty("availableActions")));
+        Assert.Equal(
+            ["RetryHistoricalLease", "ReconcileTillSale", "LinkExistingSale", "Escalate"],
+            Strings(detail.GetProperty("availableActions")));
 
-        var retried = await ResolveAsync(client, owner.Token, caseId, detail.GetProperty("version").GetUInt32(), "RetryHistoricalLease", "Recovered from the retired till");
+        var retried = await ResolveAsync(
+            client,
+            owner.Token,
+            caseId,
+            detail.GetProperty("version").GetUInt32(),
+            "RetryHistoricalLease",
+            "Recovered from the retired till");
         Assert.Equal(HttpStatusCode.OK, retried.StatusCode);
         var saleId = (await retried.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("saleId").GetGuid();
 
@@ -565,7 +648,9 @@ public sealed class OfflineReconciliationControllerTests : IAsyncLifetime, IDisp
             var envelope = await db.OfflineSubmissions.SingleAsync(s => s.ClientSaleId == clientSaleId);
             Assert.Equal(OfflineSubmissionSource.Recovery, envelope.Source);
             Assert.Equal(saleId, envelope.SaleId);
-            Assert.Equal(MembershipStatus.Removed, (await db.ShopMemberships.AsNoTracking().SingleAsync(m => m.ShopId == owner.ShopId && m.UserId == staff.UserId)).Status);
+            Assert.Equal(
+                MembershipStatus.Removed,
+                (await db.ShopMemberships.AsNoTracking().SingleAsync(m => m.ShopId == owner.ShopId && m.UserId == staff.UserId)).Status);
         }
 
         // Recovery never restores the cashier's access.
@@ -634,7 +719,10 @@ public sealed class OfflineReconciliationControllerTests : IAsyncLifetime, IDisp
         var stock = await AddInventoryAsync(client, owner.Token, 10m);
         var lease = await ReserveInvoiceLeaseAsync(client, owner.Token);
         var staff = await AddStaffAsync(client, owner);
-        await SyncAsync(client, staff.Token, Payload(NewClientSaleId(), InvoiceAt(lease, 0), stock, 1m, DateTimeOffset.UtcNow, staff.UserId));
+        await SyncAsync(
+            client,
+            staff.Token,
+            Payload(NewClientSaleId(), InvoiceAt(lease, 0), stock, 1m, DateTimeOffset.UtcNow, staff.UserId));
 
         var clientSaleId = NewClientSaleId();
         var invoice = InvoiceAt(lease, 1);
@@ -649,7 +737,13 @@ public sealed class OfflineReconciliationControllerTests : IAsyncLifetime, IDisp
         var saleId = late.GetProperty("saleId").GetGuid();
 
         var detail = await GetCaseAsync(client, owner.Token, caseId);
-        var retried = await ResolveAsync(client, owner.Token, caseId, detail.GetProperty("version").GetUInt32(), "RetryHistoricalLease", "The cashier synced it after all");
+        var retried = await ResolveAsync(
+            client,
+            owner.Token,
+            caseId,
+            detail.GetProperty("version").GetUInt32(),
+            "RetryHistoricalLease",
+            "The cashier synced it after all");
         Assert.Equal(HttpStatusCode.OK, retried.StatusCode);
         var resolved = await retried.Content.ReadFromJsonAsync<JsonElement>();
         Assert.Equal("Resolved", resolved.GetProperty("status").GetString());
@@ -673,7 +767,11 @@ public sealed class OfflineReconciliationControllerTests : IAsyncLifetime, IDisp
         var lease = await ReserveInvoiceLeaseAsync(client, owner.Token);
 
         var clientSaleId = NewClientSaleId();
-        using var submitted = await SubmitBundleAsync(client, owner.Token, owner.ShopId, InvoicesJson(Payload(clientSaleId, InvoiceAt(lease, 0), stock, 1m, DateTimeOffset.UtcNow, issuedByUserId: null)));
+        using var submitted = await SubmitBundleAsync(
+            client,
+            owner.Token,
+            owner.ShopId,
+            InvoicesJson(Payload(clientSaleId, InvoiceAt(lease, 0), stock, 1m, DateTimeOffset.UtcNow, issuedByUserId: null)));
         var row = Assert.Single((await ReadRecoveryAsync(submitted)).GetProperty("results").EnumerateArray());
         Assert.Equal("Escalated", row.GetProperty("status").GetString());
         Assert.Equal(Errors.OfflineReconciliation.ProvenanceUnknown.Code, row.GetProperty("errors")[0].GetProperty("code").GetString());
@@ -691,7 +789,13 @@ public sealed class OfflineReconciliationControllerTests : IAsyncLifetime, IDisp
         Assert.Equal(owner.UserId, escalation.GetProperty("actor").GetProperty("userId").GetGuid());
         Assert.Equal(Errors.OfflineReconciliation.ProvenanceUnknown.Description, escalation.GetProperty("reason").GetString());
 
-        var forced = await ResolveAsync(client, owner.Token, caseId, detail.GetProperty("version").GetUInt32(), "RetryHistoricalLease", "Post it anyway");
+        var forced = await ResolveAsync(
+            client,
+            owner.Token,
+            caseId,
+            detail.GetProperty("version").GetUInt32(),
+            "RetryHistoricalLease",
+            "Post it anyway");
         await AssertProblemAsync(forced, HttpStatusCode.BadRequest, Errors.Reconciliation.ActionNotAllowed.Code);
 
         using var scope = _factory.Services.CreateScope();
@@ -732,16 +836,26 @@ public sealed class OfflineReconciliationControllerTests : IAsyncLifetime, IDisp
         var detail = await GetCaseAsync(client, owner.Token, caseId);
         Assert.Equal("Open", detail.GetProperty("status").GetString());
         Assert.Equal([Errors.OfflineReconciliation.IssueTimeInFuture.Code], Strings(detail.GetProperty("reasonCodes")));
-        Assert.Equal(["RetryHistoricalLease", "ReconcileTillSale", "LinkExistingSale", "Escalate"], Strings(detail.GetProperty("availableActions")));
+        Assert.Equal(
+            ["RetryHistoricalLease", "ReconcileTillSale", "LinkExistingSale", "Escalate"],
+            Strings(detail.GetProperty("availableActions")));
         var submission = detail.GetProperty("submission");
         Assert.Equal("Sync", submission.GetProperty("source").GetString());
         AssertSameInstant(soldAt, submission.GetProperty("claimedSoldAt").GetDateTimeOffset());
         Assert.True(submission.GetProperty("receivedAt").GetDateTimeOffset() < soldAt);
-        AssertSameInstant(lease.GetProperty("reservedAt").GetDateTimeOffset(), submission.GetProperty("leaseReservedAt").GetDateTimeOffset());
+        AssertSameInstant(
+            lease.GetProperty("reservedAt").GetDateTimeOffset(),
+            submission.GetProperty("leaseReservedAt").GetDateTimeOffset());
         AssertSameInstant(lease.GetProperty("expiresAt").GetDateTimeOffset(), submission.GetProperty("leaseExpiresAt").GetDateTimeOffset());
 
         // A manager reason cannot certify a policy interval which is still in the future.
-        using var premature = await ResolveAsync(client, owner.Token, caseId, detail.GetProperty("version").GetUInt32(), "RetryHistoricalLease", "Till clock was an hour fast");
+        using var premature = await ResolveAsync(
+            client,
+            owner.Token,
+            caseId,
+            detail.GetProperty("version").GetUInt32(),
+            "RetryHistoricalLease",
+            "Till clock was an hour fast");
         Assert.Equal(HttpStatusCode.Conflict, premature.StatusCode);
         Assert.Contains("Expiry.ReviewRequired", await premature.Content.ReadAsStringAsync(), StringComparison.Ordinal);
         using (var pendingScope = _factory.Services.CreateScope())
@@ -755,7 +869,13 @@ public sealed class OfflineReconciliationControllerTests : IAsyncLifetime, IDisp
         }
         // Once that claimed instant is historical, the same baseline proof and envelope support it.
         _clock.Offset = TimeSpan.FromHours(2);
-        var retried = await ResolveAsync(client, owner.Token, caseId, detail.GetProperty("version").GetUInt32(), "RetryHistoricalLease", "Claimed issue time is now historical");
+        var retried = await ResolveAsync(
+            client,
+            owner.Token,
+            caseId,
+            detail.GetProperty("version").GetUInt32(),
+            "RetryHistoricalLease",
+            "Claimed issue time is now historical");
         Assert.Equal(HttpStatusCode.OK, retried.StatusCode);
         var saleId = (await retried.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("saleId").GetGuid();
 
@@ -823,7 +943,12 @@ public sealed class OfflineReconciliationControllerTests : IAsyncLifetime, IDisp
     private static List<string> Strings(JsonElement array) =>
         array.EnumerateArray().Select(e => e.GetString()!).ToList();
 
-    private static async Task<HttpResponseMessage> SendAsync(HttpClient client, HttpMethod method, string uri, string token, object? body = null)
+    private static async Task<HttpResponseMessage> SendAsync(
+        HttpClient client,
+        HttpMethod method,
+        string uri,
+        string token,
+        object? body = null)
     {
         using var request = new HttpRequestMessage(method, uri);
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
@@ -939,7 +1064,12 @@ public sealed class OfflineReconciliationControllerTests : IAsyncLifetime, IDisp
     private async Task<JsonElement> ReserveInvoiceLeaseAsync(HttpClient client, string token, string deviceId = Device)
     {
         await LegacyOfflineExpiryHistory.SeedAsync(_factory, token);
-        using var response = await SendAsync(client, HttpMethod.Post, "/api/sales/invoice-leases/reserve", token, new { deviceId, blockSize = 25 });
+        using var response = await SendAsync(
+            client,
+            HttpMethod.Post,
+            "/api/sales/invoice-leases/reserve",
+            token,
+            new { deviceId, blockSize = 25 });
         response.EnsureSuccessStatusCode();
         return await response.Content.ReadFromJsonAsync<JsonElement>();
     }
@@ -970,7 +1100,13 @@ public sealed class OfflineReconciliationControllerTests : IAsyncLifetime, IDisp
         Assert.Equal(1, updated);
     }
 
-    private static object Payload(string clientSaleId, string invoiceNumber, StockContext stock, decimal quantity, DateTimeOffset soldAt, Guid? issuedByUserId)
+    private static object Payload(
+        string clientSaleId,
+        string invoiceNumber,
+        StockContext stock,
+        decimal quantity,
+        DateTimeOffset soldAt,
+        Guid? issuedByUserId)
     {
         var preTax = 100m * quantity;
         var tax = 18m * quantity;
@@ -1022,7 +1158,12 @@ public sealed class OfflineReconciliationControllerTests : IAsyncLifetime, IDisp
 
     private static async Task<JsonElement> SyncAsync(HttpClient client, string token, object sale)
     {
-        using var response = await SendAsync(client, HttpMethod.Post, "/api/sales/offline-sync", token, new { deviceId = Device, sales = new[] { sale } });
+        using var response = await SendAsync(
+            client,
+            HttpMethod.Post,
+            "/api/sales/offline-sync",
+            token,
+            new { deviceId = Device, sales = new[] { sale } });
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         return (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("results")[0];
     }
@@ -1090,7 +1231,12 @@ public sealed class OfflineReconciliationControllerTests : IAsyncLifetime, IDisp
 
     private static async Task VoidAdjustmentAsync(HttpClient client, string token, Guid adjustmentId, string reason)
     {
-        using var response = await SendAsync(client, HttpMethod.Post, $"/api/inventory/adjustments/{adjustmentId}/void", token, new { reason });
+        using var response = await SendAsync(
+            client,
+            HttpMethod.Post,
+            $"/api/inventory/adjustments/{adjustmentId}/void",
+            token,
+            new { reason });
         response.EnsureSuccessStatusCode();
     }
 
@@ -1100,7 +1246,8 @@ public sealed class OfflineReconciliationControllerTests : IAsyncLifetime, IDisp
         await using (var scope = _factory.Services.CreateAsyncScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            version = (await db.ShopMemberships.AsNoTracking().SingleAsync(m => m.ShopId == owner.ShopId && m.UserId == userId)).AuthorityVersion;
+            version = (await db.ShopMemberships.AsNoTracking().SingleAsync(
+                m => m.ShopId == owner.ShopId && m.UserId == userId)).AuthorityVersion;
         }
 
         using var response = await SendAsync(client, HttpMethod.Patch, $"/api/shops/{owner.ShopId}/members/{userId}", owner.Token, new

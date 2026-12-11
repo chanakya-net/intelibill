@@ -78,4 +78,10 @@ public sealed record OfflineSaleSyncLineCommand(
             : this with { LineType = LineType ?? nameof(SaleLineType.Goods) };
 }
 
-public sealed record OfflineExpiryLineEvidence(Guid EvidenceId, long CatalogVersion, long PolicyVersion, DateOnly BusinessDate, DateOnly? ExpiryDate, string DecisionCode);
+public sealed record OfflineExpiryLineEvidence(
+    Guid EvidenceId,
+    long CatalogVersion,
+    long PolicyVersion,
+    DateOnly BusinessDate,
+    DateOnly? ExpiryDate,
+    string DecisionCode);

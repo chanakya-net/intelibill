@@ -83,7 +83,18 @@ public sealed partial class LicenceNoticePlanningBrowserTests(LicensingPostgreSq
         // Fixture creation signs in every role through this same IP before the browser session starts.
         await LicensingPostgreSqlFixture.ExecuteAsync(paid.Checkout.Delivery.MerchantDb, "TRUNCATE public.rate_limit_buckets");
         await WriteFixtureAsync(scratch, BuildFixturePayload(paid, seeded, admins), ct);
-        await RunPlaywrightAndCheckAsync(paid, seeded, admins, adminRoot, adminWeb.Origin, merchantWeb.Origin, scratch, evidence, grep, label, ct);
+        await RunPlaywrightAndCheckAsync(
+            paid,
+            seeded,
+            admins,
+            adminRoot,
+            adminWeb.Origin,
+            merchantWeb.Origin,
+            scratch,
+            evidence,
+            grep,
+            label,
+            ct);
         await WritePostgresEvidenceAsync(paid, seeded, merchantRoot, adminRoot, evidence, grep, label, ct);
     }
 
@@ -108,7 +119,10 @@ public sealed partial class LicenceNoticePlanningBrowserTests(LicensingPostgreSq
         await browser.Process.WaitForExitAsync(ct);
         var report = await stdout + await stderr;
         output.WriteLine(report);
-        await File.WriteAllTextAsync(Path.Combine(evidence, $"playwright-{label}.log"), report + $"\nexit={browser.Process.ExitCode}\n", ct);
+        await File.WriteAllTextAsync(
+            Path.Combine(evidence, $"playwright-{label}.log"),
+            report + $"\nexit={browser.Process.ExitCode}\n",
+            ct);
         Assert.True(
             browser.Process.ExitCode == 0
                 && report.Contains("1 passed", StringComparison.Ordinal)
@@ -139,7 +153,14 @@ public sealed partial class LicenceNoticePlanningBrowserTests(LicensingPostgreSq
         while (!process.HasExited)
         {
             await HandleClockSignalAsync(paid, scratch, ct);
-            activeNorthRestriction = await HandleSuspensionSignalsAsync(paid, seeded, admins, adminOrigin, scratch, activeNorthRestriction, ct);
+            activeNorthRestriction = await HandleSuspensionSignalsAsync(
+                paid,
+                seeded,
+                admins,
+                adminOrigin,
+                scratch,
+                activeNorthRestriction,
+                ct);
             await HandleRenewalSignalAsync(paid, seeded, scratch, ct);
             await HandleCapabilityRevocationSignalAsync(paid, adminOrigin, scratch, ct);
             await Task.Delay(50, ct);
@@ -200,7 +221,11 @@ public sealed partial class LicenceNoticePlanningBrowserTests(LicensingPostgreSq
         return currentRestriction;
     }
 
-    private static async Task HandleRenewalSignalAsync(SubscriptionRenewalFixture paid, SeededBrowserData seeded, string scratch, CancellationToken ct)
+    private static async Task HandleRenewalSignalAsync(
+        SubscriptionRenewalFixture paid,
+        SeededBrowserData seeded,
+        string scratch,
+        CancellationToken ct)
     {
         var req = Path.Combine(scratch, "renew-account-a.req");
         if (!File.Exists(req))
@@ -246,14 +271,17 @@ public sealed partial class LicenceNoticePlanningBrowserTests(LicensingPostgreSq
         CancellationToken ct)
     {
         var finalJobCount = (await ReadAccountJobIdsAsync(paid.Hosts.LicensingOwner, seeded.PackageA.Account, ct)).Length;
-        var adminIndexSha256 = InvoiceAttachmentTests.Hash(await File.ReadAllBytesAsync(Path.Combine(adminRoot, "dist/ADMIN/browser/index.html"), ct));
-        var merchantIndexSha256 = InvoiceAttachmentTests.Hash(await File.ReadAllBytesAsync(Path.Combine(merchantRoot, "dist/INVENTORY/browser/index.html"), ct));
+        var adminIndexSha256 = InvoiceAttachmentTests.Hash(
+            await File.ReadAllBytesAsync(Path.Combine(adminRoot, "dist/ADMIN/browser/index.html"), ct));
+        var merchantIndexSha256 = InvoiceAttachmentTests.Hash(
+            await File.ReadAllBytesAsync(Path.Combine(merchantRoot, "dist/INVENTORY/browser/index.html"), ct));
         await File.WriteAllTextAsync(
             Path.Combine(evidence, $"browser-postgres-{label}.json"),
             JsonSerializer.Serialize(
                 new
                 {
-                    boundary = "Shipping admin and merchant web builds, real APIs, real PostgreSQL, local simulator and fixtures only. No live delivery or provider verification.",
+                    boundary =
+                        "Shipping admin and merchant web builds, real APIs, real PostgreSQL, local simulator and fixtures only. No live delivery or provider verification.",
                     caseName = grep,
                     accountA = seeded.PackageA.Account,
                     accountB = seeded.PackageB.Account,
@@ -319,7 +347,9 @@ public sealed partial class LicenceNoticePlanningBrowserTests(LicensingPostgreSq
     {
         await using var conn = new NpgsqlConnection(settings.ConnectionString);
         await conn.OpenAsync();
-        await using var cmd = new NpgsqlCommand("SELECT count(*) FROM public.notification_jobs WHERE account_id = $1 AND due_at <= $2", conn);
+        await using var cmd = new NpgsqlCommand(
+            "SELECT count(*) FROM public.notification_jobs WHERE account_id = $1 AND due_at <= $2",
+            conn);
         cmd.Parameters.AddWithValue(accountId);
         cmd.Parameters.AddWithValue(at);
         return (long)(await cmd.ExecuteScalarAsync())!;
@@ -330,7 +360,9 @@ public sealed partial class LicenceNoticePlanningBrowserTests(LicensingPostgreSq
         var list = new List<Guid>();
         await using var conn = new NpgsqlConnection(settings.ConnectionString);
         await conn.OpenAsync(ct);
-        await using var cmd = new NpgsqlCommand("SELECT id FROM public.notification_jobs WHERE account_id = $1 ORDER BY due_at ASC, id ASC", conn);
+        await using var cmd = new NpgsqlCommand(
+            "SELECT id FROM public.notification_jobs WHERE account_id = $1 ORDER BY due_at ASC, id ASC",
+            conn);
         cmd.Parameters.AddWithValue(accountId);
         await using var reader = await cmd.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))

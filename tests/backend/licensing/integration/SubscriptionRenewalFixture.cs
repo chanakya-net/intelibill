@@ -81,7 +81,9 @@ internal sealed class SubscriptionRenewalFixture(SimulatorPurchaseFixture checko
 
     internal static async Task<CheckoutQuoteV1> AcceptAsync(Package package, CheckoutQuoteV1 quote)
     {
-        using var accepted = await package.Payer.Client.PostAsJsonAsync(CheckoutQuoteTests.AcceptPath(quote), CheckoutQuoteTests.Accept(quote));
+        using var accepted = await package.Payer.Client.PostAsJsonAsync(
+            CheckoutQuoteTests.AcceptPath(quote),
+            CheckoutQuoteTests.Accept(quote));
         Assert.True(accepted.StatusCode == HttpStatusCode.OK, await accepted.Content.ReadAsStringAsync());
         return (await accepted.Content.ReadFromJsonAsync<CheckoutQuoteV1>())!;
     }

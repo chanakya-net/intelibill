@@ -22,8 +22,11 @@ internal sealed class ReceivePurchaseOrderCommandValidator : AbstractValidator<R
             {
                 if (duplicateIds.Contains(lines[i].ClientLineId))
                 {
-                    context.AddFailure(new FluentValidation.Results.ValidationFailure($"Lines[{i}].ClientLineId", Errors.PurchaseOrder.DuplicateClientLineId.Description)
-                    { ErrorCode = Errors.PurchaseOrder.DuplicateClientLineId.Code });
+                    context.AddFailure(
+                        new FluentValidation.Results.ValidationFailure(
+                            $"Lines[{i}].ClientLineId",
+                            Errors.PurchaseOrder.DuplicateClientLineId.Description)
+                        { ErrorCode = Errors.PurchaseOrder.DuplicateClientLineId.Code });
                 }
             }
         });

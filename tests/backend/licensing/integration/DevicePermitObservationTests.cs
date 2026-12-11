@@ -66,7 +66,9 @@ public sealed partial class DevicePermitObservationTests(LicensingPostgreSqlFixt
         // Three invoices in one upload are one observation, and it says nothing about them.
         var sent = await run.MerchantObservationsAsync();
         Assert.True(sent.Length == 2 && sent[0].Observation == OfflineDeviceObservationsV1.PermitIssued &&
-            sent[1].Observation == OfflineDeviceObservationsV1.OfflineSync, JsonSerializer.Serialize(sent) + $" permit={permit} received={received:O}");
+            sent[
+                1].Observation == OfflineDeviceObservationsV1.OfflineSync,
+                JsonSerializer.Serialize(sent) + $" permit={permit} received={received:O}");
         Assert.Equal((received, (OfflineDevicePermitWindowV1?)null), (sent[1].ObservedAt, sent[1].Permit));
         await run.DeliverAsync();
 
@@ -105,7 +107,11 @@ public sealed partial class DevicePermitObservationTests(LicensingPostgreSqlFixt
     internal sealed record Permit(Guid Id, Guid LeaseId, Guid GrantId, DateTimeOffset NotBefore, DateTimeOffset ValidUntil, string Reason);
 
     /// <summary>One licensed trading shop on the cross-service fixture, with a local offline-permit signing key.</summary>
-    internal sealed class Run(EntitlementDeliveryFixture fixture, BillingDelegationClock clock, Merchant owner, Guid account) : IAsyncDisposable
+    internal sealed class Run(
+        EntitlementDeliveryFixture fixture,
+        BillingDelegationClock clock,
+        Merchant owner,
+        Guid account) : IAsyncDisposable
     {
         internal EntitlementDeliveryFixture Fixture { get; } = fixture;
         internal BillingDelegationClock Clock { get; } = clock;
@@ -116,11 +122,14 @@ public sealed partial class DevicePermitObservationTests(LicensingPostgreSqlFixt
         {
             using var key = TestRsaKeys.Create(TestRsaKeyPurpose.General);
             var clock = new BillingDelegationClock { Now = BillingAccountsFixture.WholeSecondNow() };
-            var fixture = await EntitlementDeliveryFixture.StartAsync(database, businessClock: clock, merchantExtras: new Dictionary<string, string?>
-            {
-                ["OfflineLicensePermit:LocalKeyId"] = "device-permit-observation-permit",
-                ["OfflineLicensePermit:LocalPrivateKeyPem"] = key.ExportPkcs8PrivateKeyPem(),
-            });
+            var fixture = await EntitlementDeliveryFixture.StartAsync(
+                database,
+                businessClock: clock,
+                merchantExtras: new Dictionary<string, string?>
+                {
+                    ["OfflineLicensePermit:LocalKeyId"] = "device-permit-observation-permit",
+                    ["OfflineLicensePermit:LocalPrivateKeyPem"] = key.ExportPkcs8PrivateKeyPem(),
+                });
             var (owner, account) = await OpenShopAsync(fixture, clock.Now);
             return new(fixture, clock, owner, account);
         }
@@ -164,7 +173,9 @@ public sealed partial class DevicePermitObservationTests(LicensingPostgreSqlFixt
 
         internal static async Task<(Guid Lease, Guid Grant)> ReserveAsync(Merchant owner, string device)
         {
-            using var reserved = await owner.Client.PostAsJsonAsync("/api/sales/invoice-leases/reserve", new { deviceId = device, blockSize = 25 });
+            using var reserved = await owner.Client.PostAsJsonAsync(
+                "/api/sales/invoice-leases/reserve",
+                new { deviceId = device, blockSize = 25 });
             Assert.True(reserved.IsSuccessStatusCode, await reserved.Content.ReadAsStringAsync());
             var body = await reserved.Content.ReadFromJsonAsync<JsonElement>();
             return (body.GetProperty("leaseId").GetGuid(), body.GetProperty("licenceEvidence").GetProperty("grantId").GetGuid());

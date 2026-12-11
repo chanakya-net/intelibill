@@ -77,14 +77,21 @@ public sealed partial class ShopsController : AuthenticatedControllerBase
         }
 
         var result = await Bus.InvokeAsync<ErrorOr.ErrorOr<ShopSetupPreferencesDto>>(
-            new GetShopSetupPreferencesQuery(shopId, UserId!.Value, ActiveShopId) { Session = SessionClaims.TryRead(User) }, cancellationToken);
+            new GetShopSetupPreferencesQuery(
+                shopId,
+                UserId!.Value,
+                ActiveShopId)
+            { Session = SessionClaims.TryRead(User) }, cancellationToken);
         return result.ToActionResult(Ok);
     }
 
     [HttpPut("{shopId:guid}/setup/preferences")]
     [LicenceAction(LicenceAction.BasicShopSetup)]
     [SuspensionAtSource]
-    public async Task<IActionResult> UpdateSetupPreferences(Guid shopId, [FromBody] UpdateShopSetupPreferencesRequest request, CancellationToken cancellationToken)
+    public async Task<IActionResult> UpdateSetupPreferences(
+        Guid shopId,
+        [FromBody] UpdateShopSetupPreferencesRequest request,
+        CancellationToken cancellationToken)
     {
         var auth = CheckAuth();
         if (auth is not null)
@@ -118,7 +125,10 @@ public sealed partial class ShopsController : AuthenticatedControllerBase
     [Authorize(Policy = "OwnerOnly")]
     [LicenceAction(LicenceAction.OperationalCapacity)]
     [SuspensionAtSource]
-    public async Task<IActionResult> UpdateTillSettings(Guid shopId, [FromBody] UpdateShopTillSettingsRequest request, CancellationToken cancellationToken)
+    public async Task<IActionResult> UpdateTillSettings(
+        Guid shopId,
+        [FromBody] UpdateShopTillSettingsRequest request,
+        CancellationToken cancellationToken)
     {
         var auth = CheckAuth();
         if (auth is not null)
@@ -213,7 +223,10 @@ public sealed partial class ShopsController : AuthenticatedControllerBase
     [HttpPut("{shopId:guid}/tax-profile")]
     [LicenceAction(LicenceAction.BasicShopSetup)]
     [SuspensionAtSource]
-    public async Task<IActionResult> DeclareTaxProfile(Guid shopId, [FromBody] DeclareShopTaxProfileRequest request, CancellationToken cancellationToken)
+    public async Task<IActionResult> DeclareTaxProfile(
+        Guid shopId,
+        [FromBody] DeclareShopTaxProfileRequest request,
+        CancellationToken cancellationToken)
     {
         var auth = CheckAuth();
         if (auth is not null)
@@ -412,7 +425,10 @@ public sealed partial class ShopsController : AuthenticatedControllerBase
     [HttpPut("{shopId:guid}/bank-details")]
     [LicenceAction(LicenceAction.OperationalCapacity)]
     [SuspensionAtSource]
-    public async Task<IActionResult> UpdateShopBankDetails(Guid shopId, [FromBody] UpdateShopBankDetailsRequest request, CancellationToken cancellationToken)
+    public async Task<IActionResult> UpdateShopBankDetails(
+        Guid shopId,
+        [FromBody] UpdateShopBankDetailsRequest request,
+        CancellationToken cancellationToken)
     {
         var auth = CheckAuth();
         if (auth is not null)

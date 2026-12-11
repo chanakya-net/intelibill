@@ -220,7 +220,10 @@ public sealed partial class GstActivationAndCatalogueMigrationTests(PostgreSqlTe
         var draining = await ReadSuccessAsync(startDrainRes);
         Assert.True(draining.GetProperty("draining").GetBoolean());
 
-        using var fencedLeaseRes = await client.PostAsJsonAsync("/api/sales/invoice-leases/reserve", new { deviceId = "second-device" }, Ct);
+        using var fencedLeaseRes = await client.PostAsJsonAsync(
+            "/api/sales/invoice-leases/reserve",
+            new { deviceId = "second-device" },
+            Ct);
         await AssertProblemAsync(fencedLeaseRes, HttpStatusCode.Conflict, "TaxProfile.OfflineCutoverDraining");
 
         // Cancel drain and restart safely (idempotent).

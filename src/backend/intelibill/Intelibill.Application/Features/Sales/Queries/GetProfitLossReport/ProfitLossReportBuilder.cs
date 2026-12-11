@@ -40,7 +40,11 @@ public sealed class ProfitLossReportBuilder(
 
         var salesInRange = await saleRepository.GetByShopAndDateRangeAsync(shopId, from, to, cancellationToken);
         var returnAdjustments = await returnAdjustmentReader.ReadAsync(shopId, from, to, salesInRange, cancellationToken);
-        var returnCosts = await returnAdjustmentReader.ReadRecordedCostAllocationsAsync(shopId, returnAdjustments, salesInRange, cancellationToken);
+        var returnCosts = await returnAdjustmentReader.ReadRecordedCostAllocationsAsync(
+            shopId,
+            returnAdjustments,
+            salesInRange,
+            cancellationToken);
         var cancellations = await cancellationAdjustmentReader.ReadAsync(shopId, from, to, cancellationToken);
         var window = businessClock.GetUtcWindow(from, to, timeZoneId);
         var expenses = await expenseRepository.GetByShopAndDateRangeAsync(shopId, from, to, cancellationToken);
@@ -118,7 +122,8 @@ public sealed class ProfitLossReportBuilder(
             ProfitLossReportRowTypes.Sale,
             InventoryAdjustmentId: null,
             Economics: RowEconomics(revenueExclTax,
-                sale.Items.Where(i => i.LineType != SaleLineType.Service).Sum(i => SaleEconomicsCalculator.RecordedCost(i.Quantity, i.CostPrice)),
+                sale.Items.Where(
+                    i => i.LineType != SaleLineType.Service).Sum(i => SaleEconomicsCalculator.RecordedCost(i.Quantity, i.CostPrice)),
                 0m, 0m, sale.Items.Any(i => i.LineType == SaleLineType.Service)));
     }
 
@@ -127,7 +132,9 @@ public sealed class ProfitLossReportBuilder(
             entry.PostedAt, entry.CustomerName, -entry.RawCostAmount, 0m, -entry.RevenueAmount, -entry.TotalAmount,
             -entry.TotalAmount + entry.RawCostAmount, -entry.RevenueAmount + entry.RawCostAmount,
             CalculateMarginPercent(-entry.RevenueAmount + entry.RawCostAmount, -entry.RawCostAmount),
-            ProfitLossReportRowTypes.SaleCancellation, null, Economics: RowEconomics(-entry.RevenueAmount, -entry.RecordedCogs, 0m, 0m, false));
+            ProfitLossReportRowTypes.SaleCancellation,
+            null,
+            Economics: RowEconomics(-entry.RevenueAmount, -entry.RecordedCogs, 0m, 0m, false));
 
     private static void AddInventoryAdjustmentRows(
         List<ProfitLossReportItemDto> report,
@@ -182,7 +189,9 @@ public sealed class ProfitLossReportBuilder(
     /// classified it, and the cost of restocked goods back in stock. A void is the same row negated,
     /// in the period it was voided.
     /// </summary>
-    private static ProfitLossReportItemDto BuildReturnRow(ReturnAdjustmentEntry entry, IReadOnlyDictionary<(Guid ReturnId, Guid SaleItemId), decimal> costs)
+    private static ProfitLossReportItemDto BuildReturnRow(
+        ReturnAdjustmentEntry entry,
+        IReadOnlyDictionary<(Guid ReturnId, Guid SaleItemId), decimal> costs)
     {
         decimal AllocatedCost(ReturnAdjustmentLine line) => costs.TryGetValue((entry.SaleReturnId, line.SaleItemId), out var allocated)
             ? (entry.IsReversal ? -allocated : allocated)
@@ -260,7 +269,8 @@ public sealed class ProfitLossReportBuilder(
             limitations.Add("service-costs-unmodeled");
         }
 
-        var status = filtered ? "FilteredActivity" : unclassified.Count > 0 ? "UnclassifiedExpenses" : service ? "ServiceCostsUnmodeled" : "Complete";
+        var status = filtered ? "FilteredActivity" : unclassified
+            .Count > 0 ? "UnclassifiedExpenses" : service ? "ServiceCostsUnmodeled" : "Complete";
         decimal? operatingExpenses = filtered ? null : active.Where(e => e.Treatment == ExpenseTreatment.Operating).Sum(e => e.Amount);
         return new(2, "recorded-sale-cost/1", revenue, cost, loss, trading.ReturnedGoodsWastageIncludedInCogs,
             trading.GrossTradingProfit, operatingExpenses, status == "Complete" ? trading.GrossTradingProfit - operatingExpenses : null,

@@ -56,7 +56,9 @@ public sealed partial class CoverageTransferConsentTests
         // Enter the scheduled entitlement refresh window while the first permit is still active.
         var issuedAt = s.Permit.ValidUntil.AddMinutes(-10);
         var longer = await CoverageExceptionTests.IssueRealPermitAsync(s.F, s.North, issuedAt, true, "Second till");
-        Assert.True(s.Permit.ValidUntil < longer.ValidUntil, $"First {s.Permit.ValidUntil:O}, second {longer.ValidUntil:O} ({longer.Reason})");
+        Assert.True(
+            s.Permit.ValidUntil < longer.ValidUntil,
+            $"First {s.Permit.ValidUntil:O}, second {longer.ValidUntil:O} ({longer.Reason})");
         var proposal = await CollectConsentsAsync(s);
         Assert.Equal(2, proposal.ObservedPermitCount);
         Task<CoverageTransferReviewCheck> Check() => CheckAsync(s, proposal.TransferId, proposal.ProposalRevision, proposal.TermsDigest);
@@ -227,7 +229,11 @@ public sealed partial class CoverageTransferConsentTests
 
         // A revocation still waiting in the merchant outbox is already decisive at the merchant.
         var path = ShopConsentPath(s.Source.Account, s.North.ShopId, id);
-        using var revoked = await DecideAsync(s.North.Client, path, "revoke", await s.North.Client.GetFromJsonAsync<System.Text.Json.JsonElement>(path));
+        using var revoked = await DecideAsync(
+            s.North.Client,
+            path,
+            "revoke",
+            await s.North.Client.GetFromJsonAsync<System.Text.Json.JsonElement>(path));
         Assert.True(revoked.IsSuccessStatusCode);
         Assert.Equal((Outcome.Stale, "ShopConsentSuperseded"), Result(await check()));
         await s.F.Checkout.Delivery.DrainAsync(false);
@@ -253,7 +259,10 @@ public sealed partial class CoverageTransferConsentTests
         }
     }
 
-    private static async Task AssertWithheldPermitAndExpiryFailClosedAsync(Scenario s, Guid id, Func<Task<CoverageTransferReviewCheck>> check)
+    private static async Task AssertWithheldPermitAndExpiryFailClosedAsync(
+        Scenario s,
+        Guid id,
+        Func<Task<CoverageTransferReviewCheck>> check)
     {
         // A second permit exists at the merchant but its observation never reached licensing. It may share the first
         // permit's deadline, so the merchant's actual permit count is what exposes it.

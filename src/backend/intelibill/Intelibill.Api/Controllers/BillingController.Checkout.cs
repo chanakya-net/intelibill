@@ -40,7 +40,8 @@ public sealed partial class BillingController
     [LicenceAction(LicenceAction.Billing)]
     public async Task<IActionResult> AcceptQuote(Guid accountId, Guid orderId, AcceptCheckoutQuoteV1 request,
         [FromServices] IMerchantCheckoutOrders service, CancellationToken ct) =>
-        ReadCaller() is { } caller ? CheckoutResponse(await service.AcceptQuoteAsync(caller, accountId, orderId, request, ct)) : SessionInvalid();
+        ReadCaller() is { } caller ? CheckoutResponse(
+            await service.AcceptQuoteAsync(caller, accountId, orderId, request, ct)) : SessionInvalid();
 
     [HttpGet(OrdersRoute + "/{orderId:guid}")]
     [LicenceAction(LicenceAction.Billing)]
@@ -58,13 +59,15 @@ public sealed partial class BillingController
     [LicenceAction(LicenceAction.Billing)]
     public async Task<IActionResult> CheckoutCandidates(Guid accountId, [FromQuery] Guid? after,
         [FromServices] IMerchantCheckoutOrders service, CancellationToken ct) =>
-        ReadCaller() is { } caller ? CheckoutResponse(await service.ReadCheckoutShopsAsync(caller, accountId, null, after, ct)) : SessionInvalid();
+        ReadCaller() is { } caller ? CheckoutResponse(
+            await service.ReadCheckoutShopsAsync(caller, accountId, null, after, ct)) : SessionInvalid();
 
     [HttpGet(OrdersRoute + "/{orderId:guid}/shops")]
     [LicenceAction(LicenceAction.Billing)]
     public async Task<IActionResult> CheckoutShops(Guid accountId, Guid orderId, [FromQuery] Guid? after,
         [FromServices] IMerchantCheckoutOrders service, CancellationToken ct) =>
-        ReadCaller() is { } caller ? CheckoutResponse(await service.ReadCheckoutShopsAsync(caller, accountId, orderId, after, ct)) : SessionInvalid();
+        ReadCaller() is { } caller ? CheckoutResponse(
+            await service.ReadCheckoutShopsAsync(caller, accountId, orderId, after, ct)) : SessionInvalid();
 
     private IActionResult CheckoutResponse<T>(ErrorOr<T> result) =>
         result.IsError ? Failure(result.FirstError) : Ok(result.Value);

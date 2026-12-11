@@ -51,7 +51,9 @@ public sealed class SubscriptionRenewalBrowserTests(LicensingPostgreSqlFixture d
 
     private async Task RunAsync(Run run, string origin, string phase, CancellationToken ct)
     {
-        var start = new ProcessStartInfo("bun") { WorkingDirectory = run.Frontend, RedirectStandardOutput = true, RedirectStandardError = true };
+        var start = new ProcessStartInfo(
+            "bun")
+        { WorkingDirectory = run.Frontend, RedirectStandardOutput = true, RedirectStandardError = true };
         foreach (var arg in new[] { "x", "playwright", "test", "--config", Configuration, "--grep", "@" + phase })
         {
             start.ArgumentList.Add(arg);
@@ -64,7 +66,8 @@ public sealed class SubscriptionRenewalBrowserTests(LicensingPostgreSqlFixture d
         start.Environment["SUBSCRIPTION_RENEWAL_EVIDENCE_DIR"] = run.Evidence;
         start.Environment["SUBSCRIPTION_RENEWAL_ACCOUNT"] = run.Account.ToString("D");
         start.Environment["SUBSCRIPTION_RENEWAL_TERM"] = run.Term.ToString("D");
-        start.Environment["SUBSCRIPTION_RENEWAL_TOTAL"] = "₹" + (run.AmountPaise / 100m).ToString("N2", CultureInfo.GetCultureInfo("en-IN"));
+        start.Environment[
+            "SUBSCRIPTION_RENEWAL_TOTAL"] = "₹" + (run.AmountPaise / 100m).ToString("N2", CultureInfo.GetCultureInfo("en-IN"));
         await using var browser = new OwnedProcess(start);
         var stdout = browser.Process.StandardOutput.ReadToEndAsync(ct);
         var stderr = browser.Process.StandardError.ReadToEndAsync(ct);

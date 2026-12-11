@@ -21,7 +21,9 @@ internal sealed class CapacityIncreaseStore(LicensingDbContext db, TimeProvider 
             FROM public.capacity_change_quotes q WHERE q.account_id = {order.AccountId} AND q.quote_id = {order.OrderId}
                 AND q.term_id = {order.TermId} AND q.outcome = 'Payable'
             """).SingleOrDefaultAsync(ct);
-        return row is null ? null : (JsonSerializer.Deserialize<CapacityChangeQuoteV1>(row.Snapshot, EntitlementSnapshotsV1.Json)!, row.Revision);
+        return row is null ? null : (JsonSerializer.Deserialize<CapacityChangeQuoteV1>(
+            row.Snapshot,
+            EntitlementSnapshotsV1.Json)!, row.Revision);
     }
 
     public Task<bool> InFlightAsync(

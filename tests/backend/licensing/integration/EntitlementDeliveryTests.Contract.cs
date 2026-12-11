@@ -24,7 +24,16 @@ public sealed partial class EntitlementDeliveryTests
         Assert.True(JsonNode.DeepEquals(JsonNode.Parse(vector.GetRawText()), JsonNode.Parse(serialized)));
 
         var acknowledgement = new EntitlementAcknowledgementV1(1, snapshot.EventId, SignedServiceAssertion.Digest(serialized),
-            snapshot.AccountId, snapshot.ShopId, snapshot.AffiliationRequestId, 8, 5, 8, 6, "Applied", "Superseded", ShopTrialFixture.Start);
+            snapshot.AccountId,
+            snapshot.ShopId,
+            snapshot.AffiliationRequestId,
+            8,
+            5,
+            8,
+            6,
+            "Applied",
+            "Superseded",
+            ShopTrialFixture.Start);
         AssertFields(root.GetProperty("acknowledgementFields"), acknowledgement);
         var reconciliation = new EntitlementReconciliationV1(1, Guid.NewGuid(), snapshot.AccountId, snapshot.ShopId,
             snapshot.AffiliationRequestId, 8, 6);

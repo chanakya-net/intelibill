@@ -174,7 +174,12 @@ public sealed partial class RefundApprovalTests
     private sealed class SqlScope(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid account,
         Guid adminId, Guid sessionId, DateTime mfaVerifiedAt) : IAsyncDisposable
     {
-        internal static async Task<SqlScope> OpenAsync(SubscriptionRenewalFixture fixture, Guid account, bool admin = true, Guid? actorOverride = null, Guid? session = null)
+        internal static async Task<SqlScope> OpenAsync(
+            SubscriptionRenewalFixture fixture,
+            Guid account,
+            bool admin = true,
+            Guid? actorOverride = null,
+            Guid? session = null)
         {
             var latest = session is { } id ? $"FROM public.admin_sessions WHERE id='{id:D}'"
                 : "FROM public.admin_sessions ORDER BY mfa_verified_at DESC LIMIT 1";
@@ -189,7 +194,8 @@ public sealed partial class RefundApprovalTests
                 SELECT set_config('app.billing_account_id', $1, true), set_config('app.manual_admin_id', $2, true),
                     set_config('app.manual_session_id', $3, true)
                 """, connection, transaction);
-            foreach (var value in new[] { account.ToString("D"), admin ? (actorOverride ?? adminId).ToString("D") : "", admin ? sessionId.ToString("D") : "" })
+            foreach (var value in new[] { account.ToString(
+                "D"), admin ? (actorOverride ?? adminId).ToString("D") : "", admin ? sessionId.ToString("D") : "" })
             {
                 scope.Parameters.AddWithValue(value);
             }

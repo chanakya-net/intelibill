@@ -8,7 +8,13 @@ namespace Intelibill.Application.Unit.Tests.Features.CreditNotes.Services;
 
 public class CreditNoteCodeGeneratorTests
 {
-    private static CreditNote CreateStubCreditNote() => CreditNote.Issue(Guid.NewGuid(), Guid.NewGuid(), 100m, "test", "CN-20260101-123456", null).Value;
+    private static CreditNote CreateStubCreditNote() => CreditNote.Issue(
+        Guid.NewGuid(),
+        Guid.NewGuid(),
+        100m,
+        "test",
+        "CN-20260101-123456",
+        null).Value;
 
     [Fact]
     public async Task GenerateAsync_ReturnsCNPrefixBusinessDateAndSixCharacterSuffix()

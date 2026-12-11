@@ -193,7 +193,12 @@ public sealed partial class ShopSetupGateLicensingTests
     {
         Assert.Equal("Expired", access.GetProperty("status").GetString());
         Assert.Equal(RecoveryFields, access.GetProperty("writableProfileFields").EnumerateArray().Select(x => x.GetString()));
-        foreach (var permission in new[] { "canPrepareTax", "canSavePreferences", "canEditOperatingSettings", "hasOperatingAccess", "canCreateAdditionalShop" })
+        foreach (var permission in new[] {
+            "canPrepareTax",
+            "canSavePreferences",
+            "canEditOperatingSettings",
+            "hasOperatingAccess",
+            "canCreateAdditionalShop" })
         {
             Assert.False(access.GetProperty(permission).GetBoolean(), permission);
         }
@@ -201,7 +206,13 @@ public sealed partial class ShopSetupGateLicensingTests
 
     private static void AssertNoShopData(string body)
     {
-        foreach (var field in new[] { "ShopSetupGate merchant", "42 MG Road", "\"document\"", "\"steps\"", "\"showOnStartup\"", "\"setupAccess\"" })
+        foreach (var field in new[] {
+            "ShopSetupGate merchant",
+            "42 MG Road",
+            "\"document\"",
+            "\"steps\"",
+            "\"showOnStartup\"",
+            "\"setupAccess\"" })
         {
             Assert.DoesNotContain(field, body);
         }

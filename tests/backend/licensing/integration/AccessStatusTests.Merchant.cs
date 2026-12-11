@@ -85,17 +85,24 @@ public sealed partial class AccessStatusTests
         // Signed for one shop, presented on another shop's path.
         var signed = BillingAccountsFixture.Sign(host.Fixture, actor, "licensing.shop-status.read", [],
             claims => claims["path"] = $"/internal/licensing/v1/customer/shops/{shop:D}/status");
-        using var moved = await BillingAccountsFixture.SendAsync(licensing, signed, path: $"/internal/licensing/v1/customer/shops/{other:D}/status");
+        using var moved = await BillingAccountsFixture.SendAsync(
+            licensing,
+            signed,
+            path: $"/internal/licensing/v1/customer/shops/{other:D}/status");
         Assert.Equal(HttpStatusCode.Unauthorized, moved.StatusCode);
         // Signed for a different action on the right path.
         var wrongAction = BillingAccountsFixture.Sign(host.Fixture, actor, "billing.account.list", [],
             claims => claims["path"] = $"/internal/licensing/v1/customer/shops/{shop:D}/status");
-        using var refused = await BillingAccountsFixture.SendAsync(licensing, wrongAction, path: $"/internal/licensing/v1/customer/shops/{shop:D}/status");
+        using var refused = await BillingAccountsFixture.SendAsync(
+            licensing,
+            wrongAction,
+            path: $"/internal/licensing/v1/customer/shops/{shop:D}/status");
         Assert.Equal(HttpStatusCode.Unauthorized, refused.StatusCode);
         // An exact binding succeeds and answers PendingActivation for an unknown shop; no data is invented.
         var exact = BillingAccountsFixture.Sign(host.Fixture, actor, "licensing.shop-status.read", [],
             claims => claims["path"] = $"/internal/licensing/v1/customer/shops/{shop:D}/status");
-        var pending = await ReadAsync(await BillingAccountsFixture.SendAsync(licensing, exact, path: $"/internal/licensing/v1/customer/shops/{shop:D}/status"));
+        var pending = await ReadAsync(
+            await BillingAccountsFixture.SendAsync(licensing, exact, path: $"/internal/licensing/v1/customer/shops/{shop:D}/status"));
         Assert.Equal("PendingActivation", pending.GetProperty("state").GetString());
         // Delegation tokens never authenticate provider routes.
         var provider = BillingAccountsFixture.Sign(host.Fixture, actor, "licensing.shop-status.read", [],

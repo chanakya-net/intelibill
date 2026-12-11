@@ -71,7 +71,9 @@ internal sealed class ProviderSwitchApiRelay : IAsyncDisposable
     }
 
     private static bool HopHeader(string name) => name.Equals("Host", StringComparison.OrdinalIgnoreCase) ||
-        name.Equals("Connection", StringComparison.OrdinalIgnoreCase) || name.Equals("Transfer-Encoding", StringComparison.OrdinalIgnoreCase);
+        name.Equals(
+            "Connection",
+            StringComparison.OrdinalIgnoreCase) || name.Equals("Transfer-Encoding", StringComparison.OrdinalIgnoreCase);
 
     public async ValueTask DisposeAsync()
     {
@@ -80,7 +82,8 @@ internal sealed class ProviderSwitchApiRelay : IAsyncDisposable
     }
 }
 
-internal sealed class ProviderSwitchLicensingTransport(Uri origin) : DelegatingHandler(new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false })
+internal sealed class ProviderSwitchLicensingTransport(
+    Uri origin) : DelegatingHandler(new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false })
 {
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
     {

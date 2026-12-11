@@ -72,7 +72,14 @@ public sealed partial class FulfilPaidOrderOperation(IPaymentStore store, ICheck
         {
             if (decision.Hold is { } hold)
             {
-                await store.RecordRestorationHoldAsync(quote.AccountId, quote.OrderId, attempt.AttemptId, null, proven ? effective : decision.At, hold, ct);
+                await store.RecordRestorationHoldAsync(
+                    quote.AccountId,
+                    quote.OrderId,
+                    attempt.AttemptId,
+                    null,
+                    proven ? effective : decision.At,
+                    hold,
+                    ct);
             }
             // Preserve both provider timestamps and the actual verification instant on their respective records.
             var observedAt = new[] { decision.At, payment.CapturedAt ?? decision.At, payment.CreatedAt ?? decision.At }.Max();
@@ -142,7 +149,11 @@ public sealed partial class FulfilPaidOrderOperation(IPaymentStore store, ICheck
     }
 
     private async Task<PaidOrderDecision> DecideFreshAsync(CheckoutQuoteV1 quote, CheckoutSource source, Guid[] ids,
-        DateTimeOffset earliestCaptureAt, DateTimeOffset effectiveAt, DateTimeOffset now, PaymentRestorationHold? retry, CancellationToken ct)
+        DateTimeOffset earliestCaptureAt,
+        DateTimeOffset effectiveAt,
+        DateTimeOffset now,
+        PaymentRestorationHold? retry,
+        CancellationToken ct)
     {
         if (CheckoutRenewalPolicy.FreshTerm(quote, source, earliestCaptureAt, now) is not { } fresh)
         {

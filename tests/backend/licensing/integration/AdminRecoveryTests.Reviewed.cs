@@ -72,7 +72,9 @@ public sealed partial class AdminRecoveryTests
         var (seed, codes) = await EnrollAsync(recovering, fixture.Clock);
         Assert.NotEqual(oldSeed, seed);
         Assert.Equal(10, codes.Length);
-        Assert.Equal(HttpStatusCode.OK, await fixture.SignInStatusAsync(AuditHistoryTests.Invitee, AuditHistoryTests.InviteePassword, seed));
+        Assert.Equal(
+            HttpStatusCode.OK,
+            await fixture.SignInStatusAsync(AuditHistoryTests.Invitee, AuditHistoryTests.InviteePassword, seed));
         Assert.Equal(1L, await fixture.ScalarAsync("""
             SELECT count(*) FROM admin_recoveries WHERE kind = 2 AND redeemed_at IS NOT NULL
               AND reviewer_id IS NOT NULL AND evidence_reference = 'SEC-2026-0412'

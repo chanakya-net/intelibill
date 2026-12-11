@@ -31,7 +31,11 @@ public sealed partial class MoneyReportingTests
     ];
 
     /// <summary>The SQL entry point applies the MFA start, idle and absolute windows itself, never the report cutoff.</summary>
-    private static async Task AssertSessionLifetimeAsync(SubscriptionRenewalFixture fixture, NpgsqlConnection runtime, Guid admin, Guid session)
+    private static async Task AssertSessionLifetimeAsync(
+        SubscriptionRenewalFixture fixture,
+        NpgsqlConnection runtime,
+        Guid admin,
+        Guid session)
     {
         await using var facts = Facts(runtime, admin, session);
         foreach (var (created, mfa, lastSeen, allowed) in SessionWindows)

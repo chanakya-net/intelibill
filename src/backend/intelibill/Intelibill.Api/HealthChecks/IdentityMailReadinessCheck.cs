@@ -11,7 +11,10 @@ namespace Intelibill.Api.HealthChecks;
 /// that ran out of attempts reports Degraded — visible to operators, still serving traffic —
 /// rather than draining every replica because a third party is down.
 /// </summary>
-internal sealed class IdentityMailReadinessCheck(IIdentityMailOutbox outbox, NpgsqlDataSource dataSource, IHostEnvironment environment) : IHealthCheck
+internal sealed class IdentityMailReadinessCheck(
+    IIdentityMailOutbox outbox,
+    NpgsqlDataSource dataSource,
+    IHostEnvironment environment) : IHealthCheck
 {
     internal static readonly TimeSpan BacklogThreshold = TimeSpan.FromMinutes(5);
     internal const int MaxAttempts = 5;
@@ -39,7 +42,8 @@ internal sealed class IdentityMailReadinessCheck(IIdentityMailOutbox outbox, Npg
             await using var reader = await command.ExecuteReaderAsync(cancellationToken);
             await reader.ReadAsync(cancellationToken);
             var exhausted = reader.GetInt64(0);
-            var oldestPending = TimeSpan.FromSeconds(Convert.ToDouble(reader.GetValue(1), System.Globalization.CultureInfo.InvariantCulture));
+            var oldestPending = TimeSpan.FromSeconds(
+                Convert.ToDouble(reader.GetValue(1), System.Globalization.CultureInfo.InvariantCulture));
             return Evaluate(exhausted, oldestPending);
         }
         catch (Exception exception) when (exception is NpgsqlException or InvalidOperationException or TimeoutException)

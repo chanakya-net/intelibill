@@ -14,7 +14,11 @@ namespace Intelibill.Integration.Tests;
 [Collection("Integration Tests")]
 public sealed class EmailOwnershipIntegrationTests(PostgreSqlTestFixture fixture) : IAsyncLifetime, IDisposable
 {
-    private readonly ApiWebApplicationFactory _factory = new(fixture, services => { services.RemoveAll<IEmailService>(); services.AddSingleton<IEmailService, NoOpEmailService>(); }, enableIdentityMail: false);
+    private readonly ApiWebApplicationFactory _factory = new(fixture, services =>
+    {
+        services.RemoveAll<IEmailService>();
+        services.AddSingleton<IEmailService, NoOpEmailService>();
+    }, enableIdentityMail: false);
     public ValueTask InitializeAsync() => _factory.InitializeAsync();
     public ValueTask DisposeAsync() => _factory.DisposeAsync();
     public void Dispose() { _factory.Dispose(); GC.SuppressFinalize(this); }

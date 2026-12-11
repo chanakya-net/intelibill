@@ -13,12 +13,16 @@ internal sealed class SaleReturnConfiguration : IEntityTypeConfiguration<SaleRet
     {
         builder.ToTable("sale_returns", tableBuilder =>
         {
-            tableBuilder.HasCheckConstraint("ck_sale_returns_refund_amounts_non_negative", "total_refund_amount >= 0 AND due_reduction_amount >= 0 AND payout_amount >= 0 AND total_taxable_amount >= 0 AND total_tax_amount >= 0");
+            tableBuilder.HasCheckConstraint(
+                "ck_sale_returns_refund_amounts_non_negative",
+                "total_refund_amount >= 0 AND due_reduction_amount >= 0 AND payout_amount >= 0 AND total_taxable_amount >= 0 AND total_tax_amount >= 0");
             tableBuilder.HasCheckConstraint("ck_sale_returns_refund_split", "due_reduction_amount + payout_amount = total_refund_amount");
             tableBuilder.HasCheckConstraint(
                 "ck_sale_returns_accounting_balanced",
                 "accounting_status IS DISTINCT FROM 'BALANCED' OR (accounting_policy_version IS NOT NULL AND adjustment_taxable_amount IS NOT NULL AND adjustment_tax_amount IS NOT NULL AND adjustment_non_tax_amount IS NOT NULL AND adjustment_taxable_amount >= 0 AND adjustment_tax_amount >= 0 AND adjustment_non_tax_amount >= 0 AND adjustment_taxable_amount + adjustment_tax_amount + adjustment_non_tax_amount = total_refund_amount)");
-            tableBuilder.HasCheckConstraint("ck_sale_returns_void_audit", "(is_voided = false AND voided_at IS NULL AND voided_by IS NULL AND void_reason IS NULL) OR (is_voided = true AND voided_at IS NOT NULL AND voided_by IS NOT NULL AND void_reason IS NOT NULL)");
+            tableBuilder.HasCheckConstraint(
+                "ck_sale_returns_void_audit",
+                "(is_voided = false AND voided_at IS NULL AND voided_by IS NULL AND void_reason IS NULL) OR (is_voided = true AND voided_at IS NOT NULL AND voided_by IS NOT NULL AND void_reason IS NOT NULL)");
             tableBuilder.HasCheckConstraint(
                 "ck_sale_returns_gst_credit_note",
                 "(credit_note_number IS NULL AND credit_note_fiscal_year_start IS NULL " +

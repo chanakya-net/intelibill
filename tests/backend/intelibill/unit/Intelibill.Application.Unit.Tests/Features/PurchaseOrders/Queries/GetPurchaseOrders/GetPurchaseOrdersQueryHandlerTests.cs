@@ -16,7 +16,11 @@ public class GetPurchaseOrdersQueryHandlerTests
     private readonly IPurchaseOrderRepository _poRepository = Substitute.For<IPurchaseOrderRepository>();
 
     private GetPurchaseOrdersQueryHandler CreateHandler() =>
-        new(PurchaseOrderAccessTestDoubles.History(_userRepository), _poRepository, BusinessTestDoubles.AnyShop(), BusinessTestDoubles.RealClock());
+        new(
+            PurchaseOrderAccessTestDoubles.History(_userRepository),
+            _poRepository,
+            BusinessTestDoubles.AnyShop(),
+            BusinessTestDoubles.RealClock());
 
     [Fact]
     public async Task HandleAsync_ValidMember_ReturnsList()

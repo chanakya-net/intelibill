@@ -20,12 +20,21 @@ namespace Intelibill.Infrastructure.Billing;
 internal sealed partial class MerchantBillingClient(
     HttpClient client, MerchantBillingDelegationIssuer issuer,
     IOptionsMonitor<MerchantBillingDelegationOptions> options, IHostEnvironment environment,
-    ILogger<MerchantBillingClient> logger, ApplicationDbContext db, IPhoneAuthPolicy phones, ShopAffiliationConsentStore consents, TrialActivationConsentStore trials,
+    ILogger<MerchantBillingClient> logger,
+    ApplicationDbContext db,
+    IPhoneAuthPolicy phones,
+    ShopAffiliationConsentStore consents,
+    TrialActivationConsentStore trials,
     TimeProvider clock, MerchantClosureConsentStore closures, CoverageSlotConsentStore slotConsents,
     ReplacementConsentStore replacementConsents, CoverageExceptionConsentStore exceptionConsents,
     CoverageTransferShopConsentStore transferConsents,
     IOptionsMonitor<LicensingEnforcementOptions> enforcementOptions)
-    : IMerchantBillingChanges, IMerchantBillingAccess, IMerchantBillingInvitations, IMerchantShopAffiliations, IMerchantBillingOwnershipTransfers,
+    :
+        IMerchantBillingChanges,
+        IMerchantBillingAccess,
+        IMerchantBillingInvitations,
+        IMerchantShopAffiliations,
+        IMerchantBillingOwnershipTransfers,
         IMerchantSubscriptionStatus, IMerchantShopTrials, IMerchantSubscriptionCancellations, IMerchantCheckoutOrders, IMerchantShopClosures
 {
     private const int MaximumResponseBytes = 4096;
@@ -54,7 +63,11 @@ internal sealed partial class MerchantBillingClient(
 
     public Task<ErrorOr<BillingAccountListV1>> ListAccountsAsync(MerchantBillingCaller caller, Guid? after,
         CancellationToken cancellationToken) =>
-        RunAsync<BillingAccountListV1>(caller, BillingDelegationIntent.ListAccounts(after), MaximumListResponseBytes, async (response, token) =>
+        RunAsync<BillingAccountListV1>(
+            caller,
+            BillingDelegationIntent.ListAccounts(after),
+            MaximumListResponseBytes,
+            async (response, token) =>
         {
             var result = await ReadJsonAsync<BillingAccountListV1>(response, token);
             return result?.Accounts is { Length: <= MerchantBillingDelegationV1.MaximumListedAccounts } accounts &&
@@ -94,7 +107,11 @@ internal sealed partial class MerchantBillingClient(
 
         // Serialized here from validated values; these exact bytes are digested, signed and sent.
         var body = JsonSerializer.SerializeToUtf8Bytes(new CreateBillingAccountRequestV1(request.OperationKey, name));
-        return RunAsync<MerchantCreatedBillingAccount>(caller, BillingDelegationIntent.CreateAccount(body), MaximumResponseBytes, async (response, token) =>
+        return RunAsync<MerchantCreatedBillingAccount>(
+            caller,
+            BillingDelegationIntent.CreateAccount(body),
+            MaximumResponseBytes,
+            async (response, token) =>
         {
             var result = await ReadJsonAsync<BillingAccountV1>(response, token);
             var created = response.StatusCode == HttpStatusCode.Created;
@@ -184,7 +201,8 @@ internal sealed partial class MerchantBillingClient(
         switch (response.StatusCode)
         {
             case HttpStatusCode.OK:
-            case HttpStatusCode.Created when action is MerchantBillingDelegationV1.CreateAccount or ShopAffiliationsV1.Request or CheckoutOrdersV1.Create
+            case HttpStatusCode.Created when action is MerchantBillingDelegationV1.CreateAccount or ShopAffiliationsV1
+                .Request or CheckoutOrdersV1.Create
                 or CheckoutPaymentsV1.Start or CapacityReductionsV1.Schedule or LicenseNoticesV1.ContactApprove:
             case HttpStatusCode.Accepted when action is BillingInvitationsV1.Issue or BillingOwnershipTransfersV1.Issue:
                 return null;
@@ -195,12 +213,16 @@ internal sealed partial class MerchantBillingClient(
                 return MerchantBillingErrors.Denied;
             case HttpStatusCode.Unauthorized:
                 return Unavailable("UpstreamAuthentication");
-            case HttpStatusCode.BadRequest or HttpStatusCode.Conflict or HttpStatusCode.NotFound when LicenseNoticesV1.IsContactAction(action):
+            case HttpStatusCode.BadRequest or HttpStatusCode.Conflict or HttpStatusCode.NotFound when LicenseNoticesV1.IsContactAction(
+                action):
                 return MapNotificationContactFailure(await ReadProblemCodeAsync(response, cancellationToken));
             case HttpStatusCode.BadRequest or HttpStatusCode.Conflict or HttpStatusCode.NotFound when action is
-                CoverageReplacementsV1.Read or CoverageReplacementsV1.Schedule or CoverageReplacementsV1.Recover or CoverageReplacementsV1.OwnerRead:
+                CoverageReplacementsV1.Read or CoverageReplacementsV1.Schedule or CoverageReplacementsV1.Recover or CoverageReplacementsV1
+                    .OwnerRead:
                 return await MapReplacementFailureAsync(response, cancellationToken);
-            case HttpStatusCode.BadRequest or HttpStatusCode.Conflict or HttpStatusCode.NotFound when CoverageReplacementExceptionsV1.IsAction(action):
+            case HttpStatusCode.BadRequest or HttpStatusCode.Conflict or HttpStatusCode.NotFound when CoverageReplacementExceptionsV1
+                .IsAction(
+                action):
                 return await MapReplacementExceptionFailureAsync(response, cancellationToken);
             case HttpStatusCode.BadRequest or HttpStatusCode.Conflict or HttpStatusCode.NotFound when action is
                 CoverageSlotsV1.Read or CoverageSlotsV1.Recover or CoverageSlotsV1.Request or CoverageSlotsV1.OwnerRead:
@@ -213,15 +235,18 @@ internal sealed partial class MerchantBillingClient(
                 return await MapClosureNotFoundAsync(response, cancellationToken);
             case HttpStatusCode.BadRequest when ShopClosuresV1.IsAction(action):
                 return Error.Validation("Closure.AcknowledgementRequired", "Confirm the closure scope and acknowledgements.");
-            case HttpStatusCode.BadRequest or HttpStatusCode.Conflict or HttpStatusCode.NotFound when BillingOwnershipTransfersV1.IsAction(action):
+            case HttpStatusCode.BadRequest or HttpStatusCode.Conflict or HttpStatusCode.NotFound when BillingOwnershipTransfersV1.IsAction(
+                action):
                 return MapTransferFailure(response.StatusCode, await ReadProblemCodeAsync(response, cancellationToken));
-            case HttpStatusCode.BadRequest or HttpStatusCode.Conflict or HttpStatusCode.NotFound when SubscriptionCancellationsV1.IsAction(action):
+            case HttpStatusCode.BadRequest or HttpStatusCode.Conflict or HttpStatusCode.NotFound when SubscriptionCancellationsV1.IsAction(
+                action):
                 return MapCancellationFailure(response.StatusCode, await ReadProblemCodeAsync(response, cancellationToken));
             case HttpStatusCode.BadRequest or HttpStatusCode.Conflict or HttpStatusCode.NotFound when CheckoutPaymentsV1.IsAction(action):
                 return MapPaymentFailure(response.StatusCode, await ReadProblemCodeAsync(response, cancellationToken));
             case HttpStatusCode.NotFound when BillingDocumentsV1.IsAction(action):
                 return await MapDocumentNotFoundAsync(response, cancellationToken);
-            case HttpStatusCode.BadRequest or HttpStatusCode.Conflict or HttpStatusCode.NotFound when CapacityChangeQuotesV1.IsAction(action):
+            case HttpStatusCode.BadRequest or HttpStatusCode.Conflict or HttpStatusCode.NotFound when CapacityChangeQuotesV1.IsAction(
+                action):
                 return MapCapacityQuoteFailure(response.StatusCode, await ReadProblemCodeAsync(response, cancellationToken));
             case HttpStatusCode.BadRequest or HttpStatusCode.Conflict or HttpStatusCode.NotFound when CapacityReductionsV1.IsAction(action):
                 return MapCapacityReductionFailure(response.StatusCode, await ReadProblemCodeAsync(response, cancellationToken));
@@ -279,7 +304,9 @@ internal sealed partial class MerchantBillingClient(
         {
             "Closure.ScopeTooLarge" => Errors.Closure.ScopeTooLarge,
             "Closure.AccountClosed" => Errors.Closure.AccountClosed,
-            ShopClosuresV1.ReviewChangedCode => Error.Conflict(ShopClosuresV1.ReviewChangedCode, "The closure review changed. Review the current scope and owner confirmations."),
+            ShopClosuresV1.ReviewChangedCode => Error.Conflict(
+                ShopClosuresV1.ReviewChangedCode,
+                "The closure review changed. Review the current scope and owner confirmations."),
             "Billing.OperationPayloadMismatch" => MerchantBillingErrors.PayloadMismatch,
             _ => Unavailable("UnrecognizedClosureConflict"),
         };
@@ -316,12 +343,16 @@ internal sealed partial class MerchantBillingClient(
         };
     }
 
-    private async Task<Error?> MapAccountOrInvitationIssueFailureAsync(HttpResponseMessage response, string action, CancellationToken cancellationToken)
+    private async Task<Error?> MapAccountOrInvitationIssueFailureAsync(
+        HttpResponseMessage response,
+        string action,
+        CancellationToken cancellationToken)
     {
         return await ReadProblemCodeAsync(response, cancellationToken) switch
         {
             "Billing.AccountNameInvalid" when response.StatusCode == HttpStatusCode.BadRequest => MerchantBillingErrors.NameInvalid,
-            "Billing.OperationKeyInvalid" when response.StatusCode == HttpStatusCode.BadRequest => MerchantBillingErrors.OperationKeyInvalid,
+            "Billing.OperationKeyInvalid" when response.StatusCode == HttpStatusCode.BadRequest => MerchantBillingErrors
+                .OperationKeyInvalid,
             "Billing.InvitationRevisionConflict" when action == BillingInvitationsV1.Issue
                 && response.StatusCode == HttpStatusCode.Conflict => MerchantBillingInvitationErrors.StaleRevision,
             "Billing.OperationPayloadMismatch" when response.StatusCode == HttpStatusCode.Conflict => MerchantBillingErrors.PayloadMismatch,

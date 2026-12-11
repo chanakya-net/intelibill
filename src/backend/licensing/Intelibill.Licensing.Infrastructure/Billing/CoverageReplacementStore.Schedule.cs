@@ -141,7 +141,9 @@ internal sealed partial class CoverageReplacementStore
             PermitDeadline = (DateTimeOffset?)persistedRow76.PermitDeadline,
             CreatedAt = persistedRow76.CreatedAt,
             ExpiresAt = persistedRow76.ExpiresAt,
-            State = ((LicensingDbContext.ReplacementStaleValue(persistedRow76.ReplacementId, now) == true) ? "Blocked" : persistedRow76.State),
+            State = ((LicensingDbContext.ReplacementStaleValue(
+                persistedRow76.ReplacementId,
+                now) == true) ? "Blocked" : persistedRow76.State),
             Reason = persistedRow76.Reason,
             Activation = LicensingDbContext.ReplacementActivationValue(persistedRow76.ReplacementId, now)!
 

@@ -135,7 +135,8 @@ internal sealed partial class PaymentProviderRoutingStore(LicensingDbContext db,
 
     private PaymentProviderSelection Bootstrap() => gateways.ForNewAttempts() is { } gateway
         ? new(0, gateway.Pin.ProviderId == RazorpayConfiguration.ProviderId
-            ? PaymentProviderConfiguration.LegacyRazorpayProfileId : PaymentProviderConfiguration.LegacySimulatorProfileId, gateway.Pin) : new(
+            ? PaymentProviderConfiguration.LegacyRazorpayProfileId : PaymentProviderConfiguration.LegacySimulatorProfileId,
+            gateway.Pin) : new(
                 0,
                 null,
                 null);
@@ -149,7 +150,10 @@ internal sealed partial class PaymentProviderRoutingStore(LicensingDbContext db,
             .Where(persistedRow => persistedRow.Id == 1)
             .ForUpdate()
             .Select(
-                persistedRow => new RoutingRow((long)persistedRow.Revision, persistedRow.ProfileId, persistedRow.Pin)) : db.Set<PaymentProviderRoutingRecord>()
+                persistedRow => new RoutingRow(
+                    (long)persistedRow.Revision,
+                    persistedRow.ProfileId,
+                    persistedRow.Pin)) : db.Set<PaymentProviderRoutingRecord>()
             .AsNoTracking()
             .Where(persistedRow => persistedRow.Id == 1)
             .Select(

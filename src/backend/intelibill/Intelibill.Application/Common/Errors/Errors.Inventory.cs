@@ -78,7 +78,9 @@ public static partial class Errors
             Error.Validation("Inventory.AdjustmentNotesRequired", "Notes are required for other loss or other gain adjustments.");
 
         public static Error AdjustmentQuantityExceedsBatchQuantity =>
-            Error.Validation("Inventory.AdjustmentQuantityExceedsBatchQuantity", "Adjustment quantity cannot exceed the current batch quantity.");
+            Error.Validation(
+                "Inventory.AdjustmentQuantityExceedsBatchQuantity",
+                "Adjustment quantity cannot exceed the current batch quantity.");
 
         public static Error AdjustmentNotFound =>
             Error.NotFound("Inventory.AdjustmentNotFound", "Inventory adjustment was not found.");
@@ -99,28 +101,38 @@ public static partial class Errors
             Error.Validation("Inventory.BatchOperationKeyInvalid", "Operation key must be 1 to 60 characters.");
 
         public static Error BatchVersionConflict =>
-            Error.Conflict("Inventory.BatchVersionConflict", "This batch changed after it was loaded. Refresh it, count again and submit the new count.");
+            Error.Conflict(
+                "Inventory.BatchVersionConflict",
+                "This batch changed after it was loaded. Refresh it, count again and submit the new count.");
 
         public static Error BatchConsumed =>
-            Error.Conflict("Inventory.BatchConsumed", "This receipt has already been sold from or adjusted, so it cannot be voided. Count the remaining stock to remove it, or record a supplier return.");
+            Error.Conflict(
+                "Inventory.BatchConsumed",
+                "This receipt has already been sold from or adjusted, so it cannot be voided. Count the remaining stock to remove it, or record a supplier return.");
 
         public static Error StockCountReasonRequired =>
             Error.Validation("Inventory.StockCountReasonRequired", "A reason is required for a stock count.");
 
         public static Error StockCountQuantityInvalid =>
-            Error.Validation("Inventory.StockCountQuantityInvalid", "Counted quantity must be zero or more, with at most three decimal places.");
+            Error.Validation(
+                "Inventory.StockCountQuantityInvalid",
+                "Counted quantity must be zero or more, with at most three decimal places.");
 
         public static Error StockCountReasonTooLong =>
             Error.Validation("Inventory.StockCountReasonTooLong", "Reason cannot exceed 500 characters.");
 
         public static Error ConcurrentChange =>
-            Error.Conflict("Inventory.ConcurrentChange", "This stock changed while the request was being saved. Nothing was saved; refresh and try again.");
+            Error.Conflict(
+                "Inventory.ConcurrentChange",
+                "This stock changed while the request was being saved. Nothing was saved; refresh and try again.");
 
         public static Error PriceVersionRequired =>
             Error.Validation("Inventory.PriceVersionRequired", "The batch version the prices were edited against is required.");
 
         public static Error RowRetryable =>
-            Error.Failure("Inventory.RowRetryable", "This row was not saved because of a temporary problem. Send the same batch again to retry it.");
+            Error.Failure(
+                "Inventory.RowRetryable",
+                "This row was not saved because of a temporary problem. Send the same batch again to retry it.");
 
         public static Error BatchEmpty =>
             Error.Validation("Inventory.BatchEmpty", "At least one inventory row is required.");

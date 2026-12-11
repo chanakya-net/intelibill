@@ -7,7 +7,10 @@ namespace Intelibill.Licensing.Integration.Tests;
 
 public sealed partial class CoverageReplacementTests
 {
-    internal static async Task<string> OriginalHistoryDigestAsync(SubscriptionRenewalFixture f, SubscriptionRenewalFixture.Package p, Guid term)
+    internal static async Task<string> OriginalHistoryDigestAsync(
+        SubscriptionRenewalFixture f,
+        SubscriptionRenewalFixture.Package p,
+        Guid term)
     {
         var order = (Guid)(await f.ScalarAsync($"SELECT order_id FROM payment_fulfilments WHERE term_id='{term}'"))!;
         var hashes = new List<string>();
@@ -39,7 +42,11 @@ public sealed partial class CoverageReplacementTests
         var (quote, paid) = await RenewAsync(p, term, "Month");
         Assert.Equal(1, quote.ShopCount);
         Assert.Equal(Intelibill.Shared.Contracts.V1.CheckoutOrdersV1.ShopHash([p.Shops[3].ShopId]), quote.ShopHash);
-        Assert.Equal(1L, await f.CountAsync("payment_fulfilment_shops", $"term_id='{paid.GetProperty("termId").GetGuid()}' AND shop_id='{p.Shops[3].ShopId}'"));
+        Assert.Equal(
+            1L,
+            await f.CountAsync(
+                "payment_fulfilment_shops",
+                $"term_id='{paid.GetProperty("termId").GetGuid()}' AND shop_id='{p.Shops[3].ShopId}'"));
         Assert.Equal(original, await OriginalHistoryDigestAsync(f, p, term));
     }
 

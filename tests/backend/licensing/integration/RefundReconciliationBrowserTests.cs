@@ -24,7 +24,11 @@ public sealed class RefundReconciliationBrowserTests(LicensingPostgreSqlFixture 
 
     private async Task RunAsync(string scratch, string evidence, CancellationToken ct)
     {
-        await using var fixture = await SubscriptionRenewalFixture.StartAsync(database, Instant, ProviderSwitchTests.Settings(), browser: true);
+        await using var fixture = await SubscriptionRenewalFixture.StartAsync(
+            database,
+            Instant,
+            ProviderSwitchTests.Settings(),
+            browser: true);
         using var owner = await fixture.Checkout.Trial.Catalogue.SignInOwnerAsync();
         await ProviderSwitchTests.SelectProfileAsync(owner, "a", 0);
         var (package, request, confirmation, order) = await RequestedAsync(fixture, 6000);
@@ -94,11 +98,20 @@ public sealed class RefundReconciliationBrowserTests(LicensingPostgreSqlFixture 
 
     private static async Task ControlAsync(SessionRefreshCookieBrowser finance, Guid account, Guid request, string outcome, string origin)
     {
-        using var result = await ComplimentaryGrantFixture.PostAsync(finance, RequestPath(account, request) + "/simulator", new { outcome }, origin);
+        using var result = await ComplimentaryGrantFixture.PostAsync(
+            finance,
+            RequestPath(account, request) + "/simulator",
+            new { outcome },
+            origin);
         Assert.Equal(HttpStatusCode.OK, result.StatusCode);
     }
 
-    private static async Task RecordAsync(SubscriptionRenewalFixture fixture, SubscriptionRenewalFixture.Package package, Guid request, string evidence, string admin,
+    private static async Task RecordAsync(
+        SubscriptionRenewalFixture fixture,
+        SubscriptionRenewalFixture.Package package,
+        Guid request,
+        string evidence,
+        string admin,
         string merchant, CancellationToken ct)
     {
         var term = await SubscriptionRenewalFixture.ShopTermAsync(package, package.Shops[0]);
@@ -116,7 +129,8 @@ public sealed class RefundReconciliationBrowserTests(LicensingPostgreSqlFixture 
         var snapshots = await fixture.CountAsync("entitlement_snapshots");
         var failureHolds = await fixture.CountAsync("refund_work", "state='Failed'");
         Assert.Equal(1L, failureHolds);
-        using var manifest = JsonDocument.Parse(await File.ReadAllTextAsync(Path.Combine(merchant, "dist/INVENTORY/browser/ngsw.json"), ct));
+        using var manifest = JsonDocument.Parse(
+            await File.ReadAllTextAsync(Path.Combine(merchant, "dist/INVENTORY/browser/ngsw.json"), ct));
         await File.WriteAllTextAsync(Path.Combine(evidence, "refund-demo.json"), JsonSerializer.Serialize(new
         {
             provenance = "Local PostgreSQL development simulator, disposable fixture identities, real Chromium and shipping builds",
@@ -133,7 +147,8 @@ public sealed class RefundReconciliationBrowserTests(LicensingPostgreSqlFixture 
             failureHolds,
             observedAccessEndsAt = term.GetProperty("accessEndsAt"),
             merchantBuild = manifest.RootElement.GetProperty("appData").GetProperty("buildId"),
-            adminIndexSha = Convert.ToHexStringLower(SHA256.HashData(await File.ReadAllBytesAsync(Path.Combine(admin, "dist/ADMIN/browser/index.html"), ct))),
+            adminIndexSha = Convert.ToHexStringLower(
+                SHA256.HashData(await File.ReadAllBytesAsync(Path.Combine(admin, "dist/ADMIN/browser/index.html"), ct))),
         }), ct);
     }
 }

@@ -10,7 +10,11 @@ internal sealed class TillConfiguration : IEntityTypeConfiguration<Till>
 {
     public void Configure(EntityTypeBuilder<Till> b)
     {
-        b.ToTable("tills", t => t.HasCheckConstraint("ck_tills_name", "length(btrim(name)) BETWEEN 1 AND 100 AND length(btrim(normalized_name)) BETWEEN 1 AND 100"));
+        b.ToTable(
+            "tills",
+            t => t.HasCheckConstraint(
+                "ck_tills_name",
+                "length(btrim(name)) BETWEEN 1 AND 100 AND length(btrim(normalized_name)) BETWEEN 1 AND 100"));
         b.HasKey(x => x.Id);
         b.HasAlternateKey(x => new { x.Id, x.ShopId });
         b.Property(x => x.Name).HasMaxLength(100);

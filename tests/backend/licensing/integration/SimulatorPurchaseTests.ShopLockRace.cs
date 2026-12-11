@@ -26,7 +26,10 @@ public sealed partial class SimulatorPurchaseTests
         Task<HttpResponseMessage> Online() =>
             payer.Client.PostAsJsonAsync(VerifyPath(quote, attempt), new { launcherOutcome = (string?)null });
         Task<HttpResponseMessage> Manual() =>
-            ComplimentaryGrantFixture.PostAsync(billing, ManualPaymentTests.Path(quote), ManualPaymentTests.Receipt(quote, WholeSecondStart));
+            ComplimentaryGrantFixture.PostAsync(
+                billing,
+                ManualPaymentTests.Path(quote),
+                ManualPaymentTests.Receipt(quote, WholeSecondStart));
 
         await using var fence = await ShopLockFenceAsync(fixture, shops[0].ShopId);
         var first = onlineFirst ? Online() : Manual();

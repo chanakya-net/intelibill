@@ -34,7 +34,12 @@ public sealed class SalesOfflineSyncTests(PostgreSqlTestFixture fixture) : Sales
         await VoidBatchDirectlyAsync(ownerToken, batch2Id);
 
         await AddCustomerAsync(client, ownerToken, "Active Customer", $"+91{Random.Shared.NextInt64(1_000_000_000, 9_999_999_999)}", true);
-        await AddCustomerAsync(client, ownerToken, "Inactive Customer", $"+91{Random.Shared.NextInt64(1_000_000_000, 9_999_999_999)}", false);
+        await AddCustomerAsync(
+            client,
+            ownerToken,
+            "Inactive Customer",
+            $"+91{Random.Shared.NextInt64(1_000_000_000, 9_999_999_999)}",
+            false);
 
         await CreateDiscountRuleAsync(client, ownerToken, inventoryBatchId: batch1Id);
         var disabledRuleId = await CreateDiscountRuleAsync(client, ownerToken);
@@ -524,7 +529,15 @@ public sealed class SalesOfflineSyncTests(PostgreSqlTestFixture fixture) : Sales
         var invoiceNumber = await FirstLeasedInvoiceNumberAsync(client, ownerToken, "device-1");
         var clientSaleId = $"offline-{Guid.NewGuid():N}";
 
-        var payload = OfflineSalePayload(clientSaleId, invoiceNumber, barcode, batchId, calculationVersion: 1, totalAmount: 1m, totalTaxAmount: 0m, subtotalBeforeDiscount: 1m);
+        var payload = OfflineSalePayload(
+            clientSaleId,
+            invoiceNumber,
+            barcode,
+            batchId,
+            calculationVersion: 1,
+            totalAmount: 1m,
+            totalTaxAmount: 0m,
+            subtotalBeforeDiscount: 1m);
         var result = await PostOfflineSaleAsync(client, ownerToken, payload);
 
         Assert.Equal("NeedsReview", result.GetProperty("status").GetString());
@@ -544,8 +557,10 @@ public sealed class SalesOfflineSyncTests(PostgreSqlTestFixture fixture) : Sales
         Assert.False(await db.Sales.AnyAsync(s => s.ClientSaleId == clientSaleId));
         Assert.Equal(10m, (await db.InventoryBatches.SingleAsync(b => b.Id == batchId)).Quantity);
         Assert.Equal(10m, (await db.Inventory.SingleAsync(i => i.ItemId == itemId)).Quantity);
-        Assert.False(await db.StockTransactions.AnyAsync(t => t.InventoryBatchId == batchId && t.TransactionType == StockTransactionType.Out));
-        var shopId = Guid.Parse(new JwtSecurityTokenHandler().ReadJwtToken(ownerToken).Claims.Single(c => c.Type == "active_shop_id").Value);
+        Assert.False(
+            await db.StockTransactions.AnyAsync(t => t.InventoryBatchId == batchId && t.TransactionType == StockTransactionType.Out));
+        var shopId = Guid.Parse(
+            new JwtSecurityTokenHandler().ReadJwtToken(ownerToken).Claims.Single(c => c.Type == "active_shop_id").Value);
         Assert.False(await db.CustomerLedgerEntries.AnyAsync(e => e.ShopId == shopId));
         var issue = await db.ReconciliationIssues.SingleAsync(i => i.ClientSaleId == clientSaleId);
         Assert.Equal(caseId, issue.Id);
@@ -565,11 +580,16 @@ public sealed class SalesOfflineSyncTests(PostgreSqlTestFixture fixture) : Sales
         await RepriceBatchAsync(client, ownerToken, batchId, salesPrice: 200m, mrp: 250m);
         var clientSaleId = $"offline-{Guid.NewGuid():N}";
 
-        var result = await PostOfflineSaleAsync(client, ownerToken, OfflineSalePayload(clientSaleId, invoiceNumber, barcode, batchId, calculationVersion: 1));
+        var result = await PostOfflineSaleAsync(
+            client,
+            ownerToken,
+            OfflineSalePayload(clientSaleId, invoiceNumber, barcode, batchId, calculationVersion: 1));
 
         Assert.Equal("SyncedWithWarnings", result.GetProperty("status").GetString());
         Assert.Empty(result.GetProperty("mismatches").EnumerateArray());
-        Assert.Contains(result.GetProperty("warnings").EnumerateArray(), w => w.GetString()!.Contains("current 200", StringComparison.Ordinal));
+        Assert.Contains(
+            result.GetProperty("warnings").EnumerateArray(),
+            w => w.GetString()!.Contains("current 200", StringComparison.Ordinal));
 
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -578,7 +598,9 @@ public sealed class SalesOfflineSyncTests(PostgreSqlTestFixture fixture) : Sales
         Assert.Equal(18m, sale.TotalTaxAmount);
         Assert.Equal(100m, sale.Items[0].SalesPrice);
         Assert.Equal(118m, sale.Items[0].TotalAmount);
-        Assert.Contains(await db.ReconciliationIssues.Where(i => i.ClientSaleId == clientSaleId).ToListAsync(), i => i.IssueType == ReconciliationIssueType.PricingVariance);
+        Assert.Contains(
+            await db.ReconciliationIssues.Where(i => i.ClientSaleId == clientSaleId).ToListAsync(),
+            i => i.IssueType == ReconciliationIssueType.PricingVariance);
     }
 
     [Fact]
@@ -591,10 +613,15 @@ public sealed class SalesOfflineSyncTests(PostgreSqlTestFixture fixture) : Sales
         var invoiceNumber = await FirstLeasedInvoiceNumberAsync(client, ownerToken, "device-1");
         var clientSaleId = $"offline-{Guid.NewGuid():N}";
 
-        var result = await PostOfflineSaleAsync(client, ownerToken, OfflineSalePayload(clientSaleId, invoiceNumber, barcode, batchId, calculationVersion: 9));
+        var result = await PostOfflineSaleAsync(
+            client,
+            ownerToken,
+            OfflineSalePayload(clientSaleId, invoiceNumber, barcode, batchId, calculationVersion: 9));
 
         Assert.Equal("NeedsReview", result.GetProperty("status").GetString());
-        Assert.Equal(Errors.Sale.OfflineCalculationVersionUnsupported.Code, result.GetProperty("errors")[0].GetProperty("code").GetString());
+        Assert.Equal(
+            Errors.Sale.OfflineCalculationVersionUnsupported.Code,
+            result.GetProperty("errors")[0].GetProperty("code").GetString());
         Assert.Equal("calculationVersion", result.GetProperty("mismatches")[0].GetProperty("path").GetString());
 
         using var scope = _factory.Services.CreateScope();

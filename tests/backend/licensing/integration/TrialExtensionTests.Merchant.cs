@@ -25,7 +25,8 @@ public sealed partial class TrialExtensionTests
         await ApproveAsync(fixture, account, owner.ShopId);
 
         AssertTerm(await MerchantStatusAsync(owner), "Active");
-        using var accountResponse = await payer.Client.GetAsync(new Uri($"/api/billing/accounts/{account:D}/subscriptions", UriKind.Relative));
+        using var accountResponse = await payer.Client.GetAsync(
+            new Uri($"/api/billing/accounts/{account:D}/subscriptions", UriKind.Relative));
         var page = await ReadAsync(accountResponse);
         AssertTerm(Assert.Single(page.GetProperty("items").EnumerateArray()).GetProperty("status"), "Active");
 

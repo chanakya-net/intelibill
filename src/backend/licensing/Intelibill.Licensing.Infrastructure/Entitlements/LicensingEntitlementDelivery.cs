@@ -75,7 +75,11 @@ internal sealed class LicensingEntitlementDelivery(LicensingDbContext db, Entitl
                 return CoverageReplacementsV1.AwaitingRelease;
             }
 
-            if (snapshot?.Shop is { ReplacementExceptionId: not null, ReplacementExceptionLeg: CoverageReplacementExceptionsV1.IncomingPaidLeg or CoverageReplacementExceptionsV1.IncomingCourtesyLeg, AccessEndsAt: { } exEnd }
+            if (snapshot?.Shop is
+                {
+                    ReplacementExceptionId: not null, ReplacementExceptionLeg: CoverageReplacementExceptionsV1
+                .IncomingPaidLeg or CoverageReplacementExceptionsV1.IncomingCourtesyLeg, AccessEndsAt: { } exEnd
+                }
                 && publisher.Now < exEnd)
             {
                 return CoverageReplacementExceptionsV1.AwaitingRelease;

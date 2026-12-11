@@ -313,7 +313,12 @@ public class SaleReturnGstCreditNoteTests
             actualSeller.StateName,
             IsInterstate: false,
             ReverseCharge: false,
-            new OriginalInvoiceReference("A/2627/000001", new DateOnly(2026, 11, 4), InvoiceDocumentType.TaxInvoice, 2026, taxable + totalTax),
+            new OriginalInvoiceReference(
+                "A/2627/000001",
+                new DateOnly(2026, 11, 4),
+                InvoiceDocumentType.TaxInvoice,
+                2026,
+                taxable + totalTax),
             CreditNoteReason.SalesReturn,
             [
                 new CreditNoteDocumentLine(

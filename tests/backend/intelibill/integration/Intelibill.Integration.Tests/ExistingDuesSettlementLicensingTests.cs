@@ -40,11 +40,16 @@ public sealed partial class ExistingDuesSettlementLicensingTests
         Assert.Equal(30m, await ReadLimitAsync(client, partyType, party));
         using var settled = await client.PostAsJsonAsync(route, Payment(30m, [new { targetId = source, amount = 20m }]), Ct);
         await ReadSuccessAsync(settled);
-        await AssertProblemAsync(await client.PostAsJsonAsync(route, Payment(1m), Ct), HttpStatusCode.Conflict, "Payment.SettlementLimitExceeded");
+        await AssertProblemAsync(
+            await client.PostAsJsonAsync(route, Payment(1m), Ct),
+            HttpStatusCode.Conflict,
+            "Payment.SettlementLimitExceeded");
         Assert.Equal(0m, await ReadLimitAsync(client, partyType, party));
 
         using var replay = await client.PostAsJsonAsync(route, winner, Ct);
-        using var lookup = await client.GetAsync($"/api/financial-operations/{partyType.ToLowerInvariant()}-payment/{winner.OperationKey}", Ct);
+        using var lookup = await client.GetAsync(
+            $"/api/financial-operations/{partyType.ToLowerInvariant()}-payment/{winner.OperationKey}",
+            Ct);
         Assert.True(JsonElement.DeepEquals(outcome, await ReadSuccessAsync(replay)));
         var recorded = await ReadSuccessAsync(lookup);
         Assert.Equal(winner.OperationKey, recorded.GetProperty("operationKey").GetString());
@@ -141,8 +146,14 @@ public sealed partial class ExistingDuesSettlementLicensingTests
             allocation with { allocations = [new { targetId = source, amount = 99m }] }, Ct),
             HttpStatusCode.Conflict, "Operation.PayloadMismatch");
         await ApplyAsync(binding, end.AddHours(1), revision: 2, restriction: "Security");
-        await AssertProblemAsync(await client.PostAsJsonAsync(reverse, reversal, Ct), HttpStatusCode.Forbidden, "Licence.SecuritySuspended");
-        await AssertProblemAsync(await manager.PostAsJsonAsync(allocate, allocation, Ct), HttpStatusCode.Forbidden, "Licence.SecuritySuspended");
+        await AssertProblemAsync(
+            await client.PostAsJsonAsync(reverse, reversal, Ct),
+            HttpStatusCode.Forbidden,
+            "Licence.SecuritySuspended");
+        await AssertProblemAsync(
+            await manager.PostAsJsonAsync(allocate, allocation, Ct),
+            HttpStatusCode.Forbidden,
+            "Licence.SecuritySuspended");
     }
 
     private static string PaymentRoute(string partyType, Guid party) =>
@@ -164,12 +175,30 @@ public sealed partial class ExistingDuesSettlementLicensingTests
     {
         if (partyType == "Customer")
         {
-            using var customer = await client.PostAsJsonAsync("/api/customers", new { name = "Customer", phoneNumber = $"+9198{Random.Shared.Next(10000000, 99999999)}", isActive = true, creditLimit = 1_000_000m, creditPolicyMode = "Enforced" }, Ct);
+            using var customer = await client.PostAsJsonAsync(
+                "/api/customers",
+                new
+                {
+                    name = "Customer",
+                    phoneNumber = $"+9198{Random.Shared.Next(10000000, 99999999)}",
+                    isActive = true,
+                    creditLimit = 1_000_000m,
+                    creditPolicyMode = "Enforced"
+                },
+                Ct);
             return (await ReadSuccessAsync(customer)).GetProperty("customerId").GetGuid();
         }
 
         using var supplier = await client.PostAsJsonAsync("/api/suppliers", new
-        { name = $"Supplier {Guid.NewGuid():N}"[..20], address = "42 MG Road", city = "Bengaluru", stateCode = "29", pin = "560001", isActive = true }, Ct);
+        {
+            name = $"Supplier {Guid.NewGuid():N}"[
+            ..20],
+            address = "42 MG Road",
+            city = "Bengaluru",
+            stateCode = "29",
+            pin = "560001",
+            isActive = true
+        }, Ct);
         var body = await ReadSuccessAsync(supplier);
         return (body.TryGetProperty("supplierId", out var id) ? id : body.GetProperty("id")).GetGuid();
     }

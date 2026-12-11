@@ -78,7 +78,13 @@ internal sealed class MerchantCoverageTransferAuthority(
 
             await tx.CommitAsync(ct);
             return new CoverageTransferShopAuthorityV1(CoverageTransfersV1.SchemaVersion, c.Challenge, c.TransferId, c.ShopId,
-                c.ExpectedConsentEventId, seen.Reason is null, seen.Reason, seen.PermitCount, seen.MaxPermitValidUntil, now, seen.PermitDigest);
+                c.ExpectedConsentEventId,
+                seen.Reason is null,
+                seen.Reason,
+                seen.PermitCount,
+                seen.MaxPermitValidUntil,
+                now,
+                seen.PermitDigest);
         }
         catch (Exception error) when (error is NpgsqlException or TimeoutException)
         {

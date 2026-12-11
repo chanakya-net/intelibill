@@ -16,7 +16,14 @@ public sealed partial class CoverageExceptionTests
         // Order 1: Exception requested & approved assuming no active permit (observedPermitDeadline = null),
         // while a real offline permit is issued on Merchant whose device observation has NOT been delivered to Licensing.
         var cutover = EarlyStart.AddHours(4);
-        var withheldId = await CreateConsentedExceptionAsync(f, p, term, EarlyStart, cutover, "CourtesyBridge", observedPermitDeadline: null);
+        var withheldId = await CreateConsentedExceptionAsync(
+            f,
+            p,
+            term,
+            EarlyStart,
+            cutover,
+            "CourtesyBridge",
+            observedPermitDeadline: null);
         var hiddenPermit = await IssueRealPermitAsync(f, p.Shops[2], EarlyStart, deliverObservation: false);
 
         var (manager, _) = await f.Checkout.Trial.Catalogue.ManagerAsync("race.manager@example.test");

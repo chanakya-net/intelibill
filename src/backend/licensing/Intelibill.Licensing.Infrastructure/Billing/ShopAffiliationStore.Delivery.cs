@@ -77,7 +77,9 @@ internal sealed partial class ShopAffiliationStore
             .SingleOrDefaultAsync(ct);
         if (receipt is not null)
         {
-            return receipt.Digest == digest ? new ShopAffiliationAcknowledgementV1(decision.EventId, receipt.Status) : Errors.Billing.AffiliationConflict;
+            return receipt.Digest == digest ? new ShopAffiliationAcknowledgementV1(
+                decision.EventId,
+                receipt.Status) : Errors.Billing.AffiliationConflict;
         }
 
         var now = Now;

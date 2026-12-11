@@ -31,7 +31,10 @@ public sealed partial class BillingManagerRemovalTests
                 claims["account_id"] = scenario.Account;
                 claims["path"] = affiliationPath;
             }), path: affiliationPath);
-        Task<HttpResponseMessage> RemoveAsync() => BillingAccountsFixture.SendAsync(owner, SignRemoval(scenario, removalPath), path: removalPath);
+        Task<HttpResponseMessage> RemoveAsync() => BillingAccountsFixture.SendAsync(
+            owner,
+            SignRemoval(scenario, removalPath),
+            path: removalPath);
 
         var first = affiliationFirst ? RequestAsync() : RemoveAsync();
         await WaitForLockAsync(db, fence, "advisory");
@@ -64,7 +67,9 @@ public sealed partial class BillingManagerRemovalTests
         await fence.CommitAsync();
         await AssertCodeAsync(await attempt, HttpStatusCode.Unauthorized, "Billing.DelegationInvalid");
         Assert.Equal(0L, await scenario.CountAsync("SELECT count(*) FROM billing_member_removals"));
-        Assert.Equal(0L, await scenario.CountAsync($"SELECT count(*) FROM merchant_billing_delegation_uses WHERE request_id = '{proof.Request:D}'"));
+        Assert.Equal(
+            0L,
+            await scenario.CountAsync($"SELECT count(*) FROM merchant_billing_delegation_uses WHERE request_id = '{proof.Request:D}'"));
     }
 
     [Fact]
@@ -77,12 +82,18 @@ public sealed partial class BillingManagerRemovalTests
         var wrongMember = BillingInvitationsV1.MemberRemoval(scenario.Account, Guid.NewGuid());
         var read = BillingDelegationTests.SignReadAssertion(scenario.Fixture, scenario.Account, scenario.ManagerActor, out var requestId);
         var delayedManagerRead = new BillingAccountsFixture.ActorAssertion(scenario.ManagerActor, requestId, read, [], HttpMethod.Get);
-        await AssertCodeAsync(await BillingAccountsFixture.SendAsync(client, proof, path: wrongMember), HttpStatusCode.Unauthorized, "Billing.DelegationInvalid");
+        await AssertCodeAsync(
+            await BillingAccountsFixture.SendAsync(client, proof, path: wrongMember),
+            HttpStatusCode.Unauthorized,
+            "Billing.DelegationInvalid");
         await AssertCodeAsync(await BillingAccountsFixture.SendAsync(client, proof, body: [123, 125], path: path),
             HttpStatusCode.Unauthorized, "Billing.DelegationInvalid");
         using var removed = await BillingAccountsFixture.SendAsync(client, proof, path: path);
         Assert.Equal(HttpStatusCode.OK, removed.StatusCode);
-        await AssertCodeAsync(await BillingAccountsFixture.SendAsync(client, proof, path: path), HttpStatusCode.Unauthorized, "Billing.DelegationReplayed");
+        await AssertCodeAsync(
+            await BillingAccountsFixture.SendAsync(client, proof, path: path),
+            HttpStatusCode.Unauthorized,
+            "Billing.DelegationReplayed");
         await AssertDeniedAsync(await BillingAccountsFixture.SendAsync(client, delayedManagerRead,
             path: MerchantBillingDelegationV1.AccountAccessPath(scenario.Account)));
         Assert.Equal(1L, await scenario.CountAsync("SELECT count(*) FROM billing_member_removals"));
@@ -98,10 +109,16 @@ public sealed partial class BillingManagerRemovalTests
             """);
         using var failed = await scenario.RemoveAsync(reason: "Fixture audit failure");
         Assert.Equal(HttpStatusCode.ServiceUnavailable, failed.StatusCode);
-        Assert.Equal(0L, await scenario.CountAsync("SELECT count(*) FROM merchant_billing_delegation_uses WHERE action = 'billing.member.remove'"));
-        Assert.Equal(1L, await scenario.CountAsync("SELECT count(*) FROM billing_account_members WHERE role = 2 AND status = 1 AND revision = 1"));
+        Assert.Equal(
+            0L,
+            await scenario.CountAsync("SELECT count(*) FROM merchant_billing_delegation_uses WHERE action = 'billing.member.remove'"));
+        Assert.Equal(
+            1L,
+            await scenario.CountAsync("SELECT count(*) FROM billing_account_members WHERE role = 2 AND status = 1 AND revision = 1"));
 
-        await LicensingPostgreSqlFixture.ExecuteAsync(bootstrap, "ALTER TABLE billing_member_removals DROP CONSTRAINT fixture_reject_reason");
+        await LicensingPostgreSqlFixture.ExecuteAsync(
+            bootstrap,
+            "ALTER TABLE billing_member_removals DROP CONSTRAINT fixture_reject_reason");
         using var committed = await scenario.RemoveAsync(reason: "Fixture audit failure");
         Assert.Equal(HttpStatusCode.OK, committed.StatusCode);
         await AssertRestrictedRuntimeAsync(scenario);

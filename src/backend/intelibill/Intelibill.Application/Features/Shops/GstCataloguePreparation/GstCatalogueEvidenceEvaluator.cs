@@ -103,7 +103,8 @@ public static partial class GstCatalogueEvidenceEvaluator
                 BuildGroupKey(GstCatalogueSellableKind.Service, ReasonServiceSacRequired, null, "NA", service.TaxRatePercent));
         }
 
-        if (service.SupplyClass != GstSupplyClass.NonGst && normalizedSac is not null && !HsnCode.HasAtLeastDigits(normalizedSac, target.MinHsnDigits))
+        if (service.SupplyClass != GstSupplyClass.NonGst
+            && normalizedSac is not null && !HsnCode.HasAtLeastDigits(normalizedSac, target.MinHsnDigits))
         {
             return NeedsReview(normalizedSac, service.SupplyClass, service.TaxRatePercent, "SavedCatalogue",
                 $"Saved SAC {normalizedSac} has fewer than {target.MinHsnDigits} digits.",

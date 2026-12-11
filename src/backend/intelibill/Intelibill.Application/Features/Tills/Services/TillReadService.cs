@@ -19,7 +19,10 @@ public sealed class TillReadService(ITillRepository tills, IShopRepository shops
         }
 
         var shop = await shops.GetByIdAsync(shopId, ct);
-        return shop is null ? TillErrors.NotFound : new TillCapabilitiesDto(await policy.IsEnabledAsync(shopId, ct), false, clock.Today(shop.BusinessTimeZoneId));
+        return shop is null ? TillErrors.NotFound : new TillCapabilitiesDto(
+            await policy.IsEnabledAsync(shopId, ct),
+            false,
+            clock.Today(shop.BusinessTimeZoneId));
     }
     public async Task<ErrorOr<IReadOnlyList<TillDto>>> TillsAsync(Guid shopId, Guid actorId, CancellationToken ct)
     {
@@ -53,7 +56,13 @@ public sealed class TillReadService(ITillRepository tills, IShopRepository shops
 
         return new TillPage<TillSessionDto>(dtos, page, pageSize, rows.TotalCount);
     }
-    public async Task<ErrorOr<TillSessionDetailDto>> SessionAsync(Guid shopId, Guid actorId, Guid sessionId, int page, int pageSize, CancellationToken ct)
+    public async Task<ErrorOr<TillSessionDetailDto>> SessionAsync(
+        Guid shopId,
+        Guid actorId,
+        Guid sessionId,
+        int page,
+        int pageSize,
+        CancellationToken ct)
     {
         if (!ValidPage(page, pageSize))
         {

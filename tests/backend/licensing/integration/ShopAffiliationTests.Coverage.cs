@@ -62,7 +62,9 @@ public sealed partial class ShopAffiliationTests
             item => item.GetProperty("termId").GetGuid(), item => item.GetProperty("endsAt").GetDateTimeOffset());
         Assert.Equal(now.AddDays(25), dates[first]);
         Assert.Equal(now.AddDays(45), dates[second]);
-        Assert.Equal(first, Assert.Single(view.GetProperty("requests").EnumerateArray()).GetProperty("term").GetProperty("termId").GetGuid());
+        Assert.Equal(
+            first,
+            Assert.Single(view.GetProperty("requests").EnumerateArray()).GetProperty("term").GetProperty("termId").GetGuid());
 
         var context = database.Bootstrap(host.Fixture.Owner.Database);
         Assert.Equal(now.AddDays(25).UtcDateTime, await LicensingPostgreSqlFixture.ReadScalarAsync(context,

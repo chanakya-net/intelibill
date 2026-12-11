@@ -173,7 +173,9 @@ public sealed partial class CheckoutRecoveryTests
         return outcome.Value;
     }
 
-    private static async Task AssertLeaseOutcomeAsync(SimulatorPurchaseFixture fixture, Intelibill.Shared.Contracts.V1.CheckoutQuoteV1 quote,
+    private static async Task AssertLeaseOutcomeAsync(
+        SimulatorPurchaseFixture fixture,
+        Intelibill.Shared.Contracts.V1.CheckoutQuoteV1 quote,
         Guid key, Guid attempt, string? reference, DateTimeOffset recoveredAt)
     {
         var where = $"attempt_id = '{attempt:D}'";

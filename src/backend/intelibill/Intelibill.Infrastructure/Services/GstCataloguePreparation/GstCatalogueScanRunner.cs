@@ -108,7 +108,8 @@ internal sealed partial class GstCatalogueScanRunner(
     {
         var pageSize = Math.Min(options.Value.PageSize, 25);
         var barcodeCache = new Dictionary<string, (ExternalProductLookupResult? Result, bool Failed)>(StringComparer.OrdinalIgnoreCase);
-        var hsnLookupCache = new Dictionary<string, (IReadOnlyList<ExternalHsnSuggestion>? Results, bool Failed)>(StringComparer.OrdinalIgnoreCase);
+        var hsnLookupCache = new Dictionary<string, (IReadOnlyList<ExternalHsnSuggestion>? Results, bool Failed)>(
+            StringComparer.OrdinalIgnoreCase);
         var consecutiveZeroProgress = 0;
 
         while (!ct.IsCancellationRequested)
@@ -253,12 +254,15 @@ internal sealed partial class GstCatalogueScanRunner(
                 return new PendingEvaluationBatch(BuildTarget(scan, shop), pending, [], [], [], []);
             }
 
-            var itemIds = pending.Where(r => r.SellableKind == GstCatalogueSellableKind.Item).Select(r => r.SellableId).Distinct().ToArray();
-            var serviceIds = pending.Where(r => r.SellableKind == GstCatalogueSellableKind.Service).Select(r => r.SellableId).Distinct().ToArray();
+            var itemIds = pending.Where(
+                r => r.SellableKind == GstCatalogueSellableKind.Item).Select(r => r.SellableId).Distinct().ToArray();
+            var serviceIds = pending.Where(
+                r => r.SellableKind == GstCatalogueSellableKind.Service).Select(r => r.SellableId).Distinct().ToArray();
 
             var items = itemIds.Length == 0
                 ? []
-                : await db.Items.AsNoTracking().Where(i => i.ShopId == claim.ShopId && itemIds.Contains(i.Id)).ToDictionaryAsync(i => i.Id, ct);
+                : await db.Items.AsNoTracking().Where(
+                    i => i.ShopId == claim.ShopId && itemIds.Contains(i.Id)).ToDictionaryAsync(i => i.Id, ct);
             var batches = (await repository.GetNonVoidedBatchesForItemsAsync(claim.ShopId, itemIds, ct))
                 .GroupBy(b => b.ItemId)
                 .ToDictionary(g => g.Key, g => (IReadOnlyList<InventoryBatch>)g.ToList());
@@ -267,7 +271,8 @@ internal sealed partial class GstCatalogueScanRunner(
                 .ToDictionary(g => g.Key, g => (IReadOnlyList<SupplierBillItemTaxEvidence>)g.ToList());
             var services = serviceIds.Length == 0
                 ? []
-                : await db.Services.AsNoTracking().Where(s => s.ShopId == claim.ShopId && serviceIds.Contains(s.Id)).ToDictionaryAsync(s => s.Id, ct);
+                : await db.Services.AsNoTracking().Where(
+                    s => s.ShopId == claim.ShopId && serviceIds.Contains(s.Id)).ToDictionaryAsync(s => s.Id, ct);
 
             await unitOfWork.CommitTransactionAsync(ct);
             committed = true;
@@ -311,7 +316,8 @@ internal sealed partial class GstCatalogueScanRunner(
             // Recheck current item, lot, and service versions before saving fresh evidence so edits made
             // during external lookups never get overwritten by stale classification output.
             var itemIds = evaluated.Where(e => e.Kind == GstCatalogueSellableKind.Item).Select(e => e.SellableId).Distinct().ToArray();
-            var serviceIds = evaluated.Where(e => e.Kind == GstCatalogueSellableKind.Service).Select(e => e.SellableId).Distinct().ToArray();
+            var serviceIds = evaluated.Where(
+                e => e.Kind == GstCatalogueSellableKind.Service).Select(e => e.SellableId).Distinct().ToArray();
             var liveItemVersions = itemIds.Length == 0
                 ? []
                 : await db.Items.AsNoTracking().Where(i => i.ShopId == claim.ShopId && itemIds.Contains(i.Id))

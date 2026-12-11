@@ -137,13 +137,22 @@ public sealed partial class InvoiceCorrectionTests
         var sameAccountSecond = await AcceptSecondOrderOnSameAccountAsync(fixture, first);
         var crossAccount = await fixture.AcceptedQuoteAsync(1);
         using var billing = await InvoiceAttachmentTests.SignInBillingAsync(fixture);
-        var v1 = await InvoiceAttachmentTests.AttachAsync(billing, InvoiceAttachmentTests.Path(first.Quote), DistinctPdf("Original v1 invoice"));
+        var v1 = await InvoiceAttachmentTests.AttachAsync(
+            billing,
+            InvoiceAttachmentTests.Path(first.Quote),
+            DistinctPdf("Original v1 invoice"));
         var doc1 = v1.GetProperty("documentId").GetGuid();
         var v1Id = v1.GetProperty("versionId").GetGuid();
-        var sameAccountV1 = await InvoiceAttachmentTests.AttachAsync(billing, InvoiceAttachmentTests.Path(sameAccountSecond), DistinctPdf("Same-account second order v1"));
+        var sameAccountV1 = await InvoiceAttachmentTests.AttachAsync(
+            billing,
+            InvoiceAttachmentTests.Path(sameAccountSecond),
+            DistinctPdf("Same-account second order v1"));
         var sameAccountDocId = sameAccountV1.GetProperty("documentId").GetGuid();
         var sameAccountV1Id = sameAccountV1.GetProperty("versionId").GetGuid();
-        var crossAccountV1 = await InvoiceAttachmentTests.AttachAsync(billing, InvoiceAttachmentTests.Path(crossAccount.Quote), DistinctPdf("Cross-account order v1"));
+        var crossAccountV1 = await InvoiceAttachmentTests.AttachAsync(
+            billing,
+            InvoiceAttachmentTests.Path(crossAccount.Quote),
+            DistinctPdf("Cross-account order v1"));
         var crossAccountV1Id = crossAccountV1.GetProperty("versionId").GetGuid();
 
         await VerifyDirectSqlGuardsAsync(fixture, first.Quote, doc1, v1Id, sameAccountDocId, sameAccountV1Id, crossAccountV1Id);
@@ -261,7 +270,9 @@ public sealed partial class InvoiceCorrectionTests
         }
     }
 
-    private static async Task AssertInvalidInputsLeaveChainIntactAsync(SimulatorPurchaseFixture fixture, SessionRefreshCookieBrowser billing,
+    private static async Task AssertInvalidInputsLeaveChainIntactAsync(
+        SimulatorPurchaseFixture fixture,
+        SessionRefreshCookieBrowser billing,
         string path, Guid v1Id)
     {
         var valid = DistinctPdf("Valid for invalid tests");
@@ -279,7 +290,13 @@ public sealed partial class InvoiceCorrectionTests
             await AssertProblemAsync(r, HttpStatusCode.BadRequest, "BillingDocument.Invalid");
         }
 
-        using (var r = await SendSupersedeAsync(billing, path, v1Id, SupersedeCommand(meta, digest), "<html>no</html>"u8.ToArray(), "v2.pdf"))
+        using (var r = await SendSupersedeAsync(
+            billing,
+            path,
+            v1Id,
+            SupersedeCommand(meta, digest),
+            "<html>no</html>"u8.ToArray(),
+            "v2.pdf"))
         {
             await AssertProblemAsync(r, HttpStatusCode.BadRequest, "BillingDocument.ContentInvalid");
         }

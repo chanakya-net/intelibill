@@ -132,7 +132,8 @@ public sealed partial class ExpensesControllerTests(PostgreSqlTestFixture fixtur
                 var actual = new List<Guid>();
                 for (var page = 1; page <= Math.Max(1, (expected.Length + 6) / 7); page++)
                 {
-                    var body = await client.GetFromJsonAsync<JsonElement>($"/api/expenses?search=needle&status={status}&page={page}&pageSize=7");
+                    var body = await client.GetFromJsonAsync<JsonElement>(
+                        $"/api/expenses?search=needle&status={status}&page={page}&pageSize=7");
                     Assert.Equal(expected.Length, body.GetProperty("totalCount").GetInt32());
                     actual.AddRange(body.GetProperty("items").EnumerateArray().Select(e => e.GetProperty("id").GetGuid()));
                 }
@@ -200,7 +201,8 @@ public sealed partial class ExpensesControllerTests(PostgreSqlTestFixture fixtur
             }
         }
         await db.SaveChangesAsync();
-        await db.Database.ExecuteSqlAsync($"UPDATE expenses SET created_at = {new DateTimeOffset(2026, 6, 1, 0, 0, 0, TimeSpan.Zero)} WHERE shop_id = {shopId}");
+        await db.Database.ExecuteSqlAsync(
+            $"UPDATE expenses SET created_at = {new DateTimeOffset(2026, 6, 1, 0, 0, 0, TimeSpan.Zero)} WHERE shop_id = {shopId}");
         return ids;
     }
 
@@ -216,7 +218,8 @@ public sealed partial class ExpensesControllerTests(PostgreSqlTestFixture fixtur
         var token = await CreateShopAsync(client, await RegisterAsync(client));
         using var request = new HttpRequestMessage(HttpMethod.Post, "/api/expenses");
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        request.Content = JsonContent.Create(new { categoryName = "Rent", amount = 20, paidTo = "Landlord", expenseDate = "2026-06-01", treatment });
+        request.Content = JsonContent.Create(
+            new { categoryName = "Rent", amount = 20, paidTo = "Landlord", expenseDate = "2026-06-01", treatment });
         var response = await client.SendAsync(request);
         Assert.Equal(expected, response.StatusCode);
         if (expected == HttpStatusCode.Created)

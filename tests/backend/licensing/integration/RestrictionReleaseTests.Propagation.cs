@@ -57,7 +57,9 @@ public sealed partial class RestrictionReleaseTests
     private static async Task RaceReleasesAsync(SessionRefreshCookieBrowser admin, SessionRefreshCookieBrowser other, string path,
         ReleaseRequest first, ReleaseRequest second, HttpStatusCode replayStatus)
     {
-        var results = await Task.WhenAll(ComplimentaryGrantFixture.PostAsync(admin, path, first), ComplimentaryGrantFixture.PostAsync(other, path, second));
+        var results = await Task.WhenAll(
+            ComplimentaryGrantFixture.PostAsync(admin, path, first),
+            ComplimentaryGrantFixture.PostAsync(other, path, second));
         try
         {
             Assert.Single(results, response => response.StatusCode == HttpStatusCode.Created);

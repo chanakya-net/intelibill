@@ -18,10 +18,24 @@ public sealed class ExpiryPolicyRevision
     public string Reason { get; private set; } = string.Empty;
     public DateTimeOffset EffectiveAt { get; private set; }
     public bool PreFeatureBaseline { get; private set; }
-    public ExpiryPolicy? Policy => Mode.HasValue && ExpiryRequired.HasValue && SellThroughExpiryDate.HasValue && WarningDays.HasValue && OverrideAllowed.HasValue
-        ? new(CatalogVersion, Mode.Value, ExpiryRequired.Value, SellThroughExpiryDate.Value, WarningDays.Value, OverrideAllowed.Value) : null;
+    public ExpiryPolicy? Policy => Mode.HasValue
+        && ExpiryRequired.HasValue && SellThroughExpiryDate.HasValue && WarningDays.HasValue && OverrideAllowed.HasValue
+        ? new(
+            CatalogVersion,
+            Mode.Value,
+            ExpiryRequired.Value,
+            SellThroughExpiryDate.Value,
+            WarningDays.Value,
+            OverrideAllowed.Value) : null;
     private ExpiryPolicyRevision() { }
-    public static ExpiryPolicyRevision Create(Guid shopId, Guid? itemId, long version, ExpiryPolicy? policy, Guid actor, string reason, DateTimeOffset now)
+    public static ExpiryPolicyRevision Create(
+        Guid shopId,
+        Guid? itemId,
+        long version,
+        ExpiryPolicy? policy,
+        Guid actor,
+        string reason,
+        DateTimeOffset now)
     {
         if (version <= 0 || (policy is null && itemId is null) || (policy is not null && !policy.IsValid()))
         {

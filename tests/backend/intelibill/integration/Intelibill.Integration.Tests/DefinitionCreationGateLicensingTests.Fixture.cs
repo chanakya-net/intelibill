@@ -73,7 +73,13 @@ public sealed partial class DefinitionCreationGateLicensingTests(PostgreSqlTestF
             city = "Bengaluru",
             state = "Karnataka",
             pincode = "560001",
-            taxProfile = hasTaxProfile ? new { stateCode = "29", taxRegime = "Unregistered", eInvoiceStatus = "BelowThreshold", invoiceSeriesCode = "A" } : null,
+            taxProfile = hasTaxProfile ? new
+            {
+                stateCode = "29",
+                taxRegime = "Unregistered",
+                eInvoiceStatus = "BelowThreshold",
+                invoiceSeriesCode = "A"
+            } : null,
         }, Ct);
         var token = (await ReadSuccessAsync(created)).GetProperty("accessToken").GetString()!;
         client.DefaultRequestHeaders.Authorization = new("Bearer", token);

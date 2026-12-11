@@ -70,7 +70,11 @@ public sealed partial class InvoiceAttachmentTests
 
     private sealed class DocumentSql(NpgsqlConnection connection, NpgsqlTransaction transaction) : IAsyncDisposable
     {
-        internal static async Task<DocumentSql> OpenAsync(SimulatorPurchaseFixture fixture, CheckoutQuoteV1 quote, Actor? actor, Guid account)
+        internal static async Task<DocumentSql> OpenAsync(
+            SimulatorPurchaseFixture fixture,
+            CheckoutQuoteV1 quote,
+            Actor? actor,
+            Guid account)
         {
             var connection = new NpgsqlConnection(fixture.Hosts.Database.Login(fixture.Hosts.Fixture.Owner.Database!,
                 "licensing_runtime").ConnectionString);

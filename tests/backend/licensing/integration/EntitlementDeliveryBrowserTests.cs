@@ -30,11 +30,17 @@ public sealed class EntitlementDeliveryBrowserTests(LicensingPostgreSqlFixture d
             (run, ct) => PrepareAndDemonstrateAsync(fixture, run, owner, before, ct));
     }
 
-    private async Task PrepareAndDemonstrateAsync(EntitlementDeliveryFixture fixture, EntitlementBrowserRun run, Merchant owner, long before, CancellationToken ct)
+    private async Task PrepareAndDemonstrateAsync(
+        EntitlementDeliveryFixture fixture,
+        EntitlementBrowserRun run,
+        Merchant owner,
+        long before,
+        CancellationToken ct)
     {
         await run.AssertPhaseAsync(fixture, "prepare", ct);
         var policy = (Guid)(await fixture.SourceScalarAsync("SELECT id FROM public.trial_policy_versions WHERE status = 2"))!;
-        var revision = (int)(await fixture.SourceScalarAsync($"SELECT revision FROM public.trial_policy_versions WHERE id = '{policy:D}'"))!;
+        var revision = (int)(await fixture.SourceScalarAsync(
+            $"SELECT revision FROM public.trial_policy_versions WHERE id = '{policy:D}'"))!;
         fixture.Transport.LeaseClock.Now = BillingAccountsFixture.WholeSecondNow().AddMinutes(1);
         var acceptance = new ShopTrialAcceptanceV1(Guid.NewGuid(), policy, revision, "trial-local-1", true);
         Assert.Equal("Applied", (await ShopTrialTests.StartAndWaitAsync(owner, acceptance)).Status);

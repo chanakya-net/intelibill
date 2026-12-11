@@ -229,12 +229,17 @@ internal sealed class SalesPdfDocument : IDocument
             {
                 _cancellationToken.ThrowIfCancellationRequested();
                 column.Item().Text($"{entry.ReferenceNumber} — {entry.BusinessDate:yyyy-MM-dd}").SemiBold();
-                column.Item().Text($"Original invoice: {entry.InvoiceNumber}, {entry.InvoiceBusinessDate:yyyy-MM-dd}. Seller: {entry.Seller.LegalName}. Buyer: {entry.CustomerName ?? "Walk-in Customer"}.");
+                column.Item().Text(
+                    $"Original invoice: {entry.InvoiceNumber}, {entry.InvoiceBusinessDate:yyyy-MM-dd}. Seller: {entry.Seller.LegalName}. Buyer: {entry.CustomerName ?? "Walk-in Customer"}.");
                 column.Item().Text($"Reason: {entry.Reason}");
-                column.Item().Text(FormattableString.Invariant($"Revenue reversal: {-entry.RevenueAmount:N2}; COGS reversal: {-entry.RecordedCogs:N2}; due reduction: {entry.DueReductionAmount:N2}; operator-confirmed cash refund: {entry.CashRefundAmount:N2}."));
+                column.Item().Text(
+                    FormattableString.Invariant(
+                        $"Revenue reversal: {-entry.RevenueAmount:N2}; COGS reversal: {-entry.RecordedCogs:N2}; due reduction: {entry.DueReductionAmount:N2}; operator-confirmed cash refund: {entry.CashRefundAmount:N2}."));
                 foreach (var line in entry.Lines)
                 {
-                    column.Item().Text(FormattableString.Invariant($"Recovered: {line.Description} — {line.Quantity:0.###} {line.Uqc}; recorded cost: {line.RecordedCostAmount:N2}."));
+                    column.Item().Text(
+                        FormattableString.Invariant(
+                            $"Recovered: {line.Description} — {line.Quantity:0.###} {line.Uqc}; recorded cost: {line.RecordedCostAmount:N2}."));
                 }
 
                 column.Item().Text(entry.Disclaimer).Italic();
@@ -273,7 +278,8 @@ internal sealed class SalesPdfDocument : IDocument
                     rowIndex++;
                     var background = rowIndex % 2 == 0 ? Colors.Grey.Lighten5 : Colors.White;
 
-                    table.Cell().Element(c => TableCell(c, background)).Text(entry.BusinessDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+                    table.Cell().Element(
+                        c => TableCell(c, background)).Text(entry.BusinessDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
                     table.Cell().Element(c => TableCell(c, background)).Text(entry.Label);
                     table.Cell().Element(c => TableCell(c, background)).Text(entry.InvoiceNumber);
                     AmountCell(table, background, entry.OriginalReturnedGross);
@@ -317,12 +323,21 @@ internal sealed class SalesPdfDocument : IDocument
             var zebra = rowIndex % 2 == 0;
             var background = zebra ? Colors.Grey.Lighten5 : Colors.White;
 
-            table.Cell().Element(c => TableCell(c, background)).Text(row.InvoiceNumber + (row.Status == "Cancelled" ? $" — Cancelled ({row.CancellationReference}, {row.CancellationBusinessDate:yyyy-MM-dd})" : string.Empty));
+            table.Cell().Element(
+                c => TableCell(
+                    c,
+                    background)).Text(
+                        row.InvoiceNumber + (row
+                            .Status
+                                == "Cancelled" ? $" — Cancelled ({row.CancellationReference}, {row.CancellationBusinessDate:yyyy-MM-dd})" : string.Empty));
             table.Cell().Element(c => TableCell(c, background)).Text(row.BusinessDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
             table.Cell().Element(c => TableCell(c, background)).Text(row.CustomerName ?? string.Empty);
-            table.Cell().Element(c => TableCell(c, background).AlignRight()).Text(row.PaidAmount.ToString("N2", CultureInfo.InvariantCulture));
-            table.Cell().Element(c => TableCell(c, background).AlignRight()).Text(row.DueAmount.ToString("N2", CultureInfo.InvariantCulture));
-            table.Cell().Element(c => TableCell(c, background).AlignRight()).Text(row.NetSalesAmount.ToString("N2", CultureInfo.InvariantCulture));
+            table.Cell().Element(
+                c => TableCell(c, background).AlignRight()).Text(row.PaidAmount.ToString("N2", CultureInfo.InvariantCulture));
+            table.Cell().Element(
+                c => TableCell(c, background).AlignRight()).Text(row.DueAmount.ToString("N2", CultureInfo.InvariantCulture));
+            table.Cell().Element(
+                c => TableCell(c, background).AlignRight()).Text(row.NetSalesAmount.ToString("N2", CultureInfo.InvariantCulture));
             table.Cell().Element(c => TableCell(c, background).AlignRight())
                 .Text(row.CreditNoteAppliedAmount.ToString("N2", CultureInfo.InvariantCulture));
             table.Cell().Element(c => TableCell(c, background)).Text(row.IssuedCreditNoteCodes ?? string.Empty);
@@ -355,14 +370,26 @@ internal sealed class SalesPdfDocument : IDocument
             var zebra = rowIndex % 2 == 0;
             var background = zebra ? Colors.Grey.Lighten5 : Colors.White;
 
-            table.Cell().Element(c => TableCell(c, background)).Text(row.InvoiceNumber + (row.Status == "Cancelled" ? $" — Cancelled ({row.CancellationReference}, {row.CancellationBusinessDate:yyyy-MM-dd})" : string.Empty));
+            table.Cell().Element(
+                c => TableCell(
+                    c,
+                    background)).Text(
+                        row.InvoiceNumber + (row
+                            .Status
+                                == "Cancelled" ? $" — Cancelled ({row.CancellationReference}, {row.CancellationBusinessDate:yyyy-MM-dd})" : string.Empty));
             table.Cell().Element(c => TableCell(c, background)).Text(row.ItemName);
-            table.Cell().Element(c => TableCell(c, background).AlignRight()).Text(row.SalesQuantity.ToString("N2", CultureInfo.InvariantCulture));
-            table.Cell().Element(c => TableCell(c, background).AlignRight()).Text(row.SalesPrice.ToString("N2", CultureInfo.InvariantCulture));
-            table.Cell().Element(c => TableCell(c, background).AlignRight()).Text(row.TaxRatePercent.ToString("N0", CultureInfo.InvariantCulture));
-            table.Cell().Element(c => TableCell(c, background).AlignRight()).Text(row.TaxableAmount.ToString("N2", CultureInfo.InvariantCulture));
-            table.Cell().Element(c => TableCell(c, background).AlignRight()).Text(row.TaxAmount.ToString("N2", CultureInfo.InvariantCulture));
-            table.Cell().Element(c => TableCell(c, background).AlignRight()).Text(row.LineTotal.ToString("N2", CultureInfo.InvariantCulture));
+            table.Cell().Element(
+                c => TableCell(c, background).AlignRight()).Text(row.SalesQuantity.ToString("N2", CultureInfo.InvariantCulture));
+            table.Cell().Element(
+                c => TableCell(c, background).AlignRight()).Text(row.SalesPrice.ToString("N2", CultureInfo.InvariantCulture));
+            table.Cell().Element(
+                c => TableCell(c, background).AlignRight()).Text(row.TaxRatePercent.ToString("N0", CultureInfo.InvariantCulture));
+            table.Cell().Element(
+                c => TableCell(c, background).AlignRight()).Text(row.TaxableAmount.ToString("N2", CultureInfo.InvariantCulture));
+            table.Cell().Element(
+                c => TableCell(c, background).AlignRight()).Text(row.TaxAmount.ToString("N2", CultureInfo.InvariantCulture));
+            table.Cell().Element(
+                c => TableCell(c, background).AlignRight()).Text(row.LineTotal.ToString("N2", CultureInfo.InvariantCulture));
         }
     }
 

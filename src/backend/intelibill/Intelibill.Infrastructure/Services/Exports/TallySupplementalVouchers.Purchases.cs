@@ -166,7 +166,8 @@ public sealed partial class TallySupplementalVouchers
         var returnIds = credits.Where(credit => amounts.ContainsKey(credit.Id)).Select(credit => credit.SupplierReturnId).ToArray();
         var returns = await budget.LoadAsync(from shipment in db.SupplierReturns
                                              join supplier in db.Suppliers on shipment.SupplierId equals supplier.Id
-                                             where shipment.ShopId == window.ShopId && supplier.ShopId == window.ShopId && returnIds.Contains(shipment.Id)
+                                             where shipment.ShopId == window.ShopId
+                                                 && supplier.ShopId == window.ShopId && returnIds.Contains(shipment.Id)
                                              select new
                                              {
                                                  ReturnId = shipment.Id,

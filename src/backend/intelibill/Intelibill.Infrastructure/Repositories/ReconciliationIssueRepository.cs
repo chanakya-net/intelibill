@@ -137,7 +137,8 @@ internal sealed class ReconciliationIssueRepository(ApplicationDbContext context
                 .ToListAsync(cancellationToken);
         }
         // Npgsql counts a lock timeout as transient, so the execution strategy hands it back wrapped.
-        catch (Exception ex) when ((ex as PostgresException ?? ex.InnerException as PostgresException)?.SqlState == PostgresErrorCodes.LockNotAvailable)
+        catch (Exception ex) when ((ex as PostgresException ?? ex.InnerException as PostgresException)?.SqlState == PostgresErrorCodes
+            .LockNotAvailable)
         {
             // The statement failed, so the transaction is now aborted; the caller rolls it back.
             return RowLockOutcome.TimedOut;

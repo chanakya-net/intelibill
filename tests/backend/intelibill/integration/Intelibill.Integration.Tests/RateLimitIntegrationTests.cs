@@ -183,7 +183,11 @@ public sealed class RateLimitIntegrationTests(PostgreSqlTestFixture fixture) : I
         var statuses = new List<HttpStatusCode>();
         for (var i = 1; i <= 10; i++)
         {
-            var response = await PostAsync(client, "api/auth/password-reset/request", new { email = "owner@shop.test" }, peer: $"198.51.100.{i}");
+            var response = await PostAsync(
+                client,
+                "api/auth/password-reset/request",
+                new { email = "owner@shop.test" },
+                peer: $"198.51.100.{i}");
             statuses.Add(response.StatusCode);
         }
 
@@ -202,7 +206,11 @@ public sealed class RateLimitIntegrationTests(PostgreSqlTestFixture fixture) : I
         var statuses = new List<HttpStatusCode>();
         for (var i = 0; i < variants.Length; i++)
         {
-            var response = await PostAsync(client, "api/auth/login", new { identifier = variants[i], password = "wrong-password" }, peer: $"203.0.113.{i + 1}");
+            var response = await PostAsync(
+                client,
+                "api/auth/login",
+                new { identifier = variants[i], password = "wrong-password" },
+                peer: $"203.0.113.{i + 1}");
             statuses.Add(response.StatusCode);
         }
 
@@ -252,7 +260,11 @@ public sealed class RateLimitIntegrationTests(PostgreSqlTestFixture fixture) : I
         var client = scopeFactory.CreateClient();
 
         await PostAsync(client, "api/auth/password-reset/request", new { email = "secret.person@shop.test" }, peer: "198.51.100.77");
-        await PostAsync(client, "api/auth/login", new { identifier = "secret.person@shop.test", password = "wrong-password" }, peer: "198.51.100.77");
+        await PostAsync(
+            client,
+            "api/auth/login",
+            new { identifier = "secret.person@shop.test", password = "wrong-password" },
+            peer: "198.51.100.77");
 
         var rows = await ReadBucketsAsync();
         Assert.NotEmpty(rows);
@@ -324,10 +336,19 @@ public sealed class RateLimitIntegrationTests(PostgreSqlTestFixture fixture) : I
         var statuses = new List<HttpStatusCode>();
         foreach (var forged in new[] { "1.1.1.1", "2.2.2.2", "3.3.3.3" })
         {
-            statuses.Add((await GetAsync(client, "api/rate-limit-test/default", peer: "10.0.0.1", forwardedFor: $"{forged}, 198.51.100.7, 10.0.0.2")).StatusCode);
+            statuses.Add(
+                (await GetAsync(
+                    client,
+                    "api/rate-limit-test/default",
+                    peer: "10.0.0.1",
+                    forwardedFor: $"{forged}, 198.51.100.7, 10.0.0.2")).StatusCode);
         }
 
-        var anotherBrowser = await GetAsync(client, "api/rate-limit-test/default", peer: "10.0.0.1", forwardedFor: "198.51.100.8, 10.0.0.2");
+        var anotherBrowser = await GetAsync(
+            client,
+            "api/rate-limit-test/default",
+            peer: "10.0.0.1",
+            forwardedFor: "198.51.100.8, 10.0.0.2");
 
         Assert.Equal([HttpStatusCode.OK, HttpStatusCode.OK, HttpStatusCode.TooManyRequests], statuses);
         Assert.Equal(HttpStatusCode.OK, anotherBrowser.StatusCode);
@@ -338,7 +359,8 @@ public sealed class RateLimitIntegrationTests(PostgreSqlTestFixture fixture) : I
     {
         // Nothing listens on port 1: every acquisition fails to connect, as it would with the
         // database down.
-        var unreachable = NpgsqlDataSource.Create("Host=127.0.0.1;Port=1;Username=nobody;Password=nobody;Database=nothing;Timeout=1;Pooling=false");
+        var unreachable = NpgsqlDataSource.Create(
+            "Host=127.0.0.1;Port=1;Username=nobody;Password=nobody;Database=nothing;Timeout=1;Pooling=false");
         try
         {
             using var scopeFactory = CreateRateLimitFactory(configureServices: services =>
@@ -350,8 +372,16 @@ public sealed class RateLimitIntegrationTests(PostgreSqlTestFixture fixture) : I
             var client = scopeFactory.CreateClient();
             var userId = await SeedVerifiedUserAsync(scopeFactory, "outage@shop.test");
 
-            var reset = await PostAsync(client, "api/auth/password-reset/request", new { email = "outage@shop.test" }, peer: "198.51.100.20");
-            var login = await PostAsync(client, "api/auth/login", new { identifier = "outage@shop.test", password = Password }, peer: "198.51.100.20");
+            var reset = await PostAsync(
+                client,
+                "api/auth/password-reset/request",
+                new { email = "outage@shop.test" },
+                peer: "198.51.100.20");
+            var login = await PostAsync(
+                client,
+                "api/auth/login",
+                new { identifier = "outage@shop.test", password = Password },
+                peer: "198.51.100.20");
             var business = await GetAsync(client, "api/rate-limit-test/default", peer: "198.51.100.20");
 
             Assert.Equal(HttpStatusCode.ServiceUnavailable, reset.StatusCode);

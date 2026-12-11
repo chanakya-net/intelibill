@@ -16,6 +16,9 @@ internal sealed class SupplierReturnCreditConfiguration : IEntityTypeConfigurati
         b.Property(x => x.SupplierReference).HasMaxLength(255);
         b.Property(x => x.BusinessTimeZoneId).HasMaxLength(80);
         b.HasIndex(x => x.SupplierReturnId).IsUnique();
-        b.HasMany(x => x.Lines).WithOne().HasPrincipalKey(x => new { x.Id, x.ShopId }).HasForeignKey(x => new { x.SupplierReturnCreditId, x.ShopId }).OnDelete(DeleteBehavior.Restrict);
+        b.HasMany(
+            x => x.Lines).WithOne().HasPrincipalKey(
+                x => new { x.Id, x.ShopId }).HasForeignKey(
+                    x => new { x.SupplierReturnCreditId, x.ShopId }).OnDelete(DeleteBehavior.Restrict);
     }
 }

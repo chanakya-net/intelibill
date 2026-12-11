@@ -21,7 +21,11 @@ public sealed record AuthenticationProof(
         new(userId, CredentialKind.Password, verifiedSecurityVersion, verifiedAt);
 
     /// <summary>A single-use phone proof, bound to the challenge that authorised it.</summary>
-    public static AuthenticationProof FromPhoneOwnership(Guid userId, long verifiedSecurityVersion, Guid challengeId, DateTimeOffset verifiedAt) =>
+    public static AuthenticationProof FromPhoneOwnership(
+        Guid userId,
+        long verifiedSecurityVersion,
+        Guid challengeId,
+        DateTimeOffset verifiedAt) =>
         new(userId, CredentialKind.PhoneOwnership, verifiedSecurityVersion, verifiedAt, challengeId);
 
     /// <summary>

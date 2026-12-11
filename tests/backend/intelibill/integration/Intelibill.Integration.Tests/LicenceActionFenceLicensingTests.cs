@@ -83,7 +83,9 @@ public sealed partial class LicenceActionFenceLicensingTests
         var active = ShopState("Active", "Paid");
         Assert.Equal(Blocked, Decide(policy, LicenceAction.NewTrading, active, null, early).Outcome);
         Assert.Equal(Blocked, Decide(policy, LicenceAction.NewTrading, null, Account("Unrestricted"), early).Outcome);
-        Assert.Equal(Blocked, Decide(policy, LicenceAction.NewTrading, ShopState("EvidenceIncomplete"), Account("Unrestricted"), early).Outcome);
+        Assert.Equal(
+            Blocked,
+            Decide(policy, LicenceAction.NewTrading, ShopState("EvidenceIncomplete"), Account("Unrestricted"), early).Outcome);
         Assert.Equal(Blocked, Decide(policy, LicenceAction.NewTrading, ShopState("NeedsReview"), Account("Unrestricted"), early).Outcome);
     }
 
@@ -284,7 +286,11 @@ public sealed partial class LicenceActionFenceLicensingTests
             Task<ErrorOr<ShopLicenceLease>>? reading = null;
             try
             {
-                await WaitForBlockAsync(restriction, deliveryPid, await PidAsync(holder), "Projection must hold the licence locks while applying.");
+                await WaitForBlockAsync(
+                    restriction,
+                    deliveryPid,
+                    await PidAsync(holder),
+                    "Projection must hold the licence locks while applying.");
                 var sourcePid = await PidAsync(source);
                 reading = EnterAsync(source, sibling.ShopId, LicenceAction.History);
                 await WaitForBlockAsync(reading, sourcePid, deliveryPid, "Sibling must wait for its shared account restriction.");

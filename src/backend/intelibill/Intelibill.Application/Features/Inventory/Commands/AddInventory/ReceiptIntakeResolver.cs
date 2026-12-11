@@ -156,7 +156,10 @@ public sealed class ReceiptIntakeResolver(
         return Result.Success;
     }
 
-    internal async Task<ErrorOr<Supplier>> ResolveEffectiveSupplierAsync(Guid? requestedSupplierId, Guid shopId, CancellationToken cancellationToken)
+    internal async Task<ErrorOr<Supplier>> ResolveEffectiveSupplierAsync(
+        Guid? requestedSupplierId,
+        Guid shopId,
+        CancellationToken cancellationToken)
     {
         if (requestedSupplierId is Guid supplierId)
         {

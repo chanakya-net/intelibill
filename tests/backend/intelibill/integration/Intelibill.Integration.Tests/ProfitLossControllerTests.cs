@@ -370,8 +370,12 @@ public sealed class ProfitLossControllerTests(PostgreSqlTestFixture fixture) : I
         Assert.Equal(1, report.GetProperty("totalCount").GetInt32());
         Assert.Equal(1, report.GetProperty("pageNumber").GetInt32());
         Assert.Equal(20, report.GetProperty("pageSize").GetInt32());
-        Assert.Equal(today.AddDays(-6).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), report.GetProperty("appliedFilters").GetProperty("from").GetString());
-        Assert.Equal(today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), report.GetProperty("appliedFilters").GetProperty("to").GetString());
+        Assert.Equal(
+            today.AddDays(-6).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+            report.GetProperty("appliedFilters").GetProperty("from").GetString());
+        Assert.Equal(
+            today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+            report.GetProperty("appliedFilters").GetProperty("to").GetString());
         Assert.Equal("all", report.GetProperty("appliedFilters").GetProperty("type").GetString());
         Assert.Equal(20m, report.GetProperty("summary").GetProperty("netProfitAfterTax").GetDecimal());
         Assert.Equal(100m, report.GetProperty("summary").GetProperty("revenueIncludingTax").GetDecimal());
@@ -483,8 +487,12 @@ public sealed class ProfitLossControllerTests(PostgreSqlTestFixture fixture) : I
         Assert.Equal(200m, reportPage1.GetProperty("summary").GetProperty("revenueIncludingTax").GetDecimal());
         Assert.Equal(160m, reportPage1.GetProperty("summary").GetProperty("totalCost").GetDecimal());
         Assert.Equal(25m, reportPage1.GetProperty("summary").GetProperty("averageMarginPercent").GetDecimal());
-        Assert.Equal(sale2.InvoiceNumber, reportPage1.GetProperty("items").EnumerateArray().Single().GetProperty("referenceNumber").GetString());
-        Assert.Equal(sale1.InvoiceNumber, reportPage2.GetProperty("items").EnumerateArray().Single().GetProperty("referenceNumber").GetString());
+        Assert.Equal(
+            sale2.InvoiceNumber,
+            reportPage1.GetProperty("items").EnumerateArray().Single().GetProperty("referenceNumber").GetString());
+        Assert.Equal(
+            sale1.InvoiceNumber,
+            reportPage2.GetProperty("items").EnumerateArray().Single().GetProperty("referenceNumber").GetString());
     }
 
     [Fact]
@@ -498,7 +506,14 @@ public sealed class ProfitLossControllerTests(PostgreSqlTestFixture fixture) : I
 
         var sale = await CreateSaleAsync(client, ownerToken, barcode, batchId, "Customer One");
         var returnNumber = await CreateReturnAsync(client, ownerToken, sale.SaleId, sale.SaleItemId);
-        var (_, adjustmentNumber) = await CreateAdjustmentAsync(client, ownerToken, batchId, InventoryAdjustmentDirection.Decrease, InventoryAdjustmentReason.Damaged, 1m, "Damaged stock");
+        var (_, adjustmentNumber) = await CreateAdjustmentAsync(
+            client,
+            ownerToken,
+            batchId,
+            InventoryAdjustmentDirection.Decrease,
+            InventoryAdjustmentReason.Damaged,
+            1m,
+            "Damaged stock");
 
         var customerSearch = await GetReportAsync(client, ownerToken, "?search=Customer");
         var returnSearch = await GetReportAsync(client, ownerToken, $"?type=saleReturn&search={returnNumber}");
@@ -507,11 +522,15 @@ public sealed class ProfitLossControllerTests(PostgreSqlTestFixture fixture) : I
 
         Assert.Equal(2, customerSearch.GetProperty("totalCount").GetInt32());
         // The return row's reference is "{invoice} / {return}", so each row names the sale's invoice.
-        Assert.All(customerSearch.GetProperty("items").EnumerateArray(), row => Assert.StartsWith(sale.InvoiceNumber, row.GetProperty("referenceNumber").GetString()!, StringComparison.Ordinal));
+        Assert.All(
+            customerSearch.GetProperty("items").EnumerateArray(),
+            row => Assert.StartsWith(sale.InvoiceNumber, row.GetProperty("referenceNumber").GetString()!, StringComparison.Ordinal));
         Assert.Single(returnSearch.GetProperty("items").EnumerateArray());
         Assert.Equal("SaleReturn", returnSearch.GetProperty("items").EnumerateArray().Single().GetProperty("rowType").GetString());
         Assert.Single(adjustmentSearch.GetProperty("items").EnumerateArray());
-        Assert.Equal("InventoryAdjustment", adjustmentSearch.GetProperty("items").EnumerateArray().Single().GetProperty("rowType").GetString());
+        Assert.Equal(
+            "InventoryAdjustment",
+            adjustmentSearch.GetProperty("items").EnumerateArray().Single().GetProperty("rowType").GetString());
         Assert.Single(numericSearch.GetProperty("items").EnumerateArray());
         Assert.Equal(80m, numericSearch.GetProperty("items").EnumerateArray().Single().GetProperty("totalCost").GetDecimal());
     }
@@ -613,7 +632,8 @@ public sealed class ProfitLossControllerTests(PostgreSqlTestFixture fixture) : I
         using var workbook = new XLWorkbook(new MemoryStream(bytes));
         var sheet = workbook.Worksheet("Profit & Loss");
         var headerRow = sheet.RowsUsed().First(row => row.Cell(1).GetString() == "Reference").RowNumber();
-        var dataRows = sheet.RowsUsed().Where(row => row.RowNumber() > headerRow && !string.IsNullOrWhiteSpace(row.Cell(1).GetString())).ToList();
+        var dataRows = sheet.RowsUsed().Where(
+            row => row.RowNumber() > headerRow && !string.IsNullOrWhiteSpace(row.Cell(1).GetString())).ToList();
 
         Assert.Equal(21, dataRows.Count);
         Assert.All(dataRows, row => Assert.Matches(FiscalInvoiceNumber, row.Cell(1).GetString()));
@@ -630,7 +650,14 @@ public sealed class ProfitLossControllerTests(PostgreSqlTestFixture fixture) : I
 
         var sale = await CreateSaleAsync(client, ownerToken, barcode, batchId, "Filter Customer");
         var returnNumber = await CreateReturnAsync(client, ownerToken, sale.SaleId, sale.SaleItemId);
-        var (_, adjustmentNumber) = await CreateAdjustmentAsync(client, ownerToken, batchId, InventoryAdjustmentDirection.Decrease, InventoryAdjustmentReason.Damaged, 1m, "Damaged stock");
+        var (_, adjustmentNumber) = await CreateAdjustmentAsync(
+            client,
+            ownerToken,
+            batchId,
+            InventoryAdjustmentDirection.Decrease,
+            InventoryAdjustmentReason.Damaged,
+            1m,
+            "Damaged stock");
 
         var response = await ExportProfitLossAsync(
             client,
@@ -643,7 +670,8 @@ public sealed class ProfitLossControllerTests(PostgreSqlTestFixture fixture) : I
         using var workbook = new XLWorkbook(new MemoryStream(bytes));
         var sheet = workbook.Worksheet("Profit & Loss");
         var headerRow = sheet.RowsUsed().First(row => row.Cell(1).GetString() == "Reference").RowNumber();
-        var dataRows = sheet.RowsUsed().Where(row => row.RowNumber() > headerRow && !string.IsNullOrWhiteSpace(row.Cell(1).GetString())).ToList();
+        var dataRows = sheet.RowsUsed().Where(
+            row => row.RowNumber() > headerRow && !string.IsNullOrWhiteSpace(row.Cell(1).GetString())).ToList();
 
         Assert.Single(dataRows);
         Assert.Equal($"{sale.InvoiceNumber} / {returnNumber}", dataRows[0].Cell(1).GetString());

@@ -14,7 +14,11 @@ using Microsoft.Extensions.Logging;
 
 namespace Intelibill.Licensing.Infrastructure.Trials;
 
-internal sealed partial class TrialStore(LicensingDbContext db, TimeProvider authClock, ILogger<TrialStore> logger, IEntitlementPublisher publisher) : ITrialStore
+internal sealed partial class TrialStore(
+    LicensingDbContext db,
+    TimeProvider authClock,
+    ILogger<TrialStore> logger,
+    IEntitlementPublisher publisher) : ITrialStore
 {
     public async Task<ErrorOr<ShopTrialDeliveryResultV1>> InDeliveryAsync(ShopTrialConsentV1 consent,
         TrialDeliveryProof proof, Func<TrialAffiliation?, CancellationToken, Task<ErrorOr<ShopTrialDeliveryResultV1>>> apply,

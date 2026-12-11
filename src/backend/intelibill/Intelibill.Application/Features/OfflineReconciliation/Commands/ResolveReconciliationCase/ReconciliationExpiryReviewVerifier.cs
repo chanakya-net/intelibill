@@ -35,7 +35,11 @@ public sealed class ReconciliationExpiryReviewVerifier(
                 await tillEligibility.CanReconcileAsync(command.ShopId, payload!, issuer, now, cancellationToken);
             var posted = command.LinkedOperationId is { } linked
                 ? await saleRepository.GetByIdAsync(linked, command.ShopId, cancellationToken)
-                : await saleRepository.GetByClientSaleIdAsync(command.ShopId, submission.DeviceId, submission.ClientSaleId, cancellationToken);
+                : await saleRepository.GetByClientSaleIdAsync(
+                    command.ShopId,
+                    submission.DeviceId,
+                    submission.ClientSaleId,
+                    cancellationToken);
             expiryLinkVerified = posted is not null && await expiryAuthority.VerifiesPostedSaleAsync(submission, posted, cancellationToken);
         }
 

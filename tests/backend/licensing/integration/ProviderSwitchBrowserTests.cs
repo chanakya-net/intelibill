@@ -35,7 +35,11 @@ public sealed partial class ProviderSwitchBrowserTests(LicensingPostgreSqlFixtur
     private async Task RunAsync(string evidence, string scratch)
     {
         var clock = new BillingDelegationClock { Now = WholeSecondStart };
-        await using var fixture = await SimulatorPurchaseFixture.StartAsync(database, clock, ProviderSwitchTests.WebhookSettings(), browser: true);
+        await using var fixture = await SimulatorPurchaseFixture.StartAsync(
+            database,
+            clock,
+            ProviderSwitchTests.WebhookSettings(),
+            browser: true);
         using var owner = await fixture.Trial.Catalogue.SignInOwnerAsync();
         using (var initial = await ComplimentaryGrantFixture.PostAsync(owner, "/api/admin/payment-providers/selection",
             new { operationKey = Guid.NewGuid(), expectedRevision = 0, profileId = "a", reason = "Original browser provider A" }))
@@ -74,7 +78,15 @@ public sealed partial class ProviderSwitchBrowserTests(LicensingPostgreSqlFixtur
         await RecordAsync(fixture, purchase, adminRoot, merchantRoot, evidence, ct);
     }
 
-    private static async Task CoordinateAsync(Process process, SimulatorPurchaseFixture fixture, Purchase purchase, Purchase next, ProviderSwitchApiRelay merchantApi, ProviderSwitchApiRelay adminApi, string scratch, CancellationToken ct)
+    private static async Task CoordinateAsync(
+        Process process,
+        SimulatorPurchaseFixture fixture,
+        Purchase purchase,
+        Purchase next,
+        ProviderSwitchApiRelay merchantApi,
+        ProviderSwitchApiRelay adminApi,
+        string scratch,
+        CancellationToken ct)
     {
         if (!await WaitAsync(process, scratch, "started", ct))
         {
@@ -88,25 +100,36 @@ public sealed partial class ProviderSwitchBrowserTests(LicensingPostgreSqlFixtur
         }
 
         await StartAsync(next.Payer.Client, next.Quote, HttpStatusCode.Created);
-        await MarkAsync(scratch, "switched", fixture.Hosts.Fixture.Clock.GetUtcNow().ToUnixTimeSeconds().ToString(System.Globalization.CultureInfo.InvariantCulture), ct);
+        await MarkAsync(
+            scratch,
+            "switched",
+            fixture.Hosts.Fixture.Clock.GetUtcNow().ToUnixTimeSeconds().ToString(System.Globalization.CultureInfo.InvariantCulture),
+            ct);
         if (!await WaitAsync(process, scratch, "inspected", ct))
         {
             return;
         }
 
-        await using var unavailable = fixture.Hosts.Licensing.WithWebHostBuilder(builder => builder.ConfigureAppConfiguration((_, configuration) =>
+        await using var unavailable = fixture.Hosts.Licensing.WithWebHostBuilder(
+            builder => builder.ConfigureAppConfiguration((_, configuration) =>
             configuration.AddInMemoryCollection(new Dictionary<string, string?> { ["Payments:Profiles:0:AccountId"] = "missing-a" })));
         unavailable.UseKestrel(options => options.Listen(System.Net.IPAddress.Loopback, 0));
         using var unavailableClient = unavailable.CreateClient();
         var unavailableOrigin = ApiOrigin(unavailable.Services);
         Assert.Null(unavailable.Services.GetRequiredService<IPaymentGatewayResolver>().ForPin(ProviderSwitchTests.A));
         await using var reopenedMerchant = fixture.Hosts.Merchant.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
-            services.AddHttpClient("MerchantBillingDelegation").ConfigurePrimaryHttpMessageHandler(() => new ProviderSwitchLicensingTransport(unavailableOrigin))));
+            services.AddHttpClient(
+                "MerchantBillingDelegation").ConfigurePrimaryHttpMessageHandler(
+                    () => new ProviderSwitchLicensingTransport(unavailableOrigin))));
         reopenedMerchant.UseKestrel(options => options.Listen(System.Net.IPAddress.Loopback, 0));
         using var reopenedClient = reopenedMerchant.CreateClient();
         adminApi.Upstream = unavailableOrigin;
         merchantApi.Upstream = ApiOrigin(reopenedMerchant.Services);
-        OutputSafeOrigins(unavailableOrigin, unavailableClient.BaseAddress!, ApiOrigin(reopenedMerchant.Services), reopenedClient.BaseAddress!);
+        OutputSafeOrigins(
+            unavailableOrigin,
+            unavailableClient.BaseAddress!,
+            ApiOrigin(reopenedMerchant.Services),
+            reopenedClient.BaseAddress!);
         await MarkAsync(scratch, "missing", "", ct);
         if (!await WaitAsync(process, scratch, "reviewed", ct))
         {
@@ -125,7 +148,11 @@ public sealed partial class ProviderSwitchBrowserTests(LicensingPostgreSqlFixtur
         using var client = fixture.Hosts.Licensing.CreateClient();
         for (var i = 0; i < 2; i++)
         {
-            using var receipt = await ProviderSwitchTests.SimulatorEventAsync(client, reference, "browser-original-capture", "provider-switch-simulator-a-webhook-fixture");
+            using var receipt = await ProviderSwitchTests.SimulatorEventAsync(
+                client,
+                reference,
+                "browser-original-capture",
+                "provider-switch-simulator-a-webhook-fixture");
             Assert.Equal(HttpStatusCode.NoContent, receipt.StatusCode);
         }
         await PaymentWebhooksTests.DrainAsync(fixture.Hosts.Licensing.Services, fixture.CheckoutClock);
@@ -147,7 +174,9 @@ public sealed partial class ProviderSwitchBrowserTests(LicensingPostgreSqlFixtur
     private static Uri ApiOrigin(IServiceProvider services) => new(services.GetRequiredService<IServer>()
         .Features.Get<IServerAddressesFeature>()!.Addresses.Single());
 
-    private static void OutputSafeOrigins(params Uri[] origins) => System.Console.WriteLine("ProviderSwitch restarted API origins: " + string.Join(", ", origins.Select(uri => uri.GetLeftPart(UriPartial.Authority))));
+    private static void OutputSafeOrigins(
+        params Uri[] origins) => System.Console.WriteLine(
+            "ProviderSwitch restarted API origins: " + string.Join(", ", origins.Select(uri => uri.GetLeftPart(UriPartial.Authority))));
 
     private static async Task<bool> WaitAsync(Process process, string scratch, string marker, CancellationToken ct)
     {
@@ -162,7 +191,12 @@ public sealed partial class ProviderSwitchBrowserTests(LicensingPostgreSqlFixtur
     private static Task MarkAsync(string scratch, string marker, string value, CancellationToken ct) =>
         File.WriteAllTextAsync(Path.Combine(scratch, marker), value, ct);
 
-    private static async Task WriteSecretsAsync(string scratch, SimulatorPurchaseFixture fixture, Purchase purchase, string seed, CancellationToken ct)
+    private static async Task WriteSecretsAsync(
+        string scratch,
+        SimulatorPurchaseFixture fixture,
+        Purchase purchase,
+        string seed,
+        CancellationToken ct)
     {
         var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write };
         if (!OperatingSystem.IsWindows())
@@ -185,7 +219,14 @@ public sealed partial class ProviderSwitchBrowserTests(LicensingPostgreSqlFixtur
         }, cancellationToken: ct);
     }
 
-    private static ProcessStartInfo BrowserStart(string root, string admin, string merchant, string scratch, string evidence, Purchase purchase, Guid otherAccount)
+    private static ProcessStartInfo BrowserStart(
+        string root,
+        string admin,
+        string merchant,
+        string scratch,
+        string evidence,
+        Purchase purchase,
+        Guid otherAccount)
     {
         var start = new ProcessStartInfo("bun") { WorkingDirectory = root, RedirectStandardOutput = true, RedirectStandardError = true };
         foreach (var argument in new[] { "x", "playwright", "test", "--config", Config })
@@ -211,7 +252,13 @@ public sealed partial class ProviderSwitchBrowserTests(LicensingPostgreSqlFixtur
         return start;
     }
 
-    private static async Task RecordAsync(SimulatorPurchaseFixture fixture, Purchase purchase, string admin, string merchant, string evidence, CancellationToken ct)
+    private static async Task RecordAsync(
+        SimulatorPurchaseFixture fixture,
+        Purchase purchase,
+        string admin,
+        string merchant,
+        string evidence,
+        CancellationToken ct)
     {
         var attempts = await fixture.CountAsync("payment_attempts");
         var sessions = await fixture.CountAsync("development_gateway_sessions");
@@ -220,7 +267,13 @@ public sealed partial class ProviderSwitchBrowserTests(LicensingPostgreSqlFixtur
         var selections = await fixture.CountAsync("payment_provider_selections");
         Assert.Equal((2L, 2L, 1L, 1L, 2L), (attempts, sessions, verified, fulfilments, selections));
         AssertStatus(await StatusAsync(purchase.Payer.Client, purchase.Quote), "Verified", "Fulfilled", "Applied");
-        await CompareDownloadsAsync(fixture, purchase, "merchant-applying.txt", "admin-applying.txt", "merchant-applied.txt", "admin-applied.txt");
+        await CompareDownloadsAsync(
+            fixture,
+            purchase,
+            "merchant-applying.txt",
+            "admin-applying.txt",
+            "merchant-applied.txt",
+            "admin-applied.txt");
         await File.WriteAllTextAsync(Path.Combine(evidence, "browser-postgres.json"), JsonSerializer.Serialize(new
         {
             attempts,
@@ -234,9 +287,12 @@ public sealed partial class ProviderSwitchBrowserTests(LicensingPostgreSqlFixtur
             originalCreates = await fixture.CountAsync("development_gateway_sessions", "provider_account_id = 'simulator-a'"),
             currentCreates = await fixture.CountAsync("development_gateway_sessions", "provider_account_id = 'simulator-b'"),
             inboxEvents = await fixture.CountAsync("gateway_inbox_events"),
-            adminIndexSha = Convert.ToHexStringLower(SHA256.HashData(await File.ReadAllBytesAsync(Path.Combine(admin, "dist/ADMIN/browser/index.html"), ct))),
-            merchantManifestSha = Convert.ToHexStringLower(SHA256.HashData(await File.ReadAllBytesAsync(Path.Combine(merchant, "dist/INVENTORY/browser/ngsw.json"), ct))),
-            boundary = "Current real merchant/admin builds, real APIs and PostgreSQL; development simulator only, no live-provider verification or refund processing."
+            adminIndexSha = Convert.ToHexStringLower(
+                SHA256.HashData(await File.ReadAllBytesAsync(Path.Combine(admin, "dist/ADMIN/browser/index.html"), ct))),
+            merchantManifestSha = Convert.ToHexStringLower(
+                SHA256.HashData(await File.ReadAllBytesAsync(Path.Combine(merchant, "dist/INVENTORY/browser/ngsw.json"), ct))),
+            boundary =
+                "Current real merchant/admin builds, real APIs and PostgreSQL; development simulator only, no live-provider verification or refund processing."
         }), ct);
     }
 }

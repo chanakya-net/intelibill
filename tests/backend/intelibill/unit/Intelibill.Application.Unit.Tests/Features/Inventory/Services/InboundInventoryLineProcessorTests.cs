@@ -35,7 +35,12 @@ public class InboundInventoryLineProcessorTests
         ArrangeSuccessfulRow(item);
 
         var result = await CreateProcessor().ProcessAsync(
-            _shopId, Row("Rice", "111", hsnCode: "NEW"), _actorId, new ItemResolutionContext(), new InventoryUpdateContext(), CancellationToken.None);
+            _shopId,
+            Row("Rice", "111", hsnCode: "NEW"),
+            _actorId,
+            new ItemResolutionContext(),
+            new InventoryUpdateContext(),
+            CancellationToken.None);
 
         Assert.False(result.IsError);
         Assert.Equal("NEW", item.HsnCode);
@@ -53,7 +58,12 @@ public class InboundInventoryLineProcessorTests
         ArrangeSuccessfulRow(item);
 
         var result = await CreateProcessor().ProcessAsync(
-            _shopId, Row("Rice", "111", hsnCode: null), _actorId, new ItemResolutionContext(), new InventoryUpdateContext(), CancellationToken.None);
+            _shopId,
+            Row("Rice", "111", hsnCode: null),
+            _actorId,
+            new ItemResolutionContext(),
+            new InventoryUpdateContext(),
+            CancellationToken.None);
 
         Assert.False(result.IsError);
         Assert.Equal("OLD", item.HsnCode);
@@ -67,13 +77,32 @@ public class InboundInventoryLineProcessorTests
     {
         var item = ExistingItem("Rice", "111");
         item.UpdateTaxDefaults("OLD", 12m, true);
-        _itemResolver.ResolveAsync(_shopId, "Rice", "111", "Description", "kg", _actorId, Arg.Any<ItemResolutionContext>(), Arg.Any<CancellationToken>())
+        _itemResolver.ResolveAsync(
+            _shopId,
+            "Rice",
+            "111",
+            "Description",
+            "kg",
+            _actorId,
+            Arg.Any<ItemResolutionContext>(),
+            Arg.Any<CancellationToken>())
             .Returns(item);
-        _batchFactory.CreateBatchAsync(_shopId, item.Id, Arg.Any<InboundInventoryLineInput>(), _systemSupplier, _actorId, Arg.Any<CancellationToken>())
+        _batchFactory.CreateBatchAsync(
+            _shopId,
+            item.Id,
+            Arg.Any<InboundInventoryLineInput>(),
+            _systemSupplier,
+            _actorId,
+            Arg.Any<CancellationToken>())
             .Returns(Error.Validation("Inventory.BatchRejected", "Batch rejected."));
 
         var result = await CreateProcessor().ProcessAsync(
-            _shopId, Row("Rice", "111", hsnCode: "FAILED"), _actorId, new ItemResolutionContext(), new InventoryUpdateContext(), CancellationToken.None);
+            _shopId,
+            Row("Rice", "111", hsnCode: "FAILED"),
+            _actorId,
+            new ItemResolutionContext(),
+            new InventoryUpdateContext(),
+            CancellationToken.None);
 
         Assert.True(result.IsError);
         Assert.Equal("OLD", item.HsnCode);
@@ -81,14 +110,27 @@ public class InboundInventoryLineProcessorTests
         Assert.True(item.DefaultTaxIncluded);
         _itemRepository.DidNotReceive().Update(item);
         await _inventoryUpdater.DidNotReceive().GetOrUpdateAsync(
-            Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<decimal>(), Arg.Any<Guid>(), Arg.Any<InventoryUpdateContext>(), Arg.Any<CancellationToken>());
+            Arg.Any<Guid>(),
+            Arg.Any<Guid>(),
+            Arg.Any<decimal>(),
+            Arg.Any<Guid>(),
+            Arg.Any<InventoryUpdateContext>(),
+            Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task ProcessAsync_WhenQuantityExceedsExistingItemScale_RefusesBeforeBuildingTheBatch()
     {
         var item = Item.Create(_shopId, "Soap", "Desc", "PCS", "222", true, _actorId);
-        _itemResolver.ResolveAsync(_shopId, "Soap", "222", "Description", "PCS", _actorId, Arg.Any<ItemResolutionContext>(), Arg.Any<CancellationToken>())
+        _itemResolver.ResolveAsync(
+            _shopId,
+            "Soap",
+            "222",
+            "Description",
+            "PCS",
+            _actorId,
+            Arg.Any<ItemResolutionContext>(),
+            Arg.Any<CancellationToken>())
             .Returns(item);
 
         var result = await CreateProcessor().ProcessAsync(
@@ -102,7 +144,12 @@ public class InboundInventoryLineProcessorTests
         Assert.True(result.IsError);
         Assert.Equal("Inventory.QuantityPrecisionExceeded", result.FirstError.Code);
         await _batchFactory.DidNotReceive().CreateBatchAsync(
-            Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<InboundInventoryLineInput>(), Arg.Any<Supplier>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+            Arg.Any<Guid>(),
+            Arg.Any<Guid>(),
+            Arg.Any<InboundInventoryLineInput>(),
+            Arg.Any<Supplier>(),
+            Arg.Any<Guid>(),
+            Arg.Any<CancellationToken>());
     }
 
     private InboundInventoryLineProcessor CreateProcessor() =>
@@ -117,22 +164,73 @@ public class InboundInventoryLineProcessorTests
 
     private void ArrangeSuccessfulRow(Item item)
     {
-        _itemResolver.ResolveAsync(_shopId, item.Name, item.Barcode, "Description", "kg", _actorId, Arg.Any<ItemResolutionContext>(), Arg.Any<CancellationToken>())
+        _itemResolver.ResolveAsync(
+            _shopId,
+            item.Name,
+            item.Barcode,
+            "Description",
+            "kg",
+            _actorId,
+            Arg.Any<ItemResolutionContext>(),
+            Arg.Any<CancellationToken>())
             .Returns(item);
 
-        _batchFactory.CreateBatchAsync(_shopId, item.Id, Arg.Any<InboundInventoryLineInput>(), _systemSupplier, _actorId, Arg.Any<CancellationToken>())
+        _batchFactory.CreateBatchAsync(
+            _shopId,
+            item.Id,
+            Arg.Any<InboundInventoryLineInput>(),
+            _systemSupplier,
+            _actorId,
+            Arg.Any<CancellationToken>())
             .Returns(callInfo =>
             {
                 var row = callInfo.Arg<InboundInventoryLineInput>();
                 var unitCost = decimal.Round(row.TotalPurchaseCost / row.Quantity, 2, MidpointRounding.AwayFromZero);
-                var batch = InventoryBatch.Create(_shopId, item.Id, row.BatchNumber, row.Quantity, unitCost, row.Mrp, row.SalesPrice, row.TaxRatePercent, row.TaxIncluded, null, null, _systemSupplier.Id, _actorId).Value;
-                var tx = StockTransaction.Create(_shopId, item.Id, batch.Id, StockTransactionType.In, row.Quantity, null, null, DateTimeOffset.UtcNow, _actorId, _actorId).Value;
-                var ledger = SupplierLedgerEntry.Create(_shopId, _systemSupplier.Id, batch.Id, SupplierLedgerEntryType.GoodsReceived, row.TotalPurchaseCost, DateOnly.FromDateTime(DateTimeOffset.UtcNow.DateTime), null, _actorId).Value;
+                var batch = InventoryBatch.Create(
+                    _shopId,
+                    item.Id,
+                    row.BatchNumber,
+                    row.Quantity,
+                    unitCost,
+                    row.Mrp,
+                    row.SalesPrice,
+                    row.TaxRatePercent,
+                    row.TaxIncluded,
+                    null,
+                    null,
+                    _systemSupplier.Id,
+                    _actorId).Value;
+                var tx = StockTransaction.Create(
+                    _shopId,
+                    item.Id,
+                    batch.Id,
+                    StockTransactionType.In,
+                    row.Quantity,
+                    null,
+                    null,
+                    DateTimeOffset.UtcNow,
+                    _actorId,
+                    _actorId).Value;
+                var ledger = SupplierLedgerEntry.Create(
+                    _shopId,
+                    _systemSupplier.Id,
+                    batch.Id,
+                    SupplierLedgerEntryType.GoodsReceived,
+                    row.TotalPurchaseCost,
+                    DateOnly.FromDateTime(DateTimeOffset.UtcNow.DateTime),
+                    null,
+                    _actorId).Value;
                 return new BatchCreationResult(batch, tx, ledger);
             });
 
         var inventory = Domain.Entities.Inventory.Create(_shopId, item.Id, 10m, 0, 0, _actorId).Value;
-        _inventoryUpdater.GetOrUpdateAsync(_shopId, item.Id, Arg.Any<decimal>(), _actorId, Arg.Any<InventoryUpdateContext>(), Arg.Any<CancellationToken>())
+        _inventoryUpdater.GetOrUpdateAsync(
+            _shopId,
+            item.Id,
+            Arg.Any<decimal>(),
+            _actorId,
+            Arg.Any<InventoryUpdateContext>(),
+            Arg.Any<CancellationToken>())
             .Returns(inventory);
     }
 

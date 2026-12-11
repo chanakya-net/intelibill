@@ -80,7 +80,12 @@ public sealed partial class BillingController
             return SessionInvalid();
         }
 
-        var result = await invitations.AcceptAsync(caller, invitationId, request.ExpectedInvitationRevision, request.DisplayName, cancellationToken);
+        var result = await invitations.AcceptAsync(
+            caller,
+            invitationId,
+            request.ExpectedInvitationRevision,
+            request.DisplayName,
+            cancellationToken);
         return result.IsError ? Failure(result.FirstError) : Ok(result.Value);
     }
 }

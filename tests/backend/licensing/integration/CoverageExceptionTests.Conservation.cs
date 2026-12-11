@@ -34,7 +34,11 @@ public sealed partial class CoverageExceptionTests
 
         // Separate auditable courtesy grant created and linked; original paid order history untouched.
         Assert.Equal(1L, await f.CountAsync("paid_slot_handoffs", $"exception_id='{id}' AND courtesy_grant_id IS NOT NULL"));
-        Assert.Equal(1L, await f.CountAsync("complimentary_grants", $"account_id='{p.Account}' AND starts_at='{EarlyStart:O}' AND ends_at='{cutover:O}'"));
+        Assert.Equal(
+            1L,
+            await f.CountAsync(
+                "complimentary_grants",
+                $"account_id='{p.Account}' AND starts_at='{EarlyStart:O}' AND ends_at='{cutover:O}'"));
         Assert.Equal(1L, await f.CountAsync("complimentary_grant_receipts", $"account_id='{p.Account}'"));
         Assert.Equal(originalHistory, await CoverageReplacementTests.OriginalHistoryDigestAsync(f, p, term));
 

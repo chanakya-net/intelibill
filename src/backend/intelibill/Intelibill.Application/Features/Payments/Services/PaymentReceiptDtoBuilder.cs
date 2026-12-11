@@ -22,7 +22,9 @@ public sealed class PaymentReceiptDtoBuilder(
         var labels = await TargetLabelsAsync(receipt, allocations, cancellationToken);
         var partyName = receipt.PartyType == PaymentPartyType.Customer
             ? (await customerRepository.GetByShopAndIdAsync(receipt.ShopId, receipt.PartyId, cancellationToken))?.Name
-            : (await supplierRepository.GetByIdAsync(receipt.PartyId, cancellationToken)) is { } supplier && supplier.ShopId == receipt.ShopId
+            : (await supplierRepository.GetByIdAsync(
+                receipt.PartyId,
+                cancellationToken)) is { } supplier && supplier.ShopId == receipt.ShopId
                 ? supplier.Name
                 : null;
 

@@ -62,7 +62,9 @@ public sealed class CustomersController : AuthenticatedControllerBase
         }
 
         var result = await Bus.InvokeAsync<ErrorOr<CustomerDirectoryDto>>(
-            new GetCustomerDirectoryQuery(ActiveShopId!.Value, new PartyDirectoryQuery(search, status, pageNumber, pageSize)), cancellationToken);
+            new GetCustomerDirectoryQuery(
+                ActiveShopId!.Value,
+                new PartyDirectoryQuery(search, status, pageNumber, pageSize)), cancellationToken);
         return result.ToActionResult(Ok);
     }
 
@@ -123,7 +125,10 @@ public sealed class CustomersController : AuthenticatedControllerBase
 
     [HttpPut("{customerId:guid}")]
     [LicenceAction(LicenceAction.OperationalCapacity)]
-    public async Task<IActionResult> EditCustomer(Guid customerId, [FromBody] EditCustomerRequest request, CancellationToken cancellationToken)
+    public async Task<IActionResult> EditCustomer(
+        Guid customerId,
+        [FromBody] EditCustomerRequest request,
+        CancellationToken cancellationToken)
     {
         var shop = CheckShop();
         if (shop is not null)
@@ -202,7 +207,10 @@ public sealed class CustomersController : AuthenticatedControllerBase
     [HttpPost("{customerId:guid}/payments")]
     [Authorize(Policy = "OwnerOrManager")]
     [LicenceAction(LicenceAction.DueSettlement)]
-    public async Task<IActionResult> RecordPayment(Guid customerId, [FromBody] RecordCustomerPaymentRequest request, CancellationToken cancellationToken)
+    public async Task<IActionResult> RecordPayment(
+        Guid customerId,
+        [FromBody] RecordCustomerPaymentRequest request,
+        CancellationToken cancellationToken)
     {
         var auth = CheckAuthAndShop();
         if (auth is not null)

@@ -60,7 +60,11 @@ public sealed class SaleReplayReader(
         string requestHash,
         CancellationToken cancellationToken)
     {
-        var concurrentSale = await saleRepository.GetByIdempotencyKeyAsync(command.ShopId, command.ActorUserId, idempotencyKey, cancellationToken);
+        var concurrentSale = await saleRepository.GetByIdempotencyKeyAsync(
+            command.ShopId,
+            command.ActorUserId,
+            idempotencyKey,
+            cancellationToken);
         if (concurrentSale is null)
         {
             return null;
@@ -87,7 +91,11 @@ public sealed class SaleReplayReader(
             return concurrentRedemptions.Errors;
         }
 
-        return await saleDtoBuilder.BuildSaleDtoAsync(concurrentSale, concurrentSale.Warnings, concurrentRedemptions.Value, cancellationToken);
+        return await saleDtoBuilder.BuildSaleDtoAsync(
+            concurrentSale,
+            concurrentSale.Warnings,
+            concurrentRedemptions.Value,
+            cancellationToken);
     }
 
     private async Task<ErrorOr<IReadOnlyList<SaleCreditNoteRedemptionSummaryDto>>> LoadCreditNoteRedemptionsAsync(

@@ -144,14 +144,22 @@ public class GetItemsQueryHandlerTests
         var owner = User.CreateWithEmail("owner@test.com", "hash", "Owner", "One");
         var shop = Shop.Create("Main", "Address", "City", "Karnataka", "560001", null, null, "29AAPFU0939F1ZR");
         Assert.False(shop.DeclareTaxProfile(
-            "Main Pvt Ltd", "29", TaxRegime.Regular, "29AAPFU0939F1ZR", null, EInvoiceStatus.BelowThreshold, owner.Id, DateTimeOffset.UtcNow).IsError);
+            "Main Pvt Ltd",
+            "29",
+            TaxRegime.Regular,
+            "29AAPFU0939F1ZR",
+            null,
+            EInvoiceStatus.BelowThreshold,
+            owner.Id,
+            DateTimeOffset.UtcNow).IsError);
         var membership = ShopMembership.Create(shop.Id, owner.Id, ShopRole.Owner, true);
         owner.AddShopMembership(membership);
         _userRepository.GetByIdWithDetailsAsync(owner.Id, Arg.Any<CancellationToken>()).Returns(owner);
         _shopRepository.GetByIdAsync(shop.Id, Arg.Any<CancellationToken>()).Returns(shop);
         _businessClock.Today(shop.BusinessTimeZoneId).Returns(new DateOnly(2026, 11, 3));
         _gstFilingProfileReader.InForceOnAsync(shop.Id, new DateOnly(2026, 11, 3), Arg.Any<CancellationToken>())
-            .Returns(new GstFilingProfileInForce(1, new DateOnly(2026, 4, 1), GstFilingFrequency.Monthly, AggregateTurnoverBand.AboveFiveCrore));
+            .Returns(
+                new GstFilingProfileInForce(1, new DateOnly(2026, 4, 1), GstFilingFrequency.Monthly, AggregateTurnoverBand.AboveFiveCrore));
 
         ItemCatalogFilter? captured = null;
         _itemCatalogRepository.GetCatalogAsync(Arg.Do<ItemCatalogFilter>(f => captured = f), Arg.Any<CancellationToken>())

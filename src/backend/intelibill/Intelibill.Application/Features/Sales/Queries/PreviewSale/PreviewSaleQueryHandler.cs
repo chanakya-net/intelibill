@@ -253,7 +253,10 @@ public sealed class PreviewSaleQueryHandler(
                     line.Command.ClientLineKey));
             }
 
-            if (!string.Equals(line.Command.ItemName.Trim(), line.Item?.Name ?? line.Service?.Name ?? line.Command.ItemName, StringComparison.OrdinalIgnoreCase))
+            if (!string.Equals(
+                line.Command.ItemName.Trim(),
+                line.Item?.Name ?? line.Service?.Name ?? line.Command.ItemName,
+                StringComparison.OrdinalIgnoreCase))
             {
                 const string nameMismatchMessage = "Client line item name differs from current item name.";
                 warningMessages.Add(nameMismatchMessage);

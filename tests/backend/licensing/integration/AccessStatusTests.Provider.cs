@@ -41,7 +41,9 @@ public sealed partial class AccessStatusTests
         using var supportShop = await support.SendAsync(HttpMethod.Get, shopPath);
         var shopStatus = await CatalogueAdminFixture.BodyAsync(supportShop);
         Assert.Equal(JsonValueKind.Null, shopStatus.GetProperty("accountId").ValueKind);
-        Assert.Equal(status.GetProperty("graceEndsAt").GetDateTimeOffset(), shopStatus.GetProperty("term").GetProperty("graceEndsAt").GetDateTimeOffset());
+        Assert.Equal(
+            status.GetProperty("graceEndsAt").GetDateTimeOffset(),
+            shopStatus.GetProperty("term").GetProperty("graceEndsAt").GetDateTimeOffset());
         Assert.Equal("NotAvailable", shopStatus.GetProperty("entitlementSynchronization").GetString());
         await AssertDelegatedStatusMatchesSupportAsync(fixture, signing, shop, shopStatus);
         using var wrongAccount = await support.SendAsync(HttpMethod.Get, $"/api/admin/accounts/{Guid.NewGuid():D}/shops/{shop:D}/status");

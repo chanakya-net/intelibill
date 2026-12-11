@@ -31,7 +31,9 @@ public sealed partial class CancellationWithdrawalTests
             var status = (await ScheduledCancellationFixture.StatusAsync(payer)).GetProperty("term");
             Assert.Equal("Expired", status.GetProperty("state").GetString());
             Assert.Equal(JsonValueKind.Null, status.GetProperty("graceEndsAt").ValueKind);
-            Assert.Equal(cancellation.GetProperty("changeId").GetGuid(), status.GetProperty("cancellation").GetProperty("changeId").GetGuid());
+            Assert.Equal(
+                cancellation.GetProperty("changeId").GetGuid(),
+                status.GetProperty("cancellation").GetProperty("changeId").GetGuid());
         }
 
         using var recover = await payer.Client.GetAsync(new Uri(WithdrawalPath(account, term) + $"/operations/{key:D}", UriKind.Relative));
@@ -47,7 +49,14 @@ public sealed partial class CancellationWithdrawalTests
         var term = await SeedPaidAsync(fixture.Hosts, payer, account, payer);
         fixture.Hosts.StatusClock.Now = EndsAt.AddDays(-3);
         var path = WithdrawalPath(account, term);
-        var unscheduled = new { operationKey = Guid.NewGuid(), currentVersion = 1L, changeId = Guid.NewGuid(), acceptedEffectiveAt = EndsAt, confirmed = true };
+        var unscheduled = new
+        {
+            operationKey = Guid.NewGuid(),
+            currentVersion = 1L,
+            changeId = Guid.NewGuid(),
+            acceptedEffectiveAt = EndsAt,
+            confirmed = true
+        };
         using (var nothing = await payer.Client.PostAsJsonAsync(path, unscheduled))
         {
             await AssertProblemAsync(nothing, HttpStatusCode.Conflict, "Billing.CancellationConflict");
@@ -112,7 +121,8 @@ public sealed partial class CancellationWithdrawalTests
         {
             fixture.Hosts.StatusClock.Now = at;
             using var repeated = await payer.Client.PostAsJsonAsync(WithdrawalPath(account, term), command);
-            using var recovered = await payer.Client.GetAsync(new Uri(WithdrawalPath(account, term) + $"/operations/{key:D}", UriKind.Relative));
+            using var recovered = await payer.Client.GetAsync(
+                new Uri(WithdrawalPath(account, term) + $"/operations/{key:D}", UriKind.Relative));
             Assert.True(JsonElement.DeepEquals(receipt, await ReadAsync(repeated)));
             Assert.True(JsonElement.DeepEquals(receipt, await ReadAsync(recovered)));
             Assert.Equal(evidence, await EvidenceCountsAsync(fixture));
@@ -180,7 +190,8 @@ public sealed partial class CancellationWithdrawalTests
             Assert.Equal(HttpStatusCode.NotFound, scheduleAsWithdrawal.StatusCode);
         }
 
-        using (var wrongTerm = await manager.Client.GetAsync(new Uri(WithdrawalPath(account, Guid.NewGuid()) + $"/operations/{key:D}", UriKind.Relative)))
+        using (var wrongTerm = await manager.Client.GetAsync(
+            new Uri(WithdrawalPath(account, Guid.NewGuid()) + $"/operations/{key:D}", UriKind.Relative)))
         {
             Assert.Equal(HttpStatusCode.NotFound, wrongTerm.StatusCode);
         }
@@ -201,10 +212,20 @@ public sealed partial class CancellationWithdrawalTests
 
     private static readonly JsonSerializerOptions ContractJson = new(JsonSerializerDefaults.Web);
 
-    private static async Task AssertSignaturesAsync(EntitlementDeliveryFixture fixture, Merchant owner, Guid account, Guid term, byte[] command)
+    private static async Task AssertSignaturesAsync(
+        EntitlementDeliveryFixture fixture,
+        Merchant owner,
+        Guid account,
+        Guid term,
+        byte[] command)
     {
         var path = SubscriptionCancellationsV1.WithdrawalPath(account, term);
-        var signed = BillingAccountsFixture.Sign(fixture.Hosts.Fixture, owner.UserId, SubscriptionCancellationsV1.Withdraw, command, claims =>
+        var signed = BillingAccountsFixture.Sign(
+            fixture.Hosts.Fixture,
+            owner.UserId,
+            SubscriptionCancellationsV1.Withdraw,
+            command,
+            claims =>
         {
             claims["account_id"] = account;
             claims["path"] = path;
@@ -214,7 +235,10 @@ public sealed partial class CancellationWithdrawalTests
         using var changed = await BillingAccountsFixture.SendAsync(fixture.LicensingApi, signed, [.. command, (byte)' '], path);
         using var moved = await BillingAccountsFixture.SendAsync(fixture.LicensingApi, signed,
             path: SubscriptionCancellationsV1.WithdrawalPath(account, Guid.NewGuid()));
-        using var asSchedule = await BillingAccountsFixture.SendAsync(fixture.LicensingApi, signed, path: SubscriptionCancellationsV1.Path(account, term));
+        using var asSchedule = await BillingAccountsFixture.SendAsync(
+            fixture.LicensingApi,
+            signed,
+            path: SubscriptionCancellationsV1.Path(account, term));
         Assert.Equal(HttpStatusCode.Unauthorized, changed.StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, moved.StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, asSchedule.StatusCode);

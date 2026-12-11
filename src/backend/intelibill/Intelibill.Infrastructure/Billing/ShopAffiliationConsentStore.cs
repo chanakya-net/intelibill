@@ -85,7 +85,12 @@ internal sealed partial class ShopAffiliationConsentStore(ApplicationDbContext d
                       where m.ShopId == shop && m.UserId == claim.UserId && m.Role == ShopRole.Owner
                           && m.Status == MembershipStatus.Active
                           && ((u.Email != null && u.IsEmailVerified) || (u.PhoneNumber != null && u.IsPhoneVerified))
-                      select new LiveOwner(u.Id, m.Id, m.AuthorityVersion, s.Name, u.FirstName + " " + u.LastName)).SingleOrDefaultAsync(ct);
+                      select new LiveOwner(
+                          u.Id,
+                          m.Id,
+                          m.AuthorityVersion,
+                          s.Name,
+                          u.FirstName + " " + u.LastName)).SingleOrDefaultAsync(ct);
     }
 
     private async Task<ErrorOr<Success>> RecordAsync(

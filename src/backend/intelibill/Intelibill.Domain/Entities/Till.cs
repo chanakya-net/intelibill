@@ -17,6 +17,13 @@ public sealed class Till : BaseEntity
             return Error.Validation("Till.NameInvalid", "A named till and valid shop and creator are required.");
         }
 
-        return new Till { ShopId = shopId, Name = name.Trim(), NormalizedName = name.Trim().ToUpperInvariant(), CreatedBy = actorId, CreatedAt = now };
+        return new Till
+        {
+            ShopId = shopId,
+            Name = name.Trim(),
+            NormalizedName = name.Trim().ToUpperInvariant(),
+            CreatedBy = actorId,
+            CreatedAt = now
+        };
     }
 }

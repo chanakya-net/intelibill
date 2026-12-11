@@ -216,17 +216,34 @@ public sealed class ExecuteBulkGstApplyCommandHandler(
 
                 if (shop.TaxProfileRevision != command.Request.ActivationRevision)
                 {
-                    return StaleOutcome(row.Id, row.SellableKind, row.SellableId, row.DisplayName, Errors.GstApproval.ActivationRevisionMismatch.Code);
+                    return StaleOutcome(
+                        row.Id,
+                        row.SellableKind,
+                        row.SellableId,
+                        row.DisplayName,
+                        Errors.GstApproval.ActivationRevisionMismatch.Code);
                 }
 
                 if (row.RowVersion != rowRef.ExpectedRowVersion)
                 {
-                    return StaleOutcome(row.Id, row.SellableKind, row.SellableId, row.DisplayName, Errors.GstCataloguePreparation.SelectionVersionConflict.Code);
+                    return StaleOutcome(
+                        row.Id,
+                        row.SellableKind,
+                        row.SellableId,
+                        row.DisplayName,
+                        Errors.GstCataloguePreparation.SelectionVersionConflict.Code);
                 }
 
                 if (row.Status == GstCatalogueScanRowStatus.Applied)
                 {
-                    return new BulkApplyRowOutcomeDto(row.Id, row.SellableKind, row.SellableId, row.DisplayName, "Applied", null, shop.GstConversionRevision ?? shop.TaxProfileRevision);
+                    return new BulkApplyRowOutcomeDto(
+                        row.Id,
+                        row.SellableKind,
+                        row.SellableId,
+                        row.DisplayName,
+                        "Applied",
+                        null,
+                        shop.GstConversionRevision ?? shop.TaxProfileRevision);
                 }
 
                 var staged = await StageRowApprovalAsync(shop, command, row, rowRef, now, token);
@@ -234,7 +251,14 @@ public sealed class ExecuteBulkGstApplyCommandHandler(
                 {
                     var isStale = staged.FirstError.Code == Errors.GstApproval.SellableVersionConflict.Code
                         || staged.FirstError.Code == Errors.GstApproval.ActivationRevisionMismatch.Code;
-                    return new BulkApplyRowOutcomeDto(row.Id, row.SellableKind, row.SellableId, row.DisplayName, isStale ? "Stale" : "Failed", staged.FirstError.Code, null);
+                    return new BulkApplyRowOutcomeDto(
+                        row.Id,
+                        row.SellableKind,
+                        row.SellableId,
+                        row.DisplayName,
+                        isStale ? "Stale" : "Failed",
+                        staged.FirstError.Code,
+                        null);
                 }
 
                 row.MarkApplied(now);
@@ -244,11 +268,23 @@ public sealed class ExecuteBulkGstApplyCommandHandler(
                 }
                 catch (Exception ex) when (unitOfWork.IsConcurrencyConflict(ex))
                 {
-                    return StaleOutcome(row.Id, row.SellableKind, row.SellableId, row.DisplayName, Errors.GstApproval.SellableVersionConflict.Code);
+                    return StaleOutcome(
+                        row.Id,
+                        row.SellableKind,
+                        row.SellableId,
+                        row.DisplayName,
+                        Errors.GstApproval.SellableVersionConflict.Code);
                 }
 
                 var dto = staged.Value.ToDto();
-                return new BulkApplyRowOutcomeDto(row.Id, row.SellableKind, row.SellableId, row.DisplayName, "Applied", null, dto.ApprovedRevision);
+                return new BulkApplyRowOutcomeDto(
+                    row.Id,
+                    row.SellableKind,
+                    row.SellableId,
+                    row.DisplayName,
+                    "Applied",
+                    null,
+                    dto.ApprovedRevision);
             },
             ct);
     }
@@ -285,7 +321,15 @@ public sealed class ExecuteBulkGstApplyCommandHandler(
             return await approvalService.StageItemApprovalAsync(
                 shop,
                 command.UserId,
-                new ApproveItemGstRequest(item.Id, item.Version, command.Request.ActivationRevision, hsn, supplyClass, rate, command.Request.PricePolicy, lotOverrides),
+                new ApproveItemGstRequest(
+                    item.Id,
+                    item.Version,
+                    command.Request.ActivationRevision,
+                    hsn,
+                    supplyClass,
+                    rate,
+                    command.Request.PricePolicy,
+                    lotOverrides),
                 now,
                 ct);
         }
@@ -299,7 +343,14 @@ public sealed class ExecuteBulkGstApplyCommandHandler(
         return await approvalService.StageServiceApprovalAsync(
             shop,
             command.UserId,
-            new ApproveServiceGstRequest(service.Id, service.Version, command.Request.ActivationRevision, hsn, supplyClass, rate, command.Request.PricePolicy),
+            new ApproveServiceGstRequest(
+                service.Id,
+                service.Version,
+                command.Request.ActivationRevision,
+                hsn,
+                supplyClass,
+                rate,
+                command.Request.PricePolicy),
             now,
             ct);
     }

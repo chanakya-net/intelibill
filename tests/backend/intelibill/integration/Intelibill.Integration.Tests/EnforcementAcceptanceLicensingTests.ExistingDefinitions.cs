@@ -87,7 +87,8 @@ public sealed partial class EnforcementAcceptanceLicensingTests
         var query = action switch
         {
             "customer-edit" => db.Database.SqlQuery<string>($"""SELECT to_jsonb(t)::text AS "Value" FROM customers t WHERE id = {id}"""),
-            "discount-disable" => db.Database.SqlQuery<string>($"""SELECT to_jsonb(t)::text AS "Value" FROM discount_rules t WHERE id = {id}"""),
+            "discount-disable" => db.Database.SqlQuery<string>(
+                $"""SELECT to_jsonb(t)::text AS "Value" FROM discount_rules t WHERE id = {id}"""),
             _ => db.Database.SqlQuery<string>($"""SELECT to_jsonb(t)::text AS "Value" FROM services t WHERE id = {id}"""),
         };
         return await query.SingleAsync(Ct);

@@ -39,7 +39,9 @@ public sealed partial class InvoiceDownloadTests(LicensingPostgreSqlFixture data
         var downloaded = await download.Content.ReadAsByteArrayAsync();
         Assert.Equal(bytes, downloaded);
         Assert.Equal(expectedHash, InvoiceAttachmentTests.Hash(downloaded));
-        Assert.Equal(expectedHash, await InvoiceAttachmentTests.ScalarAsync(fixture, "SELECT content_sha256 FROM billing_document_versions"));
+        Assert.Equal(
+            expectedHash,
+            await InvoiceAttachmentTests.ScalarAsync(fixture, "SELECT content_sha256 FROM billing_document_versions"));
     }
 
     [Fact]
@@ -69,7 +71,15 @@ public sealed partial class InvoiceDownloadTests(LicensingPostgreSqlFixture data
         Assert.Equal(InvoiceAttachmentTests.Hash(bytes), row.GetProperty("sha256").GetString());
         Assert.Equal(1, row.GetProperty("version").GetInt32());
         Assert.Equal(JsonValueKind.Null, row.GetProperty("supersedesVersionId").ValueKind);
-        foreach (var secret in new[] { "uploadedBy", "mfaVerifiedAt", "operationKey", "fileName", "content", "payloadHash", "adminId", "sessionId" })
+        foreach (var secret in new[] {
+            "uploadedBy",
+            "mfaVerifiedAt",
+            "operationKey",
+            "fileName",
+            "content",
+            "payloadHash",
+            "adminId",
+            "sessionId" })
         {
             Assert.False(row.TryGetProperty(secret, out _), $"Unexpected internal field {secret} exposed to customer.");
         }

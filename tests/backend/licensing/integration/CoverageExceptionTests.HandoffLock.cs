@@ -40,7 +40,9 @@ public sealed partial class CoverageExceptionTests
         var receipt = f.Checkout.Delivery.DrainAsync(false);
         await WaitBehindFenceAsync(f, fence.Pid, 1, receipt);
         Assert.Equal(0L, await f.CountAsync("paid_slot_handoffs", $"exception_id='{id}'"));
-        var competing = p.Payer.Client.PostAsJsonAsync(SlotAssignmentTests.Slots(p, term), SlotAssignmentTests.Request(incoming, Guid.NewGuid()));
+        var competing = p.Payer.Client.PostAsJsonAsync(
+            SlotAssignmentTests.Slots(p, term),
+            SlotAssignmentTests.Request(incoming, Guid.NewGuid()));
         await WaitBehindFenceAsync(f, fence.Pid, 2, competing);
         await fence.ReleaseAsync();
 

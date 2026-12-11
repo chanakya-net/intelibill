@@ -35,7 +35,12 @@ public sealed class BusinessPostingPeriodConcurrencyTests(PostgreSqlTestFixture 
         Assert.Equal(month, lease.Value.StartDate);
 
         // Nothing existed before the fence; it created the row and holds it.
-        var closing = Task.Run(() => SendAsync(shop, HttpMethod.Post, $"/api/posting-periods/{MonthKey(month)}/close", Transition("books final", "missing-row")));
+        var closing = Task.Run(
+            () => SendAsync(
+                shop,
+                HttpMethod.Post,
+                $"/api/posting-periods/{MonthKey(month)}/close",
+                Transition("books final", "missing-row")));
         await WaitUntilBlockedOnPeriodAsync(Waiter.Close);
         Assert.False(closing.IsCompleted);
 
@@ -62,7 +67,12 @@ public sealed class BusinessPostingPeriodConcurrencyTests(PostgreSqlTestFixture 
         await using (var posting = await PostingTx.BeginAsync(_factory.Services, shop.ShopId))
         {
             Assert.False((await posting.AuthorizeAsync(shop.ShopId, postingDate)).IsError);
-            var closing = Task.Run(() => SendAsync(shop, HttpMethod.Post, $"/api/posting-periods/{MonthKey(month)}/close", Transition("books final", "race-a")));
+            var closing = Task.Run(
+                () => SendAsync(
+                    shop,
+                    HttpMethod.Post,
+                    $"/api/posting-periods/{MonthKey(month)}/close",
+                    Transition("books final", "race-a")));
             await WaitUntilBlockedOnPeriodAsync(Waiter.Close);
             Assert.False(closing.IsCompleted);
 
@@ -80,12 +90,18 @@ public sealed class BusinessPostingPeriodConcurrencyTests(PostgreSqlTestFixture 
             "SELECT state FROM posting_periods WHERE shop_id = @shop AND start_date = @start", ("shop", shop.ShopId), ("start", month)));
 
         // Schedule B: the close holds the period row; the posting waits, then is refused and writes nothing.
-        using (var reopened = await SendAsync(shop, HttpMethod.Post, $"/api/posting-periods/{MonthKey(month)}/reopen", Transition("one more", "race-reopen")))
+        using (var reopened = await SendAsync(
+            shop,
+            HttpMethod.Post,
+            $"/api/posting-periods/{MonthKey(month)}/reopen",
+            Transition("one more", "race-reopen")))
         {
             Assert.Equal(HttpStatusCode.OK, reopened.StatusCode);
         }
 
-        var receiptsBefore = await ScalarAsync<long>("SELECT count(*) FROM operation_receipts WHERE shop_id = @shop", ("shop", shop.ShopId));
+        var receiptsBefore = await ScalarAsync<long>(
+            "SELECT count(*) FROM operation_receipts WHERE shop_id = @shop",
+            ("shop", shop.ShopId));
 
         await using var closeTx = await PostingTx.BeginAsync(_factory.Services, shop.ShopId);
         await closeTx.CloseAsync(shop, month);
@@ -114,7 +130,9 @@ public sealed class BusinessPostingPeriodConcurrencyTests(PostgreSqlTestFixture 
         Assert.Equal("PostingPeriod.Closed", refused.FirstError.Code);
 
         Assert.Equal(1, await LedgerRowsAsync(shop, customerId));
-        Assert.Equal(receiptsBefore, await ScalarAsync<long>("SELECT count(*) FROM operation_receipts WHERE shop_id = @shop", ("shop", shop.ShopId)));
+        Assert.Equal(
+            receiptsBefore,
+            await ScalarAsync<long>("SELECT count(*) FROM operation_receipts WHERE shop_id = @shop", ("shop", shop.ShopId)));
         Assert.Equal(3, await ScalarAsync<long>(
             "SELECT count(*) FROM posting_period_events WHERE shop_id = @shop", ("shop", shop.ShopId)));
     }
@@ -186,7 +204,11 @@ public sealed class BusinessPostingPeriodConcurrencyTests(PostgreSqlTestFixture 
         await using var posting = await PostingTx.BeginAsync(_factory.Services, shop.ShopId);
         Assert.False((await posting.AuthorizeAsync(shop.ShopId, month.AddDays(3))).IsError);
 
-        using var response = await SendAsync(shop, HttpMethod.Post, $"/api/posting-periods/{MonthKey(month)}/close", Transition("books final", "busy-close"))
+        using var response = await SendAsync(
+            shop,
+            HttpMethod.Post,
+            $"/api/posting-periods/{MonthKey(month)}/close",
+            Transition("books final", "busy-close"))
             .WaitAsync(TimeSpan.FromSeconds(30));
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
         using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
@@ -217,7 +239,12 @@ public sealed class BusinessPostingPeriodConcurrencyTests(PostgreSqlTestFixture 
             Assert.False((await posting.AuthorizeAsync(shop.ShopId, postingDate)).IsError);
             await posting.AddLedgerAsync(shop, customerId, postingDate);
 
-            closing = Task.Run(() => SendAsync(shop, HttpMethod.Post, $"/api/posting-periods/{MonthKey(month)}/close", Transition("books final", "late-a")));
+            closing = Task.Run(
+                () => SendAsync(
+                    shop,
+                    HttpMethod.Post,
+                    $"/api/posting-periods/{MonthKey(month)}/close",
+                    Transition("books final", "late-a")));
             await WaitUntilBlockedOnPeriodAsync(Waiter.Close);
             Assert.False(closing.IsCompleted);
 

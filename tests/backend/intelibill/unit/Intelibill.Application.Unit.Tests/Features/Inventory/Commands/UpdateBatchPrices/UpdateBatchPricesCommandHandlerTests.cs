@@ -32,7 +32,20 @@ public sealed class UpdateBatchPricesCommandHandlerTests
 
     public UpdateBatchPricesCommandHandlerTests()
     {
-        _batch = InventoryBatch.Create(_shop.Id, Guid.NewGuid(), "B-1", 10m, 100m, 150m, 140m, 0m, false, null, null, Guid.NewGuid(), _actor.Id).Value;
+        _batch = InventoryBatch.Create(
+            _shop.Id,
+            Guid.NewGuid(),
+            "B-1",
+            10m,
+            100m,
+            150m,
+            140m,
+            0m,
+            false,
+            null,
+            null,
+            Guid.NewGuid(),
+            _actor.Id).Value;
         _userRepository.GetByIdWithDetailsAsync(_actor.Id, Arg.Any<CancellationToken>()).Returns(_actor);
         _batchRepository.GetByIdAsync(_batch.Id, Arg.Any<CancellationToken>()).Returns(_batch);
     }
@@ -50,7 +63,8 @@ public sealed class UpdateBatchPricesCommandHandlerTests
         Assert.Equal(130m, _batch.SalesPrice);
         Assert.Equal(10m, _batch.Quantity);
         Assert.Equal(100m, _batch.CostPrice);
-        await _revisionRepository.Received(1).AddAsync(Arg.Is<BatchPriceRevision>(r => r.NewSalesPrice == 130m), Arg.Any<CancellationToken>());
+        await _revisionRepository.Received(
+            1).AddAsync(Arg.Is<BatchPriceRevision>(r => r.NewSalesPrice == 130m), Arg.Any<CancellationToken>());
         await _messageBus.Received(1).PublishAsync(Arg.Is<InventoryBatchPricingChangedDomainEvent>(e => e.BatchId == _batch.Id));
     }
 
@@ -73,7 +87,9 @@ public sealed class UpdateBatchPricesCommandHandlerTests
     {
         UseRole(ShopRole.Owner);
 
-        var result = await CreateHandler().HandleAsync(Command(salesPrice: 130m) with { ExpectedVersion = _batch.Version + 1 }, CancellationToken.None);
+        var result = await CreateHandler().HandleAsync(
+            Command(salesPrice: 130m) with { ExpectedVersion = _batch.Version + 1 },
+            CancellationToken.None);
 
         Assert.Equal(Errors.Inventory.BatchVersionConflict.Code, result.FirstError.Code);
         Assert.Equal(140m, _batch.SalesPrice);

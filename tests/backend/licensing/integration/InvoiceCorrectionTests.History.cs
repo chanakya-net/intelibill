@@ -40,7 +40,11 @@ public sealed partial class InvoiceCorrectionTests
         var confirmationBytesBefore = await s.Source.Payer.Client.GetByteArrayAsync(doc.ConfirmationContent);
 
         var manager = await AccessStatusFixture.SignInAsync(s.F.Hosts, ShopRole.Owner);
-        var memberId = await OwnershipTransferTests.InviteManagerAsync(s.Source.Payer.Client, s.Source.Account, manager.Client, manager.Email);
+        var memberId = await OwnershipTransferTests.InviteManagerAsync(
+            s.Source.Payer.Client,
+            s.Source.Account,
+            manager.Client,
+            manager.Email);
         var (financeSeed, transferManagerSeed) = await EnrollTransferOperatorsAsync(s);
 
         var pdf1 = InvoiceAttachmentTests.Pdf();
@@ -149,7 +153,8 @@ public sealed partial class InvoiceCorrectionTests
             using var badAdmin = await billing.SendAsync(HttpMethod.Get, $"{adminPath}/before/{invalid}");
             Assert.Equal(HttpStatusCode.BadRequest, badAdmin.StatusCode);
         }
-        Assert.Empty(await ReadCustomerPageAsync(emptyOrder.Payer.Client, $"{InvoiceDownloadTests.DocumentsPath(emptyOrder.Quote)}/before/2"));
+        Assert.Empty(
+            await ReadCustomerPageAsync(emptyOrder.Payer.Client, $"{InvoiceDownloadTests.DocumentsPath(emptyOrder.Quote)}/before/2"));
         var foreignList = $"{customerPath}/before/2".Replace(
             purchase.Account.ToString("D"), emptyOrder.Account.ToString("D"), StringComparison.Ordinal);
         using (var foreign = await emptyOrder.Payer.Client.GetAsync(foreignList))
@@ -161,8 +166,16 @@ public sealed partial class InvoiceCorrectionTests
     private static async Task<(string FinanceSeed, string TransferManagerSeed)> EnrollTransferOperatorsAsync(Scenario s)
     {
         using var owner = await s.F.Checkout.Trial.Catalogue.SignInOwnerAsync();
-        var financeSeed = await InvoiceAttachmentTests.EnrollAsync(s.F.Checkout, owner, "invoice-correction.finance@example.test", "billing");
-        var managerSeed = await InvoiceAttachmentTests.EnrollAsync(s.F.Checkout, owner, "invoice-correction.transfer.manager@example.test", "licensing-manager");
+        var financeSeed = await InvoiceAttachmentTests.EnrollAsync(
+            s.F.Checkout,
+            owner,
+            "invoice-correction.finance@example.test",
+            "billing");
+        var managerSeed = await InvoiceAttachmentTests.EnrollAsync(
+            s.F.Checkout,
+            owner,
+            "invoice-correction.transfer.manager@example.test",
+            "licensing-manager");
         return (financeSeed, managerSeed);
     }
 

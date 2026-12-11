@@ -283,7 +283,8 @@ public sealed class SalesPostingTests(PostgreSqlTestFixture fixture) : SalesCont
         using var response = await PostSaleAsync(client, ownerToken, SimpleSale(barcode, batchId));
 
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
-        var error = Assert.Single((await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("errors").EnumerateArray().ToList());
+        var error = Assert.Single(
+            (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("errors").EnumerateArray().ToList());
         Assert.Equal("Invoice.TaxProfileRequired", error.GetProperty("code").GetString());
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -299,7 +300,12 @@ public sealed class SalesPostingTests(PostgreSqlTestFixture fixture) : SalesCont
         var shopId = await GetShopIdFromTokenAsync(client, ownerToken);
         var barcode = UniqueBarcode();
         var batchId = (await AddInventoryAsync(client, ownerToken, barcode, "B-001", 10m)).GetProperty("inventoryBatchId").GetGuid();
-        var customerId = await AddCustomerAsync(client, ownerToken, "Original Buyer", $"+91{Random.Shared.NextInt64(1_000_000_000, 9_999_999_999)}", true);
+        var customerId = await AddCustomerAsync(
+            client,
+            ownerToken,
+            "Original Buyer",
+            $"+91{Random.Shared.NextInt64(1_000_000_000, 9_999_999_999)}",
+            true);
 
         using var posted = await PostSaleAsync(client, ownerToken, SimpleSale(barcode, batchId, customerId: customerId));
         Assert.Equal(HttpStatusCode.Created, posted.StatusCode);
@@ -309,21 +315,47 @@ public sealed class SalesPostingTests(PostgreSqlTestFixture fixture) : SalesCont
         using (var rename = new HttpRequestMessage(HttpMethod.Put, $"/api/shops/{shopId}"))
         {
             rename.Headers.Authorization = new AuthenticationHeaderValue("Bearer", ownerToken);
-            rename.Content = JsonContent.Create(new { name = "Renamed Shop", address = "1 New Road", city = "Mysuru", state = "Karnataka", pincode = "570001", gstNumber = (string?)null });
+            rename.Content = JsonContent.Create(
+                new
+                {
+                    name = "Renamed Shop",
+                    address = "1 New Road",
+                    city = "Mysuru",
+                    state = "Karnataka",
+                    pincode = "570001",
+                    gstNumber = (string?)null
+                });
             (await client.SendAsync(rename)).EnsureSuccessStatusCode();
         }
 
         using (var redeclare = new HttpRequestMessage(HttpMethod.Put, $"/api/shops/{shopId}/tax-profile"))
         {
             redeclare.Headers.Authorization = new AuthenticationHeaderValue("Bearer", ownerToken);
-            redeclare.Content = JsonContent.Create(new { legalName = "New Legal Name", stateCode = "29", taxRegime = "Unregistered", gstNumber = (string?)null, invoiceSeriesCode = "B" });
+            redeclare.Content = JsonContent.Create(
+                new
+                {
+                    legalName = "New Legal Name",
+                    stateCode = "29",
+                    taxRegime = "Unregistered",
+                    gstNumber = (string?)null,
+                    invoiceSeriesCode = "B"
+                });
             (await client.SendAsync(redeclare)).EnsureSuccessStatusCode();
         }
 
         using (var editCustomer = new HttpRequestMessage(HttpMethod.Put, $"/api/customers/{customerId}"))
         {
             editCustomer.Headers.Authorization = new AuthenticationHeaderValue("Bearer", ownerToken);
-            editCustomer.Content = JsonContent.Create(new { name = "Renamed Buyer", phoneNumber = "+919999999999", address = "Elsewhere", isActive = true, creditLimit = 1_000_000m, creditPolicyMode = "Enforced" });
+            editCustomer.Content = JsonContent.Create(
+                new
+                {
+                    name = "Renamed Buyer",
+                    phoneNumber = "+919999999999",
+                    address = "Elsewhere",
+                    isActive = true,
+                    creditLimit = 1_000_000m,
+                    creditPolicyMode = "Enforced"
+                });
             (await client.SendAsync(editCustomer)).EnsureSuccessStatusCode();
         }
 
@@ -358,7 +390,10 @@ public sealed class SalesPostingTests(PostgreSqlTestFixture fixture) : SalesCont
         var error = Assert.Single((await second.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("errors").EnumerateArray().ToList());
         Assert.Equal("Invoice.SeriesRegisteredToAnotherShop", error.GetProperty("code").GetString());
         Assert.Equal(HttpStatusCode.Created, third.StatusCode);
-        Assert.StartsWith("B/", (await third.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("invoiceNumber").GetString(), StringComparison.Ordinal);
+        Assert.StartsWith(
+            "B/",
+            (await third.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("invoiceNumber").GetString(),
+            StringComparison.Ordinal);
     }
 
     [Fact]
@@ -371,11 +406,21 @@ public sealed class SalesPostingTests(PostgreSqlTestFixture fixture) : SalesCont
 
         using var request = new HttpRequestMessage(HttpMethod.Put, $"/api/shops/{shopId}");
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", ownerToken);
-        request.Content = JsonContent.Create(new { name = "Renamed", address = "1 Road", city = "Mysuru", state = "Karnataka", pincode = "570001", gstNumber = TestTaxProfile.NewGstin() });
+        request.Content = JsonContent.Create(
+            new
+            {
+                name = "Renamed",
+                address = "1 Road",
+                city = "Mysuru",
+                state = "Karnataka",
+                pincode = "570001",
+                gstNumber = TestTaxProfile.NewGstin()
+            });
         using var response = await client.SendAsync(request);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        var error = Assert.Single((await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("errors").EnumerateArray().ToList());
+        var error = Assert.Single(
+            (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("errors").EnumerateArray().ToList());
         Assert.Equal("Shop.GstinManagedByTaxProfile", error.GetProperty("code").GetString());
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();

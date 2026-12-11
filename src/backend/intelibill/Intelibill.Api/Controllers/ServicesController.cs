@@ -85,7 +85,10 @@ public sealed class ServicesController : AuthenticatedControllerBase
     [HttpPatch("{serviceId:guid}")]
     [Authorize(Policy = "OwnerOrManager")]
     [LicenceAction(LicenceAction.OperationalCapacity)]
-    public async Task<IActionResult> UpdateService(Guid serviceId, [FromBody] UpdateServiceRequest request, CancellationToken cancellationToken)
+    public async Task<IActionResult> UpdateService(
+        Guid serviceId,
+        [FromBody] UpdateServiceRequest request,
+        CancellationToken cancellationToken)
     {
         var auth = CheckAuthAndShop();
         if (auth is not null)

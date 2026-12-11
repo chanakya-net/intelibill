@@ -76,7 +76,8 @@ public sealed class AllocatePaymentCommandHandler(
                     receipt.ShopId,
                     receipt.PartyType,
                     receipt.PartyId,
-                    command.Allocations.Where(a => a.TargetType != PaymentAllocationTargetType.SupplierBill).Select(a => a.TargetId).ToList(),
+                    command.Allocations.Where(
+                        a => a.TargetType != PaymentAllocationTargetType.SupplierBill).Select(a => a.TargetId).ToList(),
                     PaymentAllocationTargets.BillIds(command.Allocations),
                     ct));
                 if (locked.IsError)

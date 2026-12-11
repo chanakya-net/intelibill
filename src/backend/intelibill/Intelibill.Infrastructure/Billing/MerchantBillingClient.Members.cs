@@ -51,7 +51,12 @@ internal sealed partial class MerchantBillingClient
         }
 
         var owner = await ReadInvitationAsync<BillingOwnerRevisionV1>(caller,
-            new(BillingInvitationsV1.OwnerCheck, HttpMethod.Get, BillingInvitationsV1.AccountInvitations(accountId) + "/owner", accountId, []),
+            new(
+                BillingInvitationsV1.OwnerCheck,
+                HttpMethod.Get,
+                BillingInvitationsV1.AccountInvitations(accountId) + "/owner",
+                accountId,
+                []),
             result => result.OwnerRevision > 0, ct);
         if (owner.IsError)
         {

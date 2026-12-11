@@ -249,5 +249,9 @@ public sealed class ReversePaymentCommandHandler(
         return ErrorOrFactory.From<IReadOnlyList<PaymentAllocation>>(allocations);
     }
 
-    private sealed record ReversalPayload(Guid ReceiptId, string Reason, TillPostingContext? Till, TillSettlementEvidence? SettlementEvidence);
+    private sealed record ReversalPayload(
+        Guid ReceiptId,
+        string Reason,
+        TillPostingContext? Till,
+        TillSettlementEvidence? SettlementEvidence);
 }

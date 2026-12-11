@@ -31,7 +31,11 @@ public sealed partial class FullPaymentAcceptanceTests
         var receipts = await ConfirmationsAsync(purchase);
         await VerifyAsync(package.Payer.Client, quote, attempt);
         await AssertPackageAsync(renewal.Checkout, purchase);
-        await ObserveAsync(renewal.Checkout, purchase, $"renewal-grace-{grace}-applying", new { predecessor, effective, quote.SourceHash, quote.GraceDaysIncluded });
+        await ObserveAsync(
+            renewal.Checkout,
+            purchase,
+            $"renewal-grace-{grace}-applying",
+            new { predecessor, effective, quote.SourceHash, quote.GraceDaysIncluded });
         await renewal.Checkout.Delivery.DrainAsync(source: true);
         await renewal.Checkout.Delivery.DrainAsync(source: false);
         await AssertDeliveryAsync(renewal.Checkout, purchase, 3);
@@ -50,8 +54,11 @@ public sealed partial class FullPaymentAcceptanceTests
         Assert.Equal("2027-03-31T10:00:00", quote.AnchorLocal);
         Assert.Equal(grace ? 3 : 0, quote.GraceDaysIncluded);
         Assert.Equal(original, await SubscriptionRenewalTests.TermRowAsync(renewal, predecessor));
-        Assert.Equal($"{SubscriptionRenewalTests.Iso(effective)}|{(grace ? 3 : 0)}|renewal/1|{predecessor:D}", await SubscriptionRenewalTests.ProvenanceAsync(renewal, quote));
-        var saved = await purchase.Payer.Client.GetFromJsonAsync<CheckoutQuoteV1>(CheckoutQuoteTests.OrdersPath(quote.AccountId) + $"/{quote.OrderId:D}");
+        Assert.Equal(
+            $"{SubscriptionRenewalTests.Iso(effective)}|{(grace ? 3 : 0)}|renewal/1|{predecessor:D}",
+            await SubscriptionRenewalTests.ProvenanceAsync(renewal, quote));
+        var saved = await purchase.Payer.Client.GetFromJsonAsync<CheckoutQuoteV1>(
+            CheckoutQuoteTests.OrdersPath(quote.AccountId) + $"/{quote.OrderId:D}");
         Assert.Equal(quote, saved);
         var receipt = Assert.Single(await ConfirmationsAsync(purchase));
         var facts = await FactsAsync(renewal.Checkout, receipt.Receipt.ConfirmationId);

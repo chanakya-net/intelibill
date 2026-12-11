@@ -50,7 +50,12 @@ public sealed class ShopSetupService(
                 RequiredStep("business", result.BusinessReason),
                 RequiredStep("tax", result.TaxReason),
                 RequiredStep("catalog", result.CatalogReason),
-                result.ServiceOnly ? new("stock", "notApplicable", []) : RequiredStep("stock", result.StockReason ?? (result.CatalogReason == "ShopSetup.CatalogRequired" ? result.CatalogReason : null)),
+                result.ServiceOnly ? new(
+                    "stock",
+                    "notApplicable",
+                    []) : RequiredStep(
+                        "stock",
+                        result.StockReason ?? (result.CatalogReason == "ShopSetup.CatalogRequired" ? result.CatalogReason : null)),
                 new("sample", preferences.SampleReceiptAcknowledgedAt is not null ? "complete" : "optional", []),
                 new("bank", result.HasBankDetails ? "complete" : "optional", [])
             ],
@@ -172,11 +177,15 @@ public sealed class GetShopSetupQueryHandler(ShopSetupService service)
 public sealed class GetShopSetupPreferencesQueryHandler(ShopSetupService service)
 {
     [LicenceAction(LicenceAction.History)]
-    public Task<ErrorOr<ShopSetupPreferencesDto>> HandleAsync(GetShopSetupPreferencesQuery query, CancellationToken ct) => service.GetPreferencesAsync(query, ct);
+    public Task<ErrorOr<ShopSetupPreferencesDto>> HandleAsync(
+        GetShopSetupPreferencesQuery query,
+        CancellationToken ct) => service.GetPreferencesAsync(query, ct);
 }
 
 public sealed class GetShopSetupSampleQueryHandler(ShopSetupService service)
 {
     [LicenceAction(LicenceAction.History)]
-    public Task<ErrorOr<ShopSetupSampleDto>> HandleAsync(GetShopSetupSampleQuery query, CancellationToken ct) => service.GetSampleAsync(query, ct);
+    public Task<ErrorOr<ShopSetupSampleDto>> HandleAsync(
+        GetShopSetupSampleQuery query,
+        CancellationToken ct) => service.GetSampleAsync(query, ct);
 }

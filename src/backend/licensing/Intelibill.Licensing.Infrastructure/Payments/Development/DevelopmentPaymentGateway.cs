@@ -22,7 +22,10 @@ internal sealed partial class DevelopmentPaymentGateway(LicensingDbContext db, T
         new(ProviderId, "local-simulator", "Development", "development-simulator/1");
 
     public PaymentProviderPin Pin => configuredPin ?? LocalPin;
-    public PaymentGatewayCapabilities Capabilities => new(FullPaymentOnly: true, Refunds: true, Webhooks: WebhookSignature.Secret(webhook.WebhookSecret));
+    public PaymentGatewayCapabilities Capabilities => new(
+        FullPaymentOnly: true,
+        Refunds: true,
+        Webhooks: WebhookSignature.Secret(webhook.WebhookSecret));
 
     public async Task<GatewayResult<CheckoutSession>> CreateCheckoutAsync(CheckoutRequest request, CancellationToken ct)
     {

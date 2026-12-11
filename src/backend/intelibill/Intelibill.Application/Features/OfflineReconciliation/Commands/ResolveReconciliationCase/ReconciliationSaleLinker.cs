@@ -109,18 +109,31 @@ public sealed class ReconciliationSaleLinker(
             return Errors.Reconciliation.ProvenanceUnverified;
         }
 
-        var lease = resolvedLease ?? await invoiceLeaseRepository.FindReservedRangeAsync(command.ShopId, submission.DeviceId, submission.InvoiceNumber, cancellationToken);
+        var lease = resolvedLease ?? await invoiceLeaseRepository.FindReservedRangeAsync(
+            command.ShopId,
+            submission.DeviceId,
+            submission.InvoiceNumber,
+            cancellationToken);
         if (lease is null)
         {
             return Errors.Sale.InvoiceLeaseNotFound;
         }
 
-        var existing = await saleRepository.GetByClientSaleIdAsync(command.ShopId, submission.DeviceId, submission.ClientSaleId, cancellationToken);
+        var existing = await saleRepository.GetByClientSaleIdAsync(
+            command.ShopId,
+            submission.DeviceId,
+            submission.ClientSaleId,
+            cancellationToken);
         if (existing is not null)
         {
             if (isHistoryCase)
             {
-                if (await ReconciliationLinkRules.CheckHistorySaleAsync(issue, submission, existing, submissionRepository, cancellationToken) is { } mismatch)
+                if (await ReconciliationLinkRules.CheckHistorySaleAsync(
+                    issue,
+                    submission,
+                    existing,
+                    submissionRepository,
+                    cancellationToken) is { } mismatch)
                 {
                     return mismatch;
                 }
@@ -130,7 +143,8 @@ public sealed class ReconciliationSaleLinker(
                 return Errors.Sale.IdempotencyConflict;
             }
 
-            if (issue.IssueType == ReconciliationIssueType.ExpiryReview && !await expiryAuthority.VerifiesPostedSaleAsync(submission, existing, cancellationToken))
+            if (issue.IssueType == ReconciliationIssueType.ExpiryReview
+                && !await expiryAuthority.VerifiesPostedSaleAsync(submission, existing, cancellationToken))
             {
                 return Errors.Reconciliation.ReplayRejected;
             }

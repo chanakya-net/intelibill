@@ -40,14 +40,18 @@ public sealed partial class ShopAccountClosureTests
             """);
         var current = await owner.Client.GetFromJsonAsync<JsonElement>(path + "-preview");
         Assert.True(current.GetProperty("ownerVersion").GetInt64() > command.OwnerVersion);
-        using var changed = await owner.Client.PostAsJsonAsync(path, command with { OwnerVersion = current.GetProperty("ownerVersion").GetInt64() });
+        using var changed = await owner.Client.PostAsJsonAsync(
+            path,
+            command with { OwnerVersion = current.GetProperty("ownerVersion").GetInt64() });
         Assert.Equal("Billing.OperationPayloadMismatch", await CatalogueAdminFixture.CodeAsync(changed));
         using var replay = await owner.Client.PostAsJsonAsync(path, command);
         Assert.Equal(committed ? 1L : 0L, await fixture.Trial.CountAsync("operational_closures"));
         if (committed)
         {
             Assert.True(replay.IsSuccessStatusCode, await replay.Content.ReadAsStringAsync());
-            Assert.Equal(command.OperationKey, (await replay.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("operationKey").GetGuid());
+            Assert.Equal(
+                command.OperationKey,
+                (await replay.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("operationKey").GetGuid());
         }
         else
         {

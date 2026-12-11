@@ -25,7 +25,9 @@ public sealed class PurchaseOrderReceivingTests(PostgreSqlTestFixture fixture) :
         var body = await response.Content.ReadFromJsonAsync<JsonElement>();
         var receipt = Assert.Single(body.GetProperty("receipts").EnumerateArray());
         Assert.Equal(2, receipt.GetProperty("lines").GetArrayLength());
-        Assert.Equal(lots.Select(l => l.ClientLineId).Order(), receipt.GetProperty("lines").EnumerateArray().Select(l => (Guid?)l.GetProperty("clientLineId").GetGuid()).Order());
+        Assert.Equal(
+            lots.Select(l => l.ClientLineId).Order(),
+            receipt.GetProperty("lines").EnumerateArray().Select(l => (Guid?)l.GetProperty("clientLineId").GetGuid()).Order());
         await AssertPostingAsync(poId, supplier, 1, 2, 10, 130, 1);
         await using var scope = _factory.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -49,7 +51,8 @@ public sealed class PurchaseOrderReceivingTests(PostgreSqlTestFixture fixture) :
         using (var profileRequest = new HttpRequestMessage(HttpMethod.Put, $"/api/shops/{shopId}/tax-profile"))
         {
             profileRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-            profileRequest.Content = JsonContent.Create(new { stateCode = "29", taxRegime = "Regular", eInvoiceStatus = "BelowThreshold", gstNumber = TestTaxProfile.NewGstin() });
+            profileRequest.Content = JsonContent.Create(
+                new { stateCode = "29", taxRegime = "Regular", eInvoiceStatus = "BelowThreshold", gstNumber = TestTaxProfile.NewGstin() });
             var profileResponse = await client.SendAsync(profileRequest);
             Assert.True(profileResponse.IsSuccessStatusCode, await profileResponse.Content.ReadAsStringAsync());
         }
@@ -115,7 +118,8 @@ public sealed class PurchaseOrderReceivingTests(PostgreSqlTestFixture fixture) :
         Assert.Equal(originalLines.GetArrayLength(), currentLines.GetArrayLength());
         foreach (var before in originalLines.EnumerateArray())
         {
-            var after = currentLines.EnumerateArray().Single(l => l.GetProperty("receiptLineId").GetGuid() == before.GetProperty("receiptLineId").GetGuid());
+            var after = currentLines.EnumerateArray().Single(
+                l => l.GetProperty("receiptLineId").GetGuid() == before.GetProperty("receiptLineId").GetGuid());
             foreach (var property in before.EnumerateObject())
             {
                 // These are current commercial projections added after immutable receiving.
@@ -177,7 +181,11 @@ public sealed class PurchaseOrderReceivingTests(PostgreSqlTestFixture fixture) :
         var problem = await response.Content.ReadFromJsonAsync<JsonElement>();
         var rows = problem.GetProperty("rowErrors").EnumerateArray().ToArray();
         Assert.Equal(2, rows.Length);
-        Assert.All(rows, row => { Assert.Equal("quantity", row.GetProperty("field").GetString()); Assert.Equal("PurchaseOrder.ReceiptQuantityOverRemaining", row.GetProperty("code").GetString()); });
+        Assert.All(rows, row =>
+        {
+            Assert.Equal("quantity", row.GetProperty("field").GetString());
+            Assert.Equal("PurchaseOrder.ReceiptQuantityOverRemaining", row.GetProperty("code").GetString());
+        });
         Assert.Equal(lots.Select(l => l.ClientLineId), rows.Select(r => (Guid?)r.GetProperty("clientLineId").GetGuid()));
         Assert.Equal(0, rows[0].GetProperty("lineIndex").GetInt32());
         Assert.Equal(1, rows[1].GetProperty("lineIndex").GetInt32());
@@ -317,7 +325,18 @@ public sealed class PurchaseOrderReceivingTests(PostgreSqlTestFixture fixture) :
         var (poId, lineId) = await CreatePlacedSingleLinePoAsync(client, token, supplier, "Invalid lots", 10);
         var a = Lot(lineId, "A", 4, 40);
         var b = Lot(lineId, "B", 6, 90);
-        b = scenario switch { "duplicate-lot" => b with { BatchNumber = " A " }, "duplicate-client" => b with { ClientLineId = a.ClientLineId }, _ => b with { PurchaseOrderLineId = Guid.NewGuid() } };
+        b = scenario switch
+        {
+            "duplicate-lot" => b with { BatchNumber = " A " },
+            "duplicate-client" => b with
+            {
+                ClientLineId = a.ClientLineId
+            },
+            _ => b with
+            {
+                PurchaseOrderLineId = Guid.NewGuid()
+            }
+        };
         var response = await PostLotsAsync(client, token, poId, [a, b], Guid.NewGuid());
         Assert.False(response.IsSuccessStatusCode);
         var problem = await response.Content.ReadFromJsonAsync<JsonElement>();
@@ -329,7 +348,9 @@ public sealed class PurchaseOrderReceivingTests(PostgreSqlTestFixture fixture) :
         else
         {
             var rows = problem.GetProperty("rowErrors").EnumerateArray().ToArray();
-            Assert.Contains(rows, row => row.GetProperty("clientLineId").GetGuid() == b.ClientLineId && row.GetProperty("lineIndex").GetInt32() == 1);
+            Assert.Contains(
+                rows,
+                row => row.GetProperty("clientLineId").GetGuid() == b.ClientLineId && row.GetProperty("lineIndex").GetInt32() == 1);
             if (scenario == "duplicate-lot")
             {
                 Assert.Equal(2, rows.Length);
@@ -411,7 +432,15 @@ public sealed class PurchaseOrderReceivingTests(PostgreSqlTestFixture fixture) :
         var supplier = await CreateSupplierAsync(client, token, "Scalar supplier");
         var (poId, lineId) = await CreatePlacedSingleLinePoAsync(client, token, supplier, "Scalar", 10);
         var b = Lot(lineId, "B", 6, 90);
-        b = scenario switch { "cost" => b with { TotalPurchaseCost = -1 }, "tax" => b with { TaxRatePercent = 101 }, _ => b with { ClientLineId = Guid.Empty } };
+        b = scenario switch
+        {
+            "cost" => b with { TotalPurchaseCost = -1 },
+            "tax" => b with { TaxRatePercent = 101 },
+            _ => b with
+            {
+                ClientLineId = Guid.Empty
+            }
+        };
         var response = await PostLotsAsync(client, token, poId, [Lot(lineId, "A", 4, 40), b], Guid.NewGuid());
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         var json = await response.Content.ReadAsStringAsync();
@@ -469,7 +498,21 @@ public sealed class PurchaseOrderReceivingTests(PostgreSqlTestFixture fixture) :
         var (poId, lineId) = await CreatePlacedSingleLinePoAsync(client, token, supplier, "Whole quantity");
         using var request = new HttpRequestMessage(HttpMethod.Post, $"/api/purchase-orders/{poId}/receipts");
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        request.Content = JsonContent.Create(new { operationId = Guid.NewGuid(), lines = new[] { new { purchaseOrderLineId = lineId, clientLineId = Guid.NewGuid(), barcode = "PRODUCT", batchNumber = "A", quantity = 0.5m, totalPurchaseCost = 10m, mrp = 20m, salesPrice = 15m, taxRatePercent = 5m } } });
+        request.Content = JsonContent.Create(
+            new
+            {
+                operationId = Guid.NewGuid(),
+                lines = new[] { new {
+                purchaseOrderLineId = lineId,
+                clientLineId = Guid.NewGuid(),
+                barcode = "PRODUCT",
+                batchNumber = "A",
+                quantity = 0.5m,
+                totalPurchaseCost = 10m,
+                mrp = 20m,
+                salesPrice = 15m,
+                taxRatePercent = 5m } }
+            });
         Assert.Equal(HttpStatusCode.BadRequest, (await client.SendAsync(request)).StatusCode);
         await AssertPostingAsync(poId, supplier, 0, 0, 0, 0, 0);
     }
@@ -560,8 +603,32 @@ public sealed class PurchaseOrderReceivingTests(PostgreSqlTestFixture fixture) :
             notes = "Received via test",
             lines = new[]
             {
-                new { purchaseOrderLineId = firstLineId, barcode = $"IT-{firstLineId:N}", batchNumber = $"B-{Guid.NewGuid():N}", quantity = 1, totalPurchaseCost = 10m, mrp = 12m, salesPrice = 11m, taxRatePercent = 5m, taxIncluded = false, purchaseTaxIncluded = false, expiryDate = (DateOnly?)null, manufacturingDate = (DateOnly?)null },
-                new { purchaseOrderLineId = secondLineId, barcode = $"IT-{secondLineId:N}", batchNumber = $"B-{Guid.NewGuid():N}", quantity = 1, totalPurchaseCost = 20m, mrp = 24m, salesPrice = 22m, taxRatePercent = 5m, taxIncluded = false, purchaseTaxIncluded = false, expiryDate = (DateOnly?)null, manufacturingDate = (DateOnly?)null },
+                new {
+                    purchaseOrderLineId = firstLineId,
+                    barcode = $"IT-{firstLineId:N}",
+                    batchNumber = $"B-{Guid.NewGuid():N}",
+                    quantity = 1,
+                    totalPurchaseCost = 10m,
+                    mrp = 12m,
+                    salesPrice = 11m,
+                    taxRatePercent = 5m,
+                    taxIncluded = false,
+                    purchaseTaxIncluded = false,
+                    expiryDate = (DateOnly?)null,
+                    manufacturingDate = (DateOnly?)null },
+                new {
+                    purchaseOrderLineId = secondLineId,
+                    barcode = $"IT-{secondLineId:N}",
+                    batchNumber = $"B-{Guid.NewGuid():N}",
+                    quantity = 1,
+                    totalPurchaseCost = 20m,
+                    mrp = 24m,
+                    salesPrice = 22m,
+                    taxRatePercent = 5m,
+                    taxIncluded = false,
+                    purchaseTaxIncluded = false,
+                    expiryDate = (DateOnly?)null,
+                    manufacturingDate = (DateOnly?)null },
             },
         });
 
@@ -595,8 +662,32 @@ public sealed class PurchaseOrderReceivingTests(PostgreSqlTestFixture fixture) :
         {
             lines = new[]
             {
-                new { purchaseOrderLineId = firstLineId, barcode = $"IT-{firstLineId:N}", batchNumber = $"B-{Guid.NewGuid():N}", quantity = 1, totalPurchaseCost = 10m, mrp = 12m, salesPrice = 11m, taxRatePercent = 5m, taxIncluded = false, purchaseTaxIncluded = false, expiryDate = (DateOnly?)null, manufacturingDate = (DateOnly?)null },
-                new { purchaseOrderLineId = secondLineId, barcode = $"IT-{secondLineId:N}", batchNumber = $"B-{Guid.NewGuid():N}", quantity = 2, totalPurchaseCost = 20m, mrp = 24m, salesPrice = 22m, taxRatePercent = 5m, taxIncluded = false, purchaseTaxIncluded = false, expiryDate = (DateOnly?)null, manufacturingDate = (DateOnly?)null },
+                new {
+                    purchaseOrderLineId = firstLineId,
+                    barcode = $"IT-{firstLineId:N}",
+                    batchNumber = $"B-{Guid.NewGuid():N}",
+                    quantity = 1,
+                    totalPurchaseCost = 10m,
+                    mrp = 12m,
+                    salesPrice = 11m,
+                    taxRatePercent = 5m,
+                    taxIncluded = false,
+                    purchaseTaxIncluded = false,
+                    expiryDate = (DateOnly?)null,
+                    manufacturingDate = (DateOnly?)null },
+                new {
+                    purchaseOrderLineId = secondLineId,
+                    barcode = $"IT-{secondLineId:N}",
+                    batchNumber = $"B-{Guid.NewGuid():N}",
+                    quantity = 2,
+                    totalPurchaseCost = 20m,
+                    mrp = 24m,
+                    salesPrice = 22m,
+                    taxRatePercent = 5m,
+                    taxIncluded = false,
+                    purchaseTaxIncluded = false,
+                    expiryDate = (DateOnly?)null,
+                    manufacturingDate = (DateOnly?)null },
             },
         });
 
@@ -608,7 +699,9 @@ public sealed class PurchaseOrderReceivingTests(PostgreSqlTestFixture fixture) :
         Assert.Equal(0, await db.PurchaseOrderReceipts.CountAsync(r => r.PurchaseOrderId == poId));
         Assert.Equal(0, await db.InventoryBatches.CountAsync());
         Assert.Equal(0, await db.StockTransactions.CountAsync());
-        Assert.All(await db.PurchaseOrderLines.Where(l => l.PurchaseOrderId == poId).ToListAsync(), line => Assert.Equal(0, line.ReceivedQuantity));
+        Assert.All(
+            await db.PurchaseOrderLines.Where(l => l.PurchaseOrderId == poId).ToListAsync(),
+            line => Assert.Equal(0, line.ReceivedQuantity));
     }
 
     [Fact]

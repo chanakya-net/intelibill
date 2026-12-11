@@ -622,7 +622,9 @@ public sealed class InventoryControllerTests(PostgreSqlTestFixture fixture) : IA
         var inboundResponse = await client.SendAsync(inboundRequest);
         Assert.Equal(HttpStatusCode.OK, inboundResponse.StatusCode);
 
-        using var availableRequest = new HttpRequestMessage(HttpMethod.Get, $"/api/inventory/batches/available?barcode={Uri.EscapeDataString(barcode)}");
+        using var availableRequest = new HttpRequestMessage(
+            HttpMethod.Get,
+            $"/api/inventory/batches/available?barcode={Uri.EscapeDataString(barcode)}");
         availableRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", ownerToken);
 
         var availableResponse = await client.SendAsync(availableRequest);

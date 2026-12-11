@@ -16,7 +16,11 @@ public sealed partial class ProviderSwitchTests
     public async Task TerminatedReadConnectionReportsUnavailableWithoutInventingPaymentOrAnotherCharge()
     {
         var pause = new PausePaymentRead();
-        await using var fixture = await SimulatorPurchaseFixture.StartAsync(database, new() { Now = WholeSecondStart }, Settings(), services =>
+        await using var fixture = await SimulatorPurchaseFixture.StartAsync(
+            database,
+            new() { Now = WholeSecondStart },
+            Settings(),
+            services =>
             services.ConfigureDbContext<LicensingDbContext>(options => options.AddInterceptors(pause)));
         var purchase = await fixture.AcceptedQuoteAsync(1);
         await StartAsync(purchase.Payer.Client, purchase.Quote, HttpStatusCode.Created);
@@ -84,7 +88,10 @@ public sealed partial class ProviderSwitchTests
         internal TaskCompletionSource<int> Entered { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         internal TaskCompletionSource Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         internal TaskCompletionSource Failed { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        public override Task CommandFailedAsync(DbCommand command, CommandErrorEventData eventData, CancellationToken cancellationToken = default)
+        public override Task CommandFailedAsync(
+            DbCommand command,
+            CommandErrorEventData eventData,
+            CancellationToken cancellationToken = default)
         {
             Failed.TrySetResult();
             return Task.CompletedTask;

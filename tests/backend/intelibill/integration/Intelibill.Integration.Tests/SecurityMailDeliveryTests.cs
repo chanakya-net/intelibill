@@ -38,7 +38,9 @@ public sealed class SecurityMailDeliveryTests(PostgreSqlTestFixture fixture) : I
     private HttpClient Client() => _factory.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") });
     private static string Email() => $"owner-{Guid.NewGuid():N}@test.com";
     private FlakyMailTransport Transport => _factory.Services.GetRequiredService<FlakyMailTransport>();
-    private IdentityMailWorker Worker() => new(_factory.Services.GetRequiredService<IServiceScopeFactory>(), NullLogger<IdentityMailWorker>.Instance);
+    private IdentityMailWorker Worker() => new(
+        _factory.Services.GetRequiredService<IServiceScopeFactory>(),
+        NullLogger<IdentityMailWorker>.Instance);
 
     private async Task<JsonElement> EnrollAsync(HttpClient client, string email)
     {
@@ -92,7 +94,9 @@ public sealed class SecurityMailDeliveryTests(PostgreSqlTestFixture fixture) : I
     {
         using var client = Client();
 
-        Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync("/api/auth/password-reset/request", new { email = Email() })).StatusCode);
+        Assert.Equal(
+            HttpStatusCode.OK,
+            (await client.PostAsJsonAsync("/api/auth/password-reset/request", new { email = Email() })).StatusCode);
 
         Assert.False(await QueryAsync(db => db.Set<IdentityMail>().AnyAsync(x => x.PasswordResetTokenId != null)));
     }
@@ -163,7 +167,11 @@ public sealed class SecurityMailDeliveryTests(PostgreSqlTestFixture fixture) : I
         await client.PostAsJsonAsync("/api/auth/password-reset/request", new { email });
         var link = await IdentityTestMailbox.ReadPasswordResetLinkAsync(_factory, email);
         var token = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(new Uri(link!).Query)["token"].ToString();
-        Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync("/api/auth/password-reset/confirm", new { email, token, newPassword = "RecoveredPassword!1" })).StatusCode);
+        Assert.Equal(
+            HttpStatusCode.OK,
+            (await client.PostAsJsonAsync(
+                "/api/auth/password-reset/confirm",
+                new { email, token, newPassword = "RecoveredPassword!1" })).StatusCode);
 
         // Two queued messages now: the stale reset link and the password-changed notice.
         await Worker().DeliverOneAsync(CancellationToken.None);
@@ -182,7 +190,9 @@ public sealed class SecurityMailDeliveryTests(PostgreSqlTestFixture fixture) : I
         var auth = await EnrollAsync(client, email);
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", auth.GetProperty("accessToken").GetString());
 
-        var changed = await client.PostAsJsonAsync("/api/users/me/change-password", new { currentPassword = Password, newPassword = "ChangedPassword!1" });
+        var changed = await client.PostAsJsonAsync(
+            "/api/users/me/change-password",
+            new { currentPassword = Password, newPassword = "ChangedPassword!1" });
         Assert.Equal(HttpStatusCode.OK, changed.StatusCode);
 
         var notice = await QueryAsync(db => db.Set<IdentityMail>().SingleAsync(x => x.CompletedAt == null));

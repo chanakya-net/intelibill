@@ -156,10 +156,17 @@ public sealed class OfflineReconciliationController : AuthenticatedControllerBas
         }
 
         if (!TryGetString(bundle, "format", out var format)
-            || !bundle.TryGetProperty("version", out var version) || version.ValueKind != JsonValueKind.Number || !version.TryGetInt32(out var versionNumber)
-            || !bundle.TryGetProperty("shopId", out var shopId) || shopId.ValueKind != JsonValueKind.String || !shopId.TryGetGuid(out var shopGuid)
+            || !bundle.TryGetProperty(
+                "version",
+                out var version) || version.ValueKind != JsonValueKind.Number || !version.TryGetInt32(out var versionNumber)
+            || !bundle.TryGetProperty(
+                "shopId",
+                out var shopId) || shopId.ValueKind != JsonValueKind.String || !shopId.TryGetGuid(out var shopGuid)
             || !TryGetString(bundle, "deviceId", out var deviceId)
-            || !bundle.TryGetProperty("exportedAt", out var exportedAt) || exportedAt.ValueKind != JsonValueKind.String || !exportedAt.TryGetDateTimeOffset(out var exportedAtValue)
+            || !bundle.TryGetProperty(
+                "exportedAt",
+                out var exportedAt)
+                    || exportedAt.ValueKind != JsonValueKind.String || !exportedAt.TryGetDateTimeOffset(out var exportedAtValue)
             || !TryGetString(bundle, "checksum", out var checksum)
             || !bundle.TryGetProperty("invoices", out var invoices) || invoices.ValueKind != JsonValueKind.Array)
         {

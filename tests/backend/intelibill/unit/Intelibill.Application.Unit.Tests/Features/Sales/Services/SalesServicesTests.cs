@@ -39,7 +39,11 @@ public class SalesServicesTests
         Assert.Same(commandLine, line.Command);
         Assert.True(line.HasPriceMismatch);
         Assert.Equal(2, warnings.Count);
-        await itemRepository.Received(1).GetByIdsAsync(shopId, Arg.Is<IReadOnlyList<Guid>>(ids => ids.SequenceEqual(new[] { item.Id })), Arg.Any<CancellationToken>());
+        await itemRepository.Received(
+            1).GetByIdsAsync(
+                shopId,
+                Arg.Is<IReadOnlyList<Guid>>(ids => ids.SequenceEqual(new[] { item.Id })),
+                Arg.Any<CancellationToken>());
         await batchRepository.Received(1).GetByIdWithItemAsync(batch.Id, shopId, Arg.Any<CancellationToken>());
     }
 
@@ -237,7 +241,17 @@ public class SalesServicesTests
         var item = Item.Create(shopId, "Rice", "desc", uom, "BC-001", true, Guid.NewGuid());
         var batch = MakeBatch(shopId, item.Id, "B-01");
         var inventory = MakeInventory(shopId, item.Id);
-        var line = new RecordSaleItemCommand("BC-001", "B-01", "Rice", decimal.Parse(quantity, System.Globalization.CultureInfo.InvariantCulture), 80m, 100m, 120m, 18m, false, batch.Id);
+        var line = new RecordSaleItemCommand(
+            "BC-001",
+            "B-01",
+            "Rice",
+            decimal.Parse(quantity, System.Globalization.CultureInfo.InvariantCulture),
+            80m,
+            100m,
+            120m,
+            18m,
+            false,
+            batch.Id);
 
         var itemRepository = Substitute.For<IItemRepository>();
         var batchRepository = Substitute.For<IInventoryBatchRepository>();
@@ -266,7 +280,19 @@ public class SalesServicesTests
         var service = Service.Create(shopId, "SVC-001", "Repair", null, 500m, null, 18m, false, true, Guid.NewGuid());
         var serviceRepository = Substitute.For<IServiceRepository>();
         serviceRepository.GetByIdAsync(service.Id, Arg.Any<CancellationToken>()).Returns(service);
-        var line = new RecordSaleItemCommand("", "", "Repair", 1.0005m, 0m, 500m, 0m, 18m, false, Guid.Empty, LineType: SaleLineType.Service, ServiceId: service.Id);
+        var line = new RecordSaleItemCommand(
+            "",
+            "",
+            "Repair",
+            1.0005m,
+            0m,
+            500m,
+            0m,
+            18m,
+            false,
+            Guid.Empty,
+            LineType: SaleLineType.Service,
+            ServiceId: service.Id);
 
         var result = await new SaleLineValidator(
                 Substitute.For<IItemRepository>(),

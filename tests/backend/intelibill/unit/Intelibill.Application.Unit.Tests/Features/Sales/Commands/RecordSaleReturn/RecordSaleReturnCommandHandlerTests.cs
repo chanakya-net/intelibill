@@ -105,7 +105,10 @@ public sealed class RecordSaleReturnCommandHandlerTests
     {
         _time.Now = DateTimeOffset.Parse("2026-10-20T20:30:00Z", System.Globalization.CultureInfo.InvariantCulture);
         var fixture = ArrangeSale(ShopRole.Owner, dueAmount: 300m, hasCustomer: true);
-        _customerLedgerEntryRepository.GetCustomerBalanceAsync(fixture.Shop.Id, fixture.Sale.CustomerId!.Value, Arg.Any<CancellationToken>())
+        _customerLedgerEntryRepository.GetCustomerBalanceAsync(
+            fixture.Shop.Id,
+            fixture.Sale.CustomerId!.Value,
+            Arg.Any<CancellationToken>())
             .Returns(100m);
         _returnNumberGenerator.Generate(Arg.Any<DateOnly>()).Returns("RET-20261021-BUSINESS");
         SaleReturn? saved = null;
@@ -114,7 +117,12 @@ public sealed class RecordSaleReturnCommandHandlerTests
         await _customerLedgerEntryRepository.AddAsync(Arg.Do<CustomerLedgerEntry>(e => ledger = e), Arg.Any<CancellationToken>());
 
         var result = await CreateHandler().HandleAsync(
-            Command(fixture.User.Id, fixture.Shop.Id, fixture.Sale.Id, fixture.SaleItem.Id, payoutDestination: ReturnPayoutDestination.Refund),
+            Command(
+                fixture.User.Id,
+                fixture.Shop.Id,
+                fixture.Sale.Id,
+                fixture.SaleItem.Id,
+                payoutDestination: ReturnPayoutDestination.Refund),
             CancellationToken.None);
 
         Assert.False(result.IsError);
@@ -131,7 +139,12 @@ public sealed class RecordSaleReturnCommandHandlerTests
         var fixture = ArrangeSale(ShopRole.Owner);
 
         var result = await CreateHandler().HandleAsync(
-            Command(fixture.User.Id, fixture.Shop.Id, fixture.Sale.Id, fixture.SaleItem.Id, payoutDestination: ReturnPayoutDestination.Refund),
+            Command(
+                fixture.User.Id,
+                fixture.Shop.Id,
+                fixture.Sale.Id,
+                fixture.SaleItem.Id,
+                payoutDestination: ReturnPayoutDestination.Refund),
             CancellationToken.None);
 
         Assert.False(result.IsError);
@@ -154,7 +167,12 @@ public sealed class RecordSaleReturnCommandHandlerTests
             .Returns(RowLockOutcome.TimedOut);
 
         var result = await CreateHandler().HandleAsync(
-            Command(fixture.User.Id, fixture.Shop.Id, fixture.Sale.Id, fixture.SaleItem.Id, payoutDestination: ReturnPayoutDestination.Refund),
+            Command(
+                fixture.User.Id,
+                fixture.Shop.Id,
+                fixture.Sale.Id,
+                fixture.SaleItem.Id,
+                payoutDestination: ReturnPayoutDestination.Refund),
             CancellationToken.None);
 
         Assert.Equal(Errors.Sale.ReturnSaleBusy.Code, result.FirstError.Code);
@@ -173,7 +191,12 @@ public sealed class RecordSaleReturnCommandHandlerTests
             .Returns([competing]);
 
         var result = await CreateHandler().HandleAsync(
-            Command(fixture.User.Id, fixture.Shop.Id, fixture.Sale.Id, fixture.SaleItem.Id, payoutDestination: ReturnPayoutDestination.Refund),
+            Command(
+                fixture.User.Id,
+                fixture.Shop.Id,
+                fixture.Sale.Id,
+                fixture.SaleItem.Id,
+                payoutDestination: ReturnPayoutDestination.Refund),
             CancellationToken.None);
 
         Assert.Equal("SaleReturn.QuantityExceedsRemaining", result.FirstError.Code);
@@ -191,7 +214,12 @@ public sealed class RecordSaleReturnCommandHandlerTests
         _returnNumberGenerator.Generate(Arg.Any<DateOnly>()).Returns("RET-20260505-ABC123EF");
 
         var result = await CreateHandler().HandleAsync(
-            Command(fixture.User.Id, fixture.Shop.Id, fixture.Sale.Id, fixture.SaleItem.Id, payoutDestination: ReturnPayoutDestination.Refund),
+            Command(
+                fixture.User.Id,
+                fixture.Shop.Id,
+                fixture.Sale.Id,
+                fixture.SaleItem.Id,
+                payoutDestination: ReturnPayoutDestination.Refund),
             CancellationToken.None);
 
         Assert.False(result.IsError);
@@ -219,7 +247,10 @@ public sealed class RecordSaleReturnCommandHandlerTests
     {
         var fixture = ArrangeSale(ShopRole.Owner);
         _returnNumberGenerator.Generate(Arg.Any<DateOnly>()).Returns("RET-20260505-CNPAID1");
-        _creditNoteCodeGenerator.GenerateAsync(fixture.Shop.Id, Arg.Any<DateOnly>(), Arg.Any<CancellationToken>()).Returns("CN-20260614-ABC123");
+        _creditNoteCodeGenerator.GenerateAsync(
+            fixture.Shop.Id,
+            Arg.Any<DateOnly>(),
+            Arg.Any<CancellationToken>()).Returns("CN-20260614-ABC123");
 
         var result = await CreateHandler().HandleAsync(
             Command(
@@ -249,7 +280,10 @@ public sealed class RecordSaleReturnCommandHandlerTests
         var fixture = ArrangeSale(ShopRole.Owner, hasCustomer: true);
         CreditNote? savedNote = null;
         _returnNumberGenerator.Generate(Arg.Any<DateOnly>()).Returns("RET-20260505-CNPOKER");
-        _creditNoteCodeGenerator.GenerateAsync(fixture.Shop.Id, Arg.Any<DateOnly>(), Arg.Any<CancellationToken>()).Returns("CN-20260614-LINK01");
+        _creditNoteCodeGenerator.GenerateAsync(
+            fixture.Shop.Id,
+            Arg.Any<DateOnly>(),
+            Arg.Any<CancellationToken>()).Returns("CN-20260614-LINK01");
 
         _creditNoteRepository
             .AddAsync(Arg.Any<CreditNote>(), Arg.Any<CancellationToken>())
@@ -276,10 +310,16 @@ public sealed class RecordSaleReturnCommandHandlerTests
     public async Task HandleAsync_WhenCreditNoteDestinationAndDueFirstSplit_CreatesCreditNoteForRemainingPayoutOnly()
     {
         var fixture = ArrangeSale(ShopRole.Owner, dueAmount: 300m, hasCustomer: true);
-        _customerLedgerEntryRepository.GetCustomerBalanceAsync(fixture.Shop.Id, fixture.Sale.CustomerId!.Value, Arg.Any<CancellationToken>())
+        _customerLedgerEntryRepository.GetCustomerBalanceAsync(
+            fixture.Shop.Id,
+            fixture.Sale.CustomerId!.Value,
+            Arg.Any<CancellationToken>())
             .Returns(100m);
         _returnNumberGenerator.Generate(Arg.Any<DateOnly>()).Returns("RET-20260505-CNDU001");
-        _creditNoteCodeGenerator.GenerateAsync(fixture.Shop.Id, Arg.Any<DateOnly>(), Arg.Any<CancellationToken>()).Returns("CN-20260614-DEF456");
+        _creditNoteCodeGenerator.GenerateAsync(
+            fixture.Shop.Id,
+            Arg.Any<DateOnly>(),
+            Arg.Any<CancellationToken>()).Returns("CN-20260614-DEF456");
 
         var result = await CreateHandler().HandleAsync(
             Command(
@@ -318,7 +358,10 @@ public sealed class RecordSaleReturnCommandHandlerTests
     {
         var fixture = ArrangeSale(ShopRole.Owner);
         _returnNumberGenerator.Generate(Arg.Any<DateOnly>()).Returns("RET-20260505-CNEXP01");
-        _creditNoteCodeGenerator.GenerateAsync(fixture.Shop.Id, Arg.Any<DateOnly>(), Arg.Any<CancellationToken>()).Returns("CN-20260614-GHI789");
+        _creditNoteCodeGenerator.GenerateAsync(
+            fixture.Shop.Id,
+            Arg.Any<DateOnly>(),
+            Arg.Any<CancellationToken>()).Returns("CN-20260614-GHI789");
 
         var result = await CreateHandler().HandleAsync(
             Command(
@@ -391,7 +434,12 @@ public sealed class RecordSaleReturnCommandHandlerTests
         var fixture = ArrangeSale(ShopRole.Staff);
 
         var result = await CreateHandler().HandleAsync(
-            Command(fixture.User.Id, fixture.Shop.Id, fixture.Sale.Id, fixture.SaleItem.Id, payoutDestination: ReturnPayoutDestination.Refund),
+            Command(
+                fixture.User.Id,
+                fixture.Shop.Id,
+                fixture.Sale.Id,
+                fixture.SaleItem.Id,
+                payoutDestination: ReturnPayoutDestination.Refund),
             CancellationToken.None);
 
         Assert.True(result.IsError);
@@ -481,7 +529,13 @@ public sealed class RecordSaleReturnCommandHandlerTests
                 Notes: "Service refund",
                 CreditNoteExpiresAt: null,
                 CreditNoteReason: null,
-                Items: [new RecordSaleReturnItemCommand(serviceItem.Id, 1m, SaleLineType.Service, null, ApprovedRefundAmount: null, Notes: "Not delivered")]),
+                Items: [new RecordSaleReturnItemCommand(
+                    serviceItem.Id,
+                    1m,
+                    SaleLineType.Service,
+                    null,
+                    ApprovedRefundAmount: null,
+                    Notes: "Not delivered")]),
             CancellationToken.None);
 
         Assert.False(result.IsError);
@@ -546,8 +600,20 @@ public sealed class RecordSaleReturnCommandHandlerTests
                 CreditNoteExpiresAt: null,
                 CreditNoteReason: null,
                 Items: [
-                    new RecordSaleReturnItemCommand(fixture.SaleItem.Id, 1m, SaleLineType.Goods, SaleReturnCondition.Restockable, ApprovedRefundAmount: null, Notes: "Sealed"),
-                    new RecordSaleReturnItemCommand(serviceItem.Id, 1m, SaleLineType.Service, null, ApprovedRefundAmount: null, Notes: "Not delivered"),
+                    new RecordSaleReturnItemCommand(
+                        fixture.SaleItem.Id,
+                        1m,
+                        SaleLineType.Goods,
+                        SaleReturnCondition.Restockable,
+                        ApprovedRefundAmount: null,
+                        Notes: "Sealed"),
+                    new RecordSaleReturnItemCommand(
+                        serviceItem.Id,
+                        1m,
+                        SaleLineType.Service,
+                        null,
+                        ApprovedRefundAmount: null,
+                        Notes: "Not delivered"),
                 ]),
             CancellationToken.None);
 
@@ -625,7 +691,13 @@ public sealed class RecordSaleReturnCommandHandlerTests
                 Notes: "Refund",
                 CreditNoteExpiresAt: null,
                 CreditNoteReason: null,
-                Items: [new RecordSaleReturnItemCommand(serviceItem.Id, 1m, SaleLineType.Service, null, ApprovedRefundAmount: null, Notes: null)]),
+                Items: [new RecordSaleReturnItemCommand(
+                    serviceItem.Id,
+                    1m,
+                    SaleLineType.Service,
+                    null,
+                    ApprovedRefundAmount: null,
+                    Notes: null)]),
             CancellationToken.None);
 
         Assert.False(result.IsError);
@@ -693,7 +765,13 @@ public sealed class RecordSaleReturnCommandHandlerTests
                 Notes: null,
                 CreditNoteExpiresAt: null,
                 CreditNoteReason: null,
-                Items: [new RecordSaleReturnItemCommand(serviceItem.Id, 1m, SaleLineType.Service, SaleReturnCondition.Restockable, ApprovedRefundAmount: null, Notes: null)]),
+                Items: [new RecordSaleReturnItemCommand(
+                    serviceItem.Id,
+                    1m,
+                    SaleLineType.Service,
+                    SaleReturnCondition.Restockable,
+                    ApprovedRefundAmount: null,
+                    Notes: null)]),
             CancellationToken.None);
 
         Assert.True(result.IsError);
@@ -764,8 +842,20 @@ public sealed class RecordSaleReturnCommandHandlerTests
                 CreditNoteExpiresAt: null,
                 CreditNoteReason: null,
                 Items: [
-                    new RecordSaleReturnItemCommand(fixture.SaleItem.Id, 2m, SaleLineType.Goods, SaleReturnCondition.Restockable, ApprovedRefundAmount: null, Notes: "Sealed"),
-                    new RecordSaleReturnItemCommand(secondSaleItem.Id, 1m, SaleLineType.Goods, SaleReturnCondition.Wastage, ApprovedRefundAmount: 25m, Notes: "Damaged"),
+                    new RecordSaleReturnItemCommand(
+                        fixture.SaleItem.Id,
+                        2m,
+                        SaleLineType.Goods,
+                        SaleReturnCondition.Restockable,
+                        ApprovedRefundAmount: null,
+                        Notes: "Sealed"),
+                    new RecordSaleReturnItemCommand(
+                        secondSaleItem.Id,
+                        1m,
+                        SaleLineType.Goods,
+                        SaleReturnCondition.Wastage,
+                        ApprovedRefundAmount: 25m,
+                        Notes: "Damaged"),
                 ]),
             CancellationToken.None);
 
@@ -788,8 +878,11 @@ public sealed class RecordSaleReturnCommandHandlerTests
                 && r.PayoutAmount == 245m
                 && r.TotalTaxableAmount == 250m
                 && r.TotalTaxAmount == 20m
-                && r.Items.Any(i => i.SaleItemId == fixture.SaleItem.Id && i.Condition == SaleReturnCondition.Restockable && i.ApprovedRefundAmount == 220m)
-                && r.Items.Any(i => i.SaleItemId == secondSaleItem.Id && i.Condition == SaleReturnCondition.Wastage && i.ApprovedRefundAmount == 25m)),
+                && r.Items.Any(
+                    i => i.SaleItemId == fixture.SaleItem.Id
+                        && i.Condition == SaleReturnCondition.Restockable && i.ApprovedRefundAmount == 220m)
+                && r.Items.Any(
+                    i => i.SaleItemId == secondSaleItem.Id && i.Condition == SaleReturnCondition.Wastage && i.ApprovedRefundAmount == 25m)),
             Arg.Any<CancellationToken>());
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
@@ -798,12 +891,20 @@ public sealed class RecordSaleReturnCommandHandlerTests
     public async Task HandleAsync_WhenCustomerHasOutstandingDue_CreatesReturnCreditBeforePayout()
     {
         var fixture = ArrangeSale(ShopRole.Owner, dueAmount: 300m, hasCustomer: true);
-        _customerLedgerEntryRepository.GetCustomerBalanceAsync(fixture.Shop.Id, fixture.Sale.CustomerId!.Value, Arg.Any<CancellationToken>())
+        _customerLedgerEntryRepository.GetCustomerBalanceAsync(
+            fixture.Shop.Id,
+            fixture.Sale.CustomerId!.Value,
+            Arg.Any<CancellationToken>())
             .Returns(100m);
         _returnNumberGenerator.Generate(Arg.Any<DateOnly>()).Returns("RET-20260505-DUE001");
 
         var result = await CreateHandler().HandleAsync(
-            Command(fixture.User.Id, fixture.Shop.Id, fixture.Sale.Id, fixture.SaleItem.Id, payoutDestination: ReturnPayoutDestination.Refund),
+            Command(
+                fixture.User.Id,
+                fixture.Shop.Id,
+                fixture.Sale.Id,
+                fixture.SaleItem.Id,
+                payoutDestination: ReturnPayoutDestination.Refund),
             CancellationToken.None);
 
         Assert.False(result.IsError);
@@ -828,12 +929,20 @@ public sealed class RecordSaleReturnCommandHandlerTests
     public async Task HandleAsync_WhenCustomerHasNoOutstandingDue_PaysOutWithoutReturnCredit()
     {
         var fixture = ArrangeSale(ShopRole.Owner, dueAmount: 0m, hasCustomer: true);
-        _customerLedgerEntryRepository.GetCustomerBalanceAsync(fixture.Shop.Id, fixture.Sale.CustomerId!.Value, Arg.Any<CancellationToken>())
+        _customerLedgerEntryRepository.GetCustomerBalanceAsync(
+            fixture.Shop.Id,
+            fixture.Sale.CustomerId!.Value,
+            Arg.Any<CancellationToken>())
             .Returns(0m);
         _returnNumberGenerator.Generate(Arg.Any<DateOnly>()).Returns("RET-20260505-PAID001");
 
         var result = await CreateHandler().HandleAsync(
-            Command(fixture.User.Id, fixture.Shop.Id, fixture.Sale.Id, fixture.SaleItem.Id, payoutDestination: ReturnPayoutDestination.Refund),
+            Command(
+                fixture.User.Id,
+                fixture.Shop.Id,
+                fixture.Sale.Id,
+                fixture.SaleItem.Id,
+                payoutDestination: ReturnPayoutDestination.Refund),
             CancellationToken.None);
 
         Assert.False(result.IsError);
@@ -937,7 +1046,12 @@ public sealed class RecordSaleReturnCommandHandlerTests
             .Returns([previousReturn]);
 
         var result = await CreateHandler().HandleAsync(
-            Command(fixture.User.Id, fixture.Shop.Id, fixture.Sale.Id, fixture.SaleItem.Id, payoutDestination: ReturnPayoutDestination.Refund),
+            Command(
+                fixture.User.Id,
+                fixture.Shop.Id,
+                fixture.Sale.Id,
+                fixture.SaleItem.Id,
+                payoutDestination: ReturnPayoutDestination.Refund),
             CancellationToken.None);
 
         Assert.True(result.IsError);
@@ -981,9 +1095,15 @@ public sealed class RecordSaleReturnCommandHandlerTests
     public async Task RecordReturn_MixedDueAndCreditNote_PostsBothLegsWithReferences()
     {
         var fixture = ArrangeSale(ShopRole.Owner, dueAmount: 300m, hasCustomer: true);
-        _customerLedgerEntryRepository.GetCustomerBalanceAsync(fixture.Shop.Id, fixture.Sale.CustomerId!.Value, Arg.Any<CancellationToken>())
+        _customerLedgerEntryRepository.GetCustomerBalanceAsync(
+            fixture.Shop.Id,
+            fixture.Sale.CustomerId!.Value,
+            Arg.Any<CancellationToken>())
             .Returns(100m);
-        _creditNoteCodeGenerator.GenerateAsync(fixture.Shop.Id, Arg.Any<DateOnly>(), Arg.Any<CancellationToken>()).Returns("CN-20261103-MIX001");
+        _creditNoteCodeGenerator.GenerateAsync(
+            fixture.Shop.Id,
+            Arg.Any<DateOnly>(),
+            Arg.Any<CancellationToken>()).Returns("CN-20261103-MIX001");
         CustomerLedgerEntry? ledgerEntry = null;
         _customerLedgerEntryRepository.AddAsync(Arg.Any<CustomerLedgerEntry>(), Arg.Any<CancellationToken>())
             .Returns(Task.CompletedTask)
@@ -1096,7 +1216,12 @@ public sealed class RecordSaleReturnCommandHandlerTests
         _accountingPolicy = refusing;
 
         var result = await CreateHandler().HandleAsync(
-            Command(fixture.User.Id, fixture.Shop.Id, fixture.Sale.Id, fixture.SaleItem.Id, payoutDestination: ReturnPayoutDestination.Refund),
+            Command(
+                fixture.User.Id,
+                fixture.Shop.Id,
+                fixture.Sale.Id,
+                fixture.SaleItem.Id,
+                payoutDestination: ReturnPayoutDestination.Refund),
             CancellationToken.None);
 
         Assert.Equal("SaleReturn.AccountingPolicyUnsupported", result.FirstError.Code);
@@ -1293,7 +1418,12 @@ public sealed class RecordSaleReturnCommandHandlerTests
             .Returns(Task.FromResult<ErrorOr.ErrorOr<PostingPeriodLease>>(Errors.PostingPeriod.Closed(new DateOnly(2026, 10, 1))));
 
         var result = await CreateHandler().HandleAsync(
-            Command(fixture.User.Id, fixture.Shop.Id, fixture.Sale.Id, fixture.SaleItem.Id, payoutDestination: ReturnPayoutDestination.Refund),
+            Command(
+                fixture.User.Id,
+                fixture.Shop.Id,
+                fixture.Sale.Id,
+                fixture.SaleItem.Id,
+                payoutDestination: ReturnPayoutDestination.Refund),
             CancellationToken.None);
 
         Assert.True(result.IsError);
@@ -1312,7 +1442,13 @@ public sealed class RecordSaleReturnCommandHandlerTests
         member.ChangeAuthority(ShopRole.Owner, MembershipStatus.Suspended);
         _shopRepository.GetMembershipAsync(fixture.User.Id, fixture.Shop.Id, Arg.Any<CancellationToken>()).Returns(member);
         _saleRepository.ExistsAsync(fixture.Shop.Id, fixture.Sale.Id, Arg.Any<CancellationToken>()).Returns(true);
-        var command = Command(fixture.User.Id, fixture.Shop.Id, fixture.Sale.Id, fixture.SaleItem.Id, ReturnPayoutDestination.Refund) with { OperationKey = "committed-key" };
+        var command = Command(
+            fixture.User.Id,
+            fixture.Shop.Id,
+            fixture.Sale.Id,
+            fixture.SaleItem.Id,
+            ReturnPayoutDestination.Refund) with
+        { OperationKey = "committed-key" };
         var result = await CreateHandler().HandleAsync(command, default);
         Assert.Equal("Shop.MembershipNotFound", result.FirstError.Code);
         Assert.Empty(_executor.ReceivedCalls());

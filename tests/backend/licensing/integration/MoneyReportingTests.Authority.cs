@@ -38,13 +38,21 @@ public sealed partial class MoneyReportingTests
             await AssertRefusedAsync(admin, Route + "?from=bad", HttpStatusCode.Forbidden, "Reporting.FinanceDenied");
         }
 
-        using var billing = await AccessTimelineTests.SignInRoleAsync(delivery, platform, "billing", "money-reporting-billing@example.test");
+        using var billing = await AccessTimelineTests.SignInRoleAsync(
+            delivery,
+            platform,
+            "billing",
+            "money-reporting-billing@example.test");
         await AssertInvalidInputsAsync(billing, full);
         Assert.Equal("1", (await ReadReportAsync(billing, full)).GetProperty("summary").GetProperty("verifiedGross")
             .GetProperty("count").GetInt32().ToString(System.Globalization.CultureInfo.InvariantCulture));
         await AssertDowngradeDuringBlockedReadAsync(fixture, billing, full);
 
-        using var revoked = await AccessTimelineTests.SignInRoleAsync(delivery, platform, "billing", "money-reporting-revoked@example.test");
+        using var revoked = await AccessTimelineTests.SignInRoleAsync(
+            delivery,
+            platform,
+            "billing",
+            "money-reporting-revoked@example.test");
         await LicensingPostgreSqlFixture.ExecuteAsync(fixture.Hosts.LicensingOwner, """
             UPDATE admin_sessions SET revoked_at = created_at
             WHERE admin_id = (SELECT id FROM admin_identities WHERE email = 'MONEY-REPORTING-REVOKED@EXAMPLE.TEST')
@@ -76,7 +84,10 @@ public sealed partial class MoneyReportingTests
     }
 
     /// <summary>A Billing grant narrowed to Support while the read waits on the identity lock yields no money.</summary>
-    private static async Task AssertDowngradeDuringBlockedReadAsync(SubscriptionRenewalFixture fixture, SessionRefreshCookieBrowser billing, string full)
+    private static async Task AssertDowngradeDuringBlockedReadAsync(
+        SubscriptionRenewalFixture fixture,
+        SessionRefreshCookieBrowser billing,
+        string full)
     {
         var owner = fixture.Hosts.LicensingOwner;
         await using var gate = new NpgsqlConnection(owner.ConnectionString);

@@ -96,7 +96,10 @@ public sealed partial class ReceiptCorrectionGateLicensingTests
         var source = await SeedAsync(client);
         var sourceMonth = BusinessCalendar.DateOf(_clock.Now.AddMonths(-1));
         var version = await SetReceiptInstantAsync(source.Receipt, _clock.Now.AddMonths(-1));
-        await PostAsync(client, $"/api/posting-periods/{sourceMonth:yyyy-MM}/close", new { reason = "Prior books complete", operationKey = NewKey() });
+        await PostAsync(
+            client,
+            $"/api/posting-periods/{sourceMonth:yyyy-MM}/close",
+            new { reason = "Prior books complete", operationKey = NewKey() });
         await ExpireAsync(client, source);
 
         using var response = await CorrectAsync(client, source.Receipt, version, 1100, NewKey());

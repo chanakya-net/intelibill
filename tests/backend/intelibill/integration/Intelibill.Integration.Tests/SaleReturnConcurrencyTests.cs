@@ -511,15 +511,23 @@ public sealed class SaleReturnConcurrencyTests(PostgreSqlTestFixture fixture) : 
 
         public bool HasActiveTransaction => inner.HasActiveTransaction;
 
-        public Task CommitTransactionAsync(CancellationToken cancellationToken = default) => inner.CommitTransactionAsync(cancellationToken);
+        public Task CommitTransactionAsync(
+            CancellationToken cancellationToken = default) => inner.CommitTransactionAsync(cancellationToken);
 
-        public Task RollbackTransactionAsync(CancellationToken cancellationToken = default) => inner.RollbackTransactionAsync(cancellationToken);
+        public Task RollbackTransactionAsync(
+            CancellationToken cancellationToken = default) => inner.RollbackTransactionAsync(cancellationToken);
 
-        public Task CreateSavepointAsync(string name, CancellationToken cancellationToken = default) => inner.CreateSavepointAsync(name, cancellationToken);
+        public Task CreateSavepointAsync(
+            string name,
+            CancellationToken cancellationToken = default) => inner.CreateSavepointAsync(name, cancellationToken);
 
-        public Task RollbackToSavepointAsync(string name, CancellationToken cancellationToken = default) => inner.RollbackToSavepointAsync(name, cancellationToken);
+        public Task RollbackToSavepointAsync(
+            string name,
+            CancellationToken cancellationToken = default) => inner.RollbackToSavepointAsync(name, cancellationToken);
 
-        public Task ReleaseSavepointAsync(string name, CancellationToken cancellationToken = default) => inner.ReleaseSavepointAsync(name, cancellationToken);
+        public Task ReleaseSavepointAsync(
+            string name,
+            CancellationToken cancellationToken = default) => inner.ReleaseSavepointAsync(name, cancellationToken);
 
         public bool IsConcurrencyConflict(Exception exception) => inner.IsConcurrencyConflict(exception);
 
@@ -664,7 +672,14 @@ public sealed class SaleReturnConcurrencyTests(PostgreSqlTestFixture fixture) : 
         serviceId,
     };
 
-    private async Task<SoldSale> SellAsync(Shop shop, object[] lines, decimal total, Guid? customerId = null, Guid? batchId = null, Guid? itemId = null, bool paidInFull = false)
+    private async Task<SoldSale> SellAsync(
+        Shop shop,
+        object[] lines,
+        decimal total,
+        Guid? customerId = null,
+        Guid? batchId = null,
+        Guid? itemId = null,
+        bool paidInFull = false)
     {
         var onCredit = customerId.HasValue && !paidInFull;
         using var response = await SendAsync(shop, HttpMethod.Post, "/api/sales", new
@@ -831,7 +846,8 @@ public sealed class SaleReturnConcurrencyTests(PostgreSqlTestFixture fixture) : 
         QueryAsync(db => db.Inventory.Where(i => i.ItemId == itemId).Select(i => i.Quantity).SingleAsync());
 
     private Task<int> ReturnMovementCountAsync(Guid batchId) =>
-        QueryAsync(db => db.StockTransactions.CountAsync(t => t.InventoryBatchId == batchId && t.TransactionType == StockTransactionType.Ret));
+        QueryAsync(
+            db => db.StockTransactions.CountAsync(t => t.InventoryBatchId == batchId && t.TransactionType == StockTransactionType.Ret));
 
     private Task<int> LedgerCountAsync(Guid saleId, CustomerLedgerEntryType type) =>
         QueryAsync(db => db.CustomerLedgerEntries.CountAsync(e => e.SaleId == saleId && e.EntryType == type));
@@ -845,6 +861,8 @@ public sealed class SaleReturnConcurrencyTests(PostgreSqlTestFixture fixture) : 
         });
 
         Assert.False(isVoided && redemptions > 0, "A credit note was both voided and redeemed.");
-        Assert.True(isVoided ^ (redemptions > 0), $"Exactly one of void or redemption must win (voided {isVoided}, redemptions {redemptions}).");
+        Assert.True(
+            isVoided ^ (redemptions > 0),
+            $"Exactly one of void or redemption must win (voided {isVoided}, redemptions {redemptions}).");
     }
 }

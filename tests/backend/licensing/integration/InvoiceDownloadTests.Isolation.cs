@@ -16,7 +16,10 @@ public sealed partial class InvoiceDownloadTests
         var purchase = await PaymentConfirmationTests.VerifiedAsync(fixture);
         var secondQuote = await AcceptSecondOrderOnSameAccountAsync(fixture, purchase);
         using var billing = await InvoiceAttachmentTests.SignInBillingAsync(fixture);
-        var uploaded = await InvoiceAttachmentTests.AttachAsync(billing, InvoiceAttachmentTests.Path(purchase.Quote), InvoiceAttachmentTests.Pdf());
+        var uploaded = await InvoiceAttachmentTests.AttachAsync(
+            billing,
+            InvoiceAttachmentTests.Path(purchase.Quote),
+            InvoiceAttachmentTests.Pdf());
         var versionId = uploaded.GetProperty("versionId").GetGuid();
 
         var listPath = DocumentsPath(purchase.Quote);
@@ -32,7 +35,10 @@ public sealed partial class InvoiceDownloadTests
         var foreignList = listPath.Replace(purchase.Account.ToString("D"), accountB.ToString("D"), StringComparison.Ordinal);
         var foreignContent = contentPath.Replace(purchase.Account.ToString("D"), accountB.ToString("D"), StringComparison.Ordinal);
         await AssertRefusedAsync(await purchase.Payer.Client.GetAsync(foreignList), HttpStatusCode.NotFound, BillingDocumentsV1.NotFound);
-        await AssertRefusedAsync(await purchase.Payer.Client.GetAsync(foreignContent), HttpStatusCode.NotFound, BillingDocumentsV1.NotFound);
+        await AssertRefusedAsync(
+            await purchase.Payer.Client.GetAsync(foreignContent),
+            HttpStatusCode.NotFound,
+            BillingDocumentsV1.NotFound);
 
         // Random version under A's order -> 404 Billing.DocumentNotFound.
         await AssertRefusedAsync(await purchase.Payer.Client.GetAsync($"{listPath}/{Guid.NewGuid():D}/content"),
@@ -59,7 +65,11 @@ public sealed partial class InvoiceDownloadTests
         var versionId = uploaded.GetProperty("versionId").GetGuid();
 
         var manager = await AccessStatusFixture.SignInAsync(fixture.Hosts, ShopRole.Owner);
-        var memberId = await OwnershipTransferTests.InviteManagerAsync(purchase.Payer.Client, purchase.Account, manager.Client, manager.Email);
+        var memberId = await OwnershipTransferTests.InviteManagerAsync(
+            purchase.Payer.Client,
+            purchase.Account,
+            manager.Client,
+            manager.Email);
 
         var listPath = DocumentsPath(purchase.Quote);
         var contentPath = $"{listPath}/{versionId:D}/content";
@@ -125,7 +135,10 @@ public sealed partial class InvoiceDownloadTests
         await using var fixture = await InvoiceAttachmentTests.StartAsync(database);
         var purchase = await PaymentConfirmationTests.VerifiedAsync(fixture);
         using var billing = await InvoiceAttachmentTests.SignInBillingAsync(fixture);
-        var uploaded = await InvoiceAttachmentTests.AttachAsync(billing, InvoiceAttachmentTests.Path(purchase.Quote), InvoiceAttachmentTests.Pdf());
+        var uploaded = await InvoiceAttachmentTests.AttachAsync(
+            billing,
+            InvoiceAttachmentTests.Path(purchase.Quote),
+            InvoiceAttachmentTests.Pdf());
         var versionId = uploaded.GetProperty("versionId").GetGuid();
 
         using var owner = await fixture.Trial.Catalogue.SignInOwnerAsync();
@@ -139,7 +152,9 @@ public sealed partial class InvoiceDownloadTests
         Assert.Equal(HttpStatusCode.OK, adminList.StatusCode);
 
         // No admin byte-download route is introduced in InvoiceDownload.
-        using var adminDownload = await billing.SendAsync(HttpMethod.Get, $"{InvoiceAttachmentTests.Path(purchase.Quote)}/{versionId:D}/content");
+        using var adminDownload = await billing.SendAsync(
+            HttpMethod.Get,
+            $"{InvoiceAttachmentTests.Path(purchase.Quote)}/{versionId:D}/content");
         Assert.Equal(HttpStatusCode.NotFound, adminDownload.StatusCode);
     }
 
@@ -152,7 +167,9 @@ public sealed partial class InvoiceDownloadTests
         await fixture.Delivery.DrainAsync(source: false);
         var quote = await CheckoutQuoteTests.CreateQuoteAsync(purchase.Payer.Client, purchase.Account,
             new(Guid.NewGuid(), purchase.Quote.PlanVersionId, "Month", [secondShop.ShopId], 0, 1));
-        using var accepted = await purchase.Payer.Client.PostAsJsonAsync(CheckoutQuoteTests.AcceptPath(quote), CheckoutQuoteTests.Accept(quote));
+        using var accepted = await purchase.Payer.Client.PostAsJsonAsync(
+            CheckoutQuoteTests.AcceptPath(quote),
+            CheckoutQuoteTests.Accept(quote));
         Assert.Equal(HttpStatusCode.OK, accepted.StatusCode);
         return (await accepted.Content.ReadFromJsonAsync<CheckoutQuoteV1>())!;
     }

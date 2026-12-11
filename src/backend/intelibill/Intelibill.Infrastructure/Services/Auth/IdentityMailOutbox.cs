@@ -19,15 +19,23 @@ internal sealed class IdentityMailOutbox(IEmailOwnershipRepository repository, I
         var baseUrl = configuration["App:BaseUrl"]?.TrimEnd('/') ?? throw new InvalidOperationException("App:BaseUrl is required.");
         var link = $"{baseUrl}/auth/verify-email#challengeId={id}&token={Uri.EscapeDataString(token)}&purpose={purpose}";
         var subject = purpose == "email-change" ? "Confirm your new Intelibill email" : "Verify your Intelibill email";
-        var body = $"{subject}\n\n{link}\n\nThis single-use link expires at {expiresAt:O}. Choose your own password when confirming enrollment.\nIf you did not request this, ignore this email.";
+        var body =
+            $"{subject}\n\n{link}\n\nThis single-use link expires at {expiresAt:O}. Choose your own password when confirming enrollment.\nIf you did not request this, ignore this email.";
         Queue(id, destination, subject, body, expiresAt);
     }
-    public void QueueShopInvitation(Guid invitationId, string destination, string shopName, string role, string token, DateTimeOffset expiresAt)
+    public void QueueShopInvitation(
+        Guid invitationId,
+        string destination,
+        string shopName,
+        string role,
+        string token,
+        DateTimeOffset expiresAt)
     {
         var baseUrl = configuration["App:BaseUrl"]?.TrimEnd('/') ?? throw new InvalidOperationException("App:BaseUrl is required.");
         var link = $"{baseUrl}/invitations/accept#invitationId={invitationId}&token={Uri.EscapeDataString(token)}&purpose=shop-invitation";
         var subject = $"You are invited to {shopName} on Intelibill";
-        var body = $"{subject}\n\n{link}\n\nYou have been invited as {role}. Open the single-use link above to set a first password for this email address, or sign in with your existing Intelibill account; it expires at {expiresAt:O}.\nAccepting adds this shop to your account. It does not give the shop control of your sign-in details.\nIf you did not expect this, ignore this email.";
+        var body =
+            $"{subject}\n\n{link}\n\nYou have been invited as {role}. Open the single-use link above to set a first password for this email address, or sign in with your existing Intelibill account; it expires at {expiresAt:O}.\nAccepting adds this shop to your account. It does not give the shop control of your sign-in details.\nIf you did not expect this, ignore this email.";
         QueueInvitation(invitationId, destination, subject, body, expiresAt);
     }
 
@@ -65,7 +73,8 @@ internal sealed class IdentityMailOutbox(IEmailOwnershipRepository repository, I
     }
 
     public void QueueSecurityNotice(string destination) => Queue(null, destination, "Your Intelibill email changed",
-        "Your Intelibill sign-in email was changed. Existing sessions have been signed out. If this was not you, contact support immediately.", DateTimeOffset.UtcNow.AddDays(1));
+        "Your Intelibill sign-in email was changed. Existing sessions have been signed out. If this was not you, contact support immediately.",
+        DateTimeOffset.UtcNow.AddDays(1));
     private void QueueInvitation(Guid invitationId, string destination, string subject, string body, DateTimeOffset expiresAt) =>
         repository.AddMail(IdentityMail.CreateForInvitation(invitationId, destination, Encrypt(destination, subject, body), expiresAt));
     private void Queue(Guid? id, string destination, string subject, string body, DateTimeOffset expiresAt) =>
@@ -98,7 +107,10 @@ internal sealed class IdentityMailOutbox(IEmailOwnershipRepository repository, I
         using var aes = new AesGcm(key, 16);
         aes.Decrypt(data.AsSpan(0, 12), data.AsSpan(28), data.AsSpan(12, 16), plain, Encoding.UTF8.GetBytes(mail.Destination));
         try
-        { return JsonSerializer.Deserialize<IdentityMailContent>(plain) ?? throw new InvalidOperationException("Invalid identity mail payload."); }
+        {
+            return JsonSerializer.Deserialize<IdentityMailContent>(
+            plain) ?? throw new InvalidOperationException("Invalid identity mail payload.");
+        }
         finally { CryptographicOperations.ZeroMemory(plain); }
     }
     private bool TryKey(out byte[] key)

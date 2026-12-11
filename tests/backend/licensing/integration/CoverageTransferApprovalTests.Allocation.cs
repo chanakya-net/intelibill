@@ -63,7 +63,9 @@ public sealed partial class CoverageTransferApprovalTests
             WHERE b.shop_id='{s.North.ShopId}'
             """));
         Assert.Equal("Allowed", await CoverageExceptionTests.FencedTradingAtAsync(s.F, s.Source.Shops[1].ShopId, s.Permit.ValidUntil));
-        Assert.NotEqual("Allowed", await CoverageExceptionTests.FencedTradingAtAsync(s.F, s.North.ShopId, CapacityIncreaseQuoteTests.February29));
+        Assert.NotEqual(
+            "Allowed",
+            await CoverageExceptionTests.FencedTradingAtAsync(s.F, s.North.ShopId, CapacityIncreaseQuoteTests.February29));
     }
 
     private static Task<object?> BindingAsync(Scenario s) => s.F.Checkout.Delivery.MerchantScalarAsync(

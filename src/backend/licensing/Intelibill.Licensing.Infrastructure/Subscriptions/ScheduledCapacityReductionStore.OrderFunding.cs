@@ -87,7 +87,11 @@ internal sealed partial class ScheduledCapacityReductionStore
         }
 
         if (quote.TermId is not { } term
-                || await quotes.SourceAsync(quote.AccountId, term, now, ct) is not { CompleteEvidence: true, Superseded: false, Closed: false } live
+                || await quotes.SourceAsync(
+                    quote.AccountId,
+                    term,
+                    now,
+                    ct) is not { CompleteEvidence: true, Superseded: false, Closed: false } live
                 || live.CancellationRevision % 2 != 0)
         {
             return false;

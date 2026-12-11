@@ -148,7 +148,8 @@ public sealed class ResolveReconciliationCaseCommandHandlerTests
         _stockTransactionRepository.When(r => r.AddAsync(Arg.Any<StockTransaction>(), Arg.Any<CancellationToken>()))
             .Do(call => movement = call.Arg<StockTransaction>());
 
-        var result = await Handle(Command(_owner.Id, issue, ReconciliationAction.LinkStockCorrection, adjustment.Id) with { OperationId = "resolve-1" });
+        var result = await Handle(
+            Command(_owner.Id, issue, ReconciliationAction.LinkStockCorrection, adjustment.Id) with { OperationId = "resolve-1" });
 
         Assert.False(result.IsError, result.IsError ? result.FirstError.Code : null);
         Assert.Equal(0m, _batch.Quantity);
@@ -301,7 +302,10 @@ public sealed class ResolveReconciliationCaseCommandHandlerTests
     public async Task RetryHistoricalLease_ExistingIdenticalSale_LinksWithoutStaging()
     {
         var envelope = Envelope(OfflineSubmissionSource.Sync, asserted: _staff.Id, original: _staff.Id);
-        var issue = Case(ReconciliationIssueType.IssueTimingReview, Errors.OfflineReconciliation.HistoricalLeaseReviewRequired.Code, envelope.Id);
+        var issue = Case(
+            ReconciliationIssueType.IssueTimingReview,
+            Errors.OfflineReconciliation.HistoricalLeaseReviewRequired.Code,
+            envelope.Id);
         StubLease();
         var existing = SaleFor(envelope, envelope.PayloadHash);
         _saleRepository.GetByClientSaleIdAsync(_shop.Id, DeviceId, envelope.ClientSaleId, Arg.Any<CancellationToken>()).Returns(existing);
@@ -351,10 +355,18 @@ public sealed class ResolveReconciliationCaseCommandHandlerTests
     public async Task RetryHistoricalLease_ReplayHeld_RejectedWithoutSaving()
     {
         var envelope = Envelope(OfflineSubmissionSource.Sync, asserted: _staff.Id, original: _staff.Id);
-        var issue = Case(ReconciliationIssueType.IssueTimingReview, Errors.OfflineReconciliation.HistoricalLeaseReviewRequired.Code, envelope.Id);
+        var issue = Case(
+            ReconciliationIssueType.IssueTimingReview,
+            Errors.OfflineReconciliation.HistoricalLeaseReviewRequired.Code,
+            envelope.Id);
         StubLease();
         _poster.StageAsync(Arg.Any<OfflineSalePostingRequest>(), Arg.Any<CancellationToken>())
-            .Returns(new OfflineSalePostingOutcome.Held(ReconciliationIssueType.ArithmeticConflict, Errors.Sale.OfflineArithmeticMismatch, "mismatch", []));
+            .Returns(
+                new OfflineSalePostingOutcome.Held(
+                    ReconciliationIssueType.ArithmeticConflict,
+                    Errors.Sale.OfflineArithmeticMismatch,
+                    "mismatch",
+                    []));
 
         var result = await Handle(Command(_owner.Id, issue, ReconciliationAction.RetryHistoricalLease));
 
@@ -370,7 +382,10 @@ public sealed class ResolveReconciliationCaseCommandHandlerTests
     public async Task RetryHistoricalLease_InvoiceNumberUsedByAnotherSale_Refused()
     {
         var envelope = Envelope(OfflineSubmissionSource.Sync, asserted: _staff.Id, original: _staff.Id);
-        var issue = Case(ReconciliationIssueType.IssueTimingReview, Errors.OfflineReconciliation.HistoricalLeaseReviewRequired.Code, envelope.Id);
+        var issue = Case(
+            ReconciliationIssueType.IssueTimingReview,
+            Errors.OfflineReconciliation.HistoricalLeaseReviewRequired.Code,
+            envelope.Id);
         StubLease();
         _saleRepository.GetByInvoiceNumberAsync(_shop.Id, InvoiceNumber, Arg.Any<CancellationToken>())
             .Returns(TestSales.Create(_shop.Id, InvoiceNumber, null, null, null, PaymentMethod.Cash, Now, 0m, 0m, 0m, 0m, []));
@@ -386,7 +401,10 @@ public sealed class ResolveReconciliationCaseCommandHandlerTests
     public async Task RetryHistoricalLease_LeaseNoLongerFound_Refused()
     {
         var envelope = Envelope(OfflineSubmissionSource.Sync, asserted: _staff.Id, original: _staff.Id);
-        var issue = Case(ReconciliationIssueType.IssueTimingReview, Errors.OfflineReconciliation.HistoricalLeaseReviewRequired.Code, envelope.Id);
+        var issue = Case(
+            ReconciliationIssueType.IssueTimingReview,
+            Errors.OfflineReconciliation.HistoricalLeaseReviewRequired.Code,
+            envelope.Id);
 
         var result = await Handle(Command(_owner.Id, issue, ReconciliationAction.RetryHistoricalLease));
 
@@ -402,7 +420,12 @@ public sealed class ResolveReconciliationCaseCommandHandlerTests
         var sale = SaleFor(original, "HASH-A");
         var issue = Case(ReconciliationIssueType.ValidationConflict, Errors.Sale.IdempotencyConflict.Code, conflicting.Id, saleId: sale.Id);
         _saleRepository.GetByIdAsync(sale.Id, _shop.Id, Arg.Any<CancellationToken>()).Returns(sale);
-        _submissionRepository.FindEarliestByHashAsync(_shop.Id, DeviceId, original.ClientSaleId, "HASH-A", Arg.Any<CancellationToken>()).Returns(original);
+        _submissionRepository.FindEarliestByHashAsync(
+            _shop.Id,
+            DeviceId,
+            original.ClientSaleId,
+            "HASH-A",
+            Arg.Any<CancellationToken>()).Returns(original);
 
         var result = await Handle(Command(_owner.Id, issue, ReconciliationAction.LinkExistingSale, sale.Id));
 
@@ -422,7 +445,12 @@ public sealed class ResolveReconciliationCaseCommandHandlerTests
         var other = SaleFor(original, "HASH-A");
         var issue = Case(ReconciliationIssueType.ValidationConflict, Errors.Sale.IdempotencyConflict.Code, conflicting.Id, saleId: sale.Id);
         _saleRepository.GetByIdAsync(other.Id, _shop.Id, Arg.Any<CancellationToken>()).Returns(other);
-        _submissionRepository.FindEarliestByHashAsync(_shop.Id, DeviceId, original.ClientSaleId, "HASH-A", Arg.Any<CancellationToken>()).Returns(original);
+        _submissionRepository.FindEarliestByHashAsync(
+            _shop.Id,
+            DeviceId,
+            original.ClientSaleId,
+            "HASH-A",
+            Arg.Any<CancellationToken>()).Returns(original);
 
         var result = await Handle(Command(_owner.Id, issue, ReconciliationAction.LinkExistingSale, other.Id));
 
@@ -434,7 +462,10 @@ public sealed class ResolveReconciliationCaseCommandHandlerTests
     public async Task LinkExistingSale_HashMismatch_Refused()
     {
         var envelope = Envelope(OfflineSubmissionSource.Sync, asserted: _staff.Id, original: _staff.Id);
-        var issue = Case(ReconciliationIssueType.IssueTimingReview, Errors.OfflineReconciliation.HistoricalLeaseReviewRequired.Code, envelope.Id);
+        var issue = Case(
+            ReconciliationIssueType.IssueTimingReview,
+            Errors.OfflineReconciliation.HistoricalLeaseReviewRequired.Code,
+            envelope.Id);
         var sale = SaleFor(envelope, "SOME-OTHER-HASH");
         _saleRepository.GetByIdAsync(sale.Id, _shop.Id, Arg.Any<CancellationToken>()).Returns(sale);
 
@@ -534,7 +565,8 @@ public sealed class ResolveReconciliationCaseCommandHandlerTests
     {
         var issue = Case(ReconciliationIssueType.PricingVariance, "offline_sync.pricing_variance");
 
-        var result = await Handle(Command(_owner.Id, issue, ReconciliationAction.AcknowledgeVariance) with { Reason = "  Price list was stale  " });
+        var result = await Handle(
+            Command(_owner.Id, issue, ReconciliationAction.AcknowledgeVariance) with { Reason = "  Price list was stale  " });
 
         Assert.False(result.IsError);
         Assert.Equal(ReconciliationCaseStatus.Resolved, issue.Status);
@@ -552,7 +584,8 @@ public sealed class ResolveReconciliationCaseCommandHandlerTests
         await Handle(command with { Reason = command.Reason + "  " });
 
         await _executor.Received(2).ExecuteAsync(
-            Arg.Is<FinancialOperationScope>(s => s.OperationType == FinancialOperationType.ReconciliationResolution && s.Key == "resolve-7" && s.ShopId == _shop.Id),
+            Arg.Is<FinancialOperationScope>(
+                s => s.OperationType == FinancialOperationType.ReconciliationResolution && s.Key == "resolve-7" && s.ShopId == _shop.Id),
             _owner.Id,
             issue.Id,
             Arg.Any<string>(),
@@ -572,7 +605,8 @@ public sealed class ResolveReconciliationCaseCommandHandlerTests
     [InlineData("Escalate", "   ", "Reconciliation.ReasonRequired")]
     public async Task InvalidCommand_RefusedBeforeAnyLookup(string action, string reason, string code)
     {
-        var result = await Handle(new ResolveReconciliationCaseCommand(_owner.Id, _shop.Id, Guid.NewGuid(), "op-1", 0u, action, reason, null));
+        var result = await Handle(
+            new ResolveReconciliationCaseCommand(_owner.Id, _shop.Id, Guid.NewGuid(), "op-1", 0u, action, reason, null));
 
         Assert.Contains(result.Errors, e => e.Code == code);
         await _userRepository.DidNotReceive().GetByIdWithDetailsAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
@@ -584,7 +618,8 @@ public sealed class ResolveReconciliationCaseCommandHandlerTests
         // PostgreSQL text cannot hold U+0000, and an unpaired surrogate is not UTF-8 at all.
         foreach (var reason in new[] { "Checked\0 twice", "Checked \uD800 twice", "Checked \uDC00", "Checked \uD83D" })
         {
-            var result = await Handle(new ResolveReconciliationCaseCommand(_owner.Id, _shop.Id, Guid.NewGuid(), "op-1", 0u, "Escalate", reason, null));
+            var result = await Handle(
+                new ResolveReconciliationCaseCommand(_owner.Id, _shop.Id, Guid.NewGuid(), "op-1", 0u, "Escalate", reason, null));
 
             Assert.Equal(Errors.Reconciliation.ReasonInvalid.Code, Assert.Single(result.Errors).Code);
             Assert.Equal(ErrorType.Validation, result.FirstError.Type);
@@ -598,7 +633,8 @@ public sealed class ResolveReconciliationCaseCommandHandlerTests
     {
         var issue = Case(ReconciliationIssueType.PricingVariance, "offline_sync.pricing_variance");
 
-        var result = await Handle(Command(_owner.Id, issue, ReconciliationAction.AcknowledgeVariance) with { Reason = "Checked \U0001F44D" });
+        var result = await Handle(
+            Command(_owner.Id, issue, ReconciliationAction.AcknowledgeVariance) with { Reason = "Checked \U0001F44D" });
 
         Assert.False(result.IsError, result.IsError ? result.FirstError.Code : null);
     }
@@ -645,7 +681,15 @@ public sealed class ResolveReconciliationCaseCommandHandlerTests
         ReconciliationIssue issue,
         ReconciliationAction action,
         Guid? linkedOperationId = null) =>
-        new(actor, _shop.Id, issue.Id, $"op-{Guid.NewGuid():N}", issue.Version, action.ToString(), "Reviewed with the cashier", linkedOperationId);
+        new(
+            actor,
+            _shop.Id,
+            issue.Id,
+            $"op-{Guid.NewGuid():N}",
+            issue.Version,
+            action.ToString(),
+            "Reviewed with the cashier",
+            linkedOperationId);
 
     private ReconciliationIssue Case(
         ReconciliationIssueType type,
@@ -744,7 +788,28 @@ public sealed class ResolveReconciliationCaseCommandHandlerTests
             null,
             null,
             null,
-            [new OfflineSaleSyncLineCommand("BC-1", "B-1", "Rice", 1m, 80m, 100m, 120m, 18m, false, _batch.Id, 100m, 0m, 0m, 100m, 18m, 118m, null, null, InstantDiscountType.None, 0m, null)],
+            [new OfflineSaleSyncLineCommand(
+                "BC-1",
+                "B-1",
+                "Rice",
+                1m,
+                80m,
+                100m,
+                120m,
+                18m,
+                false,
+                _batch.Id,
+                100m,
+                0m,
+                0m,
+                100m,
+                18m,
+                118m,
+                null,
+                null,
+                InstantDiscountType.None,
+                0m,
+                null)],
             CalculationVersion: 1,
             IssuedByUserId: asserted);
         var envelope = OfflineSubmission.Record(
@@ -768,7 +833,8 @@ public sealed class ResolveReconciliationCaseCommandHandlerTests
 
     private void StubLease() =>
         _leaseRepository.FindReservedRangeAsync(_shop.Id, DeviceId, InvoiceNumber, Arg.Any<CancellationToken>())
-            .Returns(InvoiceLease.Create(_shop.Id, Guid.NewGuid(), DeviceId, 2026, "INV-2026-27-", 1, 50, 6, Now.AddDays(-9), Now.AddDays(-2)));
+            .Returns(
+                InvoiceLease.Create(_shop.Id, Guid.NewGuid(), DeviceId, 2026, "INV-2026-27-", 1, 50, 6, Now.AddDays(-9), Now.AddDays(-2)));
 
     private Sale SaleFor(OfflineSubmission envelope, string requestHash) =>
         Sale.Create(
@@ -787,7 +853,19 @@ public sealed class ResolveReconciliationCaseCommandHandlerTests
             0m,
             118m,
             18m,
-            [SaleItem.CreateGoods(_shop.Id, _itemId, _batch.Id, lineName: "Rice", lineCode: "BC-1", 1m, 80m, 100m, 120m, 18m, false, false)],
+            [SaleItem.CreateGoods(
+                _shop.Id,
+                _itemId,
+                _batch.Id,
+                lineName: "Rice",
+                lineCode: "BC-1",
+                1m,
+                80m,
+                100m,
+                120m,
+                18m,
+                false,
+                false)],
             source: SaleSource.Offline,
             clientSaleId: envelope.ClientSaleId,
             deviceId: envelope.DeviceId,
@@ -801,9 +879,31 @@ public sealed class ResolveReconciliationCaseCommandHandlerTests
             _issueRepository,
             _eventRepository,
             _submissionRepository,
-            new ReconciliationStockCorrectionLinker(_issueRepository, _adjustmentRepository, _batchRepository, _inventoryRepository, _stockTransactionRepository, _saleRepository),
-            new ReconciliationSaleLinker(_submissionRepository, _saleRepository, _leaseRepository, _discountRuleRepository, _poster, expiryAuthority),
-            new ReconciliationCaseMapper(_eventRepository, _userRepository, _leaseRepository, _adjustmentRepository, _saleRepository, _submissionRepository, Substitute.For<ITillRepository>(), Substitute.For<IOfflineExpiryAuthority>(), TimeProvider.System, TillEligibility()),
+            new ReconciliationStockCorrectionLinker(
+                _issueRepository,
+                _adjustmentRepository,
+                _batchRepository,
+                _inventoryRepository,
+                _stockTransactionRepository,
+                _saleRepository),
+            new ReconciliationSaleLinker(
+                _submissionRepository,
+                _saleRepository,
+                _leaseRepository,
+                _discountRuleRepository,
+                _poster,
+                expiryAuthority),
+            new ReconciliationCaseMapper(
+                _eventRepository,
+                _userRepository,
+                _leaseRepository,
+                _adjustmentRepository,
+                _saleRepository,
+                _submissionRepository,
+                Substitute.For<ITillRepository>(),
+                Substitute.For<IOfflineExpiryAuthority>(),
+                TimeProvider.System,
+                TillEligibility()),
             _unitOfWork,
             _executor,
             new FixedClock(Now),
@@ -814,6 +914,10 @@ public sealed class ResolveReconciliationCaseCommandHandlerTests
     {
         public override DateTimeOffset GetUtcNow() => now;
     }
-    private static OfflineTillReconciliationEligibility TillEligibility() => new(Substitute.For<Intelibill.Application.Features.Tills.ITillSessionPolicy>(), Substitute.For<ITillRepository>(), Substitute.For<IShopRepository>(), Substitute.For<Intelibill.Application.Common.Time.IBusinessClock>());
+    private static OfflineTillReconciliationEligibility TillEligibility() => new(
+        Substitute.For<Intelibill.Application.Features.Tills.ITillSessionPolicy>(),
+        Substitute.For<ITillRepository>(),
+        Substitute.For<IShopRepository>(),
+        Substitute.For<Intelibill.Application.Common.Time.IBusinessClock>());
 
 }

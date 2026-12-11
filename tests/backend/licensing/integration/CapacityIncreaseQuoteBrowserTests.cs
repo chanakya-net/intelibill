@@ -45,7 +45,9 @@ public sealed class CapacityIncreaseQuoteBrowserTests(LicensingPostgreSqlFixture
 
     private async Task RunAsync(Run run, string origin, CancellationToken ct)
     {
-        var start = new ProcessStartInfo("bun") { WorkingDirectory = run.Frontend, RedirectStandardOutput = true, RedirectStandardError = true };
+        var start = new ProcessStartInfo(
+            "bun")
+        { WorkingDirectory = run.Frontend, RedirectStandardOutput = true, RedirectStandardError = true };
         foreach (var arg in new[] { "x", "playwright", "test", "--config", Configuration, "--grep", "@quote" })
         {
             start.ArgumentList.Add(arg);

@@ -19,9 +19,16 @@ public interface IPostingPeriodRepository
     /// </summary>
     Task<RowLockOutcome> LockForShareAsync(Guid shopId, DateOnly startDate, CancellationToken cancellationToken = default);
 
-    Task<IReadOnlyList<PostingPeriod>> GetRangeAsync(Guid shopId, DateOnly fromDate, DateOnly toDate, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<PostingPeriod>> GetRangeAsync(
+        Guid shopId,
+        DateOnly fromDate,
+        DateOnly toDate,
+        CancellationToken cancellationToken = default);
 
-    Task<IReadOnlyList<PostingPeriodEvent>> GetEventsAsync(Guid shopId, IReadOnlyCollection<Guid> periodIds, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<PostingPeriodEvent>> GetEventsAsync(
+        Guid shopId,
+        IReadOnlyCollection<Guid> periodIds,
+        CancellationToken cancellationToken = default);
 
     Task AddEventAsync(PostingPeriodEvent periodEvent, CancellationToken cancellationToken = default);
 }

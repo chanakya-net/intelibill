@@ -30,7 +30,9 @@ public sealed partial class VerifiedTradingAuthorityLicensingTests
         Assert.Equal(shop, warm.GetProperty("shopId").GetGuid());
         Assert.Equal(verified, warm.GetProperty("authorityVerifiedAt").GetDateTimeOffset());
         Assert.Equal(deadline, warm.GetProperty("validUntil").GetDateTimeOffset());
-        Assert.Equal(expected.GetProperty("verified").GetProperty("schemaVersion").GetInt32(), warm.GetProperty("schemaVersion").GetInt32());
+        Assert.Equal(
+            expected.GetProperty("verified").GetProperty("schemaVersion").GetInt32(),
+            warm.GetProperty("schemaVersion").GetInt32());
         Assert.False(warm.GetProperty("enforced").GetBoolean());
         Assert.Equal(5, warm.EnumerateObject().Count());
 

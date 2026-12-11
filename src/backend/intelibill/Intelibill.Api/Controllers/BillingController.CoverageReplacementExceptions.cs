@@ -9,7 +9,8 @@ namespace Intelibill.Api.Controllers;
 public sealed partial class BillingController
 {
     private const string ExceptionRoute = "{accountId:guid}/subscriptions/{termId:guid}/coverage-replacement-exceptions";
-    private const string ExceptionConsentRoute = "{accountId:guid}/coverage-replacement-exceptions/{shopId:guid}/{exceptionId:guid}/consent";
+    private const string ExceptionConsentRoute =
+        "{accountId:guid}/coverage-replacement-exceptions/{shopId:guid}/{exceptionId:guid}/consent";
 
     [HttpGet(ExceptionRoute)]
     [LicenceAction(LicenceAction.Billing)]

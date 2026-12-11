@@ -27,7 +27,8 @@ public sealed partial class BillingController
     [LicenceAction(LicenceAction.Billing)]
     public async Task<IActionResult> ConfirmClosure(Guid accountId, Guid proposal, [FromBody] ConfirmAccountClosureV1 input,
         [FromServices] IMerchantShopClosures closures, CancellationToken ct) =>
-        ReadCaller() is { } caller ? ClosureResponse(await closures.ConfirmAccountAsync(caller, accountId, proposal, input, ct)) : SessionInvalid();
+        ReadCaller() is { } caller ? ClosureResponse(
+            await closures.ConfirmAccountAsync(caller, accountId, proposal, input, ct)) : SessionInvalid();
 
     [HttpGet("/api/licensing/shops/{shopId:guid}/account-closure")]
     [LicenceAction(LicenceAction.History)]
@@ -57,7 +58,8 @@ public sealed partial class BillingController
     [LicenceAction(LicenceAction.Billing)]
     public async Task<IActionResult> ConsentToClosure(Guid shopId, Guid proposal, [FromBody] ShopClosureConfirmationV1 input,
         [FromServices] IMerchantShopClosures closures, CancellationToken ct) =>
-        ReadCaller() is { } caller ? ClosureResponse(await closures.RecordConsentAsync(caller, shopId, proposal, input, ct)) : SessionInvalid();
+        ReadCaller() is { } caller ? ClosureResponse(
+            await closures.RecordConsentAsync(caller, shopId, proposal, input, ct)) : SessionInvalid();
 
     private IActionResult ClosureResponse<T>(ErrorOr<T> result)
     {

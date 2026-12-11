@@ -55,7 +55,9 @@ public sealed class SaleCancellationLine : BaseEntity, IQuarantineSource
             input.Quantity <= 0 || input.OriginalCostPrice < 0 || input.RevenueAmount < 0 || input.RecordedCostAmount < 0 ||
             string.IsNullOrWhiteSpace(input.Description) || string.IsNullOrWhiteSpace(input.Uqc))
         {
-            return Error.Validation("SaleCancellation.LineInvalid", "Cancellation lines require original stock links, positive quantity and nonnegative amounts.");
+            return Error.Validation(
+                "SaleCancellation.LineInvalid",
+                "Cancellation lines require original stock links, positive quantity and nonnegative amounts.");
         }
 
         return new SaleCancellationLine

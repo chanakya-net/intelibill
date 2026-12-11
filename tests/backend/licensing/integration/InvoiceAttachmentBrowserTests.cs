@@ -76,7 +76,10 @@ public sealed class InvoiceAttachmentBrowserTests(LicensingPostgreSqlFixture dat
         }
 
         await using var file = new FileStream(Path.Combine(scratch, name + ".json"), options);
-        await JsonSerializer.SerializeAsync(file, new { email, seed, time, password = AuditHistoryTests.InviteePassword }, cancellationToken: ct);
+        await JsonSerializer.SerializeAsync(
+            file,
+            new { email, seed, time, password = AuditHistoryTests.InviteePassword },
+            cancellationToken: ct);
     }
 
     private static async Task RecordAsync(SimulatorPurchaseFixture fixture, SimulatorPurchaseFixture.Purchase purchase, string root,

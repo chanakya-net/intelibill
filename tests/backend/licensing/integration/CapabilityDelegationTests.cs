@@ -218,7 +218,11 @@ public sealed partial class CapabilityDelegationTests(LicensingPostgreSqlFixture
         await SendUpdateAsync(browser, target, capabilities, await ProofAsync(browser), confirmed: confirmed);
 
     private static Task<HttpResponseMessage> SendUpdateAsync(SessionRefreshCookieBrowser browser, Target target,
-        string[] capabilities, string? csrf, bool disable = false, bool confirmed = true, string origin = SessionRefreshCookieBrowser.Origin) =>
+        string[] capabilities,
+        string? csrf,
+        bool disable = false,
+        bool confirmed = true,
+        string origin = SessionRefreshCookieBrowser.Origin) =>
         browser.SendAsync(HttpMethod.Put, $"{Users}/{target.Id}/capabilities",
             new { capabilities, expectedVersion = target.Version, reason = "responsibilities-changed", confirmed, disable }, csrf, origin);
 

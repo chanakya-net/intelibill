@@ -30,7 +30,8 @@ public sealed partial class ProviderSwitchTests
         await using var unavailable = fixture.Hosts.Licensing.WithWebHostBuilder(builder => builder.ConfigureAppConfiguration((_, config) =>
             config.AddInMemoryCollection(new Dictionary<string, string?> { ["Payments:Profiles:0:AccountId"] = "missing-a" })));
         await using var merchant = fixture.Hosts.Merchant.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
-            services.AddHttpClient("MerchantBillingDelegation").ConfigurePrimaryHttpMessageHandler(() => unavailable.Server.CreateHandler())));
+            services.AddHttpClient(
+                "MerchantBillingDelegation").ConfigurePrimaryHttpMessageHandler(() => unavailable.Server.CreateHandler())));
         using var reopened = merchant.CreateClient();
         reopened.DefaultRequestHeaders.Authorization = purchase.Payer.Client.DefaultRequestHeaders.Authorization;
         var status = await StatusAsync(reopened, purchase.Quote);
@@ -74,7 +75,8 @@ public sealed partial class ProviderSwitchTests
         await using var unavailable = fixture.Hosts.Licensing.WithWebHostBuilder(builder => builder.ConfigureAppConfiguration((_, config) =>
             config.AddInMemoryCollection(new Dictionary<string, string?> { [$"Payments:Profiles:0:{field}"] = missing })));
         await using var merchant = fixture.Hosts.Merchant.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
-            services.AddHttpClient("MerchantBillingDelegation").ConfigurePrimaryHttpMessageHandler(() => unavailable.Server.CreateHandler())));
+            services.AddHttpClient(
+                "MerchantBillingDelegation").ConfigurePrimaryHttpMessageHandler(() => unavailable.Server.CreateHandler())));
         using var reopened = merchant.CreateClient();
         reopened.DefaultRequestHeaders.Authorization = purchase.Payer.Client.DefaultRequestHeaders.Authorization;
         AssertStatus(await StatusAsync(reopened, purchase.Quote), "PendingVerification", "NeedsReview", "NotApplicable");
@@ -96,7 +98,9 @@ public sealed partial class ProviderSwitchTests
         await fixture.Delivery.DrainAsync(source: true);
         await fixture.Delivery.DrainAsync(source: false);
         AssertStatus(await StatusAsync(reopened, purchase.Quote), "Verified", "Fulfilled", "Applied");
-        Assert.Equal(attempt, (await StartAsync(purchase.Payer.Client, purchase.Quote, HttpStatusCode.OK, key)).GetProperty("attemptId").GetGuid());
+        Assert.Equal(
+            attempt,
+            (await StartAsync(purchase.Payer.Client, purchase.Quote, HttpStatusCode.OK, key)).GetProperty("attemptId").GetGuid());
         await SimulatorPurchaseTests.AssertSingleFulfilmentAsync(fixture, purchase.Quote, 1);
     }
 }

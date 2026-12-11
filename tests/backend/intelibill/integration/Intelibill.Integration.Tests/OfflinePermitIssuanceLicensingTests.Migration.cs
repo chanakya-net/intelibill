@@ -80,8 +80,12 @@ public sealed partial class OfflinePermitIssuanceLicensingTests
     {
         foreach (var table in EvidenceTables)
         {
-            Assert.Equal((1, 1), await AsShopAsync(a.Shop, $"SELECT count(*)::int, count(*) FILTER (WHERE shop_id = '{a.Shop:D}')::int FROM {table}"));
-            Assert.Equal((1, 0), await AsShopAsync(b.Shop, $"SELECT count(*)::int, count(*) FILTER (WHERE shop_id = '{a.Shop:D}')::int FROM {table}"));
+            Assert.Equal(
+                (1, 1),
+                await AsShopAsync(a.Shop, $"SELECT count(*)::int, count(*) FILTER (WHERE shop_id = '{a.Shop:D}')::int FROM {table}"));
+            Assert.Equal(
+                (1, 0),
+                await AsShopAsync(b.Shop, $"SELECT count(*)::int, count(*) FILTER (WHERE shop_id = '{a.Shop:D}')::int FROM {table}"));
             Assert.Equal((0, 0), await AsShopAsync(null, $"SELECT count(*)::int, 0 FROM {table}"));
         }
 
@@ -109,7 +113,9 @@ public sealed partial class OfflinePermitIssuanceLicensingTests
         {
             foreach (var statement in new[] { $"UPDATE {table} SET key_id = key_id", $"DELETE FROM {table}", $"TRUNCATE {table} CASCADE" })
             {
-                Assert.Equal("55000", (await Assert.ThrowsAsync<PostgresException>(() => owner.Database.ExecuteSqlRawAsync(statement, Ct))).SqlState);
+                Assert.Equal(
+                    "55000",
+                    (await Assert.ThrowsAsync<PostgresException>(() => owner.Database.ExecuteSqlRawAsync(statement, Ct))).SqlState);
             }
         }
     }
@@ -123,9 +129,13 @@ public sealed partial class OfflinePermitIssuanceLicensingTests
         var cases = new (string Sql, string State)[]
         {
             // An empty window, a second completion of one snapshot, and a permit pointing at another shop's grant.
-            ($"{copy}shop_id, grant_id, lease_id, gen_random_uuid(), {rest}valid_until, valid_until, {tail}", PostgresErrorCodes.CheckViolation),
+            (
+                $"{copy}shop_id, grant_id, lease_id, gen_random_uuid(), {rest}valid_until, valid_until, {tail}",
+                PostgresErrorCodes.CheckViolation),
             ($"{copy}shop_id, grant_id, lease_id, snapshot_id, {rest}not_before, valid_until, {tail}", PostgresErrorCodes.UniqueViolation),
-            ($"{copy}'{b.Shop:D}', grant_id, lease_id, gen_random_uuid(), {rest}not_before, valid_until, {tail}", PostgresErrorCodes.ForeignKeyViolation),
+            (
+                $"{copy}'{b.Shop:D}', grant_id, lease_id, gen_random_uuid(), {rest}not_before, valid_until, {tail}",
+                PostgresErrorCodes.ForeignKeyViolation),
             // A second original grant for one lease.
             ($"""
                 INSERT INTO offline_license_grants SELECT (json_populate_record(g, json_build_object('id', gen_random_uuid()))).*
@@ -146,7 +156,9 @@ public sealed partial class OfflinePermitIssuanceLicensingTests
         };
         foreach (var (sql, state) in cases)
         {
-            Assert.True(state == (await Assert.ThrowsAsync<PostgresException>(() => owner.Database.ExecuteSqlRawAsync(sql, Ct))).SqlState, sql);
+            Assert.True(
+                state == (await Assert.ThrowsAsync<PostgresException>(() => owner.Database.ExecuteSqlRawAsync(sql, Ct))).SqlState,
+                sql);
         }
     }
 

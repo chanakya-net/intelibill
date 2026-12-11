@@ -61,7 +61,12 @@ public sealed partial class BillingManagerRemovalBrowserTests(LicensingPostgreSq
             RedirectStandardOutput = true,
             RedirectStandardError = true,
         };
-        foreach (var arg in new[] { "x", "playwright", "test", "--config", "../../../tests/backend/licensing/browser/playwright.billing-manager-removal.config.ts" })
+        foreach (var arg in new[] {
+            "x",
+            "playwright",
+            "test",
+            "--config",
+            "../../../tests/backend/licensing/browser/playwright.billing-manager-removal.config.ts" })
         {
             start.ArgumentList.Add(arg);
         }

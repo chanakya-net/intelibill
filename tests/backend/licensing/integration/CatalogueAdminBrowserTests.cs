@@ -84,7 +84,12 @@ public sealed class CatalogueAdminBrowserTests(LicensingPostgreSqlFixture databa
             RedirectStandardOutput = true,
             RedirectStandardError = true,
         };
-        foreach (var argument in new[] { "x", "playwright", "test", "--config", "../../../tests/backend/licensing/browser/playwright.catalogue-admin.config.ts" })
+        foreach (var argument in new[] {
+            "x",
+            "playwright",
+            "test",
+            "--config",
+            "../../../tests/backend/licensing/browser/playwright.catalogue-admin.config.ts" })
         {
             playwright.ArgumentList.Add(argument);
         }

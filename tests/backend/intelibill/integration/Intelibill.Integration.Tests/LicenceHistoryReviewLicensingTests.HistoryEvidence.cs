@@ -91,7 +91,9 @@ public sealed partial class LicenceHistoryReviewLicensingTests
         await db.SaveChangesAsync(Ct);
 
         Assert.Equal(issue.Id, result.Id);
-        var retained = await db.ReconciliationIssues.AsNoTracking().SingleAsync(i => i.OfflineSubmissionId == issue.OfflineSubmissionId, Ct);
+        var retained = await db.ReconciliationIssues.AsNoTracking().SingleAsync(
+            i => i.OfflineSubmissionId == issue.OfflineSubmissionId,
+            Ct);
         Assert.Equal(ReconciliationCaseStatus.Resolved, retained.Status);
         Assert.Equal(version, retained.Version);
         Assert.False(await db.LicenseHistoryReviewObservations.AnyAsync(o => o.CaseId == issue.Id, Ct));
@@ -118,7 +120,17 @@ public sealed partial class LicenceHistoryReviewLicensingTests
         var invoice = new OfflineSaleSyncCommand(Guid.NewGuid().ToString("N"), "A/2627/000001", soldAt, null, null, null,
             PaymentMethod.Cash, 2m, 0m, 2m, 2m, 0m, 0m, 2m, InstantDiscountType.None, 0m, null, null, null, null,
             [new(item.Barcode, "LOT", item.Name, 1m, 1m, 2m, 2m, 0m, false, batch.Id,
-                2m, 0m, 0m, 2m, 0m, 2m, null, null, InstantDiscountType.None, 0m, null)], CalculationVersion: 1, IssuedByUserId: assertedIssuer);
+                2m,
+                0m,
+                0m,
+                2m,
+                0m,
+                2m,
+                null,
+                null,
+                InstantDiscountType.None,
+                0m,
+                null)], CalculationVersion: 1, IssuedByUserId: assertedIssuer);
         var envelope = OfflineSubmission.Record(actor.Shop, Device, invoice.ClientSaleId, invoice.InvoiceNumber,
             OfflineSaleSyncIdempotencyHasher.ComputeHash(actor.Shop, Device, invoice), OfflineSubmissionPayload.Serialize(invoice),
             soldAt, soldAt, OfflineSubmissionSource.Recovery, actor.User, assertedIssuer, verifiedIssuer, lease.Id, "fixture-recovery");

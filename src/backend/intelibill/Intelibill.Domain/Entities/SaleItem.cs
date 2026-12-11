@@ -90,14 +90,26 @@ public sealed class SaleItem : BaseEntity
         var effectivePreTaxAmountBeforeDiscount = preTaxAmountBeforeDiscount
             ?? CalculatePreTaxAmount(quantity, originalUnitPrice, taxRatePercent, isPriceIncludingTax);
         var effectiveTaxAmount = taxAmount
-            ?? CalculateTaxAmount(quantity, effectiveFinalUnitPrice, taxRatePercent, isPriceIncludingTax, itemDiscountAmount, saleDiscountAmount);
+            ?? CalculateTaxAmount(
+                quantity,
+                effectiveFinalUnitPrice,
+                taxRatePercent,
+                isPriceIncludingTax,
+                itemDiscountAmount,
+                saleDiscountAmount);
         var effectiveTaxableAmount = taxableAmount
             ?? decimal.Round(
                 effectivePreTaxAmountBeforeDiscount - itemDiscountAmount - saleDiscountAmount,
                 2,
                 MidpointRounding.AwayFromZero);
         var effectiveTotalAmount = totalAmount
-            ?? CalculateTotalAmount(quantity, effectiveFinalUnitPrice, taxRatePercent, isPriceIncludingTax, itemDiscountAmount, saleDiscountAmount);
+            ?? CalculateTotalAmount(
+                quantity,
+                effectiveFinalUnitPrice,
+                taxRatePercent,
+                isPriceIncludingTax,
+                itemDiscountAmount,
+                saleDiscountAmount);
 
         return new SaleItem
         {
@@ -160,14 +172,26 @@ public sealed class SaleItem : BaseEntity
         var effectivePreTaxAmountBeforeDiscount = preTaxAmountBeforeDiscount
             ?? CalculatePreTaxAmount(quantity, originalUnitPrice, taxRatePercent, isPriceIncludingTax);
         var effectiveTaxAmount = taxAmount
-            ?? CalculateTaxAmount(quantity, effectiveFinalUnitPrice, taxRatePercent, isPriceIncludingTax, itemDiscountAmount, saleDiscountAmount);
+            ?? CalculateTaxAmount(
+                quantity,
+                effectiveFinalUnitPrice,
+                taxRatePercent,
+                isPriceIncludingTax,
+                itemDiscountAmount,
+                saleDiscountAmount);
         var effectiveTaxableAmount = taxableAmount
             ?? decimal.Round(
                 effectivePreTaxAmountBeforeDiscount - itemDiscountAmount - saleDiscountAmount,
                 2,
                 MidpointRounding.AwayFromZero);
         var effectiveTotalAmount = totalAmount
-            ?? CalculateTotalAmount(quantity, effectiveFinalUnitPrice, taxRatePercent, isPriceIncludingTax, itemDiscountAmount, saleDiscountAmount);
+            ?? CalculateTotalAmount(
+                quantity,
+                effectiveFinalUnitPrice,
+                taxRatePercent,
+                isPriceIncludingTax,
+                itemDiscountAmount,
+                saleDiscountAmount);
 
         return new SaleItem
         {

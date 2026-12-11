@@ -50,7 +50,14 @@ public sealed class UsersController : AuthenticatedControllerBase
         }
 
         var result = await Bus.InvokeAsync<ErrorOr.ErrorOr<UserDto>>(
-            new UpdateMyProfileCommand(UserId!.Value, request.Email, request.PhoneNumber, request.FirstName, request.LastName, request.Language, SecurityVersion),
+            new UpdateMyProfileCommand(
+                UserId!.Value,
+                request.Email,
+                request.PhoneNumber,
+                request.FirstName,
+                request.LastName,
+                request.Language,
+                SecurityVersion),
             cancellationToken);
 
         return result.ToActionResult(Ok);
@@ -77,5 +84,10 @@ public sealed class UsersController : AuthenticatedControllerBase
     }
 }
 
-public sealed record UpdateMyProfileRequest(string? Email, string? PhoneNumber, string FirstName, string LastName, string Language = "en-IN");
+public sealed record UpdateMyProfileRequest(
+    string? Email,
+    string? PhoneNumber,
+    string FirstName,
+    string LastName,
+    string Language = "en-IN");
 public sealed record ChangeMyPasswordRequest(string CurrentPassword, string NewPassword);

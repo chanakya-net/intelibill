@@ -32,7 +32,18 @@ public sealed record SalePricingLineCalculationRequest(
         decimal TaxRatePercent,
         bool IsPriceIncludingTax,
         InstantDiscount ItemDiscount)
-        : this(SaleLineType.Goods, InventoryBatchId, null, Quantity, CostPrice, SalesPrice, Mrp, TaxRatePercent, IsPriceIncludingTax, ItemDiscount, true)
+        : this(
+            SaleLineType.Goods,
+            InventoryBatchId,
+            null,
+            Quantity,
+            CostPrice,
+            SalesPrice,
+            Mrp,
+            TaxRatePercent,
+            IsPriceIncludingTax,
+            ItemDiscount,
+            true)
     {
     }
 }
@@ -94,7 +105,25 @@ public sealed record SalePricingLineCalculation(
         decimal MaxAllowedItemDiscountPercent,
         Guid? ConfiguredBatchRuleId,
         decimal? ConfiguredBatchRulePercentage)
-        : this(SaleLineType.Goods, InventoryBatchId, null, Quantity, CostPrice, SalesPrice, TaxRatePercent, IsPriceIncludingTax, PreTaxAmountBeforeDiscount, ItemDiscountAmount, SaleDiscountAmount, TaxableAmount, TaxAmount, TotalAmount, MaxAllowedItemDiscountFlat, MaxAllowedItemDiscountPercent, ConfiguredBatchRuleId, ConfiguredBatchRulePercentage)
+        : this(
+            SaleLineType.Goods,
+            InventoryBatchId,
+            null,
+            Quantity,
+            CostPrice,
+            SalesPrice,
+            TaxRatePercent,
+            IsPriceIncludingTax,
+            PreTaxAmountBeforeDiscount,
+            ItemDiscountAmount,
+            SaleDiscountAmount,
+            TaxableAmount,
+            TaxAmount,
+            TotalAmount,
+            MaxAllowedItemDiscountFlat,
+            MaxAllowedItemDiscountPercent,
+            ConfiguredBatchRuleId,
+            ConfiguredBatchRulePercentage)
     {
     }
 }

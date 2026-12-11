@@ -6,7 +6,10 @@ using Intelibill.Domain.Interfaces.Repositories;
 
 namespace Intelibill.Application.Features.Suppliers.Queries.GetSupplierDirectory;
 
-public sealed class GetSupplierDirectoryQueryHandler(IUserRepository users, ISupplierRepository suppliers, ISupplierLedgerEntryRepository ledger)
+public sealed class GetSupplierDirectoryQueryHandler(
+    IUserRepository users,
+    ISupplierRepository suppliers,
+    ISupplierLedgerEntryRepository ledger)
 {
     [LicenceAction(LicenceAction.History)]
     public async Task<ErrorOr<SupplierDirectoryDto>> HandleAsync(GetSupplierDirectoryQuery query, CancellationToken cancellationToken)

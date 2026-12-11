@@ -23,7 +23,9 @@ public class OfflineIssueTimingPolicyTests
         Assert.Null(OfflineIssueTimingPolicy.Evaluate(Lease, Day1, Day1.AddDays(1)));
         Assert.Null(OfflineIssueTimingPolicy.Evaluate(Lease, Day1.AddTicks(-1), Day1.AddDays(1)));
         Assert.Null(OfflineIssueTimingPolicy.Evaluate(Lease, Day1.AddMinutes(-5), Day1.AddDays(1)));
-        AssertCode(Errors.OfflineReconciliation.IssueTimeBeforeLease, OfflineIssueTimingPolicy.Evaluate(Lease, Day1.AddMinutes(-5).AddTicks(-1), Day1.AddDays(1)));
+        AssertCode(
+            Errors.OfflineReconciliation.IssueTimeBeforeLease,
+            OfflineIssueTimingPolicy.Evaluate(Lease, Day1.AddMinutes(-5).AddTicks(-1), Day1.AddDays(1)));
     }
 
     [Fact]
@@ -33,8 +35,12 @@ public class OfflineIssueTimingPolicyTests
 
         Assert.Equal(TimeSpan.FromMinutes(5), OfflineIssueTimingPolicy.ClockSkewAllowance);
         Assert.Null(OfflineIssueTimingPolicy.Evaluate(Lease, receivedAt.AddMinutes(5), receivedAt));
-        AssertCode(Errors.OfflineReconciliation.IssueTimeInFuture, OfflineIssueTimingPolicy.Evaluate(Lease, receivedAt.AddMinutes(5).AddTicks(1), receivedAt));
-        AssertCode(Errors.OfflineReconciliation.IssueTimeInFuture, OfflineIssueTimingPolicy.Evaluate(Lease, receivedAt.AddMinutes(6), receivedAt));
+        AssertCode(
+            Errors.OfflineReconciliation.IssueTimeInFuture,
+            OfflineIssueTimingPolicy.Evaluate(Lease, receivedAt.AddMinutes(5).AddTicks(1), receivedAt));
+        AssertCode(
+            Errors.OfflineReconciliation.IssueTimeInFuture,
+            OfflineIssueTimingPolicy.Evaluate(Lease, receivedAt.AddMinutes(6), receivedAt));
     }
 
     [Fact]
@@ -49,8 +55,15 @@ public class OfflineIssueTimingPolicyTests
 
         AssertCode(
             Errors.OfflineReconciliation.IssueFiscalYearMismatch,
-            OfflineIssueTimingPolicy.Evaluate(straddling, new DateTimeOffset(2026, 3, 31, 18, 30, 0, TimeSpan.Zero), new DateTimeOffset(2026, 4, 2, 0, 0, 0, TimeSpan.Zero)));
-        Assert.Null(OfflineIssueTimingPolicy.Evaluate(straddling, new DateTimeOffset(2026, 3, 31, 18, 29, 59, TimeSpan.Zero), new DateTimeOffset(2026, 4, 2, 0, 0, 0, TimeSpan.Zero)));
+            OfflineIssueTimingPolicy.Evaluate(
+                straddling,
+                new DateTimeOffset(2026, 3, 31, 18, 30, 0, TimeSpan.Zero),
+                new DateTimeOffset(2026, 4, 2, 0, 0, 0, TimeSpan.Zero)));
+        Assert.Null(
+            OfflineIssueTimingPolicy.Evaluate(
+                straddling,
+                new DateTimeOffset(2026, 3, 31, 18, 29, 59, TimeSpan.Zero),
+                new DateTimeOffset(2026, 4, 2, 0, 0, 0, TimeSpan.Zero)));
     }
 
     [Fact]
@@ -71,21 +84,28 @@ public class OfflineIssueTimingPolicyTests
         AssertCode(
             Errors.OfflineReconciliation.IssueFiscalYearMismatch,
             OfflineIssueTimingPolicy.Evaluate(straddling, new DateTimeOffset(2026, 3, 31, 23, 0, 0, TimeSpan.FromHours(-5)), received));
-        Assert.Null(OfflineIssueTimingPolicy.Evaluate(straddling, new DateTimeOffset(2026, 3, 31, 23, 0, 0, TimeSpan.FromHours(5.5)), received));
+        Assert.Null(
+            OfflineIssueTimingPolicy.Evaluate(straddling, new DateTimeOffset(2026, 3, 31, 23, 0, 0, TimeSpan.FromHours(5.5)), received));
     }
 
     [Fact]
     public void ClaimAtOrAfterExpiry_IsIssuedAfterLeaseExpiry()
     {
         AssertCode(Errors.OfflineReconciliation.IssuedAfterLeaseExpiry, OfflineIssueTimingPolicy.Evaluate(Lease, Day8, Day8.AddDays(1)));
-        AssertCode(Errors.OfflineReconciliation.IssuedAfterLeaseExpiry, OfflineIssueTimingPolicy.Evaluate(Lease, Day1.AddDays(8), Day1.AddDays(9)));
+        AssertCode(
+            Errors.OfflineReconciliation.IssuedAfterLeaseExpiry,
+            OfflineIssueTimingPolicy.Evaluate(Lease, Day1.AddDays(8), Day1.AddDays(9)));
     }
 
     [Fact]
     public void ReceiptAtOrAfterExpiry_RequiresHistoricalReview_EvenForAPlausibleClaim()
     {
-        AssertCode(Errors.OfflineReconciliation.HistoricalLeaseReviewRequired, OfflineIssueTimingPolicy.Evaluate(Lease, Day1.AddDays(2), Day8));
-        AssertCode(Errors.OfflineReconciliation.HistoricalLeaseReviewRequired, OfflineIssueTimingPolicy.Evaluate(Lease, Day8.AddMinutes(-1), Day8.AddMinutes(1)));
+        AssertCode(
+            Errors.OfflineReconciliation.HistoricalLeaseReviewRequired,
+            OfflineIssueTimingPolicy.Evaluate(Lease, Day1.AddDays(2), Day8));
+        AssertCode(
+            Errors.OfflineReconciliation.HistoricalLeaseReviewRequired,
+            OfflineIssueTimingPolicy.Evaluate(Lease, Day8.AddMinutes(-1), Day8.AddMinutes(1)));
         Assert.Null(OfflineIssueTimingPolicy.Evaluate(Lease, Day1.AddDays(2), Day8.AddTicks(-1)));
     }
 
@@ -93,10 +113,14 @@ public class OfflineIssueTimingPolicyTests
     public void RulesApplyInOrder_BeforeLeaseWinsOverEverythingElse()
     {
         // Before the lease (beyond skew) and also after receipt + 5 min is impossible; before the lease and received after expiry is not.
-        AssertCode(Errors.OfflineReconciliation.IssueTimeBeforeLease, OfflineIssueTimingPolicy.Evaluate(Lease, Day1.AddDays(-1), Day8.AddDays(2)));
+        AssertCode(
+            Errors.OfflineReconciliation.IssueTimeBeforeLease,
+            OfflineIssueTimingPolicy.Evaluate(Lease, Day1.AddDays(-1), Day8.AddDays(2)));
 
         // In the future and after expiry: the future rule answers first.
-        AssertCode(Errors.OfflineReconciliation.IssueTimeInFuture, OfflineIssueTimingPolicy.Evaluate(Lease, Day8.AddDays(1), Day1.AddDays(2)));
+        AssertCode(
+            Errors.OfflineReconciliation.IssueTimeInFuture,
+            OfflineIssueTimingPolicy.Evaluate(Lease, Day8.AddDays(1), Day1.AddDays(2)));
     }
 
     private static void AssertCode(ErrorOr.Error expected, ErrorOr.Error? actual)

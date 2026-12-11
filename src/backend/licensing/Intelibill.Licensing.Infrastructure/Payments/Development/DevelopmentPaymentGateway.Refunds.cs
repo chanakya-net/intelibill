@@ -129,7 +129,8 @@ internal sealed partial class DevelopmentPaymentGateway
             "Delayed" when row.AvailableAt <= Now() => ObservedRefundState.Processed,
             _ => ObservedRefundState.Pending,
         };
-        return GatewayResult.Success(new RefundObservation(Pin, row.Reference, state, row.AmountPaise, row.Currency, row.PaymentReference, row.Receipt));
+        return GatewayResult.Success(
+            new RefundObservation(Pin, row.Reference, state, row.AmountPaise, row.Currency, row.PaymentReference, row.Receipt));
     }
 
     private sealed record RefundRow(string Reference, string Receipt, string PaymentReference, long AmountPaise, string Currency,

@@ -25,7 +25,8 @@ public sealed class StatementWriteContext : DbContext
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var transaction = owner.Database.CurrentTransaction ?? throw new InvalidOperationException("A statement write requires the caller's transaction.");
+        var transaction = owner.Database.CurrentTransaction ?? throw new InvalidOperationException(
+            "A statement write requires the caller's transaction.");
         var builder = new DbContextOptionsBuilder<StatementWriteContext>(options).UseModel(owner.Model);
         if (owner.GetService<IDbContextOptions>().FindExtension<CoreOptionsExtension>()?.LoggerFactory is { } loggerFactory)
         {

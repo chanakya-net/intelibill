@@ -34,7 +34,9 @@ public sealed partial class MfaEnrollmentTests
         foreach (var value in values)
         {
             Assert.True(!stored.Contains(value, StringComparison.Ordinal), "Persisted data contained a plaintext credential.");
-            Assert.True(!logs.Events.Any(entry => entry.Contains(value, StringComparison.Ordinal)), "Diagnostic output contained a plaintext credential.");
+            Assert.True(
+                !logs.Events.Any(entry => entry.Contains(value, StringComparison.Ordinal)),
+                "Diagnostic output contained a plaintext credential.");
         }
     }
 
@@ -59,7 +61,9 @@ public sealed partial class MfaEnrollmentTests
         var digest = Convert.ToHexString(HMACSHA256.HashData(recovery, Encoding.ASCII.GetBytes($"{adminId:N}:{raw}")));
         await using var databaseConnection = new NpgsqlConnection(runtime.ConnectionString);
         await databaseConnection.OpenAsync();
-        await using var check = new NpgsqlCommand("SELECT EXISTS (SELECT FROM admin_recovery_codes WHERE digest = @digest)", databaseConnection);
+        await using var check = new NpgsqlCommand(
+            "SELECT EXISTS (SELECT FROM admin_recovery_codes WHERE digest = @digest)",
+            databaseConnection);
         check.Parameters.AddWithValue("digest", digest);
         Assert.True(await check.ExecuteScalarAsync() is true, "Recovery digest must use its own derived key.");
     }

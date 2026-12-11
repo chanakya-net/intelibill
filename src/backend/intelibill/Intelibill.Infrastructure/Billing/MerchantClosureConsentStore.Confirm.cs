@@ -19,7 +19,9 @@ internal sealed partial class MerchantClosureConsentStore
     {
         if (!input.IsValid())
         {
-            return Error.Validation("Closure.AcknowledgementRequired", "Review the outstanding work and consider disconnected device queues.");
+            return Error.Validation(
+                "Closure.AcknowledgementRequired",
+                "Review the outstanding work and consider disconnected device queues.");
         }
 
         try
@@ -133,7 +135,14 @@ internal sealed partial class MerchantClosureConsentStore
 
     internal sealed record RecordedClosureConsent(Guid Id, ShopClosureRequestV1 Request);
 
-    private sealed record ConsentRow(Guid Id, Guid AccountId, Guid ProposalId, Guid AffiliationId, Guid OperationKey, Guid ActorId, Guid MembershipId,
+    private sealed record ConsentRow(
+        Guid Id,
+        Guid AccountId,
+        Guid ProposalId,
+        Guid AffiliationId,
+        Guid OperationKey,
+        Guid ActorId,
+        Guid MembershipId,
         long OwnerVersion, long ClosureVersion, bool IsAccountClosure, string ScopeDigest, string WorkDigest,
         string ShopName, DateTimeOffset RecordedAt);
 }

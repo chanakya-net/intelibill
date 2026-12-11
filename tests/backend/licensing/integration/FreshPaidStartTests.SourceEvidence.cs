@@ -33,12 +33,20 @@ public sealed partial class FreshPaidStartTests
         Assert.Equal("Trial", (await ShopTermAsync(package, package.Payer)).GetProperty("basis").GetString());
         Assert.Equal("Trial", (await fixture.Checkout.Delivery.LatestSnapshotAsync(package.Payer.ShopId)).Shop!.Basis);
         await DrainAsync(fixture);
-        SimulatorPurchaseFixture.AssertStatus(await SimulatorPurchaseFixture.StatusAsync(package.Payer.Client, quote), "Verified", "Fulfilled", "Applying");
+        SimulatorPurchaseFixture.AssertStatus(
+            await SimulatorPurchaseFixture.StatusAsync(package.Payer.Client, quote),
+            "Verified",
+            "Fulfilled",
+            "Applying");
 
         fixture.At(start);
         await fixture.Checkout.Delivery.ScanAsync(source: true);
         await DrainAsync(fixture);
-        SimulatorPurchaseFixture.AssertStatus(await SimulatorPurchaseFixture.StatusAsync(package.Payer.Client, quote), "Verified", "Fulfilled", "Applied");
+        SimulatorPurchaseFixture.AssertStatus(
+            await SimulatorPurchaseFixture.StatusAsync(package.Payer.Client, quote),
+            "Verified",
+            "Fulfilled",
+            "Applied");
         Assert.Equal("Paid", (await ShopTermAsync(package, package.Payer)).GetProperty("basis").GetString());
         Assert.Equal(original, await TrialExtensionTests.OriginalFactsAsync(fixture.Checkout.Trial, package.Payer.ShopId));
         Assert.Equal(1L, await fixture.CountAsync("payment_trial_conversions"));

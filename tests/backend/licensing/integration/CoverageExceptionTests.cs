@@ -157,7 +157,9 @@ public sealed partial class CoverageExceptionTests(LicensingPostgreSqlFixture da
         return (p, term);
     }
 
-    internal static async Task<DevicePermitObservationTests.Permit> IssueRealPermitAsync(SubscriptionRenewalFixture f, AccessStatusFixture.Merchant shop,
+    internal static async Task<DevicePermitObservationTests.Permit> IssueRealPermitAsync(
+        SubscriptionRenewalFixture f,
+        AccessStatusFixture.Merchant shop,
         DateTimeOffset at, bool deliverObservation, string device = "North disconnected till")
     {
         var auth = f.Hosts.Fixture.Clock;

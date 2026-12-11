@@ -28,6 +28,10 @@ public sealed class GetSuppliersQueryHandler(
 
         var suppliers = await supplierRepository.GetByShopIdAsync(query.ActiveShopId, query.IncludeSystem, cancellationToken);
 
-        return (await SupplierReadMapping.EnrichAsync(query.ActiveShopId, suppliers, supplierLedgerEntryRepository, cancellationToken)).ToErrorOr();
+        return (await SupplierReadMapping.EnrichAsync(
+            query.ActiveShopId,
+            suppliers,
+            supplierLedgerEntryRepository,
+            cancellationToken)).ToErrorOr();
     }
 }

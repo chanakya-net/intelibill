@@ -33,7 +33,10 @@ public sealed partial class OperationsReconciliationTests(LicensingPostgreSqlFix
     [Fact]
     public async Task RenewalReconcilesNoticeDeliveryAndCurrentAccess()
     {
-        await using var paid = await SubscriptionRenewalFixture.StartAsync(database, ReminderSuppressionTests.Start, ReminderSuppressionTests.Settings(mailpit));
+        await using var paid = await SubscriptionRenewalFixture.StartAsync(
+            database,
+            ReminderSuppressionTests.Start,
+            ReminderSuppressionTests.Settings(mailpit));
         var target = await paid.PackageAsync(1, ["Target Renewal Shop"]);
         var control = await paid.PackageAsync(1, ["Control Renewal Shop"]);
         var (_, oldTerm) = await PurchaseAsync(target, "Month");

@@ -50,7 +50,8 @@ public sealed class PaidCapacityIncreaseBrowserTests(LicensingPostgreSqlFixture 
         Assert.Equal(review ? 3 : 4, actual.GetProperty("purchasedCapacity").GetInt32());
         Assert.Equal(CapacityIncreaseQuoteTests.February29, actual.GetProperty("paidThrough").GetDateTimeOffset());
         await RecordEvidenceAsync(run, originalOrder, order, actual, review, timeout.Token);
-        output.WriteLine($"Verified one payment, attempt and confirmation. Capacity {actual.GetProperty("purchasedCapacity")}. Original deadline {CapacityIncreaseQuoteTests.February29:O}. Evidence {evidence}");
+        output.WriteLine(
+            $"Verified one payment, attempt and confirmation. Capacity {actual.GetProperty("purchasedCapacity")}. Original deadline {CapacityIncreaseQuoteTests.February29:O}. Evidence {evidence}");
     }
 
     private static async Task RecordEvidenceAsync(Run run, CheckoutQuoteV1 original, Guid order, JsonElement term,
@@ -92,7 +93,9 @@ public sealed class PaidCapacityIncreaseBrowserTests(LicensingPostgreSqlFixture 
 
     private async Task RunAsync(Run run, string origin, SubscriptionRenewalFixture fixture, bool review, CancellationToken ct)
     {
-        var start = new ProcessStartInfo("bun") { WorkingDirectory = run.Frontend, RedirectStandardOutput = true, RedirectStandardError = true };
+        var start = new ProcessStartInfo(
+            "bun")
+        { WorkingDirectory = run.Frontend, RedirectStandardOutput = true, RedirectStandardError = true };
         foreach (var arg in new[] { "x", "playwright", "test", "--config", Configuration })
         {
             start.ArgumentList.Add(arg);

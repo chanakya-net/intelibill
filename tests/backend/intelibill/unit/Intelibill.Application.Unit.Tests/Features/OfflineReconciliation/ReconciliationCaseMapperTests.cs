@@ -40,7 +40,17 @@ public sealed class ReconciliationCaseMapperTests
     [Fact]
     public async Task Detail_ShowsClaimedTimeFirstReceiptAndLeaseWindow()
     {
-        var lease = InvoiceLease.Create(_shopId, Guid.NewGuid(), DeviceId, 2026, "INV-2026-27-", 1, 50, 6, Now.AddDays(-9), Now.AddDays(-2));
+        var lease = InvoiceLease.Create(
+            _shopId,
+            Guid.NewGuid(),
+            DeviceId,
+            2026,
+            "INV-2026-27-",
+            1,
+            50,
+            6,
+            Now.AddDays(-9),
+            Now.AddDays(-2));
         _leaseRepository.GetByIdAsync(lease.Id, Arg.Any<CancellationToken>()).Returns(lease);
         var envelope = Envelope(leaseId: lease.Id);
         var issue = HeldCase(Errors.OfflineReconciliation.IssueTimeInFuture.Code, envelope);
@@ -56,13 +66,33 @@ public sealed class ReconciliationCaseMapperTests
     [Fact]
     public async Task Detail_WithoutAFoundLease_LeavesTheWindowEmpty()
     {
-        var foreign = InvoiceLease.Create(Guid.NewGuid(), Guid.NewGuid(), DeviceId, 2026, "INV-2026-27-", 1, 50, 6, Now.AddDays(-9), Now.AddDays(-2));
+        var foreign = InvoiceLease.Create(
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            DeviceId,
+            2026,
+            "INV-2026-27-",
+            1,
+            50,
+            6,
+            Now.AddDays(-9),
+            Now.AddDays(-2));
         _leaseRepository.GetByIdAsync(foreign.Id, Arg.Any<CancellationToken>()).Returns(foreign);
         var envelope = Envelope(leaseId: foreign.Id);
         var noLease = Envelope(leaseId: null);
 
-        var withForeign = await Mapper().ToDetailAsync(HeldCase(Errors.OfflineReconciliation.IssueTimeInFuture.Code, envelope), envelope, ShopRole.Owner, _owner, CancellationToken.None);
-        var withNone = await Mapper().ToDetailAsync(HeldCase(Errors.Sale.InvoiceLeaseNotFound.Code, noLease), noLease, ShopRole.Owner, _owner, CancellationToken.None);
+        var withForeign = await Mapper().ToDetailAsync(
+            HeldCase(Errors.OfflineReconciliation.IssueTimeInFuture.Code, envelope),
+            envelope,
+            ShopRole.Owner,
+            _owner,
+            CancellationToken.None);
+        var withNone = await Mapper().ToDetailAsync(
+            HeldCase(Errors.Sale.InvoiceLeaseNotFound.Code, noLease),
+            noLease,
+            ShopRole.Owner,
+            _owner,
+            CancellationToken.None);
 
         Assert.Null(withForeign.Submission!.LeaseReservedAt);
         Assert.Null(withForeign.Submission.LeaseExpiresAt);
@@ -104,7 +134,11 @@ public sealed class ReconciliationCaseMapperTests
 
         Assert.Empty(staffView.LinkCandidates);
         Assert.Empty(resolvedView.LinkCandidates);
-        await _adjustmentRepository.DidNotReceive().GetUnlinkedIncreasesAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        await _adjustmentRepository.DidNotReceive().GetUnlinkedIncreasesAsync(
+            Arg.Any<Guid>(),
+            Arg.Any<Guid>(),
+            Arg.Any<Guid>(),
+            Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -164,7 +198,12 @@ public sealed class ReconciliationCaseMapperTests
             _shopId, sale.Id, original.ClientSaleId, DeviceId, ReconciliationIssueType.ValidationConflict,
             Errors.Sale.IdempotencyConflict.Code, "conflict", _cashier, invoiceNumber: InvoiceNumber, offlineSubmissionId: conflicting.Id);
         _saleRepository.GetByClientSaleIdAsync(_shopId, DeviceId, original.ClientSaleId, Arg.Any<CancellationToken>()).Returns(sale);
-        _submissionRepository.FindEarliestByHashAsync(_shopId, DeviceId, original.ClientSaleId, "HASH-A", Arg.Any<CancellationToken>()).Returns(original);
+        _submissionRepository.FindEarliestByHashAsync(
+            _shopId,
+            DeviceId,
+            original.ClientSaleId,
+            "HASH-A",
+            Arg.Any<CancellationToken>()).Returns(original);
 
         var detail = await Mapper().ToDetailAsync(issue, conflicting, ShopRole.Owner, _owner, CancellationToken.None);
 
@@ -172,7 +211,17 @@ public sealed class ReconciliationCaseMapperTests
     }
 
     private ReconciliationCaseMapper Mapper() =>
-        new(_eventRepository, _userRepository, _leaseRepository, _adjustmentRepository, _saleRepository, _submissionRepository, Substitute.For<ITillRepository>(), Substitute.For<IOfflineExpiryAuthority>(), TimeProvider.System, TillEligibility());
+        new(
+            _eventRepository,
+            _userRepository,
+            _leaseRepository,
+            _adjustmentRepository,
+            _saleRepository,
+            _submissionRepository,
+            Substitute.For<ITillRepository>(),
+            Substitute.For<IOfflineExpiryAuthority>(),
+            TimeProvider.System,
+            TillEligibility());
 
     private ReconciliationIssue StockCase(Guid? createdBy = null) =>
         ReconciliationIssue.Create(
@@ -191,7 +240,10 @@ public sealed class ReconciliationCaseMapperTests
             consumedQuantity: 3m,
             invoiceNumber: InvoiceNumber);
 
-    private ReconciliationIssue HeldCase(string code, OfflineSubmission envelope, ReconciliationIssueType type = ReconciliationIssueType.IssueTimingReview) =>
+    private ReconciliationIssue HeldCase(
+        string code,
+        OfflineSubmission envelope,
+        ReconciliationIssueType type = ReconciliationIssueType.IssueTimingReview) =>
         ReconciliationIssue.Create(
             _shopId, null, envelope.ClientSaleId, DeviceId, type, code, "held", _cashier,
             invoiceNumber: envelope.InvoiceNumber, offlineSubmissionId: envelope.Id);
@@ -221,7 +273,28 @@ public sealed class ReconciliationCaseMapperTests
         var payload = new OfflineSaleSyncCommand(
             "client-1", InvoiceNumber, Now.AddHours(1), null, null, null, PaymentMethod.Cash, 118m, 0m, 100m, 118m, 0m, 18m, 118m,
             InstantDiscountType.None, 0m, null, null, null, null,
-            [new OfflineSaleSyncLineCommand("BC-1", "B-1", "Rice", 1m, 80m, 100m, 120m, 18m, false, _batchId, 100m, 0m, 0m, 100m, 18m, 118m, null, null, InstantDiscountType.None, 0m, null)]);
+            [new OfflineSaleSyncLineCommand(
+                "BC-1",
+                "B-1",
+                "Rice",
+                1m,
+                80m,
+                100m,
+                120m,
+                18m,
+                false,
+                _batchId,
+                100m,
+                0m,
+                0m,
+                100m,
+                18m,
+                118m,
+                null,
+                null,
+                InstantDiscountType.None,
+                0m,
+                null)]);
         return OfflineSubmission.Record(
             _shopId, DeviceId, "client-1", InvoiceNumber, hash, OfflineSubmissionPayload.Serialize(payload),
             payload.SoldAt, Now, OfflineSubmissionSource.Sync, _cashier, null, null, leaseId, null);
@@ -249,6 +322,10 @@ public sealed class ReconciliationCaseMapperTests
             clientSaleId: clientSaleId,
             deviceId: DeviceId,
             syncedAt: Now);
-    private static OfflineTillReconciliationEligibility TillEligibility() => new(Substitute.For<Intelibill.Application.Features.Tills.ITillSessionPolicy>(), Substitute.For<ITillRepository>(), Substitute.For<IShopRepository>(), Substitute.For<Intelibill.Application.Common.Time.IBusinessClock>());
+    private static OfflineTillReconciliationEligibility TillEligibility() => new(
+        Substitute.For<Intelibill.Application.Features.Tills.ITillSessionPolicy>(),
+        Substitute.For<ITillRepository>(),
+        Substitute.For<IShopRepository>(),
+        Substitute.For<Intelibill.Application.Common.Time.IBusinessClock>());
 
 }

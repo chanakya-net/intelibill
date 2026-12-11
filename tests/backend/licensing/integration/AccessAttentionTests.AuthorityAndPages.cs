@@ -195,7 +195,9 @@ public sealed partial class AccessAttentionTests
         await AssertRestrictedSqlAsync(fixture);
     }
 
-    private static async Task AssertDowngradeDuringBlockedReadAsync(SubscriptionRenewalFixture fixture, SessionRefreshCookieBrowser security)
+    private static async Task AssertDowngradeDuringBlockedReadAsync(
+        SubscriptionRenewalFixture fixture,
+        SessionRefreshCookieBrowser security)
     {
         var owner = fixture.Hosts.LicensingOwner;
         await using var gate = new NpgsqlConnection(owner.ConnectionString);

@@ -78,7 +78,32 @@ public sealed record SalePreviewLineDto(
         decimal? configuredBatchRulePercentage,
         bool hasClientPriceMismatch,
         string? clientLineKey)
-        : this(SaleLineType.Goods, itemId, null, barcode, itemName, inventoryBatchId, batchNumber, quantity, costPrice, salesPrice, mrp, taxRatePercent, isPriceIncludingTax, preTaxAmountBeforeDiscount, itemDiscountAmount, saleDiscountAmount, taxableAmount, taxAmount, lineTotalAmount, maxAllowedItemDiscountFlat, maxAllowedItemDiscountPercent, configuredBatchRuleId, configuredBatchRulePercentage, hasClientPriceMismatch, clientLineKey)
+        : this(
+            SaleLineType.Goods,
+            itemId,
+            null,
+            barcode,
+            itemName,
+            inventoryBatchId,
+            batchNumber,
+            quantity,
+            costPrice,
+            salesPrice,
+            mrp,
+            taxRatePercent,
+            isPriceIncludingTax,
+            preTaxAmountBeforeDiscount,
+            itemDiscountAmount,
+            saleDiscountAmount,
+            taxableAmount,
+            taxAmount,
+            lineTotalAmount,
+            maxAllowedItemDiscountFlat,
+            maxAllowedItemDiscountPercent,
+            configuredBatchRuleId,
+            configuredBatchRulePercentage,
+            hasClientPriceMismatch,
+            clientLineKey)
     {
     }
 }

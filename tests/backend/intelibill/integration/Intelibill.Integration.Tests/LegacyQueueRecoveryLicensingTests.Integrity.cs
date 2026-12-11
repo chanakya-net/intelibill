@@ -31,7 +31,10 @@ public sealed partial class LegacyQueueRecoveryLicensingTests
             host, owner, vectors, verifiedAt, verifiedAt.AddDays(-1), At("2027-01-20T12:20:00Z"), verifiedAt, verifiedAt);
 
         _clock.Now = At("2027-01-20T13:00:00Z");
-        var imported = await SubmitRawRecoveryBundleAsync(owner, "legacy-queue-recovery-tamper-import", v6.GetProperty("exportedBundleText").GetString()!);
+        var imported = await SubmitRawRecoveryBundleAsync(
+            owner,
+            "legacy-queue-recovery-tamper-import",
+            v6.GetProperty("exportedBundleText").GetString()!);
         var caseId = imported.GetProperty("results")[0].GetProperty("caseId").GetGuid();
         var opened = await GetCaseDetailAsync(owner, caseId);
         Assert.Equal("RecoveryReview", opened.GetProperty("issueType").GetString());
@@ -183,7 +186,18 @@ public sealed partial class LegacyQueueRecoveryLicensingTests
             1, "INV-2026-27-", withReserver: true);
 
         await using var db = Open(Migrator);
-        var service = Service.Create(actor.Shop, "SVC-001", "Repair Service", null, 500m, "9987", 0m, false, true, actor.User, GstSupplyClass.Exempt);
+        var service = Service.Create(
+            actor.Shop,
+            "SVC-001",
+            "Repair Service",
+            null,
+            500m,
+            "9987",
+            0m,
+            false,
+            true,
+            actor.User,
+            GstSupplyClass.Exempt);
         db.Services.Add(service);
         var batchId = vectors.GetProperty("unversionedPreDocument").GetProperty("inventoryBatchId").GetGuid();
         var item = await db.Items.SingleAsync(i => i.ShopId == actor.Shop && i.Barcode == "LEG-7FF1", Ct);
@@ -241,7 +255,8 @@ public sealed partial class LegacyQueueRecoveryLicensingTests
         }
 
         _clock.Now = At("2027-01-20T13:00:00Z");
-        var legacyNode = JsonNode.Parse(vectors.GetProperty("unversionedPreDocument").GetProperty("expectedSyncRequestJson").GetString()!)!.AsObject();
+        var legacyNode = JsonNode.Parse(
+            vectors.GetProperty("unversionedPreDocument").GetProperty("expectedSyncRequestJson").GetString()!)!.AsObject();
         legacyNode["issuedByUserId"] = actor.User.ToString("D");
         legacyNode["calculationVersion"] = 1;
         var imported = await SubmitRawRecoveryBundleAsync(owner, "legacy-queue-recovery-legacy-goods-import",
@@ -330,7 +345,8 @@ public sealed partial class LegacyQueueRecoveryLicensingTests
         var owner = await db.ShopMemberships.Where(x => x.ShopId == shopId).Select(x => x.UserId).FirstAsync(Ct);
         Assert.False(shop.DeclareTaxProfile(LiveLegalName, "27", TaxRegime.Regular, LiveGstin, "B",
             EInvoiceStatus.BelowThreshold, owner, _clock.Now).IsError);
-        Assert.False(shop.UpdateDetails("Live Changed Shop Name", "99 New Street", "Mumbai", "Maharashtra", "400001", null, null, null).IsError);
+        Assert.False(
+            shop.UpdateDetails("Live Changed Shop Name", "99 New Street", "Mumbai", "Maharashtra", "400001", null, null, null).IsError);
         await db.SaveChangesAsync(Ct);
     }
 
@@ -339,10 +355,12 @@ public sealed partial class LegacyQueueRecoveryLicensingTests
         var archived = ArchivedV1Document();
         var seller = archived.GetProperty("seller");
         Assert.Equal(
-            (archived.GetProperty("number").GetString(), archived.GetProperty("seriesCode").GetString(), archived.GetProperty("fiscalYearStart").GetInt32()),
+            (archived.GetProperty(
+                "number").GetString(), archived.GetProperty("seriesCode").GetString(), archived.GetProperty("fiscalYearStart").GetInt32()),
             (posted.Number, posted.SeriesCode, posted.FiscalYearStart));
         Assert.Equal(
-            (seller.GetProperty("legalName").GetString(), seller.GetProperty("tradeName").GetString(), seller.GetProperty("gstin").GetString(),
+            (seller.GetProperty(
+                "legalName").GetString(), seller.GetProperty("tradeName").GetString(), seller.GetProperty("gstin").GetString(),
                 seller.GetProperty("address").GetString(), seller.GetProperty("stateCode").GetString()),
             (posted.Seller.LegalName, posted.Seller.TradeName, posted.Seller.Gstin, posted.Seller.Address, posted.Seller.StateCode));
         Assert.NotEqual(LiveLegalName, posted.Seller.LegalName);

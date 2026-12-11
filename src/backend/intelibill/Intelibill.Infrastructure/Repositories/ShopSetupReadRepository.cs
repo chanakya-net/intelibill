@@ -20,11 +20,15 @@ internal sealed class ShopSetupReadRepository(ApplicationDbContext db) : IShopSe
                 && m.User.IsLoginEnabled && (m.User.IsEmailVerified || m.User.IsPhoneVerified), ct),
             await db.Items.AnyAsync(item => item.ShopId == shopId && item.IsActive, ct),
             await db.Services.AnyAsync(service => service.ShopId == shopId && service.IsActive, ct),
-            await db.BankAccounts.AnyAsync(account => account.ShopId == shopId && account.BankName != "" && account.AccountNumber != "", ct));
+            await db.BankAccounts.AnyAsync(
+                account => account.ShopId == shopId && account.BankName != "" && account.AccountNumber != "",
+                ct));
 
     public async Task<IReadOnlyList<ShopSetupGoodsCandidate>> GetGoodsAsync(Guid shopId, int offset, int limit, CancellationToken ct) =>
         await db.InventoryBatches.AsNoTracking()
-            .Where(batch => batch.ShopId == shopId && batch.Item.ShopId == shopId && batch.Item.IsActive && !batch.IsVoided && batch.Quantity > 0)
+            .Where(
+                batch => batch.ShopId == shopId
+                    && batch.Item.ShopId == shopId && batch.Item.IsActive && !batch.IsVoided && batch.Quantity > 0)
             .OrderBy(batch => batch.Item.Name).ThenBy(batch => batch.ItemId)
             .ThenBy(batch => batch.ExpiryDate == null).ThenBy(batch => batch.ExpiryDate)
             .ThenBy(batch => EF.Functions.Collate(batch.BatchNumber, "C")).ThenBy(batch => batch.Id)

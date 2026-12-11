@@ -12,7 +12,8 @@ public sealed class ShopTrialBrowserTests(LicensingPostgreSqlFixture database, I
     : IClassFixture<LicensingPostgreSqlFixture>
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
-    private const string BrowserCommand = "bun x playwright test --config ../../../tests/backend/licensing/browser/playwright.shop-trial.config.ts";
+    private const string BrowserCommand =
+        "bun x playwright test --config ../../../tests/backend/licensing/browser/playwright.shop-trial.config.ts";
 
     [ShopTrialBrowserFact]
     [Trait("Category", "Browser")]
@@ -45,7 +46,11 @@ public sealed class ShopTrialBrowserTests(LicensingPostgreSqlFixture database, I
         await RecordEvidenceAsync(fixture, run, trial, owner.ShopId, timeout.Token);
     }
 
-    private static async Task<ShopTrialOperationV1> AssertPersistedAsync(ShopTrialFixture fixture, BrowserRun run, Merchant owner, Merchant branch)
+    private static async Task<ShopTrialOperationV1> AssertPersistedAsync(
+        ShopTrialFixture fixture,
+        BrowserRun run,
+        Merchant owner,
+        Merchant branch)
     {
         using var observations = JsonDocument.Parse(await File.ReadAllTextAsync(Path.Combine(run.Evidence, "observations.json")));
         var browserTrial = observations.RootElement.GetProperty("applied").Deserialize<ShopTrialOperationV1>(Json)!;
@@ -135,8 +140,17 @@ public sealed class ShopTrialBrowserTests(LicensingPostgreSqlFixture database, I
 
     private async Task RunAsync(BrowserRun run, string phase, CancellationToken ct)
     {
-        var start = new ProcessStartInfo("bun") { WorkingDirectory = run.Root, RedirectStandardOutput = true, RedirectStandardError = true };
-        foreach (var arg in new[] { "x", "playwright", "test", "--config", "../../../tests/backend/licensing/browser/playwright.shop-trial.config.ts", "--grep", "@" + phase })
+        var start = new ProcessStartInfo(
+            "bun")
+        { WorkingDirectory = run.Root, RedirectStandardOutput = true, RedirectStandardError = true };
+        foreach (var arg in new[] {
+            "x",
+            "playwright",
+            "test",
+            "--config",
+            "../../../tests/backend/licensing/browser/playwright.shop-trial.config.ts",
+            "--grep",
+            "@" + phase })
         {
             start.ArgumentList.Add(arg);
         }

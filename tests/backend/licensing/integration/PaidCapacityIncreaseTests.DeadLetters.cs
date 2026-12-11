@@ -25,7 +25,8 @@ public sealed partial class PaidCapacityIncreaseTests
         }
 
         await ExhaustDeliveriesAsync(delivery, consumed);
-        var evt = (Guid)(await fixture.ScalarAsync($"SELECT coalesce(consume_event,reserve_event) FROM capacity_increases WHERE order_id='{order.OrderId}'"))!;
+        var evt = (Guid)(await fixture.ScalarAsync(
+            $"SELECT coalesce(consume_event,reserve_event) FROM capacity_increases WHERE order_id='{order.OrderId}'"))!;
         var job = $"SELECT status FROM entitlement_outbox WHERE event_id='{evt}'";
         Assert.Equal("DeadLetter", await delivery.SourceScalarAsync(job));
         if (consumed)
@@ -47,7 +48,8 @@ public sealed partial class PaidCapacityIncreaseTests
         var status = await AccountTermAsync(package, term);
         Assert.Equal(consumed ? 4 : 3, status.GetProperty("purchasedCapacity").GetInt32());
         Assert.Equal(February29, status.GetProperty("paidThrough").GetDateTimeOffset());
-        var currentPlan = (Guid)(await fixture.ScalarAsync($"SELECT target_plan_version_id FROM capacity_change_quotes WHERE quote_id='{order.OrderId}'"))!;
+        var currentPlan = (Guid)(await fixture.ScalarAsync(
+            $"SELECT target_plan_version_id FROM capacity_change_quotes WHERE quote_id='{order.OrderId}'"))!;
         var renewal = await RenewalQuoteAsync(package with { Plan = currentPlan }, term, "Month");
         Assert.Equal(term, renewal.TermId);
         if (consumed)

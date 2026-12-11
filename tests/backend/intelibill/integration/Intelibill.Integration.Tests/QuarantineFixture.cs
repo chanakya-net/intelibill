@@ -15,10 +15,12 @@ internal static class QuarantineFixture
     {
         await using var tx = await db.Database.BeginTransactionAsync();
         var batch = await db.InventoryBatches.SingleAsync(x => x.Id == batchId);
-        var effective = await new Intelibill.Infrastructure.Repositories.ExpiryPolicyRepository(db).GetEffectiveAsync(batch.ShopId, batch.ItemId, null, default);
+        var effective = await new Intelibill.Infrastructure.Repositories.ExpiryPolicyRepository(
+            db).GetEffectiveAsync(batch.ShopId, batch.ItemId, null, default);
         if (!effective.HistoryKnown || effective.Policy is null || (!batch.ExpiryDate.HasValue && !effective.Policy.ExpiryRequired))
         {
-            throw new InvalidOperationException("A fixture recovery needs retained policy and dated expired or genuinely required undated goods.");
+            throw new InvalidOperationException(
+                "A fixture recovery needs retained policy and dated expired or genuinely required undated goods.");
         }
 
         var date = batch.ExpiryDate?.AddDays(1) ?? BusinessDates.Today;
@@ -26,15 +28,50 @@ internal static class QuarantineFixture
         var soldAt = returnedAt.AddDays(-2);
         var line = new SaleLineInput(batch.ShopId, SaleLineType.Goods, batch.ItemId, batch.Id, null, "Recovered fixture goods", "FIXTURE",
             quantity, batch.CostPrice, batch.SalesPrice, batch.Mrp, 0, false, false);
-        var sale = Sale.Record(batch.ShopId, batch.CreatedBy, Guid.NewGuid().ToString(), "fixture", $"F-{Guid.NewGuid():N}", [line], null, "Fixture buyer", null,
+        var sale = Sale.Record(
+            batch.ShopId,
+            batch.CreatedBy,
+            Guid.NewGuid().ToString(),
+            "fixture",
+            $"F-{Guid.NewGuid():N}",
+            [line],
+            null,
+            "Fixture buyer",
+            null,
             PaymentMethod.Cash, quantity * batch.SalesPrice, 0, soldAt, BusinessDay.InDefaultZone(soldAt)).Value;
-        var recovered = SaleReturn.Record(batch.ShopId, sale.Id, $"FR-{Guid.NewGuid():N}", returnedAt, BusinessDay.InDefaultZone(returnedAt), batch.CreatedBy,
+        var recovered = SaleReturn.Record(
+            batch.ShopId,
+            sale.Id,
+            $"FR-{Guid.NewGuid():N}",
+            returnedAt,
+            BusinessDay.InDefaultZone(returnedAt),
+            batch.CreatedBy,
             "Previously recovered stock, no financial refund", 0, 0, 0, null, 0, 0, null, null,
-            [new(batch.ShopId, sale.Items.Single().Id, quantity, SaleReturnCondition.Restockable, batch.CostPrice, batch.SalesPrice, 0, false,
+            [new(
+                batch.ShopId,
+                sale.Items.Single().Id,
+                quantity,
+                SaleReturnCondition.Restockable,
+                batch.CostPrice,
+                batch.SalesPrice,
+                0,
+                false,
                 quantity * batch.SalesPrice, 0, quantity * batch.SalesPrice, 0, "Recovered without refund")]).Value;
-        var movement = StockTransaction.Create(batch.ShopId, batch.ItemId, batch.Id, StockTransactionType.Ret, quantity, recovered.ReturnNumber,
+        var movement = StockTransaction.Create(
+            batch.ShopId,
+            batch.ItemId,
+            batch.Id,
+            StockTransactionType.Ret,
+            quantity,
+            recovered.ReturnNumber,
             "Retained fixture recovery", returnedAt, batch.CreatedBy, batch.CreatedBy).Value;
-        var outMovement = StockTransaction.Create(batch.ShopId, batch.ItemId, batch.Id, StockTransactionType.Out, -quantity, sale.InvoiceNumber,
+        var outMovement = StockTransaction.Create(
+            batch.ShopId,
+            batch.ItemId,
+            batch.Id,
+            StockTransactionType.Out,
+            -quantity,
+            sale.InvoiceNumber,
             "Original fixture sale", soldAt, batch.CreatedBy, batch.CreatedBy).Value;
         var returnedLine = recovered.Items.Single();
         var reason = batch.ExpiryDate.HasValue ? "Expiry.Expired" : "Expiry.RequiredDateMissing";

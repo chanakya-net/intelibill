@@ -68,7 +68,10 @@ public sealed partial class RefundReconciliationTests
         var config = fixture.Hosts.Licensing.Services.GetRequiredService<IConfiguration>();
         config["FixtureCredentials:Rzp:KeySecret"] = null;
         using var ingress = fixture.Hosts.Licensing.CreateClient();
-        using var hint = await PaymentWebhooksTests.SendAsync(ingress, RefundEventBody(payment, remoteId, receipt, 4500), "evt_rotated_hint");
+        using var hint = await PaymentWebhooksTests.SendAsync(
+            ingress,
+            RefundEventBody(payment, remoteId, receipt, 4500),
+            "evt_rotated_hint");
         Assert.Equal(HttpStatusCode.NoContent, hint.StatusCode);
         Assert.Equal(1L, await fixture.CountAsync("refund_work", $"candidate_reference='{remoteId}'"));
         for (var hour = 0; hour < 13; hour++)

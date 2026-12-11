@@ -107,7 +107,11 @@ public sealed class RecordSaleCommandHandler
             await unitOfWork.BeginTransactionAsync(cancellationToken);
             transactionStarted = true;
             await saleRepository.LockIdempotencyKeyAsync(command.ShopId, command.ActorUserId, normalizedIdempotencyKey, cancellationToken);
-            var committed = await replayReader.RecheckSessionThenReplayAsync(command, normalizedIdempotencyKey, requestHash, cancellationToken);
+            var committed = await replayReader.RecheckSessionThenReplayAsync(
+                command,
+                normalizedIdempotencyKey,
+                requestHash,
+                cancellationToken);
             if (committed.HasValue)
             {
                 return committed.Value;
@@ -258,7 +262,12 @@ public sealed class RecordSaleCommandHandler
                     cancellationToken);
             }
 
-            var stockOrError = await stockAndDuePoster.DeductStockAsync(command, lines.ValidatedLines, invoiceNumber, context.SoldAt, cancellationToken);
+            var stockOrError = await stockAndDuePoster.DeductStockAsync(
+                command,
+                lines.ValidatedLines,
+                invoiceNumber,
+                context.SoldAt,
+                cancellationToken);
             if (stockOrError.IsError)
             {
                 return stockOrError.Errors;
@@ -288,7 +297,8 @@ public sealed class RecordSaleCommandHandler
 
             return saleDtoBuilder.BuildSaleDto(sale, lines.ItemById, sale.Warnings, creditNoteRedemptionsOrError.Value);
         }
-        catch (Exception exception) when (unitOfWork.IsConcurrencyConflict(exception) && IsCreditNoteConcurrencyConflict(command, exception))
+        catch (Exception exception) when (unitOfWork.IsConcurrencyConflict(
+            exception) && IsCreditNoteConcurrencyConflict(command, exception))
         {
             return Errors.Sale.CreditNoteRedemptionConflict;
         }
@@ -336,7 +346,12 @@ public sealed class RecordSaleCommandHandler
     {
         // Acquisition is local to this transaction. Every new attempt reacquires/reloads; never
         // reuse the posting service's cached tracked session after commit or rollback.
-        var tillOrError = await tillPosting.AcquireAsync(command.ShopId, command.ActorUserId, command.Till, businessDate, cancellationToken);
+        var tillOrError = await tillPosting.AcquireAsync(
+            command.ShopId,
+            command.ActorUserId,
+            command.Till,
+            businessDate,
+            cancellationToken);
         if (tillOrError.IsError)
         {
             return tillOrError.Errors;
@@ -465,7 +480,11 @@ public sealed class RecordSaleCommandHandler
             sale.ApplyCreditTerms(creditCheck.CreditTermsDays);
             if (creditCheck.Decision is { Kind: CreditDecisionKind.Overridden, Override: { } approved })
             {
-                sale.RecordCreditOverride(approved.Reason, command.ActorUserId, approved.ObservedExposure, creditCheck.Decision.CreditLimit);
+                sale.RecordCreditOverride(
+                    approved.Reason,
+                    command.ActorUserId,
+                    approved.ObservedExposure,
+                    creditCheck.Decision.CreditLimit);
             }
         }
 

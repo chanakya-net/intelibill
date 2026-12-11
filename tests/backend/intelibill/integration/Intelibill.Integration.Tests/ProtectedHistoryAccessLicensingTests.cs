@@ -169,7 +169,14 @@ public sealed partial class ProtectedHistoryAccessLicensingTests
         var restriction = firstGrant with
         {
             EventId = Guid.NewGuid(),
-            Shop = firstGrant.Shop! with { Revision = 2, Suspension = new CustomerSuspensionV1("Security", effective, "Fixture restriction") },
+            Shop = firstGrant.Shop! with
+            {
+                Revision = 2,
+                Suspension = new CustomerSuspensionV1(
+                "Security",
+                effective,
+                "Fixture restriction")
+            },
         };
         await DeliverAsync(delivery, key, restriction);
         _clock.Now = effective;

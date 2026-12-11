@@ -124,4 +124,8 @@ public sealed record AllocatePaymentRequest(
     string? OperationKey = null);
 
 /// <param name="OperationKey">Required: a retry with the same key replays the committed reversal.</param>
-public sealed record ReversePaymentRequest(string? Reason, string? OperationKey, TillPostingContext? Till = null, TillSettlementEvidence? SettlementEvidence = null);
+public sealed record ReversePaymentRequest(
+    string? Reason,
+    string? OperationKey,
+    TillPostingContext? Till = null,
+    TillSettlementEvidence? SettlementEvidence = null);

@@ -59,7 +59,11 @@ public sealed partial class VerifiedTradingAuthorityLicensingTests(PostgreSqlTes
         new ShopLicenceFence(db, new LicenceActionPolicy(), _clock).EnterAsync(shop, action, Ct);
 
     private async Task ApplyAsync(ApplicationDbContext db, Binding binding, DateTimeOffset accountVerified, DateTimeOffset shopVerified,
-        DateTimeOffset end, long shopRevision = 1, string restriction = "Unrestricted", long accountRevision = 1, DateTimeOffset? boundary = null,
+        DateTimeOffset end,
+        long shopRevision = 1,
+        string restriction = "Unrestricted",
+        long accountRevision = 1,
+        DateTimeOffset? boundary = null,
         string state = "Active")
     {
         var snapshot = new EntitlementSnapshotV1(1, EntitlementSnapshotsV1.PolicyVersion, Guid.NewGuid(),

@@ -23,7 +23,10 @@ internal sealed class PaymentOptions
 /// of the selected provider; a simulator is always refused outside Development/Testing.
 /// </summary>
 internal sealed class PaymentGatewayResolver(IServiceProvider services, IOptions<PaymentOptions> options,
-    IHostEnvironment environment, IOptions<RazorpayOptions> razorpay, PaymentProviderConfiguration registry, PaymentProviderBindings bindings) : IPaymentGatewayResolver, IPaymentProviderRegistry
+    IHostEnvironment environment,
+    IOptions<RazorpayOptions> razorpay,
+    PaymentProviderConfiguration registry,
+    PaymentProviderBindings bindings) : IPaymentGatewayResolver, IPaymentProviderRegistry
 {
     internal static bool SimulatorEnabled(PaymentOptions options, IHostEnvironment environment) =>
         options.Mode == PaymentOptions.LocalSimulator && (environment.IsDevelopment() || environment.IsEnvironment("Testing"));
@@ -70,7 +73,8 @@ internal sealed class PaymentGatewayResolver(IServiceProvider services, IOptions
 
         if (Razorpay() is { } razorpayGateway)
         {
-            profiles.Add(new(PaymentProviderConfiguration.LegacyRazorpayProfileId, razorpayGateway.Pin, ForPin(razorpayGateway.Pin) is not null,
+            profiles.Add(
+                new(PaymentProviderConfiguration.LegacyRazorpayProfileId, razorpayGateway.Pin, ForPin(razorpayGateway.Pin) is not null,
                 ForPin(razorpayGateway.Pin) is null ? "InvalidProfile" : null));
         }
 

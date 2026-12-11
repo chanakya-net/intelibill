@@ -25,7 +25,11 @@ public sealed partial class SalesController
     [Authorize(Policy = "OwnerOrManager")]
     [LicenceAction(LicenceAction.SourceCorrection)]
     [SuspensionAtSource(CheckRecovery = true)]
-    public async Task<IActionResult> CancelSale(Guid saleId, CancelSaleRequest request, [FromServices] SaleCancellationService service, CancellationToken ct)
+    public async Task<IActionResult> CancelSale(
+        Guid saleId,
+        CancelSaleRequest request,
+        [FromServices] SaleCancellationService service,
+        CancellationToken ct)
     {
         var auth = CheckAuthAndShop();
         if (auth is not null)

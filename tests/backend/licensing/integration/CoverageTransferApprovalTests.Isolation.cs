@@ -29,7 +29,13 @@ public sealed partial class CoverageTransferApprovalTests
         Assert.Equal(confirmation, await s.Source.Payer.Client.GetStringAsync(doc.Confirmation));
     }
 
-    internal sealed record OriginalDocument(Guid Order, Guid Version, string List, string Content, string Confirmation, string ConfirmationContent);
+    internal sealed record OriginalDocument(
+        Guid Order,
+        Guid Version,
+        string List,
+        string Content,
+        string Confirmation,
+        string ConfirmationContent);
 
     internal static async Task ApplyTransferAsync(Scenario s, SessionRefreshCookieBrowser? existingManager = null,
         string managerEmail = "privacy@example.test")

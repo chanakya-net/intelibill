@@ -61,7 +61,9 @@ public sealed class TallySalesVoucherExportTests
             new(100m, 0m, taxes, 18m, 0m, 118m), [], InvoiceSignatureMode.AuthorisedSignatory, "Recorded"), GstReturnMonth.Of(SaleDay));
 
         var original = XDocument.Load(Path.Combine(AppContext.BaseDirectory, "fixtures", "gst", "tally", "qa-sample-vouchers.xml"));
-        var legacyWalkIn = Assert.Single(original.Descendants("VOUCHER"), voucher => voucher.Element("VOUCHERNUMBER")?.Value == "A/2627/000001");
+        var legacyWalkIn = Assert.Single(
+            original.Descendants("VOUCHER"),
+            voucher => voucher.Element("VOUCHERNUMBER")?.Value == "A/2627/000001");
         var file = await RenderFile(ledgers, Sales(sale, ledgers));
         var updated = TallyImportXml.SingleVoucher(TallyImportXml.ReadVouchers(file.Content), "Sales");
 

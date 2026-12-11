@@ -150,14 +150,17 @@ public sealed partial class RefundApprovalTests
     }
 
     /// <summary>Two independent live sessions of two different Billing operators.</summary>
-    internal static async Task<(SessionRefreshCookieBrowser Alpha, SessionRefreshCookieBrowser Beta)> TwoSessionsAsync(SubscriptionRenewalFixture fixture)
+    internal static async Task<(SessionRefreshCookieBrowser Alpha, SessionRefreshCookieBrowser Beta)> TwoSessionsAsync(
+        SubscriptionRenewalFixture fixture)
     {
         var sessions = await BillingSessionsAsync(fixture, ManualPaymentTests.BillingEmail, "second.billing@example.test");
         return (sessions[0], sessions[1]);
     }
 
     /// <summary>Enrols every operator under one owner session, then signs each in (password + TOTP).</summary>
-    internal static async Task<SessionRefreshCookieBrowser[]> BillingSessionsAsync(SubscriptionRenewalFixture fixture, params string[] emails)
+    internal static async Task<SessionRefreshCookieBrowser[]> BillingSessionsAsync(
+        SubscriptionRenewalFixture fixture,
+        params string[] emails)
     {
         var catalogue = fixture.Checkout.Trial.Catalogue;
         var seeds = new List<string>();
@@ -166,7 +169,10 @@ public sealed partial class RefundApprovalTests
             foreach (var email in emails)
             {
                 seeds.Add(await catalogue.EnrollOperatorAsync(owner, email));
-                await CatalogueAdminFixture.GrantAsync(owner, email, email.StartsWith("support", StringComparison.Ordinal) ? "support" : "billing");
+                await CatalogueAdminFixture.GrantAsync(
+                    owner,
+                    email,
+                    email.StartsWith("support", StringComparison.Ordinal) ? "support" : "billing");
             }
         }
 
@@ -199,7 +205,11 @@ public sealed partial class RefundApprovalTests
     }
 
     /// <summary>An open transaction holding one refund advisory lock until disposed.</summary>
-    internal sealed class ReceiptHold(SubscriptionRenewalFixture fixture, NpgsqlConnection connection, NpgsqlTransaction transaction, int pid)
+    internal sealed class ReceiptHold(
+        SubscriptionRenewalFixture fixture,
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        int pid)
         : IAsyncDisposable
     {
         /// <summary>Waits until at least <paramref name="expected"/> other backends are blocked by this holder.</summary>

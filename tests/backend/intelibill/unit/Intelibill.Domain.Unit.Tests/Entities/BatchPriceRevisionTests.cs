@@ -5,7 +5,20 @@ namespace Intelibill.Domain.Unit.Tests.Entities;
 public sealed class BatchPriceRevisionTests
 {
     private static InventoryBatch Batch() =>
-        InventoryBatch.Create(Guid.NewGuid(), Guid.NewGuid(), "B-1", 10m, 100m, 150m, 140m, 5m, false, null, null, null, Guid.NewGuid()).Value;
+        InventoryBatch.Create(
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            "B-1",
+            10m,
+            100m,
+            150m,
+            140m,
+            5m,
+            false,
+            null,
+            null,
+            null,
+            Guid.NewGuid()).Value;
 
     [Fact]
     public void ReviseRetailTerms_ChangesPricesInPlaceAndLeavesStockAndCost()
@@ -45,7 +58,9 @@ public sealed class BatchPriceRevisionTests
         var batch = Batch();
         batch.Void(Guid.NewGuid());
 
-        Assert.Equal("InventoryBatch.Voided", batch.ReviseRetailTerms("B-1", 150m, 140m, 5m, false, null, null, Guid.NewGuid()).FirstError.Code);
+        Assert.Equal(
+            "InventoryBatch.Voided",
+            batch.ReviseRetailTerms("B-1", 150m, 140m, 5m, false, null, null, Guid.NewGuid()).FirstError.Code);
     }
 
     [Fact]

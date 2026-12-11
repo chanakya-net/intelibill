@@ -113,7 +113,12 @@ public sealed class RecordSupplierBillCommandHandler(
         }
 
         var recorded = SupplierBill.Record(
-            booking.Supplier, booking.Draft.Input with { ReturnMonth = month.Value }, booking.Draft.Lines, booking.Original, command.Actor, now);
+            booking.Supplier,
+            booking.Draft.Input with { ReturnMonth = month.Value },
+            booking.Draft.Lines,
+            booking.Original,
+            command.Actor,
+            now);
         if (recorded.IsError)
         {
             return recorded.Errors;

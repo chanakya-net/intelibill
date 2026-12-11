@@ -93,7 +93,8 @@ internal sealed class SaleRepository : RepositoryBase<Sale>, ISaleRepository
                 .ToListAsync(cancellationToken);
         }
         // Npgsql counts a lock timeout as transient, so the execution strategy hands it back wrapped.
-        catch (Exception ex) when ((ex as PostgresException ?? ex.InnerException as PostgresException)?.SqlState == PostgresErrorCodes.LockNotAvailable)
+        catch (Exception ex) when ((ex as PostgresException ?? ex.InnerException as PostgresException)?.SqlState == PostgresErrorCodes
+            .LockNotAvailable)
         {
             // The statement failed, so the transaction is now aborted; the caller rolls it back.
             return RowLockOutcome.TimedOut;
@@ -136,7 +137,11 @@ internal sealed class SaleRepository : RepositoryBase<Sale>, ISaleRepository
             $"SELECT pg_advisory_xact_lock({checkoutLockNamespace}, hashtext({key}))", cancellationToken);
     }
 
-    public async Task<Sale?> GetByIdempotencyKeyAsync(Guid shopId, Guid actorUserId, string idempotencyKey, CancellationToken cancellationToken = default) =>
+    public async Task<Sale?> GetByIdempotencyKeyAsync(
+        Guid shopId,
+        Guid actorUserId,
+        string idempotencyKey,
+        CancellationToken cancellationToken = default) =>
         await DbSet
             .AsNoTracking()
             .Include(s => s.Items)
@@ -185,14 +190,20 @@ internal sealed class SaleRepository : RepositoryBase<Sale>, ISaleRepository
                 .ThenByDescending(s => s.Id)
                 .ToListAsync(cancellationToken);
 
-    public async Task<IReadOnlyList<Sale>> GetByCustomerAsync(Guid shopId, Guid customerId, CancellationToken cancellationToken = default) =>
+    public async Task<IReadOnlyList<Sale>> GetByCustomerAsync(
+        Guid shopId,
+        Guid customerId,
+        CancellationToken cancellationToken = default) =>
         await DbSet
             .Include(s => s.Items)
             .Where(s => s.ShopId == shopId && s.CustomerId == customerId)
             .OrderByDescending(s => s.SoldAt)
             .ToListAsync(cancellationToken);
 
-    public async Task<IReadOnlyList<Sale>> GetByShopAndDateAsync(Guid shopId, DateOnly reportingDay, CancellationToken cancellationToken = default) =>
+    public async Task<IReadOnlyList<Sale>> GetByShopAndDateAsync(
+        Guid shopId,
+        DateOnly reportingDay,
+        CancellationToken cancellationToken = default) =>
         await DbSet
             .Include(s => s.Items)
             .Where(s => s.ShopId == shopId
@@ -200,7 +211,11 @@ internal sealed class SaleRepository : RepositoryBase<Sale>, ISaleRepository
             .OrderByDescending(s => s.SoldAt)
             .ToListAsync(cancellationToken);
 
-    public async Task<IReadOnlyList<Sale>> GetByShopAndDateRangeAsync(Guid shopId, DateOnly startDate, DateOnly endDate, CancellationToken cancellationToken = default) =>
+    public async Task<IReadOnlyList<Sale>> GetByShopAndDateRangeAsync(
+        Guid shopId,
+        DateOnly startDate,
+        DateOnly endDate,
+        CancellationToken cancellationToken = default) =>
         await DbSet
             .Include(s => s.Items)
             .Where(s => s.ShopId == shopId
@@ -209,7 +224,9 @@ internal sealed class SaleRepository : RepositoryBase<Sale>, ISaleRepository
             .OrderByDescending(s => s.SoldAt)
             .ToListAsync(cancellationToken);
 
-    public async Task<IReadOnlyList<DashboardLatestSaleReadModel>> GetLatestDashboardSalesAsync(Guid shopId, CancellationToken cancellationToken = default) =>
+    public async Task<IReadOnlyList<DashboardLatestSaleReadModel>> GetLatestDashboardSalesAsync(
+        Guid shopId,
+        CancellationToken cancellationToken = default) =>
         await DbSet
             .AsNoTracking()
             .Where(s => s.ShopId == shopId)
@@ -224,8 +241,10 @@ internal sealed class SaleRepository : RepositoryBase<Sale>, ISaleRepository
                 s.TotalAmount)
             {
                 Status = s.Status,
-                CancellationReference = _context.Set<SaleCancellation>().Where(c => c.ShopId == shopId && c.SaleId == s.Id).Select(c => c.ReferenceNumber).FirstOrDefault(),
-                CancelledAt = _context.Set<SaleCancellation>().Where(c => c.ShopId == shopId && c.SaleId == s.Id).Select(c => (DateTimeOffset?)c.CancelledAt).FirstOrDefault(),
+                CancellationReference = _context.Set<SaleCancellation>().Where(
+                    c => c.ShopId == shopId && c.SaleId == s.Id).Select(c => c.ReferenceNumber).FirstOrDefault(),
+                CancelledAt = _context.Set<SaleCancellation>().Where(
+                    c => c.ShopId == shopId && c.SaleId == s.Id).Select(c => (DateTimeOffset?)c.CancelledAt).FirstOrDefault(),
             })
             .ToListAsync(cancellationToken);
 
@@ -329,8 +348,10 @@ internal sealed class SaleRepository : RepositoryBase<Sale>, ISaleRepository
                 s.CustomerPhone,
                 s.CreditNoteAppliedAmount,
                 s.Status,
-                CancellationReference = _context.Set<SaleCancellation>().Where(c => c.ShopId == filter.ShopId && c.SaleId == s.Id).Select(c => c.ReferenceNumber).FirstOrDefault(),
-                CancelledAt = _context.Set<SaleCancellation>().Where(c => c.ShopId == filter.ShopId && c.SaleId == s.Id).Select(c => (DateTimeOffset?)c.CancelledAt).FirstOrDefault(),
+                CancellationReference = _context.Set<SaleCancellation>().Where(
+                    c => c.ShopId == filter.ShopId && c.SaleId == s.Id).Select(c => c.ReferenceNumber).FirstOrDefault(),
+                CancelledAt = _context.Set<SaleCancellation>().Where(
+                    c => c.ShopId == filter.ShopId && c.SaleId == s.Id).Select(c => (DateTimeOffset?)c.CancelledAt).FirstOrDefault(),
                 ItemCount = _context.SaleItems.Count(i => i.SaleId == s.Id),
             })
             .ToListAsync(cancellationToken);
@@ -546,14 +567,19 @@ internal sealed class SaleRepository : RepositoryBase<Sale>, ISaleRepository
             .ToListAsync(cancellationToken);
 
         var cancellationMetrics = await (from c in _context.Set<SaleCancellation>().AsNoTracking()
-                                         join sale in DbSet.AsNoTracking() on new { c.ShopId, c.SaleId } equals new { sale.ShopId, SaleId = sale.Id }
+                                         join sale in DbSet.AsNoTracking() on new { c.ShopId, c.SaleId } equals new
+                                         {
+                                             sale.ShopId,
+                                             SaleId = sale.Id
+                                         }
                                          where c.ShopId == shopId && sale.CustomerId != null && customerIds.Contains(sale.CustomerId.Value)
                                          group c by sale.CustomerId!.Value into g
                                          select new
                                          {
                                              CustomerId = g.Key,
                                              Lifetime = g.Sum(c => c.TotalAmount),
-                                             CurrentMonth = g.Sum(c => c.CancelledAt >= startOffset && c.CancelledAt < endOffset ? c.TotalAmount : 0m)
+                                             CurrentMonth = g.Sum(
+                                                 c => c.CancelledAt >= startOffset && c.CancelledAt < endOffset ? c.TotalAmount : 0m)
                                          })
             .ToDictionaryAsync(c => c.CustomerId, cancellationToken);
         return metricsList.Select(m => cancellationMetrics.TryGetValue(m.CustomerId, out var c)

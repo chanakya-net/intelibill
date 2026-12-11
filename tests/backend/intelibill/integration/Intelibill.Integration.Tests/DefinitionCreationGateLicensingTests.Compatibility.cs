@@ -127,7 +127,9 @@ public sealed partial class DefinitionCreationGateLicensingTests
             await db.SaveChangesAsync(Ct);
         }
         using var switched = await staff.PostAsJsonAsync("/api/shops/switch", new { shopId = binding.Shop }, Ct);
-        staff.DefaultRequestHeaders.Authorization = new("Bearer", (await ReadSuccessAsync(switched)).GetProperty("accessToken").GetString());
+        staff.DefaultRequestHeaders.Authorization = new(
+            "Bearer",
+            (await ReadSuccessAsync(switched)).GetProperty("accessToken").GetString());
 
         using var itemPost = await WriteAsync(staff, "item", "staff-post");
         using var servicePost = await WriteAsync(staff, "service", "staff-post");

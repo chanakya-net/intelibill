@@ -128,15 +128,25 @@ public abstract class OfflinePermitHttpFixture(PostgreSqlTestFixture fixture, IT
         return actor with { Binding = binding };
     }
 
-    private protected async Task<HttpClient> CreateSecondSessionClientAsync(ApiWebApplicationFactory host, Actor actor, DateTimeOffset authUntil)
+    private protected async Task<HttpClient> CreateSecondSessionClientAsync(
+        ApiWebApplicationFactory host,
+        Actor actor,
+        DateTimeOffset authUntil)
     {
         var saved = _clock.Now;
         _clock.Now = EntitlementSnapshotsV1.Instant(TimeProvider.System);
         try
         {
             var client = CreateClient(host);
-            using var login = await client.PostAsJsonAsync("/api/auth/login", new { identifier = actor.Email, password = OwnerPassword }, Ct);
-            await SwitchClientShopAsync(client, (await ReadSuccessAsync(login)).GetProperty("accessToken").GetString()!, actor.Shop, authUntil);
+            using var login = await client.PostAsJsonAsync(
+                "/api/auth/login",
+                new { identifier = actor.Email, password = OwnerPassword },
+                Ct);
+            await SwitchClientShopAsync(
+                client,
+                (await ReadSuccessAsync(login)).GetProperty("accessToken").GetString()!,
+                actor.Shop,
+                authUntil);
             return client;
         }
         finally { _clock.Now = saved; }
@@ -257,7 +267,11 @@ public abstract class OfflinePermitHttpFixture(PostgreSqlTestFixture fixture, IT
             $"UPDATE public.shop_license_states SET enforcement_activated_at = {_clock.Now} WHERE shop_id = {shop}", Ct));
     }
 
-    private protected async Task<Actor> OpenHistoricalShopAsync(HttpClient client, DateTimeOffset start, DateTimeOffset end, bool enforce = true)
+    private protected async Task<Actor> OpenHistoricalShopAsync(
+        HttpClient client,
+        DateTimeOffset start,
+        DateTimeOffset end,
+        bool enforce = true)
     {
         var actor = await OpenShopAsync(client, start, end);
         await using var db = Open(Migrator);
@@ -415,7 +429,12 @@ public abstract class OfflinePermitHttpFixture(PostgreSqlTestFixture fixture, IT
             await db.InventoryBatches.Where(x => x.ShopId == shopId).SumAsync(x => x.Quantity, Ct));
     }
 
-    private protected sealed record ShopEconomicFacts(int Sales, int OutStockTransactions, int LedgerEntries, int TillRecords, decimal BatchQuantity);
+    private protected sealed record ShopEconomicFacts(
+        int Sales,
+        int OutStockTransactions,
+        int LedgerEntries,
+        int TillRecords,
+        decimal BatchQuantity);
 
     private protected async Task<Guid> OpenTillAsync(ApiWebApplicationFactory host, Actor actor)
     {
@@ -437,7 +456,18 @@ public abstract class OfflinePermitHttpFixture(PostgreSqlTestFixture fixture, IT
         var zone = await db.Shops.Where(x => x.Id == actor.Shop).Select(x => x.BusinessTimeZoneId).SingleAsync(Ct);
         var date = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, TimeZoneInfo.FindSystemTimeZoneById(zone)).DateTime);
         var till = Till.Create(actor.Shop, $"Front {Guid.NewGuid():N}"[..20], actor.User, now).Value;
-        var session = TillSession.Open(actor.Shop, till.Id, actor.User, till.Name, "Fixture Owner", actor.User, now, date, zone, 0m, null).Value;
+        var session = TillSession.Open(
+            actor.Shop,
+            till.Id,
+            actor.User,
+            till.Name,
+            "Fixture Owner",
+            actor.User,
+            now,
+            date,
+            zone,
+            0m,
+            null).Value;
         db.AddRange(till, session);
         await db.SaveChangesAsync(Ct);
         return session.Id;
@@ -568,7 +598,12 @@ public abstract class OfflinePermitHttpFixture(PostgreSqlTestFixture fixture, IT
     private protected sealed class TestClock(DateTimeOffset now) : TimeProvider
     {
         private long _ticks = now.UtcTicks;
-        public DateTimeOffset Now { get => new(Interlocked.Read(ref _ticks), TimeSpan.Zero); set => Interlocked.Exchange(ref _ticks, value.UtcTicks); }
+        public DateTimeOffset Now
+        {
+            get => new(
+            Interlocked.Read(ref _ticks),
+            TimeSpan.Zero); set => Interlocked.Exchange(ref _ticks, value.UtcTicks);
+        }
         public override DateTimeOffset GetUtcNow() => Now;
     }
 }

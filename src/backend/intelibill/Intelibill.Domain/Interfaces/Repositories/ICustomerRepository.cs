@@ -6,8 +6,14 @@ namespace Intelibill.Domain.Interfaces.Repositories;
 
 public interface ICustomerRepository : IRepository<Customer>
 {
-    Task<PartyDirectoryPage<Customer>> GetDirectoryAsync(Guid shopId, PartyDirectoryQuery query, CancellationToken cancellationToken = default);
-    Task<CustomerDirectorySummary> GetDirectorySummaryAsync(Guid shopId, UtcDateWindow month, CancellationToken cancellationToken = default);
+    Task<PartyDirectoryPage<Customer>> GetDirectoryAsync(
+        Guid shopId,
+        PartyDirectoryQuery query,
+        CancellationToken cancellationToken = default);
+    Task<CustomerDirectorySummary> GetDirectorySummaryAsync(
+        Guid shopId,
+        UtcDateWindow month,
+        CancellationToken cancellationToken = default);
     Task<IReadOnlyList<Customer>> GetByShopIdAsync(Guid shopId, CancellationToken cancellationToken = default);
     IAsyncEnumerable<Customer> StreamActiveByShopAsync(Guid shopId, CancellationToken cancellationToken = default);
     Task<Customer?> GetByShopAndIdAsync(Guid shopId, Guid customerId, CancellationToken cancellationToken = default);

@@ -26,7 +26,10 @@ public sealed partial class ManualPaymentTests
 
             var status = candidate.Deserialize<CheckoutPaymentV1>(JsonSerializerOptions.Web)!;
             Assert.Equal(item.GetProperty("valid").GetBoolean(), CheckoutPaymentsV1.HasValidPaymentSource(status));
-            Assert.InRange(JsonSerializer.SerializeToUtf8Bytes(status, JsonSerializerOptions.Web).Length, 1, CheckoutPaymentsV1.MaxStatusBytes);
+            Assert.InRange(
+                JsonSerializer.SerializeToUtf8Bytes(status, JsonSerializerOptions.Web).Length,
+                1,
+                CheckoutPaymentsV1.MaxStatusBytes);
         }
     }
 

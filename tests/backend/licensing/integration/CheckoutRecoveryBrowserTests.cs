@@ -71,7 +71,10 @@ public sealed class CheckoutRecoveryBrowserTests(LicensingPostgreSqlFixture data
         AssertStatus(await StatusAsync(payer.Client, quote), "Verified", "Fulfilled", "Applying");
     }
 
-    private static async Task<CheckoutQuoteV1> PrepareOtherAccountAsync(SimulatorPurchaseFixture fixture, Merchant payer, CheckoutQuoteV1 quote)
+    private static async Task<CheckoutQuoteV1> PrepareOtherAccountAsync(
+        SimulatorPurchaseFixture fixture,
+        Merchant payer,
+        CheckoutQuoteV1 quote)
     {
         var account = await CreateAccountAsync(payer.Client, "Recovery second account");
         var shop = await SignInAsync(fixture.Hosts, ShopRole.Owner);
@@ -100,7 +103,9 @@ public sealed class CheckoutRecoveryBrowserTests(LicensingPostgreSqlFixture data
 
     private async Task RunAsync(Run run, string origin, string phase, CancellationToken ct)
     {
-        var start = new ProcessStartInfo("bun") { WorkingDirectory = run.Frontend, RedirectStandardOutput = true, RedirectStandardError = true };
+        var start = new ProcessStartInfo(
+            "bun")
+        { WorkingDirectory = run.Frontend, RedirectStandardOutput = true, RedirectStandardError = true };
         foreach (var arg in new[] { "x", "playwright", "test", "--config", Configuration, "--grep", "@" + phase })
         {
             start.ArgumentList.Add(arg);
@@ -141,7 +146,8 @@ public sealed class CheckoutRecoveryBrowserTests(LicensingPostgreSqlFixture data
         AssertStatus(await StatusAsync(payer.Client, run.Quote), "Verified", "Fulfilled", "Applied");
         AssertStatus(await StatusAsync(payer.Client, run.Other), "Failed", "NotFulfilled", "NotApplicable");
 
-        using var ngsw = JsonDocument.Parse(await File.ReadAllTextAsync(Path.Combine(run.Frontend, "dist/INVENTORY/browser/ngsw.json"), ct));
+        using var ngsw = JsonDocument.Parse(
+            await File.ReadAllTextAsync(Path.Combine(run.Frontend, "dist/INVENTORY/browser/ngsw.json"), ct));
         var git = new ProcessStartInfo("git") { WorkingDirectory = ProjectPaths.Root, RedirectStandardOutput = true };
         git.ArgumentList.Add("rev-parse");
         git.ArgumentList.Add("HEAD");

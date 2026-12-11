@@ -309,7 +309,11 @@ public class SaleTests
         var result = Sale.Record(
             shopId, Guid.NewGuid(), $"sale-{Guid.NewGuid():N}", "HASH-CREDIT",
             "INV-20260614-CRED0001", lines, null, null, null,
-            PaymentMethod.Cash, 136m, 0m, DateTimeOffset.UtcNow, global::Intelibill.Domain.ValueObjects.BusinessDay.InDefaultZone(DateTimeOffset.UtcNow),
+            PaymentMethod.Cash,
+            136m,
+            0m,
+            DateTimeOffset.UtcNow,
+            global::Intelibill.Domain.ValueObjects.BusinessDay.InDefaultZone(DateTimeOffset.UtcNow),
             creditNoteAppliedAmount: 100m);
 
         Assert.False(result.IsError);
@@ -332,7 +336,11 @@ public class SaleTests
         var result = Sale.Record(
             shopId, Guid.NewGuid(), $"sale-{Guid.NewGuid():N}", "HASH-CREDIT-BAD",
             "INV-20260614-CRED0002", lines, null, null, null,
-            PaymentMethod.Cash, 136m, 0m, DateTimeOffset.UtcNow, global::Intelibill.Domain.ValueObjects.BusinessDay.InDefaultZone(DateTimeOffset.UtcNow),
+            PaymentMethod.Cash,
+            136m,
+            0m,
+            DateTimeOffset.UtcNow,
+            global::Intelibill.Domain.ValueObjects.BusinessDay.InDefaultZone(DateTimeOffset.UtcNow),
             creditNoteAppliedAmount: 50m);
 
         Assert.True(result.IsError);

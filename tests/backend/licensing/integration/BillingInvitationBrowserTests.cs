@@ -63,7 +63,12 @@ public sealed class BillingInvitationBrowserTests(LicensingPostgreSqlFixture dat
             RedirectStandardOutput = true,
             RedirectStandardError = true,
         };
-        foreach (var arg in new[] { "x", "playwright", "test", "--config", "../../../tests/backend/licensing/browser/playwright.billing-invitation.config.ts" })
+        foreach (var arg in new[] {
+            "x",
+            "playwright",
+            "test",
+            "--config",
+            "../../../tests/backend/licensing/browser/playwright.billing-invitation.config.ts" })
         {
             start.ArgumentList.Add(arg);
         }

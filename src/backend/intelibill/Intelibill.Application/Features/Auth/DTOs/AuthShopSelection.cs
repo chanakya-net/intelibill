@@ -23,7 +23,9 @@ internal static class AuthShopSelection
                 sm.Shop?.BusinessTimeZoneId ?? Domain.Common.BusinessTimeZones.DefaultId))
             .ToList();
 
-    public static (Guid? ActiveShopId, string? ActiveShopRole, IReadOnlyList<UserShopDto> Shops) Resolve(User user, Guid? preferredShopId = null)
+    public static (Guid? ActiveShopId, string? ActiveShopRole, IReadOnlyList<UserShopDto> Shops) Resolve(
+        User user,
+        Guid? preferredShopId = null)
     {
         // Only live memberships may be selected or offered. A suspended shop disappears from the
         // session without touching the account's other shops.

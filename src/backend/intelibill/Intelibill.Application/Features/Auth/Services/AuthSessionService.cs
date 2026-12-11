@@ -390,7 +390,8 @@ internal sealed partial class AuthSessionService(
 
     [LoggerMessage(
         Level = LogLevel.Warning,
-        Message = "Consumed refresh credential {CredentialId} presented again; session {SessionId} of user {UserId} ended (committed: {Committed}).")]
+        Message =
+            "Consumed refresh credential {CredentialId} presented again; session {SessionId} of user {UserId} ended (committed: {Committed}).")]
     private partial void LogRefreshReuse(Guid userId, Guid sessionId, Guid credentialId, bool committed);
 
     private sealed record PresentedCredential(UserAuthority? Authority, AuthSession Session, RefreshToken Credential, DateTimeOffset Now);

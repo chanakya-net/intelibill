@@ -36,7 +36,13 @@ public sealed class ClosePostingPeriodCommandHandler(
             return validation.Errors.Select(e => Error.Validation(e.ErrorCode, e.ErrorMessage)).ToList();
         }
 
-        var runner = new PostingPeriodTransitionRunner(shopRepository, periodRepository, operationExecutor, unitOfWork, businessClock, authority);
+        var runner = new PostingPeriodTransitionRunner(
+            shopRepository,
+            periodRepository,
+            operationExecutor,
+            unitOfWork,
+            businessClock,
+            authority);
         return await runner.RunAsync(
             FinancialOperationType.PostingPeriodClose,
             command.ShopId,

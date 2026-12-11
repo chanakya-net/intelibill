@@ -89,7 +89,12 @@ internal sealed class EntitlementDeliveryFixture(ShopTrialFixture trial, Entitle
         return new(trial, transport, merchant, licensing, merchantTraffic, licensingTraffic);
     }
 
-    internal static void Configure(IServiceCollection services, EntitlementDeliveryTransport transport, EntitlementDeliveryTraffic traffic, bool licensing, bool liveDelivery)
+    internal static void Configure(
+        IServiceCollection services,
+        EntitlementDeliveryTransport transport,
+        EntitlementDeliveryTraffic traffic,
+        bool licensing,
+        bool liveDelivery)
     {
         var worker = services.Single(service => service.ServiceType == typeof(IHostedService) &&
             service.ImplementationType == typeof(LeasedHttpDeliveryWorker));

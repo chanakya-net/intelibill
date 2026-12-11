@@ -26,7 +26,10 @@ public sealed partial class ProviderSwitchTests
     [Fact]
     public async Task AmbiguousAuthenticatedWebhookNeverChoosesFirstAccount()
     {
-        await using var fixture = await SimulatorPurchaseFixture.StartAsync(database, new() { Now = WholeSecondStart }, WebhookSettings(true));
+        await using var fixture = await SimulatorPurchaseFixture.StartAsync(
+            database,
+            new() { Now = WholeSecondStart },
+            WebhookSettings(true));
         using var client = fixture.Hosts.Licensing.CreateClient();
         using var response = await SimulatorEventAsync(client, "dev_order_fixture", "ambiguous", SecretA);
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
@@ -65,14 +68,18 @@ public sealed partial class ProviderSwitchTests
         await PaymentWebhooksTests.DrainAsync(fixture.Hosts.Licensing.Services, clock);
         Assert.Equal(1L, await fixture.CountAsync("gateway_inbox_events"));
         await SimulatorPurchaseTests.AssertSingleFulfilmentAsync(fixture, purchase.Quote, 1);
-        Assert.Equal(1L, await fixture.CountAsync("verified_payments", "provider_account_id = 'simulator-a' AND configuration_version = 'a/1'"));
+        Assert.Equal(
+            1L,
+            await fixture.CountAsync("verified_payments", "provider_account_id = 'simulator-a' AND configuration_version = 'a/1'"));
         using var scope = fixture.Hosts.Licensing.Services.CreateScope();
         var resolver = scope.ServiceProvider.GetRequiredService<IPaymentGatewayResolver>();
         var original = Assert.IsAssignableFrom<IPaymentGateway>(resolver.ForPin(A));
         Assert.Equal(A, original.Pin);
         Assert.Equal(B, (await scope.ServiceProvider.GetRequiredService<IPaymentProviderSelection>().SelectedAsync(false, default)).Pin);
         Assert.True(original.Capabilities.Refunds);
-        Assert.Equal(GatewayOutcome.Unsupported, (await original.RequestRefundAsync(new(A, "unused-contract-only", 12000, "INR", Guid.NewGuid()), default)).Outcome);
+        Assert.Equal(
+            GatewayOutcome.Unsupported,
+            (await original.RequestRefundAsync(new(A, "unused-contract-only", 12000, "INR", Guid.NewGuid()), default)).Outcome);
         Assert.Equal(GatewayOutcome.Unsupported, (await original.GetRefundAsync("unused-contract-only", default)).Outcome);
     }
 
@@ -87,7 +94,9 @@ public sealed partial class ProviderSwitchTests
         using var request = new HttpRequestMessage(HttpMethod.Post, "/api/payments/webhooks/development-simulator");
         request.Content = new StringContent(body, Encoding.UTF8, "application/json");
         request.Headers.Add("X-Intelibill-Event-Id", id);
-        request.Headers.Add("X-Intelibill-Webhook-Signature", Convert.ToHexStringLower(HMACSHA256.HashData(Encoding.UTF8.GetBytes(secret), Encoding.UTF8.GetBytes(body))));
+        request.Headers.Add(
+            "X-Intelibill-Webhook-Signature",
+            Convert.ToHexStringLower(HMACSHA256.HashData(Encoding.UTF8.GetBytes(secret), Encoding.UTF8.GetBytes(body))));
         return await client.SendAsync(request);
     }
 }

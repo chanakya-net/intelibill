@@ -36,22 +36,65 @@ public sealed partial class LegacyQueueRecoveryLicensingTests
 
         var imported = await SubmitRawRecoveryBundleAsync(owner, "legacy-queue-recovery-literal-import", literalBundle);
         var caseId = Assert.Single(imported.GetProperty("results").EnumerateArray()).GetProperty("caseId").GetGuid();
-        var (firstReceiptId, firstJson) = await SnapshotFirstReceiptAsync(actor.Shop, importAt, pinnedHash, OfflineSubmissionSource.Recovery);
+        var (firstReceiptId, firstJson) = await SnapshotFirstReceiptAsync(
+            actor.Shop,
+            importAt,
+            pinnedHash,
+            OfflineSubmissionSource.Recovery);
         var detail = await GetCaseDetailAsync(owner, caseId);
         Assert.Equal("RecoveryReview", detail.GetProperty("issueType").GetString());
         var ver = detail.GetProperty("version").GetUInt32();
         await ChangeLiveSellerDetailsAsync(actor.Shop);
 
-        var resolved = await ResolveCaseAsync(owner, caseId, ver, "legacy-queue-recovery-retry-1", "RetryHistoricalLease", "Contemporaneous coverage verified");
+        var resolved = await ResolveCaseAsync(
+            owner,
+            caseId,
+            ver,
+            "legacy-queue-recovery-retry-1",
+            "RetryHistoricalLease",
+            "Contemporaneous coverage verified");
         Assert.Equal("Resolved", resolved.GetProperty("status").GetString());
-        await AssertPostedLiteralV1SaleAsync(actor.Shop, firstReceiptId, firstJson, importAt, pinnedHash, before, seqBefore, leaseCountBefore);
-        Assert.Equal("Resolved", (await ResolveCaseAsync(owner, caseId, ver, "legacy-queue-recovery-retry-1", "RetryHistoricalLease", "Contemporaneous coverage verified")).GetProperty("status").GetString());
-        using (var mismatch = await owner.PostAsJsonAsync($"/api/offline-reconciliation/{caseId:D}/resolve", new { operationId = "legacy-queue-recovery-retry-1", expectedVersion = ver, action = "RetryHistoricalLease", reason = "Changed intent" }, Ct))
+        await AssertPostedLiteralV1SaleAsync(
+            actor.Shop,
+            firstReceiptId,
+            firstJson,
+            importAt,
+            pinnedHash,
+            before,
+            seqBefore,
+            leaseCountBefore);
+        Assert.Equal(
+            "Resolved",
+            (await ResolveCaseAsync(
+                owner,
+                caseId,
+                ver,
+                "legacy-queue-recovery-retry-1",
+                "RetryHistoricalLease",
+                "Contemporaneous coverage verified")).GetProperty("status").GetString());
+        using (var mismatch = await owner.PostAsJsonAsync(
+            $"/api/offline-reconciliation/{caseId:D}/resolve",
+            new
+            {
+                operationId = "legacy-queue-recovery-retry-1",
+                expectedVersion = ver,
+                action = "RetryHistoricalLease",
+                reason = "Changed intent"
+            },
+            Ct))
         {
             await AssertProblemAsync(mismatch, HttpStatusCode.Conflict, "Operation.PayloadMismatch");
         }
 
-        await AssertPostedLiteralV1SaleAsync(actor.Shop, firstReceiptId, firstJson, importAt, pinnedHash, before, seqBefore, leaseCountBefore);
+        await AssertPostedLiteralV1SaleAsync(
+            actor.Shop,
+            firstReceiptId,
+            firstJson,
+            importAt,
+            pinnedHash,
+            before,
+            seqBefore,
+            leaseCountBefore);
     }
 
     [Fact]
@@ -103,7 +146,11 @@ public sealed partial class LegacyQueueRecoveryLicensingTests
         _clock.Now = At("2027-01-20T12:05:00Z");
         var imported = await SubmitRawRecoveryBundleAsync(owner, "legacy-queue-recovery-if-op", literalBundle);
         var caseId = imported.GetProperty("results")[0].GetProperty("caseId").GetGuid();
-        var (firstReceiptId, firstJson) = await SnapshotFirstReceiptAsync(actor.Shop, _clock.Now, pinnedHash, OfflineSubmissionSource.Recovery);
+        var (firstReceiptId, firstJson) = await SnapshotFirstReceiptAsync(
+            actor.Shop,
+            _clock.Now,
+            pinnedHash,
+            OfflineSubmissionSource.Recovery);
 
         _clock.Now = At("2027-01-20T12:10:00Z");
         var synced = await SyncInvoiceAsync(owner, literalSyncNode.DeepClone(), LegacyDevice);
@@ -112,15 +159,39 @@ public sealed partial class LegacyQueueRecoveryLicensingTests
         Assert.Equal(before, await ReadEconomicFactsAsync(actor.Shop));
 
         var detail = await GetCaseDetailAsync(owner, caseId);
-        await ResolveCaseAsync(owner, caseId, detail.GetProperty("version").GetUInt32(), "legacy-queue-recovery-if-approve", "RetryHistoricalLease", "Approved after reconnect");
-        await AssertPostedLiteralV1SaleAsync(actor.Shop, firstReceiptId, firstJson, At("2027-01-20T12:05:00Z"), pinnedHash, before, seqBefore, leaseCountBefore);
-        Assert.Equal("duplicate", (await SyncInvoiceAsync(owner, literalSyncNode.DeepClone(), LegacyDevice)).GetProperty("status").GetString());
+        await ResolveCaseAsync(
+            owner,
+            caseId,
+            detail.GetProperty("version").GetUInt32(),
+            "legacy-queue-recovery-if-approve",
+            "RetryHistoricalLease",
+            "Approved after reconnect");
+        await AssertPostedLiteralV1SaleAsync(
+            actor.Shop,
+            firstReceiptId,
+            firstJson,
+            At("2027-01-20T12:05:00Z"),
+            pinnedHash,
+            before,
+            seqBefore,
+            leaseCountBefore);
+        Assert.Equal(
+            "duplicate",
+            (await SyncInvoiceAsync(owner, literalSyncNode.DeepClone(), LegacyDevice)).GetProperty("status").GetString());
 
         // Distinct hash for same (device, clientSaleId) cannot overwrite the first receipt or post a second sale.
         var tampered = literalSyncNode.DeepClone();
         tampered["customerName"] = "Tampered Legacy Customer";
         Assert.Equal("NeedsReview", (await SyncInvoiceAsync(owner, tampered, LegacyDevice)).GetProperty("status").GetString());
-        await AssertPostedLiteralV1SaleAsync(actor.Shop, firstReceiptId, firstJson, At("2027-01-20T12:05:00Z"), pinnedHash, before, seqBefore, leaseCountBefore);
+        await AssertPostedLiteralV1SaleAsync(
+            actor.Shop,
+            firstReceiptId,
+            firstJson,
+            At("2027-01-20T12:05:00Z"),
+            pinnedHash,
+            before,
+            seqBefore,
+            leaseCountBefore);
     }
 
     [Fact]
@@ -169,23 +240,49 @@ public sealed partial class LegacyQueueRecoveryLicensingTests
         var actor = await OpenPinnedVectorShopAsync(
             host, owner, vectors, verifiedAt, verifiedAt.AddDays(-1), At("2027-01-20T12:20:00Z"), verifiedAt, verifiedAt);
 
-        var shapes = new[] { ("corrupt-empty", "A/2627/000010", "{}"), ("corrupt-null-items", "A/2627/000011", "{\"items\":null}"), ("corrupt-null-line", "A/2627/000012", "{\"items\":[null]}") };
-        var batchNodes = shapes.Select(s => (JsonNode)CloneWithIdentity(validNode, s.Item1, s.Item2)).Append(validNode.DeepClone()).ToArray();
+        var shapes = new[] { ("corrupt-empty", "A/2627/000010", "{}"), ("corrupt-null-items", "A/2627/000011", "{\"items\":null}"), (
+            "corrupt-null-line",
+            "A/2627/000012",
+            "{\"items\":[null]}") };
+        var batchNodes = shapes.Select(
+            s => (JsonNode)CloneWithIdentity(validNode, s.Item1, s.Item2)).Append(validNode.DeepClone()).ToArray();
         await using (var db = Open(Migrator))
         {
             for (var i = 0; i < shapes.Length; i++)
             {
                 var (cid, inv, json) = shapes[i];
-                var cmd = JsonSerializer.Deserialize<Intelibill.Application.Features.Sales.Commands.SyncOfflineSales.OfflineSaleSyncCommand>(
+                var cmd = JsonSerializer
+                    .Deserialize<Intelibill.Application.Features.Sales.Commands.SyncOfflineSales.OfflineSaleSyncCommand>(
                     batchNodes[i].ToJsonString(), JsonSerializerOptions.Web)!;
-                var hash = Intelibill.Application.Features.Sales.Commands.SyncOfflineSales.OfflineSaleSyncIdempotencyHasher.ComputeHash(actor.Shop, LegacyDevice, cmd);
-                db.OfflineSubmissions.Add(OfflineSubmission.Record(actor.Shop, LegacyDevice, cid, inv, hash, json, At("2027-01-20T11:50:00Z"), verifiedAt, OfflineSubmissionSource.Recovery, actor.User, actor.User, actor.User, null, "seed"));
+                var hash = Intelibill.Application.Features.Sales.Commands.SyncOfflineSales.OfflineSaleSyncIdempotencyHasher.ComputeHash(
+                    actor.Shop,
+                    LegacyDevice,
+                    cmd);
+                db.OfflineSubmissions.Add(
+                    OfflineSubmission.Record(
+                        actor.Shop,
+                        LegacyDevice,
+                        cid,
+                        inv,
+                        hash,
+                        json,
+                        At("2027-01-20T11:50:00Z"),
+                        verifiedAt,
+                        OfflineSubmissionSource.Recovery,
+                        actor.User,
+                        actor.User,
+                        actor.User,
+                        null,
+                        "seed"));
             }
             await db.SaveChangesAsync(Ct);
         }
 
         _clock.Now = At("2027-01-20T12:15:00Z");
-        var batchResp = await SubmitRawRecoveryBundleAsync(owner, "legacy-queue-recovery-corrupt-batch", BuildCompactBundle(actor.Shop, LegacyDevice, _clock.Now, batchNodes));
+        var batchResp = await SubmitRawRecoveryBundleAsync(
+            owner,
+            "legacy-queue-recovery-corrupt-batch",
+            BuildCompactBundle(actor.Shop, LegacyDevice, _clock.Now, batchNodes));
         var results = batchResp.GetProperty("results").EnumerateArray().ToArray();
         Assert.Equal(4, results.Length);
 
@@ -213,12 +310,17 @@ public sealed partial class LegacyQueueRecoveryLicensingTests
 
         var outcomes = await RunBarrierRaceAsync(
             async () => (Route: "sync", Body: await SyncInvoiceAsync(owner1, raceNode.DeepClone(), LegacyDevice)),
-            async () => (Route: "import", Body: (await SubmitRawRecoveryBundleAsync(owner2, "legacy-queue-recovery-race-op", raceBundle)).GetProperty("results")[0]));
+            async () => (Route: "import", Body: (await SubmitRawRecoveryBundleAsync(
+                owner2,
+                "legacy-queue-recovery-race-op",
+                raceBundle)).GetProperty("results")[0]));
         var syncRes = outcomes.Single(o => o.Route == "sync").Body;
         var importRes = outcomes.Single(o => o.Route == "import").Body;
 
         await using var db = Open(Migrator);
-        var winner = await db.OfflineSubmissions.AsNoTracking().SingleAsync(x => x.ShopId == actor.Shop && x.ClientSaleId == "legacy-race-0003", Ct);
+        var winner = await db.OfflineSubmissions.AsNoTracking().SingleAsync(
+            x => x.ShopId == actor.Shop && x.ClientSaleId == "legacy-race-0003",
+            Ct);
         if (importRes.GetProperty("status").GetString() == "AlreadyPosted")
         {
             Assert.Equal(OfflineSubmissionSource.Sync, winner.Source);
@@ -234,12 +336,23 @@ public sealed partial class LegacyQueueRecoveryLicensingTests
             Assert.Equal(caseId, syncRes.GetProperty("reviewCaseId").GetGuid());
             Assert.Equal(before, await ReadEconomicFactsAsync(actor.Shop));
             var detail = await GetCaseDetailAsync(owner1, caseId);
-            await ResolveCaseAsync(owner1, caseId, detail.GetProperty("version").GetUInt32(), "legacy-queue-recovery-race-approve", "RetryHistoricalLease", "Race winner approved");
+            await ResolveCaseAsync(
+                owner1,
+                caseId,
+                detail.GetProperty("version").GetUInt32(),
+                "legacy-queue-recovery-race-approve",
+                "RetryHistoricalLease",
+                "Race winner approved");
             Assert.Equal(before.Sales + 1, (await ReadEconomicFactsAsync(actor.Shop)).Sales);
         }
 
         Assert.Equal("duplicate", (await SyncInvoiceAsync(owner1, raceNode.DeepClone(), LegacyDevice)).GetProperty("status").GetString());
-        Assert.Equal("AlreadyPosted", (await SubmitRawRecoveryBundleAsync(owner2, "legacy-queue-recovery-race-op-replay", raceBundle)).GetProperty("results")[0].GetProperty("status").GetString());
+        Assert.Equal(
+            "AlreadyPosted",
+            (await SubmitRawRecoveryBundleAsync(
+                owner2,
+                "legacy-queue-recovery-race-op-replay",
+                raceBundle)).GetProperty("results")[0].GetProperty("status").GetString());
         Assert.Equal(before.Sales + 1, (await ReadEconomicFactsAsync(actor.Shop)).Sales);
     }
 
@@ -250,7 +363,11 @@ public sealed partial class LegacyQueueRecoveryLicensingTests
             await db.InvoiceLeases.CountAsync(l => l.ShopId == shopId, Ct));
     }
 
-    private async Task<(Guid Id, string PayloadJson)> SnapshotFirstReceiptAsync(Guid shopId, DateTimeOffset receivedAt, string expectedHash, OfflineSubmissionSource source)
+    private async Task<(Guid Id, string PayloadJson)> SnapshotFirstReceiptAsync(
+        Guid shopId,
+        DateTimeOffset receivedAt,
+        string expectedHash,
+        OfflineSubmissionSource source)
     {
         await using var db = Open(Migrator);
         var receipt = await db.OfflineSubmissions.AsNoTracking().SingleAsync(x => x.ShopId == shopId, Ct);
@@ -261,23 +378,48 @@ public sealed partial class LegacyQueueRecoveryLicensingTests
         return (receipt.Id, receipt.PayloadJson);
     }
 
-    private async Task AssertPostedLiteralV1SaleAsync(Guid shopId, Guid firstReceiptId, string firstJson, DateTimeOffset importAt, string pinnedHash, ShopEconomicFacts before, int seqBefore, int leasesBefore)
+    private async Task AssertPostedLiteralV1SaleAsync(
+        Guid shopId,
+        Guid firstReceiptId,
+        string firstJson,
+        DateTimeOffset importAt,
+        string pinnedHash,
+        ShopEconomicFacts before,
+        int seqBefore,
+        int leasesBefore)
     {
         await using var db = Open(Migrator);
         var posted = await db.Sales.SingleAsync(x => x.ShopId == shopId, Ct);
         Assert.Equal(("A/2627/000002", pinnedHash, At("2027-01-20T11:50:00Z"), new DateOnly(2027, 1, 20), 100m, 18m, 118m),
-            (posted.InvoiceNumber, posted.RequestHash, posted.SoldAt, posted.BusinessDate, posted.SubtotalBeforeDiscount, posted.TotalTaxAmount, posted.TotalAmount));
+            (
+                posted.InvoiceNumber,
+                posted.RequestHash,
+                posted.SoldAt,
+                posted.BusinessDate,
+                posted.SubtotalBeforeDiscount,
+                posted.TotalTaxAmount,
+                posted.TotalAmount));
         AssertArchivedSellerAndNumbering(posted.InvoiceDocument!);
 
         var after = await ReadEconomicFactsAsync(shopId);
-        Assert.Equal((before.Sales + 1, before.OutStockTransactions + 1, before.BatchQuantity - 1m), (after.Sales, after.OutStockTransactions, after.BatchQuantity));
+        Assert.Equal(
+            (before.Sales + 1, before.OutStockTransactions + 1, before.BatchQuantity - 1m),
+            (after.Sales, after.OutStockTransactions, after.BatchQuantity));
         Assert.Equal((seqBefore, leasesBefore), await ReadSequenceAndLeaseCountsAsync(shopId));
 
         var retained = await db.OfflineSubmissions.AsNoTracking().SingleAsync(x => x.Id == firstReceiptId, Ct);
-        Assert.Equal((importAt, firstJson, pinnedHash, (Guid?)posted.Id), (retained.ReceivedAt, retained.PayloadJson, retained.PayloadHash, retained.SaleId));
+        Assert.Equal(
+            (importAt, firstJson, pinnedHash, (Guid?)posted.Id),
+            (retained.ReceivedAt, retained.PayloadJson, retained.PayloadHash, retained.SaleId));
         Assert.Null(retained.LicencePermitId);
         Assert.Null(retained.LicenceGrantId);
-        _output.WriteLine("LegacyQueueRecovery literal recovery demo: saleId={0} invoice={1} soldAt={2:O} hash={3} receiptId={4}", posted.Id, posted.InvoiceNumber, posted.SoldAt, pinnedHash, firstReceiptId);
+        _output.WriteLine(
+            "LegacyQueueRecovery literal recovery demo: saleId={0} invoice={1} soldAt={2:O} hash={3} receiptId={4}",
+            posted.Id,
+            posted.InvoiceNumber,
+            posted.SoldAt,
+            pinnedHash,
+            firstReceiptId);
     }
 
     private static JsonObject CloneWithIdentity(JsonNode template, string clientSaleId, string invoiceNumber)

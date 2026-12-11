@@ -169,7 +169,10 @@ public sealed partial class ReminderSuppressionTests
         return false;
     }
 
-    private async Task<SubscriptionRenewalFixture> StartPeerFixtureAsync(NoticeEmailDeliverySmtpPeer peer, BillingDelegationClock leaseClock, int poolSize = 4)
+    private async Task<SubscriptionRenewalFixture> StartPeerFixtureAsync(
+        NoticeEmailDeliverySmtpPeer peer,
+        BillingDelegationClock leaseClock,
+        int poolSize = 4)
     {
         var settings = Settings(mailpit);
         settings["AdminMail:Host"] = "127.0.0.1";

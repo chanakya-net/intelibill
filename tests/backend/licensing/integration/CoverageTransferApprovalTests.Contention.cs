@@ -28,7 +28,10 @@ public sealed partial class CoverageTransferApprovalTests
         delivery.Transport.LeaseClock.Now = s.Permit.ValidUntil.AddSeconds(1);
         await delivery.ScanAsync(true);
         await delivery.DrainAsync(true);
-        Assert.Equal(1L, await delivery.MerchantScalarAsync($"SELECT count(*) FROM merchant_transfer_decisions WHERE transfer_id='{id}' AND outcome='Consumed'"));
+        Assert.Equal(
+            1L,
+            await delivery.MerchantScalarAsync(
+                $"SELECT count(*) FROM merchant_transfer_decisions WHERE transfer_id='{id}' AND outcome='Consumed'"));
         // Isolate this signed receipt from unrelated verification traffic at the same clock boundary.
         await LicensingPostgreSqlFixture.ExecuteAsync(delivery.MerchantDb, $"""
             UPDATE entitlement_outbox o SET next_attempt_at='2030-01-01' FROM entitlement_messages m

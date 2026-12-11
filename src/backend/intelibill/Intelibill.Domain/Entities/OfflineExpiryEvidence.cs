@@ -15,17 +15,22 @@ public sealed class OfflineExpiryEvidence : BaseEntity
     public ExpiryPolicy EffectivePolicy { get; private set; } = null!;
     public ExpiryBatchFacts BatchFacts { get; private set; } = null!;
     private OfflineExpiryEvidence() { }
-    public static OfflineExpiryEvidence Capture(Guid snapshotId, InventoryBatch batch, ExpiryPolicy policy, long catalogVersion, DateTimeOffset at) => new()
-    {
-        SnapshotId = snapshotId,
-        ShopId = batch.ShopId,
-        ItemId = batch.ItemId,
-        BatchId = batch.Id,
-        CapturedAt = at,
-        ExpiresAt = at.AddDays(7),
-        CatalogVersion = catalogVersion,
-        EffectivePolicy = policy,
-        BatchFacts = new(batch.Id, batch.ItemId, batch.ExpiryDate, batch.ManufacturingDate, batch.Quantity,
+    public static OfflineExpiryEvidence Capture(
+        Guid snapshotId,
+        InventoryBatch batch,
+        ExpiryPolicy policy,
+        long catalogVersion,
+        DateTimeOffset at) => new()
+        {
+            SnapshotId = snapshotId,
+            ShopId = batch.ShopId,
+            ItemId = batch.ItemId,
+            BatchId = batch.Id,
+            CapturedAt = at,
+            ExpiresAt = at.AddDays(7),
+            CatalogVersion = catalogVersion,
+            EffectivePolicy = policy,
+            BatchFacts = new(batch.Id, batch.ItemId, batch.ExpiryDate, batch.ManufacturingDate, batch.Quantity,
             batch.QuarantinedQuantity, batch.IsVoided, batch.Item.IsActive, batch.Version),
-    };
+        };
 }

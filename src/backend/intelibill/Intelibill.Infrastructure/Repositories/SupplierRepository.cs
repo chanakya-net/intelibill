@@ -11,7 +11,11 @@ internal sealed class SupplierRepository(ApplicationDbContext context)
     : RepositoryBase<Supplier>(context), ISupplierRepository
 {
 
-    public async Task<PartyDirectoryPage<Supplier>> GetDirectoryAsync(Guid shopId, PartyDirectoryQuery query, bool includeSystem, CancellationToken cancellationToken = default)
+    public async Task<PartyDirectoryPage<Supplier>> GetDirectoryAsync(
+        Guid shopId,
+        PartyDirectoryQuery query,
+        bool includeSystem,
+        CancellationToken cancellationToken = default)
     {
         var parties = DbSet.AsNoTracking().Where(p => p.ShopId == shopId && (includeSystem || !p.IsSystem));
         var search = query.Search?.Trim();
@@ -37,7 +41,10 @@ internal sealed class SupplierRepository(ApplicationDbContext context)
         return new(items, count, query.PageNumber, query.PageSize);
     }
 
-    public async Task<SupplierDirectorySummary> GetDirectorySummaryAsync(Guid shopId, bool includeSystem, CancellationToken cancellationToken = default)
+    public async Task<SupplierDirectorySummary> GetDirectorySummaryAsync(
+        Guid shopId,
+        bool includeSystem,
+        CancellationToken cancellationToken = default)
     {
         var parties = DbSet.AsNoTracking().Where(p => p.ShopId == shopId && (includeSystem || !p.IsSystem));
         var summary = await parties.GroupBy(_ => 1)
@@ -49,7 +56,10 @@ internal sealed class SupplierRepository(ApplicationDbContext context)
         return new(summary?.Total ?? 0, summary?.Active ?? 0, summary?.Preferred ?? 0, payables);
     }
 
-    public async Task<IReadOnlyList<Supplier>> GetByShopIdAsync(Guid shopId, bool includeSystem, CancellationToken cancellationToken = default) =>
+    public async Task<IReadOnlyList<Supplier>> GetByShopIdAsync(
+        Guid shopId,
+        bool includeSystem,
+        CancellationToken cancellationToken = default) =>
         await DbSet
             .Where(s => s.ShopId == shopId && (includeSystem || !s.IsSystem))
             .OrderBy(s => s.Name)

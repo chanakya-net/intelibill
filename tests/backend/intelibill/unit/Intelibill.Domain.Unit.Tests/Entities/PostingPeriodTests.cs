@@ -106,7 +106,9 @@ public sealed class PostingPeriodTests
     {
         var period = PostingPeriod.Open(Shop, new DateOnly(2026, 6, 1));
 
-        Assert.Equal("PostingPeriod.ReasonRequired", period.Close(Actor, Now, new DateOnly(2026, 7, 1), new string('x', 501)).FirstError.Code);
+        Assert.Equal(
+            "PostingPeriod.ReasonRequired",
+            period.Close(Actor, Now, new DateOnly(2026, 7, 1), new string('x', 501)).FirstError.Code);
         Assert.False(period.Close(Actor, Now, new DateOnly(2026, 7, 1), new string('x', 500)).IsError);
     }
 }

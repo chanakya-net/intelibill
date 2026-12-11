@@ -220,7 +220,14 @@ public class PurchaseOrderTests
     [Fact]
     public void ReceiptLots_PreserveSuppliedIdentityAndGenerateLegacyFallback()
     {
-        var receipt = PurchaseOrderReceipt.Create(Guid.NewGuid(), Guid.NewGuid(), "POR-1", DateTimeOffset.UtcNow, null, null, Guid.NewGuid());
+        var receipt = PurchaseOrderReceipt.Create(
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            "POR-1",
+            DateTimeOffset.UtcNow,
+            null,
+            null,
+            Guid.NewGuid());
         var poLineId = Guid.NewGuid();
         var itemId = Guid.NewGuid();
         var clientId = Guid.NewGuid();

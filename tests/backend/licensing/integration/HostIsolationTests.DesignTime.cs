@@ -34,7 +34,8 @@ public sealed partial class HostIsolationTests
             SetEnvironment(migratorSettings);
             await AssertMigratorIdentityAsync(factory, ProjectPaths.Root);
             await AssertMigratorIdentityAsync(factory, Path.Combine(ProjectPaths.Root, "src/backend/licensing/Intelibill.Licensing.Api"));
-            output.WriteLine("Design-time factory selected licensing:licensing_migrator from both directories and refused runtime-only settings.");
+            output.WriteLine(
+                "Design-time factory selected licensing:licensing_migrator from both directories and refused runtime-only settings.");
         }
         finally
         {

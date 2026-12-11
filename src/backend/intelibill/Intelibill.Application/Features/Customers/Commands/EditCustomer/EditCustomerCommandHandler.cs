@@ -55,7 +55,11 @@ public sealed class EditCustomerCommandHandler(
             || reactivatesCredit;
         if (changesCredit)
         {
-            var mayChangeCredit = await CustomerCreditSettingsAuthorization.CanChangeAsync(userRepository, command.ActorUserId, command.ShopId, cancellationToken);
+            var mayChangeCredit = await CustomerCreditSettingsAuthorization.CanChangeAsync(
+                userRepository,
+                command.ActorUserId,
+                command.ShopId,
+                cancellationToken);
             if (mayChangeCredit.IsError)
             {
                 return mayChangeCredit.Errors;

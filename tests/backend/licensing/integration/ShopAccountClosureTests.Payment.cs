@@ -8,7 +8,9 @@ public sealed partial class ShopAccountClosureTests
         var clock = new DateTimeOffset(2027, 3, 31, 4, 30, 0, TimeSpan.Zero);
         await using var fixture = await SubscriptionRenewalFixture.StartAsync(database, clock, ManualPaymentTests.Settings);
         var package = await fixture.PackageAsync(1);
-        var quote = await SubscriptionRenewalFixture.AcceptAsync(package, await SubscriptionRenewalFixture.FirstQuoteAsync(package, "Month"));
+        var quote = await SubscriptionRenewalFixture.AcceptAsync(
+            package,
+            await SubscriptionRenewalFixture.FirstQuoteAsync(package, "Month"));
         using var closed = await ConfirmShopAsync(package.Payer);
         Assert.True(closed.IsSuccessStatusCode, await closed.Content.ReadAsStringAsync());
 

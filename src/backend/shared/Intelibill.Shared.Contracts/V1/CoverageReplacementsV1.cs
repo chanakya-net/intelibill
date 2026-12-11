@@ -22,7 +22,11 @@ public static class CoverageReplacementsV1
 
 public sealed record ReplacementCoveredShopV1(Guid ShopId, string ShopName, DateTimeOffset? PermitDeadline);
 public sealed record CoverageReplacementPreviewV1(Guid TermId, int Capacity, int MemberAllowance, DateTimeOffset EffectiveAt,
-    bool CanSchedule, ReplacementCoveredShopV1[] CoveredShops, SlotShopV1[] EligibleShops, CoverageReplacementV1[] Replacements, bool HasMore);
+    bool CanSchedule,
+    ReplacementCoveredShopV1[] CoveredShops,
+    SlotShopV1[] EligibleShops,
+    CoverageReplacementV1[] Replacements,
+    bool HasMore);
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record ScheduleCoverageReplacementV1([property: JsonPropertyName("operationKey")] Guid OperationKey,

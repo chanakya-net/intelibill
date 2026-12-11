@@ -65,7 +65,9 @@ internal sealed class BootstrapEnrollmentAuthenticationHandler(
         var claims = new[]
         {
             new Claim(ClaimTypes.NameIdentifier, enrollment.OwnerId.ToString()),
-            new Claim(BootstrapAuthorization.ExpiryClaim, enrollment.ExpiresAt.ToString("O", System.Globalization.CultureInfo.InvariantCulture)),
+            new Claim(
+                BootstrapAuthorization.ExpiryClaim,
+                enrollment.ExpiresAt.ToString("O", System.Globalization.CultureInfo.InvariantCulture)),
         };
         var principal = new ClaimsPrincipal(new ClaimsIdentity(claims, Scheme.Name));
         return AuthenticateResult.Success(new AuthenticationTicket(principal, Scheme.Name));

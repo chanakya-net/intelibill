@@ -92,9 +92,15 @@ public class AddCustomerCommandHandlerTests
         var staff = AddMember(shopId, ShopRole.Staff);
         var handler = CreateHandler();
 
-        var plain = await handler.HandleAsync(new AddCustomerCommand(staff, "A", "+911234567890", null, true, 0m, CreditPolicyMode.NoCredit), CancellationToken.None);
-        var granting = await handler.HandleAsync(new AddCustomerCommand(staff, "B", "+911234567891", null, true, 500m, CreditPolicyMode.NoCredit), CancellationToken.None);
-        var enforcing = await handler.HandleAsync(new AddCustomerCommand(staff, "C", "+911234567892", null, true, 0m, CreditPolicyMode.Enforced), CancellationToken.None);
+        var plain = await handler.HandleAsync(
+            new AddCustomerCommand(staff, "A", "+911234567890", null, true, 0m, CreditPolicyMode.NoCredit),
+            CancellationToken.None);
+        var granting = await handler.HandleAsync(
+            new AddCustomerCommand(staff, "B", "+911234567891", null, true, 500m, CreditPolicyMode.NoCredit),
+            CancellationToken.None);
+        var enforcing = await handler.HandleAsync(
+            new AddCustomerCommand(staff, "C", "+911234567892", null, true, 0m, CreditPolicyMode.Enforced),
+            CancellationToken.None);
 
         Assert.Equal(CreditPolicyMode.NoCredit, plain.Value.CreditPolicyMode);
         Assert.Equal(Errors.CustomerCredit.SettingsChangeNotPermitted.Code, granting.FirstError.Code);
@@ -105,7 +111,15 @@ public class AddCustomerCommandHandlerTests
     public async Task Add_with_terms_saves_them_with_the_policy()
     {
         var result = await CreateHandler().HandleAsync(
-            new AddCustomerCommand(AddMember(Guid.NewGuid()), "A", "+911234567890", null, true, 100m, CreditPolicyMode.Enforced, CreditTermsDays: 30),
+            new AddCustomerCommand(
+                AddMember(Guid.NewGuid()),
+                "A",
+                "+911234567890",
+                null,
+                true,
+                100m,
+                CreditPolicyMode.Enforced,
+                CreditTermsDays: 30),
             CancellationToken.None);
 
         Assert.Equal(CreditPolicyMode.Enforced, result.Value.CreditPolicyMode);

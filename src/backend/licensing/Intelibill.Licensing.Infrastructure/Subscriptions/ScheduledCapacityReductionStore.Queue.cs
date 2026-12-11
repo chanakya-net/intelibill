@@ -48,7 +48,15 @@ internal sealed partial class ScheduledCapacityReductionStore
             .Select(
                 shop => (shop.ShopId, shop.AffiliationRequestId, observed[shop.ShopId].ActiveMembers, observed[shop.ShopId].SeatHash)));
         {
-            var statementRow = CreateScheduledCapacityReductionResolutionRecordForResolveAndQueue(s, actor, key, requestHash, replay, nextGen, digest, now);
+            var statementRow = CreateScheduledCapacityReductionResolutionRecordForResolveAndQueue(
+                s,
+                actor,
+                key,
+                requestHash,
+                replay,
+                nextGen,
+                digest,
+                now);
             await using (var statementWrite = await db.CreateStatementWriteAsync(ct))
             {
                 statementWrite.Add(statementRow);

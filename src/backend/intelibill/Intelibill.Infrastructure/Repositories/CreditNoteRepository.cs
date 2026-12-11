@@ -17,7 +17,10 @@ internal sealed class CreditNoteRepository(ApplicationDbContext context)
     public Task<CreditNote?> GetByCodeWithRedemptionsAsync(Guid shopId, string code, CancellationToken cancellationToken = default) =>
         FindByCodeAsync(shopId, code, includeRedemptions: true, cancellationToken);
 
-    public async Task<CreditNote?> GetByCodeForUpdateWithRedemptionsAsync(Guid shopId, string code, CancellationToken cancellationToken = default)
+    public async Task<CreditNote?> GetByCodeForUpdateWithRedemptionsAsync(
+        Guid shopId,
+        string code,
+        CancellationToken cancellationToken = default)
     {
         if (!_context.Database.IsNpgsql())
         {
@@ -66,9 +69,15 @@ internal sealed class CreditNoteRepository(ApplicationDbContext context)
     }
 
     private static string NormalizeLookupCode(string code) =>
-        code.Trim().Replace("-", string.Empty, StringComparison.Ordinal).Replace(" ", string.Empty, StringComparison.Ordinal).ToUpperInvariant();
+        code.Trim().Replace(
+            "-",
+            string.Empty,
+            StringComparison.Ordinal).Replace(" ", string.Empty, StringComparison.Ordinal).ToUpperInvariant();
 
-    public async Task<IReadOnlyList<CreditNote>> GetByReturnIdAsync(Guid shopId, Guid saleReturnId, CancellationToken cancellationToken = default) =>
+    public async Task<IReadOnlyList<CreditNote>> GetByReturnIdAsync(
+        Guid shopId,
+        Guid saleReturnId,
+        CancellationToken cancellationToken = default) =>
         await DbSet
             .Where(c => c.ShopId == shopId && c.SaleReturnId == saleReturnId)
             .ToListAsync(cancellationToken);
@@ -93,12 +102,18 @@ internal sealed class CreditNoteRepository(ApplicationDbContext context)
             .Include(c => c.Redemptions)
             .FirstOrDefaultAsync(c => c.ShopId == shopId && c.Id == id, cancellationToken);
 
-    public async Task<CreditNote?> GetBySaleReturnIdWithRedemptionsAsync(Guid shopId, Guid saleReturnId, CancellationToken cancellationToken = default) =>
+    public async Task<CreditNote?> GetBySaleReturnIdWithRedemptionsAsync(
+        Guid shopId,
+        Guid saleReturnId,
+        CancellationToken cancellationToken = default) =>
         await DbSet
             .Include(c => c.Redemptions)
             .FirstOrDefaultAsync(c => c.ShopId == shopId && c.SaleReturnId == saleReturnId, cancellationToken);
 
-    public async Task<CreditNote?> GetBySaleReturnIdForUpdateWithRedemptionsAsync(Guid shopId, Guid saleReturnId, CancellationToken cancellationToken = default)
+    public async Task<CreditNote?> GetBySaleReturnIdForUpdateWithRedemptionsAsync(
+        Guid shopId,
+        Guid saleReturnId,
+        CancellationToken cancellationToken = default)
     {
         var wasTracked = _context.ChangeTracker.Entries<CreditNote>()
             .Any(e => e.Entity.ShopId == shopId && e.Entity.SaleReturnId == saleReturnId);

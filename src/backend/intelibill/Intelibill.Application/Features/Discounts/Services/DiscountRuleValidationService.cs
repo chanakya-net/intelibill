@@ -41,9 +41,30 @@ public sealed class DiscountRuleValidationService(
         return ruleType switch
         {
             DiscountRuleType.BatchPercentage =>
-                await PreviewBatchRuleAsync(shopId, percentage, inventoryBatchId, startsAt, endsAt, belowCostConfirmed, excludeRuleId, errors, infos, cancellationToken),
+                await PreviewBatchRuleAsync(
+                    shopId,
+                    percentage,
+                    inventoryBatchId,
+                    startsAt,
+                    endsAt,
+                    belowCostConfirmed,
+                    excludeRuleId,
+                    errors,
+                    infos,
+                    cancellationToken),
             DiscountRuleType.SalePercentage or DiscountRuleType.SaleThresholdPercentage =>
-                await PreviewSaleLevelRuleAsync(shopId, ruleType, percentage, thresholdAmount, startsAt, endsAt, belowCostConfirmed, excludeRuleId, errors, infos, cancellationToken),
+                await PreviewSaleLevelRuleAsync(
+                    shopId,
+                    ruleType,
+                    percentage,
+                    thresholdAmount,
+                    startsAt,
+                    endsAt,
+                    belowCostConfirmed,
+                    excludeRuleId,
+                    errors,
+                    infos,
+                    cancellationToken),
             _ => new DiscountRulePreviewDto(0, [], [], null,
                 [new("discount.error.unsupported_rule_type", $"Discount rule type '{ruleType}' is not supported.")], infos)
         };

@@ -76,7 +76,11 @@ public sealed partial class PaymentWebhooksTests
         await AssertMinimalEvidenceAsync(rig, logs, body, retired);
     }
 
-    private static async Task AssertMinimalEvidenceAsync(RazorpayCheckoutTests.Rig rig, AdminInvitationTests.CapturedLogs logs, string body, string retired)
+    private static async Task AssertMinimalEvidenceAsync(
+        RazorpayCheckoutTests.Rig rig,
+        AdminInvitationTests.CapturedLogs logs,
+        string body,
+        string retired)
     {
         var owner = rig.Fixture.Hosts.LicensingOwner;
         var cipher = Assert.IsType<byte[]>(await LicensingPostgreSqlFixture.ReadScalarAsync(owner,

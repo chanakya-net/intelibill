@@ -58,7 +58,13 @@ internal sealed class BatchRetailTermsReviser(
             }
         }
 
-        var dateRevision = await expiryRevisionService.ReviseAsync(batch, terms.ExpiryDate, terms.ManufacturingDate, actorUserId, reason ?? string.Empty, cancellationToken);
+        var dateRevision = await expiryRevisionService.ReviseAsync(
+            batch,
+            terms.ExpiryDate,
+            terms.ManufacturingDate,
+            actorUserId,
+            reason ?? string.Empty,
+            cancellationToken);
         if (dateRevision.IsError)
         {
             return dateRevision.Errors;

@@ -53,7 +53,11 @@ public sealed class AccessAttentionBrowserTests(LicensingPostgreSqlFixture datab
         Directory.CreateDirectory(evidence);
         var root = Path.Combine(ProjectPaths.Root, "src/frontend/licensing");
         using var key = TestRsaKeys.Create(TestRsaKeyPurpose.General);
-        await using var f = await CoverageExceptionTests.StartPermitFixtureAsync(database, key, CapacityIncreaseQuoteTests.January31, browser: true);
+        await using var f = await CoverageExceptionTests.StartPermitFixtureAsync(
+            database,
+            key,
+            CapacityIncreaseQuoteTests.January31,
+            browser: true);
         var seeded = await SeedAsync(f);
         await WriteCredentialsAsync(f, seeded, scratch, ct);
         await using var relay = await ProviderSwitchApiRelay.StartAsync(f.Checkout.Delivery.LicensingApi.BaseAddress!, ct);
@@ -76,7 +80,11 @@ public sealed class AccessAttentionBrowserTests(LicensingPostgreSqlFixture datab
         await LicensingPostgreSqlFixture.ExecuteAsync(f.Checkout.Delivery.MerchantDb, "TRUNCATE public.rate_limit_buckets");
         f.At(CapacityIncreaseQuoteTests.January31);
         var (stalePkg, _) = await CoverageExceptionTests.PrepareWithTradingNorthAsync(f);
-        var permit = await CoverageExceptionTests.IssueRealPermitAsync(f, stalePkg.Shops[2], CoverageExceptionTests.EarlyStart, deliverObservation: true);
+        var permit = await CoverageExceptionTests.IssueRealPermitAsync(
+            f,
+            stalePkg.Shops[2],
+            CoverageExceptionTests.EarlyStart,
+            deliverObservation: true);
         var delivery = f.Checkout.Delivery;
         using var platform = await f.Checkout.Trial.Catalogue.SignInOwnerAsync();
         using var security = await AccessTimelineTests.SignInRoleAsync(
@@ -105,7 +113,11 @@ public sealed class AccessAttentionBrowserTests(LicensingPostgreSqlFixture datab
     {
         var manager = f.Checkout.Trial.CatalogueManager!;
         var (bridgePkg, bridgeTerm) = await CoverageExceptionTests.PrepareWithTradingNorthAsync(f);
-        var bridgePermit = await CoverageExceptionTests.IssueRealPermitAsync(f, bridgePkg.Shops[2], CoverageExceptionTests.EarlyStart, deliverObservation: true);
+        var bridgePermit = await CoverageExceptionTests.IssueRealPermitAsync(
+            f,
+            bridgePkg.Shops[2],
+            CoverageExceptionTests.EarlyStart,
+            deliverObservation: true);
         var bridgeException = await CoverageExceptionTests.CreateConsentedExceptionAsync(
             f,
             bridgePkg,
@@ -128,7 +140,10 @@ public sealed class AccessAttentionBrowserTests(LicensingPostgreSqlFixture datab
         var grant = await ComplimentaryGrantFixture.GrantAsync(
             manager,
             grantPkg.Account,
-            ComplimentaryGrantFixture.Draft([grantPkg.Shops[0].ShopId], CoverageExceptionTests.EarlyStart, CoverageExceptionTests.EarlyStart.AddDays(5)));
+            ComplimentaryGrantFixture.Draft(
+                [grantPkg.Shops[0].ShopId],
+                CoverageExceptionTests.EarlyStart,
+                CoverageExceptionTests.EarlyStart.AddDays(5)));
         return new(
             bridgePkg.Account,
             bridgeException,

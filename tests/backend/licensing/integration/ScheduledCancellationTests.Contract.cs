@@ -29,7 +29,8 @@ public sealed partial class ScheduledCancellationTests
         var term = Guid.NewGuid();
         Assert.Equal(root.GetProperty("internalPath").GetString()!.Replace("{accountId}", account.ToString("D"), StringComparison.Ordinal)
             .Replace("{termId}", term.ToString("D"), StringComparison.Ordinal), SubscriptionCancellationsV1.Path(account, term));
-        Assert.True(root.GetProperty("actions").EnumerateObject().All(action => SubscriptionCancellationsV1.IsAction(action.Value.GetString()!)));
+        Assert.True(
+            root.GetProperty("actions").EnumerateObject().All(action => SubscriptionCancellationsV1.IsAction(action.Value.GetString()!)));
 
         var legacy = status.RootElement.GetProperty("example").Deserialize<ShopSubscriptionStatusV1>()!;
         Assert.Null(legacy.Term!.Cancellation);
@@ -66,10 +67,20 @@ public sealed partial class ScheduledCancellationTests
         Assert.Equal(0L, await fixture.Trial.CountAsync("scheduled_subscription_changes"));
     }
 
-    private static async Task AssertSignaturesAsync(EntitlementDeliveryFixture fixture, Merchant owner, Guid account, Guid term, byte[] command)
+    private static async Task AssertSignaturesAsync(
+        EntitlementDeliveryFixture fixture,
+        Merchant owner,
+        Guid account,
+        Guid term,
+        byte[] command)
     {
         var path = SubscriptionCancellationsV1.Path(account, term);
-        var signed = BillingAccountsFixture.Sign(fixture.Hosts.Fixture, owner.UserId, SubscriptionCancellationsV1.Schedule, command, claims =>
+        var signed = BillingAccountsFixture.Sign(
+            fixture.Hosts.Fixture,
+            owner.UserId,
+            SubscriptionCancellationsV1.Schedule,
+            command,
+            claims =>
         {
             claims["account_id"] = account;
             claims["path"] = path;
@@ -77,7 +88,10 @@ public sealed partial class ScheduledCancellationTests
         }) with
         { Method = HttpMethod.Post };
         using var changed = await BillingAccountsFixture.SendAsync(fixture.LicensingApi, signed, [.. command, (byte)' '], path);
-        using var moved = await BillingAccountsFixture.SendAsync(fixture.LicensingApi, signed, path: SubscriptionCancellationsV1.Path(account, Guid.NewGuid()));
+        using var moved = await BillingAccountsFixture.SendAsync(
+            fixture.LicensingApi,
+            signed,
+            path: SubscriptionCancellationsV1.Path(account, Guid.NewGuid()));
         Assert.Equal(HttpStatusCode.Unauthorized, changed.StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, moved.StatusCode);
     }
@@ -113,7 +127,11 @@ public sealed partial class ScheduledCancellationTests
     public async Task StatusRelayRejectsCancellationThatConflictsWithPaidBoundary()
     {
         var transport = new ConflictingCancellation();
-        await using var host = await StartAsync(database, ShopTrialFixture.Start, inner => { transport.InnerHandler = inner; return transport; });
+        await using var host = await StartAsync(database, ShopTrialFixture.Start, inner =>
+        {
+            transport.InnerHandler = inner;
+            return transport;
+        });
         var owner = await SignInAsync(host, ShopRole.Owner);
         var account = await CreateAccountAsync(owner.Client);
         await SeedPaidAsync(host, owner, account, owner);

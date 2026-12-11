@@ -184,7 +184,11 @@ internal sealed partial class CoverageReplacementExceptionStore(
         }
 
         await RetireObsoleteAsync(account, term, command.OutgoingShopId, command.IncomingShopId, now, ct);
-        var obs = (await ReadObservedPermitsAsync(account, [outgoing.ShopId], now, ct)).GetValueOrDefault((outgoing.ShopId, outgoing.RequestId));
+        var obs = (await ReadObservedPermitsAsync(
+            account,
+            [outgoing.ShopId],
+            now,
+            ct)).GetValueOrDefault((outgoing.ShopId, outgoing.RequestId));
         if (obs?.ValidUntil != command.ObservedPermitDeadline)
         {
             return Errors.Coverage.ExceptionChanged;

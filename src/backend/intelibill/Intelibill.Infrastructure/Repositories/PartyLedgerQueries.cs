@@ -34,7 +34,14 @@ internal static class PartyLedgerQueries
 
     internal static IQueryable<Balance> Suppliers(IQueryable<SupplierLedgerEntry> entries) => entries
         .GroupBy(e => e.SupplierId)
-        .Select(g => new Balance { PartyId = g.Key, Amount = g.Sum(e => e.EntryType == SupplierLedgerEntryType.PaymentMade ? -e.Amount : e.Amount), UnknownTypes = 0 });
+        .Select(
+            g => new Balance
+            {
+                PartyId = g.Key,
+                Amount = g.Sum(
+                e => e.EntryType == SupplierLedgerEntryType.PaymentMade ? -e.Amount : e.Amount),
+                UnknownTypes = 0
+            });
 
     internal static void RejectUnknown(int count)
     {

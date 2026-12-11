@@ -41,17 +41,25 @@ public sealed partial class PurchaseOrderGateLicensingTests
             var lot = new ReceivePurchaseOrderLineInput(line, "DIRECT", "LOT-DIRECT", 4, 40, 12, 11, 5, false, false, null, null);
 
             AssertCode("Licence.Expired", await create.HandleAsync(new(actor, shop, input.SupplierId, null, null, null,
-                input.Notes, null, null, [.. input.Lines.Select(x => new CreatePurchaseOrderLineInput(x.ItemId, x.Description, 10, 10))], session), Ct));
+                input.Notes,
+                null,
+                null,
+                [.. input.Lines.Select(x => new CreatePurchaseOrderLineInput(x.ItemId, x.Description, 10, 10))],
+                session), Ct));
             AssertCode("Licence.Expired", await update.HandleAsync(new(actor, shop, draft, input.SupplierId, null, null, null,
-                "Attempted edit", [.. input.Lines.Select(x => new UpdatePurchaseOrderLineInput(x.ItemId, x.Description, 10, 10))], session), Ct));
+                "Attempted edit",
+                [.. input.Lines.Select(x => new UpdatePurchaseOrderLineInput(x.ItemId, x.Description, 10, 10))],
+                session), Ct));
             AssertCode("Licence.Expired", await place.HandleAsync(new(actor, shop, draft, session), Ct));
             AssertCode("Licence.Expired", await receive.HandleAsync(new(actor, shop, order, null, null, deadline.AddMinutes(-10),
                 [lot], Guid.NewGuid(), session), Ct));
             AssertCode("Auth.SessionInvalidated", await receive.HandleAsync(new(actor, Guid.NewGuid(), order, null, null, null,
                 [lot], Guid.NewGuid(), session), Ct));
             AssertCode("Auth.SessionInvalidated", await place.HandleAsync(new(actor, shop, draft), Ct));
-            Assert.False((await Handler<GetPurchaseOrderDetailQueryHandler>(services).HandleAsync(new(actor, shop, order, session), Ct)).IsError);
-            Assert.False((await Handler<GetPurchaseOrdersQueryHandler>(services).HandleAsync(new(actor, shop, Session: session), Ct)).IsError);
+            Assert.False(
+                (await Handler<GetPurchaseOrderDetailQueryHandler>(services).HandleAsync(new(actor, shop, order, session), Ct)).IsError);
+            Assert.False(
+                (await Handler<GetPurchaseOrdersQueryHandler>(services).HandleAsync(new(actor, shop, Session: session), Ct)).IsError);
         });
         Assert.Equal(before, await ReadFactsAsync(shop, order));
     }

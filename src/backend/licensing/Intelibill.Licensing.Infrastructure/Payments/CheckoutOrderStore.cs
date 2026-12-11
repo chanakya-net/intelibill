@@ -37,7 +37,11 @@ internal sealed partial class CheckoutOrderStore(LicensingDbContext db, Applicat
         }
 
         if (quote.TermId is not { } term
-                || await changes.SourceAsync(quote.AccountId, term, now, ct) is not { CompleteEvidence: true, Superseded: false, Closed: false } live)
+                || await changes.SourceAsync(
+                    quote.AccountId,
+                    term,
+                    now,
+                    ct) is not { CompleteEvidence: true, Superseded: false, Closed: false } live)
         {
             return false;
         }
@@ -53,7 +57,8 @@ internal sealed partial class CheckoutOrderStore(LicensingDbContext db, Applicat
                 && (persistedRow8.SourceHash == hash))
                 && (persistedRow8.SnapshotHash == quote.Increase.QuoteHash))
                 && (PostgresJsonFunctions.Boolean((PostgresJsonFunctions.Text(persistedRow8.Snapshot, "suspensionDisclosed"))) != null
-                && PostgresJsonFunctions.Boolean((PostgresJsonFunctions.Text(persistedRow8.Snapshot, "suspensionDisclosed"))) == live.Suspended))
+                && PostgresJsonFunctions.Boolean(
+                    (PostgresJsonFunctions.Text(persistedRow8.Snapshot, "suspensionDisclosed"))) == live.Suspended))
             select 1)).Any())
             .SingleAsync(ct);
     }
@@ -420,5 +425,11 @@ internal sealed partial class CheckoutOrderStore(LicensingDbContext db, Applicat
         return rows;
     }
 
-    private sealed record QuoteRow(string BusinessReference, string Snapshot, Guid ActorId, string RequestHash, Guid? AcceptKey, DateTimeOffset? AcceptedAt);
+    private sealed record QuoteRow(
+        string BusinessReference,
+        string Snapshot,
+        Guid ActorId,
+        string RequestHash,
+        Guid? AcceptKey,
+        DateTimeOffset? AcceptedAt);
 }

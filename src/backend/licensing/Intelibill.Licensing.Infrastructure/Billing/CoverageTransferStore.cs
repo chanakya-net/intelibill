@@ -307,7 +307,12 @@ internal sealed partial class CoverageTransferStore(
     {
         internal bool Matches(LiveOwner? owner) => owner?.Id == RequesterMemberId && owner.Revision == RequesterRevision;
     }
-    private sealed record Frozen(DateTimeOffset? PaidThroughAt, string EvidenceDigest, string? FundingDigest, string PermitDigest, string? SourceName);
+    private sealed record Frozen(
+        DateTimeOffset? PaidThroughAt,
+        string EvidenceDigest,
+        string? FundingDigest,
+        string PermitDigest,
+        string? SourceName);
     private sealed record PermitObservation(DateTimeOffset? ValidUntil, DateTimeOffset? LastContactAt, int OutstandingCount);
     private sealed record SourceFacts(LiveOwner Owner, CapacityChangeSourceShop Shop, DateTimeOffset PaidThroughAt,
         string EvidenceDigest, string FundingDigest, string PermitDigest, string SourceName, PermitObservation Permits)

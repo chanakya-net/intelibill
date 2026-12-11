@@ -30,13 +30,20 @@ public sealed partial class LicenceNoticePlanningTests
         var contactUser = await SignInAsync(paid.Hosts);
         var approveOp = Guid.NewGuid();
         var (userContact, approveRaw) = await ApproveContactRawAsync(
-            package.Payer.Client, package.Account, new ApproveBillingContactRequestV1(approveOp, contactUser.UserId, contactUser.Email, "hi-IN"));
+            package.Payer.Client,
+            package.Account,
+            new ApproveBillingContactRequestV1(approveOp, contactUser.UserId, contactUser.Email, "hi-IN"));
         Assert.DoesNotContain("verificationProofToken", approveRaw);
         Assert.DoesNotContain("proofToken", approveRaw);
         Assert.False(userContact.Eligible);
 
         await RunPlannerPassAsync(paid.Hosts.Licensing.Services);
-        Assert.Empty(await ReadJobsForRecipientAsync(paid.Hosts.LicensingOwner, package.Account, LicenseNoticesV1.ScopeAccount, NotificationPlanner.UserRecipientKey(contactUser.UserId)));
+        Assert.Empty(
+            await ReadJobsForRecipientAsync(
+                paid.Hosts.LicensingOwner,
+                package.Account,
+                LicenseNoticesV1.ScopeAccount,
+                NotificationPlanner.UserRecipientKey(contactUser.UserId)));
 
         using (var verifyOnly = await contactUser.Client.PostAsJsonAsync(
             $"/api/billing/notice-contacts/{userContact.ContactId:D}/consent",
@@ -46,7 +53,12 @@ public sealed partial class LicenceNoticePlanningTests
         }
 
         await RunPlannerPassAsync(paid.Hosts.Licensing.Services);
-        Assert.Empty(await ReadJobsForRecipientAsync(paid.Hosts.LicensingOwner, package.Account, LicenseNoticesV1.ScopeAccount, NotificationPlanner.UserRecipientKey(contactUser.UserId)));
+        Assert.Empty(
+            await ReadJobsForRecipientAsync(
+                paid.Hosts.LicensingOwner,
+                package.Account,
+                LicenseNoticesV1.ScopeAccount,
+                NotificationPlanner.UserRecipientKey(contactUser.UserId)));
 
         using (var optIn = await contactUser.Client.PostAsJsonAsync(
             $"/api/billing/notice-contacts/{userContact.ContactId:D}/consent",
@@ -69,11 +81,19 @@ public sealed partial class LicenceNoticePlanningTests
         await AssertStandaloneMailboxProofLifecycleAsync(paid, package.Account, standalone.ContactId, standaloneEmail, mailpit);
 
         await RunPlannerPassAsync(paid.Hosts.Licensing.Services);
-        var userJobs = await ReadJobsForRecipientAsync(paid.Hosts.LicensingOwner, package.Account, LicenseNoticesV1.ScopeAccount, NotificationPlanner.UserRecipientKey(contactUser.UserId));
+        var userJobs = await ReadJobsForRecipientAsync(
+            paid.Hosts.LicensingOwner,
+            package.Account,
+            LicenseNoticesV1.ScopeAccount,
+            NotificationPlanner.UserRecipientKey(contactUser.UserId));
         Assert.Equal(5, userJobs.Count);
         Assert.All(userJobs, j => { Assert.Equal([LicenseNoticesV1.ChannelEmail], j.Channels); Assert.Equal("hi-IN", j.Locale); });
-        Assert.Equal(HttpStatusCode.Forbidden, (await contactUser.Client.GetAsync($"/api/billing/accounts/{package.Account:D}/notices")).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await contactUser.Client.GetAsync($"/api/licensing/shops/{package.Shops[0].ShopId:D}/notices")).StatusCode);
+        Assert.Equal(
+            HttpStatusCode.Forbidden,
+            (await contactUser.Client.GetAsync($"/api/billing/accounts/{package.Account:D}/notices")).StatusCode);
+        Assert.Equal(
+            HttpStatusCode.Forbidden,
+            (await contactUser.Client.GetAsync($"/api/licensing/shops/{package.Shops[0].ShopId:D}/notices")).StatusCode);
     }
 
     [Fact]
@@ -87,7 +107,9 @@ public sealed partial class LicenceNoticePlanningTests
         // Approve key binds normalized locale: exact replay ok, altered locale -> 409 ContactOperationMismatch.
         var approveOp = Guid.NewGuid();
         var (approved, _) = await ApproveContactRawAsync(
-            package.Payer.Client, package.Account, new ApproveBillingContactRequestV1(approveOp, contactUser.UserId, contactUser.Email, "hi-IN"));
+            package.Payer.Client,
+            package.Account,
+            new ApproveBillingContactRequestV1(approveOp, contactUser.UserId, contactUser.Email, "hi-IN"));
         using (var sameApprove = await package.Payer.Client.PostAsJsonAsync(
             $"/api/billing/accounts/{package.Account:D}/notice-contacts",
             new ApproveBillingContactRequestV1(approveOp, contactUser.UserId, contactUser.Email, "hi-IN")))
@@ -109,7 +131,12 @@ public sealed partial class LicenceNoticePlanningTests
         await PurchaseAsync(package, "Month");
         await RefundRequestTests.DrainAsync(paid);
         await RunPlannerPassAsync(paid.Hosts.Licensing.Services);
-        Assert.Empty(await ReadJobsForRecipientAsync(paid.Hosts.LicensingOwner, package.Account, LicenseNoticesV1.ScopeAccount, NotificationPlanner.UserRecipientKey(contactUser.UserId)));
+        Assert.Empty(
+            await ReadJobsForRecipientAsync(
+                paid.Hosts.LicensingOwner,
+                package.Account,
+                LicenseNoticesV1.ScopeAccount,
+                NotificationPlanner.UserRecipientKey(contactUser.UserId)));
 
         // Revoke binds operation key: exact replay keeps revision, reusing key on a second contact -> 409.
         var revokeOp = Guid.NewGuid();
@@ -147,7 +174,9 @@ public sealed partial class LicenceNoticePlanningTests
         // Direction 1: verified identity-linked contact planned FIRST -> then promoted to Billing Manager!
         var promoted = await SignInAsync(paid.Hosts);
         var (contact1, _) = await ApproveContactRawAsync(
-            package.Payer.Client, package.Account, new ApproveBillingContactRequestV1(Guid.NewGuid(), promoted.UserId, promoted.Email, "en-IN"));
+            package.Payer.Client,
+            package.Account,
+            new ApproveBillingContactRequestV1(Guid.NewGuid(), promoted.UserId, promoted.Email, "en-IN"));
         using (var optIn = await promoted.Client.PostAsJsonAsync(
             $"/api/billing/notice-contacts/{contact1.ContactId:D}/consent",
             new ConfirmBillingContactConsentRequestV1(Guid.NewGuid(), promoted.Email, null, true, "en-IN")))
@@ -204,8 +233,12 @@ public sealed partial class LicenceNoticePlanningTests
         Assert.Equal([(1, "Approved"), (2, "OptedIn"), (2, "Verified"), (3, "OptedOut")], eventsBeforeRetry);
 
         var retries = await Task.WhenAll(
-            contactUser.Client.PostAsJsonAsync(consentUrl, new ConfirmBillingContactConsentRequestV1(optInOp, contactUser.Email, null, true, "hi-IN")),
-            contactUser.Client.PostAsJsonAsync(consentUrl, new ConfirmBillingContactConsentRequestV1(optInOp, contactUser.Email, null, true, "hi-IN")));
+            contactUser.Client.PostAsJsonAsync(
+                consentUrl,
+                new ConfirmBillingContactConsentRequestV1(optInOp, contactUser.Email, null, true, "hi-IN")),
+            contactUser.Client.PostAsJsonAsync(
+                consentUrl,
+                new ConfirmBillingContactConsentRequestV1(optInOp, contactUser.Email, null, true, "hi-IN")));
         foreach (var retry in retries)
         {
             Assert.Equal(HttpStatusCode.OK, retry.StatusCode);

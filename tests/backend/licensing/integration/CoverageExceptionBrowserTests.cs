@@ -37,7 +37,11 @@ public sealed class CoverageExceptionBrowserTests(LicensingPostgreSqlFixture dat
         await using var f = await CoverageExceptionTests.StartPermitFixtureAsync(database, key, January31, browser: true);
         var (p, term) = await CoverageExceptionTests.PrepareWithTradingNorthAsync(f);
         var originalHistory = await CoverageReplacementTests.OriginalHistoryDigestAsync(f, p, term);
-        var permit = await CoverageExceptionTests.IssueRealPermitAsync(f, p.Shops[2], CoverageExceptionTests.EarlyStart, deliverObservation: true);
+        var permit = await CoverageExceptionTests.IssueRealPermitAsync(
+            f,
+            p.Shops[2],
+            CoverageExceptionTests.EarlyStart,
+            deliverObservation: true);
         var cutover = permit.ValidUntil;
 
         const string managerEmail = "browser.manager.coverage-exception@example.test";
@@ -185,7 +189,11 @@ public sealed class CoverageExceptionBrowserTests(LicensingPostgreSqlFixture dat
         }, cancellationToken: ct);
     }
 
-    private static async Task WriteEvidenceAsync(SubscriptionRenewalFixture f, SubscriptionRenewalFixture.Package p, Guid term, DateTimeOffset cutover,
+    private static async Task WriteEvidenceAsync(
+        SubscriptionRenewalFixture f,
+        SubscriptionRenewalFixture.Package p,
+        Guid term,
+        DateTimeOffset cutover,
         string originalHistoryDigest, string evidence, string merchantRoot, string adminRoot, CancellationToken ct)
     {
         using var ngsw = JsonDocument.Parse(await File.ReadAllTextAsync(
@@ -215,7 +223,8 @@ public sealed class CoverageExceptionBrowserTests(LicensingPostgreSqlFixture dat
             adminIndexSha,
             passed = 1,
             skipped = 0,
-            boundary = "Shipping local merchant/admin builds on real PostgreSQL with local payment simulator only; no live payment provider verified.",
+            boundary =
+                "Shipping local merchant/admin builds on real PostgreSQL with local payment simulator only; no live payment provider verified.",
         }, Indented), ct);
     }
 }

@@ -41,7 +41,8 @@ internal sealed class AdminFixtureSessionHandler(
     {
         var settings = fixture.Value;
         var presented = Request.Cookies[FixtureCookieName];
-        if (AdminSignInHttp.HasAccess(Context) || !settings.IsConfigured || !settings.IsValid() || !Bootstrap.BootstrapHttp.AllowsLoopbackHttp(environment)
+        if (AdminSignInHttp.HasAccess(
+            Context) || !settings.IsConfigured || !settings.IsValid() || !Bootstrap.BootstrapHttp.AllowsLoopbackHttp(environment)
             || presented is not { Length: > 0 and <= 256 }
             || !CryptographicOperations.FixedTimeEquals(SHA256.HashData(Encoding.UTF8.GetBytes(presented)),
                 Convert.FromHexString(settings.SessionDigest!)))
@@ -55,7 +56,9 @@ internal sealed class AdminFixtureSessionHandler(
             new(ClaimTypes.NameIdentifier, settings.AdminId!.Value.ToString()),
             new(ProviderSessions.MfaVerifiedAtClaim, mfa.ToString("O", CultureInfo.InvariantCulture)),
         };
-        foreach (var capability in (settings.Capabilities ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        foreach (var capability in (settings.Capabilities ?? "").Split(
+            ',',
+            StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
             claims.Add(new Claim(ProviderSessions.CapabilityClaim, capability));
         }

@@ -132,7 +132,9 @@ public sealed class InvoiceDownloadBrowserTests(LicensingPostgreSqlFixture datab
     {
         Assert.Equal(1L, await fixture.CountAsync("billing_document_versions"));
         Assert.Equal(1L, await fixture.CountAsync("payment_confirmations"));
-        Assert.Equal(expectedSha256, await InvoiceAttachmentTests.ScalarAsync(fixture, "SELECT content_sha256 FROM billing_document_versions"));
+        Assert.Equal(
+            expectedSha256,
+            await InvoiceAttachmentTests.ScalarAsync(fixture, "SELECT content_sha256 FROM billing_document_versions"));
         Assert.Equal(pdf, await File.ReadAllBytesAsync(Path.Combine(evidence, "merchant-invoice-original.pdf"), ct));
         Assert.Equal(pdf, await File.ReadAllBytesAsync(Path.Combine(evidence, "merchant-invoice-after-edits.pdf"), ct));
         using var ngsw = JsonDocument.Parse(await File.ReadAllTextAsync(
@@ -150,7 +152,8 @@ public sealed class InvoiceDownloadBrowserTests(LicensingPostgreSqlFixture datab
             command = "bun x playwright test --config " + Config,
             passed = 1,
             skipped = 0,
-            boundary = "Current merchant web build, real merchant and licensing APIs, real PostgreSQL, development simulator payment and local PDF fixture only. No live provider verification.",
+            boundary =
+                "Current merchant web build, real merchant and licensing APIs, real PostgreSQL, development simulator payment and local PDF fixture only. No live provider verification.",
         }, Indented), ct);
     }
 }

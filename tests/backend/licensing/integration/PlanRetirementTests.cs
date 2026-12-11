@@ -25,7 +25,9 @@ public sealed partial class PlanRetirementTests(LicensingPostgreSqlFixture datab
 
         using var retired = await RetireAsync(manager, plan, successor, Guid.NewGuid());
         Assert.Equal(HttpStatusCode.OK, retired.StatusCode);
-        Assert.Equal(fixture.Clock.GetUtcNow(), (await CatalogueAdminFixture.BodyAsync(retired)).GetProperty("retiredAt").GetDateTimeOffset());
+        Assert.Equal(
+            fixture.Clock.GetUtcNow(),
+            (await CatalogueAdminFixture.BodyAsync(retired)).GetProperty("retiredAt").GetDateTimeOffset());
         Assert.Equal(3, await fixture.ScalarAsync($"SELECT status FROM plan_versions WHERE id = '{successor}'"));
         Assert.Equal(3, await fixture.ScalarAsync($"SELECT revision FROM plan_versions WHERE id = '{successor}'"));
         Assert.Equal(retained, await FactsAsync(fixture, successor));
@@ -53,7 +55,11 @@ public sealed partial class PlanRetirementTests(LicensingPostgreSqlFixture datab
     {
         var trial = await CataloguePublicationTests.PublishTrialAsync(manager);
         var plan = Guid.NewGuid();
-        var draft = await CataloguePublicationTests.SavePlanAsync(manager, plan, facts ?? CataloguePublicationTests.PlanFacts(0), HttpStatusCode.Created);
+        var draft = await CataloguePublicationTests.SavePlanAsync(
+            manager,
+            plan,
+            facts ?? CataloguePublicationTests.PlanFacts(0),
+            HttpStatusCode.Created);
         var version = draft.GetProperty("versionId").GetGuid();
         return (plan, version, trial, await PublishAsync(manager, plan, version, trial));
     }
@@ -86,18 +92,30 @@ public sealed partial class PlanRetirementTests(LicensingPostgreSqlFixture datab
         await manager.SendAsync(HttpMethod.Post, PlanPath(plan, version) + "/retire",
             new { operationKey = key, expectedVersion, reason, confirmed = true }, await CatalogueAdminFixture.ProofAsync(manager));
 
-    private static async Task<JsonElement[]> OffersAsync(HttpClient client, BillingDelegationFixture signing, CatalogueAdminFixture fixture, Guid actor)
+    private static async Task<JsonElement[]> OffersAsync(
+        HttpClient client,
+        BillingDelegationFixture signing,
+        CatalogueAdminFixture fixture,
+        Guid actor)
     {
         using var response = await ReadPublicAsync(client, signing, fixture, actor, PublishedCatalogueV1.Path);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         return (await CatalogueAdminFixture.BodyAsync(response)).GetProperty("items").EnumerateArray().ToArray();
     }
 
-    private static Task<HttpResponseMessage> ReadPublicAsync(HttpClient client, BillingDelegationFixture signing, CatalogueAdminFixture fixture,
+    private static Task<HttpResponseMessage> ReadPublicAsync(
+        HttpClient client,
+        BillingDelegationFixture signing,
+        CatalogueAdminFixture fixture,
         Guid actor, string path, string? signedPath = null)
     {
         signing.Clock.Now = fixture.Clock.GetUtcNow();
-        var signed = BillingAccountsFixture.Sign(signing, actor, PublishedCatalogueV1.Read, [], claims => claims["path"] = signedPath ?? path);
+        var signed = BillingAccountsFixture.Sign(
+            signing,
+            actor,
+            PublishedCatalogueV1.Read,
+            [],
+            claims => claims["path"] = signedPath ?? path);
         return BillingAccountsFixture.SendAsync(client, signed, path: path);
     }
 

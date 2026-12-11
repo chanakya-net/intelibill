@@ -75,7 +75,10 @@ public sealed partial class RestrictionReleaseTests(LicensingPostgreSqlFixture d
             HttpStatusCode.Unauthorized, "Admin.SessionEnded");
     }
 
-    private static async Task AssertReleaseRoutesDeniedAsync(EntitlementDeliveryFixture fixture, SessionRefreshCookieBrowser admin, string path,
+    private static async Task AssertReleaseRoutesDeniedAsync(
+        EntitlementDeliveryFixture fixture,
+        SessionRefreshCookieBrowser admin,
+        string path,
         ReleaseRequest command, HttpStatusCode status, string code)
     {
         using var preview = await ComplimentaryGrantFixture.PostAsync(admin, path + "/preview", new { });
@@ -121,7 +124,12 @@ public sealed partial class RestrictionReleaseTests(LicensingPostgreSqlFixture d
         return account;
     }
 
-    internal static async Task<Guid> SuspendAsync(SessionRefreshCookieBrowser admin, string path, string scope, Guid? shopId, string mode = "Security")
+    internal static async Task<Guid> SuspendAsync(
+        SessionRefreshCookieBrowser admin,
+        string path,
+        string scope,
+        Guid? shopId,
+        string mode = "Security")
     {
         using var preview = await ComplimentaryGrantFixture.PostAsync(admin, path + "/preview", new { scope, shopId });
         Assert.Equal(HttpStatusCode.OK, preview.StatusCode);
@@ -142,13 +150,17 @@ public sealed partial class RestrictionReleaseTests(LicensingPostgreSqlFixture d
         return (await saved.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
     }
 
-    private static async Task<SessionRefreshCookieBrowser> SignInSecurityAsync(EntitlementDeliveryFixture fixture, params string[] alsoGranted)
+    private static async Task<SessionRefreshCookieBrowser> SignInSecurityAsync(
+        EntitlementDeliveryFixture fixture,
+        params string[] alsoGranted)
     {
         using var owner = await fixture.Trial.Catalogue.SignInOwnerAsync();
         return await SignInOperatorAsync(fixture, owner, "release.security@example.test", ["security-administrator", .. alsoGranted]);
     }
 
-    private static async Task<SessionRefreshCookieBrowser> SignInOperatorAsync(EntitlementDeliveryFixture fixture, SessionRefreshCookieBrowser owner,
+    private static async Task<SessionRefreshCookieBrowser> SignInOperatorAsync(
+        EntitlementDeliveryFixture fixture,
+        SessionRefreshCookieBrowser owner,
         string email, string[] capabilities)
     {
         var catalogue = fixture.Trial.Catalogue;

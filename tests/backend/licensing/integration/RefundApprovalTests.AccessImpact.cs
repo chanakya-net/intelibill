@@ -27,7 +27,13 @@ public sealed partial class RefundApprovalTests
             fixture.Checkout.Trial.CatalogueManagerSeed!, AuditHistoryTests.Invitee);
         using var billing = await fixture.Checkout.Trial.Catalogue.SignInOperatorAsync(seed, ManualPaymentTests.BillingEmail);
         var scheduled = Instant.AddMinutes(1);
-        await RestrictionPropagationTests.ApplySuspensionAsync(security, package.Account, "Shop", named.Shops[0].ShopId, "Trading", scheduled);
+        await RestrictionPropagationTests.ApplySuspensionAsync(
+            security,
+            package.Account,
+            "Shop",
+            named.Shops[0].ShopId,
+            "Trading",
+            scheduled);
         await ComplimentaryGrantFixture.GrantAsync(manager, package.Account, ComplimentaryGrantFixture.Draft([named.Shops[1].ShopId],
             Instant, Boundary.AddDays(1)));
         var before = await PreviewAsync(billing, package.Account, request, 4500, "EndAt", Boundary);
@@ -63,7 +69,15 @@ public sealed partial class RefundApprovalTests
         var plan = await CheckoutQuoteTests.PublishPlanAsync(fixture.Checkout.Trial);
         var seed = ImportedPaidTerm(start, plan);
         var term = await AccessStatusFixture.SeedTermAsync(fixture.Hosts, account, seed);
-        await AccessStatusFixture.AffiliateAsync(fixture.Hosts, account, owner.UserId, owner.ShopId, owner.UserId, term, start, seed.EndsAt);
+        await AccessStatusFixture.AffiliateAsync(
+            fixture.Hosts,
+            account,
+            owner.UserId,
+            owner.ShopId,
+            owner.UserId,
+            term,
+            start,
+            seed.EndsAt);
 
         var paid = await TermAsync(owner);
         Assert.Equal(AccessStatusFixture.Utc("2027-02-27T22:00:00Z"), paid.GetProperty("paidThrough").GetDateTimeOffset());
@@ -102,7 +116,8 @@ public sealed partial class RefundApprovalTests
         await fixture.Checkout.Delivery.ScanAsync(true);
         await RefundRequestTests.DrainAsync(fixture);
         using var billing = await ManualPaymentTests.SignInBillingAsync(fixture.Checkout);
-        await ReadAsync(await ComplimentaryGrantFixture.PostAsync(billing, ManualPaymentTests.Path(order), ManualPaymentTests.Receipt(order, now)),
+        await ReadAsync(
+            await ComplimentaryGrantFixture.PostAsync(billing, ManualPaymentTests.Path(order), ManualPaymentTests.Receipt(order, now)),
             HttpStatusCode.Created);
         await RefundRequestTests.DrainAsync(fixture);
         await RefundRequestTests.DrainAsync(fixture);
@@ -214,7 +229,8 @@ public sealed partial class RefundApprovalTests
         await fixture.Checkout.Delivery.ScanAsync(true);
         await RefundRequestTests.DrainAsync(fixture);
         using var billing = await ManualPaymentTests.SignInBillingAsync(fixture.Checkout);
-        await ReadAsync(await ComplimentaryGrantFixture.PostAsync(billing, ManualPaymentTests.Path(order), ManualPaymentTests.Receipt(order, now)),
+        await ReadAsync(
+            await ComplimentaryGrantFixture.PostAsync(billing, ManualPaymentTests.Path(order), ManualPaymentTests.Receipt(order, now)),
             HttpStatusCode.Created);
         await RefundRequestTests.DrainAsync(fixture);
         await RefundRequestTests.DrainAsync(fixture);

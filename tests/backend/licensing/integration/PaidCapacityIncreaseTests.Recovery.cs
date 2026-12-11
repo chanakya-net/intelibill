@@ -41,12 +41,16 @@ public sealed partial class PaidCapacityIncreaseTests
         var review = await SimulatorPurchaseFixture.StatusAsync(package.Payer.Client, order);
         SimulatorPurchaseFixture.AssertStatus(review, "Verified", "NeedsReview", "NotApplicable");
         Assert.False(review.GetProperty("canStart").GetBoolean());
-        using var second = await package.Payer.Client.PostAsJsonAsync(SimulatorPurchaseFixture.AttemptsPath(order), SimulatorPurchaseFixture.Start(order));
+        using var second = await package.Payer.Client.PostAsJsonAsync(
+            SimulatorPurchaseFixture.AttemptsPath(order),
+            SimulatorPurchaseFixture.Start(order));
         Assert.Equal(HttpStatusCode.Conflict, second.StatusCode);
         await delivery.DrainAsync(false);
         var applied = await SimulatorPurchaseFixture.StatusAsync(package.Payer.Client, order);
         SimulatorPurchaseFixture.AssertStatus(applied, "Verified", "Fulfilled", "Applied");
-        Assert.Equal(2L, await delivery.MerchantScalarAsync($"SELECT count(*) FROM capacity_reservation_receipts WHERE order_id='{order.OrderId}'"));
+        Assert.Equal(
+            2L,
+            await delivery.MerchantScalarAsync($"SELECT count(*) FROM capacity_reservation_receipts WHERE order_id='{order.OrderId}'"));
         Assert.Equal(2L, await delivery.MerchantScalarAsync($"SELECT count(*) FROM applied_shop_capacity WHERE term_id='{term}'"));
         var original = (byte[])(await delivery.SourceScalarAsync("SELECT payload FROM entitlement_messages WHERE kind='CapacityConsume'"))!;
         await ReplayAsync(delivery, original, HttpStatusCode.NoContent);
@@ -74,7 +78,8 @@ public sealed partial class PaidCapacityIncreaseTests
         using var signed = await delivery.Transport.SignedAsync(bytes, delivery.AuthClock, path: CapacityReservationV1.ReservePath);
         using var reply = await delivery.MerchantApi.SendAsync(signed);
         Assert.Equal(HttpStatusCode.NoContent, reply.StatusCode);
-        var receipt = (byte[])(await delivery.MerchantScalarAsync($"SELECT payload FROM entitlement_messages WHERE event_id='{stale.EventId}'"))!;
+        var receipt = (byte[])(await delivery.MerchantScalarAsync(
+            $"SELECT payload FROM entitlement_messages WHERE event_id='{stale.EventId}'"))!;
         var decision = JsonSerializer.Deserialize<CapacityReceiptV1>(receipt, EntitlementSnapshotsV1.Json)!;
         Assert.Equal("NeedsReview", decision.Outcome);
         Assert.Equal("SourceChanged", decision.Reason);

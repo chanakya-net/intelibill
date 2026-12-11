@@ -80,9 +80,27 @@ public sealed partial class AccessStatusTests
             """, "42501", account);
 
         // Without a scope the runtime role sees nothing; another account's scope sees nothing either.
-        Assert.Equal(0L, await BillingAccountsFixture.RuntimeScalarAsync(host.Fixture, null, null, "SELECT count(*) FROM public.subscription_term_facts"));
-        Assert.Equal(0L, await BillingAccountsFixture.RuntimeScalarAsync(host.Fixture, Guid.NewGuid(), null, "SELECT count(*) FROM public.subscription_term_facts"));
-        Assert.Equal(1L, await BillingAccountsFixture.RuntimeScalarAsync(host.Fixture, account, null, "SELECT count(*) FROM public.subscription_term_facts"));
+        Assert.Equal(
+            0L,
+            await BillingAccountsFixture.RuntimeScalarAsync(
+                host.Fixture,
+                null,
+                null,
+                "SELECT count(*) FROM public.subscription_term_facts"));
+        Assert.Equal(
+            0L,
+            await BillingAccountsFixture.RuntimeScalarAsync(
+                host.Fixture,
+                Guid.NewGuid(),
+                null,
+                "SELECT count(*) FROM public.subscription_term_facts"));
+        Assert.Equal(
+            1L,
+            await BillingAccountsFixture.RuntimeScalarAsync(
+                host.Fixture,
+                account,
+                null,
+                "SELECT count(*) FROM public.subscription_term_facts"));
     }
 
     [Theory]
@@ -118,7 +136,19 @@ public sealed partial class AccessStatusTests
         var starts = new DateTimeOffset(anchor, TimeSpan.FromMinutes(330)).ToUniversalTime();
         var ends = period == "Month" && anchor.Month == 11 ? starts.AddMonths(1) : starts.AddHours(1);
         var row = new TermFactsRow(Guid.NewGuid(), Guid.NewGuid(), "Independent", 1, starts, ends,
-            "Paid", period, anchor, "Asia/Kolkata", ordinal, 5, 149900, "INR", null, "fixture", true, BillingCalendar.Version, GracePolicy.Version);
+            "Paid",
+            period,
+            anchor,
+            "Asia/Kolkata",
+            ordinal,
+            5,
+            149900,
+            "INR",
+            null,
+            "fixture",
+            true,
+            BillingCalendar.Version,
+            GracePolicy.Version);
         Assert.Equal(TermEvidenceState.NeedsReview, SubscriptionStatusProjection.ToFacts(row).Evidence);
         var projected = SubscriptionStatusProjection.Project(row, starts, commercial: false);
         Assert.Null(projected.GraceEndsAt);

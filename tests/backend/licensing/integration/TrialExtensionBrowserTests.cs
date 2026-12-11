@@ -107,7 +107,9 @@ public sealed class TrialExtensionBrowserTests(LicensingPostgreSqlFixture databa
 
     private async Task RunAsync(BrowserRun run, string phase, CancellationToken ct)
     {
-        var start = new ProcessStartInfo("bun") { WorkingDirectory = run.Root, RedirectStandardOutput = true, RedirectStandardError = true };
+        var start = new ProcessStartInfo(
+            "bun")
+        { WorkingDirectory = run.Root, RedirectStandardOutput = true, RedirectStandardError = true };
         foreach (var argument in new[] { "x", "playwright", "test", "--config", Config, "--grep", "@" + phase })
         {
             start.ArgumentList.Add(argument);

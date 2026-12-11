@@ -366,7 +366,8 @@ internal static class PdfTokens
 
         return content[pos] switch
         {
-            (byte)'<' when pos + 1 < content.Length && content[pos + 1] == (byte)'<' => TrySkipComposite(content, ref pos, depth, isDict: true),
+            (byte)'<' when pos + 1 < content.Length
+                && content[pos + 1] == (byte)'<' => TrySkipComposite(content, ref pos, depth, isDict: true),
             (byte)'<' => TrySkipHexString(content, ref pos),
             (byte)'(' => TrySkipLiteralString(content, ref pos),
             (byte)'[' => TrySkipComposite(content, ref pos, depth, isDict: false),

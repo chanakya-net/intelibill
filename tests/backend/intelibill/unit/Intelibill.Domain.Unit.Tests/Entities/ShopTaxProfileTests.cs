@@ -25,7 +25,15 @@ public class ShopTaxProfileTests
     {
         var shop = NewShop();
 
-        var result = shop.DeclareTaxProfile(" Main Pvt Ltd ", "29", TaxRegime.Regular, "29aapfu0939f1zr", "b", EInvoiceStatus.BelowThreshold, Actor, Now);
+        var result = shop.DeclareTaxProfile(
+            " Main Pvt Ltd ",
+            "29",
+            TaxRegime.Regular,
+            "29aapfu0939f1zr",
+            "b",
+            EInvoiceStatus.BelowThreshold,
+            Actor,
+            Now);
 
         Assert.False(result.IsError);
         Assert.Equal("Main Pvt Ltd", shop.LegalName);
@@ -58,7 +66,15 @@ public class ShopTaxProfileTests
     [Fact]
     public void Invalid_series_code_is_refused()
     {
-        var result = NewShop().DeclareTaxProfile(null, "29", TaxRegime.Unregistered, null, "TOO-LONG", EInvoiceStatus.NotAttested, Actor, Now);
+        var result = NewShop().DeclareTaxProfile(
+            null,
+            "29",
+            TaxRegime.Unregistered,
+            null,
+            "TOO-LONG",
+            EInvoiceStatus.NotAttested,
+            Actor,
+            Now);
 
         Assert.Equal("Shop.InvoiceSeriesCodeInvalid", result.FirstError.Code);
     }
@@ -80,7 +96,16 @@ public class ShopTaxProfileTests
     public void Declared_gstin_cannot_change_through_shop_details()
     {
         var shop = NewShop();
-        Assert.False(shop.DeclareTaxProfile(null, "29", TaxRegime.Regular, "29AAPFU0939F1ZR", null, EInvoiceStatus.BelowThreshold, Actor, Now).IsError);
+        Assert.False(
+            shop.DeclareTaxProfile(
+                null,
+                "29",
+                TaxRegime.Regular,
+                "29AAPFU0939F1ZR",
+                null,
+                EInvoiceStatus.BelowThreshold,
+                Actor,
+                Now).IsError);
 
         var changed = shop.UpdateDetails("Renamed", "1 Road", "Bengaluru", "Karnataka", "560001", null, null, "29AABCS1234C1ZT");
 

@@ -55,7 +55,8 @@ public sealed partial class SupplierReturnGateLicensingTests
             Ledger = before.Ledger + 1,
             Stock = 7
         }, await FactsAsync(source.Shop));
-        _output.WriteLine("Shipment {0:O}, receipt {1:O}, final clock {2:O}. No rejected facts. Equal-time shipment and later credit committed.",
+        _output.WriteLine(
+            "Shipment {0:O}, receipt {1:O}, final clock {2:O}. No rejected facts. Equal-time shipment and later credit committed.",
             end, received, received.AddSeconds(1));
     }
 
@@ -225,7 +226,8 @@ public sealed partial class SupplierReturnGateLicensingTests
             HttpStatusCode.Forbidden, "Licence.SecuritySuspended");
         Assert.True(step.Stepped);
         Assert.Equal(committed, await FactsAsync(source.Shop));
-        _output.WriteLine("{0}: expired replay converged; security took effect during the outcome read and returned 403 with unchanged facts.",
+        _output.WriteLine(
+            "{0}: expired replay converged; security took effect during the outcome read and returned 403 with unchanged facts.",
             operation);
     }
 

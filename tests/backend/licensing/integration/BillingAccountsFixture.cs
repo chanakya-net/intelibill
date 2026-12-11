@@ -111,7 +111,13 @@ internal static class BillingAccountsFixture
             ["body_sha256"] = Convert.ToHexStringLower(SHA256.HashData(body)),
         };
         mutate?.Invoke(claims);
-        var header = new JsonObject { ["alg"] = "RS256", ["typ"] = "intelibill-merchant-billing-delegation+jwt", ["kid"] = BillingDelegationFixture.KeyId };
+        var header = new JsonObject
+        {
+            [
+            "alg"] = "RS256",
+            ["typ"] = "intelibill-merchant-billing-delegation+jwt",
+            ["kid"] = BillingDelegationFixture.KeyId
+        };
         var input = Base64UrlEncoder.Encode(JsonSerializer.SerializeToUtf8Bytes(header)) + "." +
             Base64UrlEncoder.Encode(Encoding.UTF8.GetBytes(claims.ToJsonString()));
         var signature = fixture.Key.SignData(Encoding.ASCII.GetBytes(input), HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);

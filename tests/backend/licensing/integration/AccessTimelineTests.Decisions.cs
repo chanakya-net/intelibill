@@ -39,7 +39,8 @@ public sealed partial class AccessTimelineTests
         using var key = TestRsaKeys.Create(TestRsaKeyPurpose.General);
         var start = capacityIncrease ? CapacityIncreaseQuoteTests.January31 : CapacityIncreaseQuoteTests.January31.AddMonths(-1);
         await using var f = await CoverageExceptionTests.StartPermitFixtureAsync(database, key, start);
-        var (package, term) = capacityIncrease ? await CoverageExceptionTests.PrepareWithTradingNorthAsync(f) : await RenewThreeShopsAsync(f);
+        var (package, term) = capacityIncrease ? await CoverageExceptionTests.PrepareWithTradingNorthAsync(
+            f) : await RenewThreeShopsAsync(f);
         var manager = f.Checkout.Trial.CatalogueManager!;
         var account = package.Account;
         var north = package.Shops[2].ShopId;
@@ -81,7 +82,12 @@ public sealed partial class AccessTimelineTests
 
     private static async Task IncreaseAsync(SubscriptionRenewalFixture f, Package package, Guid term)
     {
-        var order = await PaidCapacityIncreaseTests.IncreaseSeatsAsync(f, package, term, CapacityIncreaseQuoteTests.February29, capacity: 3);
+        var order = await PaidCapacityIncreaseTests.IncreaseSeatsAsync(
+            f,
+            package,
+            term,
+            CapacityIncreaseQuoteTests.February29,
+            capacity: 3);
         await FreshPaidStartTests.DrainAsync(f);
         await PayAsync(package, order);
         await FreshPaidStartTests.DrainAsync(f);
@@ -123,7 +129,11 @@ public sealed partial class AccessTimelineTests
         Assert.Equal(HttpStatusCode.OK, withdrawn.StatusCode);
     }
 
-    private static async Task AssertWithdrawalRevisionAsync(SessionRefreshCookieBrowser manager, Guid account, Guid north, JsonElement[] before)
+    private static async Task AssertWithdrawalRevisionAsync(
+        SessionRefreshCookieBrowser manager,
+        Guid account,
+        Guid north,
+        JsonElement[] before)
     {
         var withdrawal = Assert.Single(before, row => Kind(row) == "CancellationWithdrawn");
         var revision = (await ShopAccessAsync(manager, account, north)).Body.GetProperty("revision").GetProperty("decisions");

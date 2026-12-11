@@ -31,7 +31,14 @@ public sealed partial class HistoricalOfflineSyncLicensingTests
         SetZeroGstAmounts(sale, total, discount);
         sale["frozenReceipt"] = JsonSerializer.SerializeToNode(new
         {
-            buyer = new { name = "Device buyer", phone = "9999999999", address = "Original address", stateCode = "29", stateName = "Karnataka" },
+            buyer = new
+            {
+                name = "Device buyer",
+                phone = "9999999999",
+                address = "Original address",
+                stateCode = "29",
+                stateName = "Karnataka"
+            },
             lines = new[] { new { uom = "BOX", supplyClass = "Taxable" } },
         });
 

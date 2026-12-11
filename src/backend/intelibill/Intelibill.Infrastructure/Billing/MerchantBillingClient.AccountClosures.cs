@@ -22,7 +22,9 @@ internal sealed partial class MerchantBillingClient
         ConfirmAccountClosureV1 input, CancellationToken ct) => ReadClosureAsync<ClosureSavedV1>(caller,
             new(ShopClosuresV1.Confirm, HttpMethod.Post, ShopClosuresV1.ConfirmPath(account, proposal), account,
                 JsonSerializer.SerializeToUtf8Bytes(input, Json)),
-            saved => saved.AccountId == account && saved.OperationKey == input.OperationKey && saved.Scope == "Account" && saved.Shops is { Length: > 0 and <= ShopClosuresV1.MaxTargets }
+            saved => saved.AccountId == account
+                && saved.OperationKey == input.OperationKey
+                    && saved.Scope == "Account" && saved.Shops is { Length: > 0 and <= ShopClosuresV1.MaxTargets }
                 && saved.FinancialTreatment == ShopClosuresV1.FinancialTreatment, ct);
 
     public async Task<ErrorOr<OwnerClosureContext>> ReadOwnerProposalAsync(MerchantBillingCaller caller, Guid shop, CancellationToken ct)

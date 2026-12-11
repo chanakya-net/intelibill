@@ -33,8 +33,12 @@ internal sealed class TillRepository(ApplicationDbContext context) : ITillReposi
             context.Entry(settings).Property(x => x.Version).IsModified = true;
         }
     }
-    public async Task AddSettingsEventAsync(ShopTillSettingEvent audit, CancellationToken ct = default) => await context.ShopTillSettingEvents.AddAsync(audit, ct);
-    public async Task<(int Open, int AwaitingReview, int PendingOffline)> GetSettingsBlockersAsync(Guid shopId, CancellationToken ct = default)
+    public async Task AddSettingsEventAsync(
+        ShopTillSettingEvent audit,
+        CancellationToken ct = default) => await context.ShopTillSettingEvents.AddAsync(audit, ct);
+    public async Task<(int Open, int AwaitingReview, int PendingOffline)> GetSettingsBlockersAsync(
+        Guid shopId,
+        CancellationToken ct = default)
     {
         var open = await context.TillSessions.CountAsync(x => x.ShopId == shopId && x.State == TillSessionState.Open, ct);
         var review = await context.TillCloses.CountAsync(x => x.ShopId == shopId && x.AwaitingReview &&
@@ -43,14 +47,20 @@ internal sealed class TillRepository(ApplicationDbContext context) : ITillReposi
         // envelope once; terminal dispositions are not unresolved queues.
         var envelopes = await context.OfflineSubmissions.CountAsync(x => x.ShopId == shopId && x.SaleId == null &&
             (!context.ReconciliationIssues.Any(r => r.ShopId == shopId && r.OfflineSubmissionId == x.Id) ||
-             context.ReconciliationIssues.Any(r => r.ShopId == shopId && r.OfflineSubmissionId == x.Id && r.Status != ReconciliationCaseStatus.Resolved)), ct);
-        var cases = await context.ReconciliationIssues.CountAsync(x => x.ShopId == shopId && x.Status != ReconciliationCaseStatus.Resolved &&
+             context.ReconciliationIssues.Any(
+                 r => r.ShopId == shopId && r.OfflineSubmissionId == x.Id && r.Status != ReconciliationCaseStatus.Resolved)), ct);
+        var cases = await context.ReconciliationIssues.CountAsync(
+            x => x.ShopId == shopId && x.Status != ReconciliationCaseStatus.Resolved &&
             x.IssueType == ReconciliationIssueType.TillReview &&
             context.OfflineSubmissions.Any(e => e.ShopId == shopId && e.Id == x.OfflineSubmissionId && e.SaleId != null), ct);
         return (open, review, envelopes + cases);
     }
-    public Task<RowLockOutcome> LockSettingsActorAsync(Guid actorId, CancellationToken ct = default) => LockAsync("actor", actorId, actorId, ct);
-    public Task<RowLockOutcome> LockSettingsReadAsync(Guid shopId, CancellationToken ct = default) => LockAsync("shop_gate", shopId, shopId, ct);
+    public Task<RowLockOutcome> LockSettingsActorAsync(
+        Guid actorId,
+        CancellationToken ct = default) => LockAsync("actor", actorId, actorId, ct);
+    public Task<RowLockOutcome> LockSettingsReadAsync(
+        Guid shopId,
+        CancellationToken ct = default) => LockAsync("shop_gate", shopId, shopId, ct);
 
     public Task<Till?> GetTillAsync(Guid shopId, Guid tillId, CancellationToken ct = default) =>
         context.Tills.SingleOrDefaultAsync(x => x.ShopId == shopId && x.Id == tillId, ct);
@@ -82,13 +92,20 @@ internal sealed class TillRepository(ApplicationDbContext context) : ITillReposi
         }
 
         var count = await query.CountAsync(ct);
-        var rows = await query.OrderByDescending(x => x.OpenedAt).ThenBy(x => x.Id).Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(ct);
+        var rows = await query.OrderByDescending(
+            x => x.OpenedAt).ThenBy(x => x.Id).Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(ct);
         return (rows, count);
     }
 
     public Task<RowLockOutcome> LockCatalogAsync(Guid shopId, CancellationToken ct = default) => LockAsync("shops", shopId, shopId, ct);
-    public Task<RowLockOutcome> LockTillAsync(Guid shopId, Guid tillId, CancellationToken ct = default) => LockAsync("tills", shopId, tillId, ct);
-    public Task<RowLockOutcome> LockSessionAsync(Guid shopId, Guid sessionId, CancellationToken ct = default) => LockAsync("till_sessions", shopId, sessionId, ct);
+    public Task<RowLockOutcome> LockTillAsync(
+        Guid shopId,
+        Guid tillId,
+        CancellationToken ct = default) => LockAsync("tills", shopId, tillId, ct);
+    public Task<RowLockOutcome> LockSessionAsync(
+        Guid shopId,
+        Guid sessionId,
+        CancellationToken ct = default) => LockAsync("till_sessions", shopId, sessionId, ct);
     public Guid? CurrentTransactionId => context.Database.CurrentTransaction?.TransactionId;
 
     private async Task<RowLockOutcome> LockAsync(string table, Guid shopId, Guid id, CancellationToken ct)
@@ -132,7 +149,8 @@ internal sealed class TillRepository(ApplicationDbContext context) : ITillReposi
             await context.SetLocalConfigAsync("lock_timeout", previous, ct);
             return rows.Count == 0 ? RowLockOutcome.NotFound : RowLockOutcome.Acquired;
         }
-        catch (Exception ex) when ((ex as PostgresException ?? ex.InnerException as PostgresException)?.SqlState == PostgresErrorCodes.LockNotAvailable)
+        catch (Exception ex) when ((ex as PostgresException ?? ex.InnerException as PostgresException)?.SqlState == PostgresErrorCodes
+            .LockNotAvailable)
         {
             // PostgreSQL aborts the transaction: the caller must roll back; SET cannot execute here.
             return RowLockOutcome.TimedOut;
@@ -153,12 +171,19 @@ internal sealed class TillRepository(ApplicationDbContext context) : ITillReposi
 
     public async Task<TillTotals> GetTotalsAsync(Guid shopId, Guid sessionId, CancellationToken ct = default)
     {
-        var movements = await context.TillMovements.AsNoTracking().Where(x => x.ShopId == shopId && x.SessionId == sessionId).ToListAsync(ct);
-        var sources = await context.TillSourceRecords.AsNoTracking().Where(x => x.ShopId == shopId && x.SessionId == sessionId).ToListAsync(ct);
+        var movements = await context.TillMovements.AsNoTracking().Where(
+            x => x.ShopId == shopId && x.SessionId == sessionId).ToListAsync(ct);
+        var sources = await context.TillSourceRecords.AsNoTracking().Where(
+            x => x.ShopId == shopId && x.SessionId == sessionId).ToListAsync(ct);
         return TillTotals.From(movements, sources);
     }
 
-    public async Task<(IReadOnlyList<TillMovement> Items, int TotalCount)> GetMovementsAsync(Guid shopId, Guid sessionId, int page, int pageSize, CancellationToken ct = default)
+    public async Task<(IReadOnlyList<TillMovement> Items, int TotalCount)> GetMovementsAsync(
+        Guid shopId,
+        Guid sessionId,
+        int page,
+        int pageSize,
+        CancellationToken ct = default)
     {
         ValidatePage(page, pageSize);
         var query = context.TillMovements.AsNoTracking().Where(x => x.ShopId == shopId && x.SessionId == sessionId);
@@ -166,7 +191,12 @@ internal sealed class TillRepository(ApplicationDbContext context) : ITillReposi
         return (await query.OrderBy(x => x.Sequence).Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(ct), count);
     }
 
-    public async Task<(IReadOnlyList<TillSourceRecord> Items, int TotalCount)> GetSourcesAsync(Guid shopId, Guid sessionId, int page, int pageSize, CancellationToken ct = default)
+    public async Task<(IReadOnlyList<TillSourceRecord> Items, int TotalCount)> GetSourcesAsync(
+        Guid shopId,
+        Guid sessionId,
+        int page,
+        int pageSize,
+        CancellationToken ct = default)
     {
         ValidatePage(page, pageSize);
         var query = context.TillSourceRecords.AsNoTracking().Where(x => x.ShopId == shopId && x.SessionId == sessionId);
@@ -184,7 +214,8 @@ internal sealed class TillRepository(ApplicationDbContext context) : ITillReposi
             var type = group.Key;
             if (type is TillMovementSource.OnlineSale or TillMovementSource.OfflineSale)
             {
-                foreach (var id in await context.Sales.AsNoTracking().Where(x => x.ShopId == shopId && ids.Contains(x.Id)).Select(x => x.Id).ToArrayAsync(ct))
+                foreach (var id in await context.Sales.AsNoTracking().Where(
+                    x => x.ShopId == shopId && ids.Contains(x.Id)).Select(x => x.Id).ToArrayAsync(ct))
                 {
                     result[(type, id)] = new(ParentSaleId: id);
                 }
@@ -198,14 +229,16 @@ internal sealed class TillRepository(ApplicationDbContext context) : ITillReposi
 
             if (type is TillMovementSource.SaleReturn or TillMovementSource.SaleReturnVoid)
             {
-                foreach (var row in await context.SaleReturns.AsNoTracking().Where(x => x.ShopId == shopId && ids.Contains(x.Id)).Select(x => new { x.Id, x.SaleId }).ToArrayAsync(ct))
+                foreach (var row in await context.SaleReturns.AsNoTracking().Where(
+                    x => x.ShopId == shopId && ids.Contains(x.Id)).Select(x => new { x.Id, x.SaleId }).ToArrayAsync(ct))
                 {
                     result[(type, row.Id)] = new(ParentSaleId: row.SaleId);
                 }
             }
             else if (type == TillMovementSource.SaleCancellation)
             {
-                foreach (var row in await context.SaleCancellations.AsNoTracking().Where(x => x.ShopId == shopId && ids.Contains(x.Id)).Select(x => new { x.Id, x.SaleId }).ToArrayAsync(ct))
+                foreach (var row in await context.SaleCancellations.AsNoTracking().Where(
+                    x => x.ShopId == shopId && ids.Contains(x.Id)).Select(x => new { x.Id, x.SaleId }).ToArrayAsync(ct))
                 {
                     result[(type, row.Id)] = new(ParentSaleId: row.SaleId);
                 }
@@ -213,7 +246,8 @@ internal sealed class TillRepository(ApplicationDbContext context) : ITillReposi
             else if (type is TillMovementSource.CustomerPayment or TillMovementSource.SupplierPayment)
             {
                 var party = type == TillMovementSource.CustomerPayment ? PaymentPartyType.Customer : PaymentPartyType.Supplier;
-                foreach (var id in await context.PaymentReceipts.AsNoTracking().Where(x => x.ShopId == shopId && x.PartyType == party && ids.Contains(x.Id)).Select(x => x.Id).ToArrayAsync(ct))
+                foreach (var id in await context.PaymentReceipts.AsNoTracking().Where(
+                    x => x.ShopId == shopId && x.PartyType == party && ids.Contains(x.Id)).Select(x => x.Id).ToArrayAsync(ct))
                 {
                     result[(type, id)] = new(PaymentReceiptId: id);
                 }
@@ -223,7 +257,8 @@ internal sealed class TillRepository(ApplicationDbContext context) : ITillReposi
                 var party = type == TillMovementSource.CustomerPaymentReversal ? PaymentPartyType.Customer : PaymentPartyType.Supplier;
                 var rows = await (from reversal in context.PaymentReversals.AsNoTracking()
                                   join receipt in context.PaymentReceipts.AsNoTracking() on reversal.ReceiptId equals receipt.Id
-                                  where reversal.ShopId == shopId && receipt.ShopId == shopId && receipt.PartyType == party && ids.Contains(reversal.Id)
+                                  where reversal.ShopId == shopId
+                                      && receipt.ShopId == shopId && receipt.PartyType == party && ids.Contains(reversal.Id)
                                   select new { reversal.Id, reversal.ReceiptId }).ToArrayAsync(ct);
                 foreach (var row in rows)
                 {
@@ -232,7 +267,8 @@ internal sealed class TillRepository(ApplicationDbContext context) : ITillReposi
             }
             else if (type is TillMovementSource.Expense or TillMovementSource.ExpenseCorrection)
             {
-                foreach (var id in await context.Expenses.AsNoTracking().Where(x => x.ShopId == shopId && ids.Contains(x.Id)).Select(x => x.Id).ToArrayAsync(ct))
+                foreach (var id in await context.Expenses.AsNoTracking().Where(
+                    x => x.ShopId == shopId && ids.Contains(x.Id)).Select(x => x.Id).ToArrayAsync(ct))
                 {
                     result[(type, id)] = new(ExpenseId: id);
                 }
@@ -241,24 +277,45 @@ internal sealed class TillRepository(ApplicationDbContext context) : ITillReposi
         return result;
     }
 
-    public async Task<TillSourceRecord?> FindSourceAsync(Guid shopId, TillMovementSource sourceType, Guid sourceId, string purpose, CancellationToken ct = default) =>
-        context.TillSourceRecords.Local.FirstOrDefault(x => x.ShopId == shopId && x.SourceType == sourceType && x.SourceId == sourceId && x.Purpose == purpose)
-        ?? await context.TillSourceRecords.AsNoTracking().SingleOrDefaultAsync(x => x.ShopId == shopId && x.SourceType == sourceType && x.SourceId == sourceId && x.Purpose == purpose, ct);
+    public async Task<TillSourceRecord?> FindSourceAsync(
+        Guid shopId,
+        TillMovementSource sourceType,
+        Guid sourceId,
+        string purpose,
+        CancellationToken ct = default) =>
+        context.TillSourceRecords.Local.FirstOrDefault(
+            x => x.ShopId == shopId && x.SourceType == sourceType && x.SourceId == sourceId && x.Purpose == purpose)
+        ?? await context.TillSourceRecords.AsNoTracking().SingleOrDefaultAsync(
+            x => x.ShopId == shopId && x.SourceType == sourceType && x.SourceId == sourceId && x.Purpose == purpose,
+            ct);
     public Task<TillClose?> GetCloseAsync(Guid shopId, Guid sessionId, CancellationToken ct = default) =>
         context.TillCloses.AsNoTracking().SingleOrDefaultAsync(x => x.ShopId == shopId && x.SessionId == sessionId, ct);
     public Task<TillCloseReview?> GetReviewAsync(Guid shopId, Guid closeId, CancellationToken ct = default) =>
         context.TillCloseReviews.AsNoTracking().SingleOrDefaultAsync(x => x.ShopId == shopId && x.CloseId == closeId, ct);
     public async Task<IReadOnlyList<TillLatePosting>> GetLatePostingsAsync(Guid shopId, Guid sessionId, CancellationToken ct = default) =>
-        await context.TillLatePostings.AsNoTracking().Where(x => x.ShopId == shopId && x.SessionId == sessionId).OrderBy(x => x.RecordedAt).ToListAsync(ct);
+        await context.TillLatePostings.AsNoTracking().Where(
+            x => x.ShopId == shopId && x.SessionId == sessionId).OrderBy(x => x.RecordedAt).ToListAsync(ct);
     public Task<TillLatePosting?> FindLatePostingAsync(Guid shopId, Guid submissionId, Guid saleId, CancellationToken ct = default) =>
-        context.TillLatePostings.AsNoTracking().SingleOrDefaultAsync(x => x.ShopId == shopId && (x.OfflineSubmissionId == submissionId || x.SaleId == saleId), ct);
+        context.TillLatePostings.AsNoTracking().SingleOrDefaultAsync(
+            x => x.ShopId == shopId && (x.OfflineSubmissionId == submissionId || x.SaleId == saleId),
+            ct);
     public async Task AddTillAsync(Till till, CancellationToken ct = default) => await context.Tills.AddAsync(till, ct);
-    public async Task AddSessionAsync(TillSession session, CancellationToken ct = default) => await context.TillSessions.AddAsync(session, ct);
-    public async Task AddSourceAsync(TillSourceRecord source, CancellationToken ct = default) => await context.TillSourceRecords.AddAsync(source, ct);
-    public async Task AddMovementAsync(TillMovement movement, CancellationToken ct = default) => await context.TillMovements.AddAsync(movement, ct);
+    public async Task AddSessionAsync(
+        TillSession session,
+        CancellationToken ct = default) => await context.TillSessions.AddAsync(session, ct);
+    public async Task AddSourceAsync(
+        TillSourceRecord source,
+        CancellationToken ct = default) => await context.TillSourceRecords.AddAsync(source, ct);
+    public async Task AddMovementAsync(
+        TillMovement movement,
+        CancellationToken ct = default) => await context.TillMovements.AddAsync(movement, ct);
     public async Task AddCloseAsync(TillClose close, CancellationToken ct = default) => await context.TillCloses.AddAsync(close, ct);
-    public async Task AddReviewAsync(TillCloseReview review, CancellationToken ct = default) => await context.TillCloseReviews.AddAsync(review, ct);
-    public async Task AddLatePostingAsync(TillLatePosting latePosting, CancellationToken ct = default) => await context.TillLatePostings.AddAsync(latePosting, ct);
+    public async Task AddReviewAsync(
+        TillCloseReview review,
+        CancellationToken ct = default) => await context.TillCloseReviews.AddAsync(review, ct);
+    public async Task AddLatePostingAsync(
+        TillLatePosting latePosting,
+        CancellationToken ct = default) => await context.TillLatePostings.AddAsync(latePosting, ct);
     private static void ValidatePage(int page, int pageSize)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(page, 1);

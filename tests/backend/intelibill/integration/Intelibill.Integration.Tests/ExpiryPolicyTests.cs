@@ -39,7 +39,10 @@ public sealed class ExpiryPolicyTests(PostgreSqlTestFixture fixture) : IAsyncLif
     public async Task Readiness_IsBoundedAndReportsPhysicalMissingAndExpiredLots()
     {
         using var client = await CreateShopAsync();
-        foreach (var (number, expiry) in new[] { ("missing", (DateOnly?)null), ("expired", (DateOnly?)new DateOnly(2020, 1, 1)), ("future", (DateOnly?)new DateOnly(2030, 1, 1)) })
+        foreach (var (number, expiry) in new[] { ("missing", (DateOnly?)null), ("expired", (DateOnly?)new DateOnly(
+            2020,
+            1,
+            1)), ("future", (DateOnly?)new DateOnly(2030, 1, 1)) })
         {
             using var inbound = await client.PostAsJsonAsync("/api/inventory/inbound", new
             {
@@ -92,11 +95,20 @@ public sealed class ExpiryPolicyTests(PostgreSqlTestFixture fixture) : IAsyncLif
     private async Task<HttpClient> CreateShopAsync()
     {
         var client = _factory.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
-        using var enrollment = await client.EnrollAsync(new { email = $"expiry-api-{Guid.NewGuid():N}@example.test", password = "Pass123!Aa", firstName = "Expiry", lastName = "Owner" });
+        using var enrollment = await client.EnrollAsync(
+            new
+            {
+                email = $"expiry-api-{Guid.NewGuid():N}@example.test",
+                password = "Pass123!Aa",
+                firstName = "Expiry",
+                lastName = "Owner"
+            });
         Assert.True(enrollment.IsSuccessStatusCode, await enrollment.Content.ReadAsStringAsync());
         var signed = await enrollment.Content.ReadFromJsonAsync<JsonElement>();
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", signed.GetProperty("accessToken").GetString());
-        using var created = await client.PostAsJsonAsync("/api/shops", new { name = "Expiry API", address = "42 MG Road", city = "Bengaluru", state = "Karnataka", pincode = "560001" });
+        using var created = await client.PostAsJsonAsync(
+            "/api/shops",
+            new { name = "Expiry API", address = "42 MG Road", city = "Bengaluru", state = "Karnataka", pincode = "560001" });
         Assert.True(created.IsSuccessStatusCode, await created.Content.ReadAsStringAsync());
         var shop = await created.Content.ReadFromJsonAsync<JsonElement>();
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", shop.GetProperty("accessToken").GetString());

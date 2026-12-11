@@ -116,9 +116,11 @@ public sealed class MerchantRefundRequestRelayTests
         Assert.False(MerchantBillingClient.IsRefundRequestValid(
             JsonSerializer.Deserialize<RefundRequestV1>(omittedReasonJson, WebJson), account));
         Assert.False(MerchantBillingClient.IsRefundPageValid(JsonSerializer.Deserialize<RefundRequestPageV1>(
-            $$"""{"schemaVersion":1,"accountId":"{{account:D}}","items":[{{nullReasonJson}}],"nextCursor":null}""", WebJson), account, null));
+            $$"""{"schemaVersion":1,"accountId":"{{account:D}}","items":[{{nullReasonJson}}],"nextCursor":null}""",
+            WebJson), account, null));
         Assert.False(MerchantBillingClient.IsRefundPageValid(JsonSerializer.Deserialize<RefundRequestPageV1>(
-            $$"""{"schemaVersion":1,"accountId":"{{account:D}}","items":[{{omittedReasonJson}}],"nextCursor":null}""", WebJson), account, null));
+            $$"""{"schemaVersion":1,"accountId":"{{account:D}}","items":[{{omittedReasonJson}}],"nextCursor":null}""",
+            WebJson), account, null));
     }
 
     [Fact]

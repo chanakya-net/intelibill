@@ -86,7 +86,15 @@ public sealed partial class SupplierReturnGateLicensingTests
         Assert.Equal(0, after.GetProperty("netRetainedQuantity").GetDecimal());
         var beforeLine = before.GetProperty("lines")[0];
         var afterLine = after.GetProperty("lines")[0];
-        foreach (var field in new[] { "lineId", "itemId", "description", "expectedQuantity", "receivedQuantity", "remainingQuantity", "unitCost", "lineTotal" })
+        foreach (var field in new[] {
+            "lineId",
+            "itemId",
+            "description",
+            "expectedQuantity",
+            "receivedQuantity",
+            "remainingQuantity",
+            "unitCost",
+            "lineTotal" })
         {
             Assert.True(JsonElement.DeepEquals(beforeLine.GetProperty(field), afterLine.GetProperty(field)), field);
         }

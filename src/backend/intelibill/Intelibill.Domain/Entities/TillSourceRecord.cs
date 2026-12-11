@@ -26,9 +26,12 @@ public sealed class TillSourceRecord : BaseEntity
         string? reason, string? overrideReason, TillNonCashSettlement settlement)
     {
         if (!Enum.IsDefined(sourceType) || sourceId == Guid.Empty || actorId == Guid.Empty ||
-            string.IsNullOrWhiteSpace(purpose) || purpose.Length > 100 || string.IsNullOrWhiteSpace(operationKey) || operationKey.Length > 128 ||
+            string.IsNullOrWhiteSpace(
+                purpose) || purpose.Length > 100 || string.IsNullOrWhiteSpace(operationKey) || operationKey.Length > 128 ||
             reason?.Length > 500 || overrideReason?.Length > 500 || occurredAt < session.OpenedAt || recordedAt < occurredAt ||
-            !TillMoney.IsValid(settlement.StoreCreditIssued) || !TillMoney.IsValid(settlement.StoreCreditRedeemed) || !TillMoney.IsValid(settlement.ReceivableChange))
+            !TillMoney.IsValid(
+                settlement.StoreCreditIssued)
+                    || !TillMoney.IsValid(settlement.StoreCreditRedeemed) || !TillMoney.IsValid(settlement.ReceivableChange))
         {
             return Error.Validation("Till.SourceInvalid", "A valid source, operation and signed settlement amounts are required.");
         }

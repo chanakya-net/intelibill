@@ -91,7 +91,9 @@ public sealed class PreviewBulkGstApplyQueryHandler(
     {
         var canonical = rows
             .OrderBy(r => r.RowId)
-            .Select(r => $"{r.RowId:N}:{r.ExpectedRowVersion}:{r.OverrideHsnCode ?? ""}:{r.OverrideSupplyClass}:{r.OverrideTaxRatePercent?.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) ?? ""}");
+            .Select(
+                r =>
+                    $"{r.RowId:N}:{r.ExpectedRowVersion}:{r.OverrideHsnCode ?? ""}:{r.OverrideSupplyClass}:{r.OverrideTaxRatePercent?.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) ?? ""}");
         var payload = $"{scanId:N}|{activationRevision}|{policy}|{string.Join(";", canonical)}";
         return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(payload)));
     }

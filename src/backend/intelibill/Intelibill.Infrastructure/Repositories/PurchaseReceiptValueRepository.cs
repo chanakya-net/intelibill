@@ -8,7 +8,10 @@ namespace Intelibill.Infrastructure.Repositories;
 internal sealed class PurchaseReceiptValueRepository(ApplicationDbContext context)
     : RepositoryBase<PurchaseReceiptValue>(context), IPurchaseReceiptValueRepository
 {
-    public async Task<PurchaseReceiptValue?> GetByBatchAsync(Guid shopId, Guid inventoryBatchId, CancellationToken cancellationToken = default) =>
+    public async Task<PurchaseReceiptValue?> GetByBatchAsync(
+        Guid shopId,
+        Guid inventoryBatchId,
+        CancellationToken cancellationToken = default) =>
         await DbSet.SingleOrDefaultAsync(r => r.ShopId == shopId && r.InventoryBatchId == inventoryBatchId, cancellationToken);
 
     public async Task<IReadOnlyList<PurchaseReceiptValue>> GetByBatchIdsAsync(

@@ -163,7 +163,10 @@ public sealed partial class AccessTimelineTests(LicensingPostgreSqlFixture datab
     }
 
     /// <summary>A grant narrowed while the read waits on the identity lock is honoured by that same read.</summary>
-    private static async Task AssertDowngradeDuringBlockedReadAsync(EntitlementDeliveryFixture fixture, SessionRefreshCookieBrowser platform, Guid account)
+    private static async Task AssertDowngradeDuringBlockedReadAsync(
+        EntitlementDeliveryFixture fixture,
+        SessionRefreshCookieBrowser platform,
+        Guid account)
     {
         using var billing = await SignInRoleAsync(fixture, platform, "billing", "access-timeline-race@example.test");
         var owner = fixture.Hosts.LicensingOwner;
@@ -227,7 +230,10 @@ public sealed partial class AccessTimelineTests(LicensingPostgreSqlFixture datab
     }
 
     /// <summary>An operator holding exactly <paramref name="role"/>, signed in through password and TOTP.</summary>
-    internal static async Task<SessionRefreshCookieBrowser> SignInRoleAsync(EntitlementDeliveryFixture fixture, SessionRefreshCookieBrowser platform, string role,
+    internal static async Task<SessionRefreshCookieBrowser> SignInRoleAsync(
+        EntitlementDeliveryFixture fixture,
+        SessionRefreshCookieBrowser platform,
+        string role,
         string email)
     {
         var catalogue = fixture.Trial.Catalogue;
@@ -243,7 +249,9 @@ public sealed partial class AccessTimelineTests(LicensingPostgreSqlFixture datab
     }
 
     private Task<EntitlementDeliveryFixture> StartAsync(bool countAllTraffic = false) =>
-        EntitlementDeliveryFixture.StartAsync(database, businessClock: new BillingDelegationClock { Now = BillingAccountsFixture.WholeSecondNow() },
+        EntitlementDeliveryFixture.StartAsync(
+            database,
+            businessClock: new BillingDelegationClock { Now = BillingAccountsFixture.WholeSecondNow() },
             countAllTraffic: countAllTraffic);
 
     /// <summary>A trading shop on its own account with one seeded paid month covering the status clock.</summary>

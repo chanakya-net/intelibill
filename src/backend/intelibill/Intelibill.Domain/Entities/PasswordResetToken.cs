@@ -18,7 +18,12 @@ public sealed class PasswordResetToken : BaseEntity
 
     private PasswordResetToken() { }
 
-    public static PasswordResetToken Create(Guid userId, string tokenHash, int expiryMinutes = 15, long securityVersion = -1, string destination = "")
+    public static PasswordResetToken Create(
+        Guid userId,
+        string tokenHash,
+        int expiryMinutes = 15,
+        long securityVersion = -1,
+        string destination = "")
     {
         return new PasswordResetToken
         {

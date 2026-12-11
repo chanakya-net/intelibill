@@ -181,7 +181,12 @@ public sealed class MembershipLifecycleIntegrationTests(PostgreSqlTestFixture fi
             "A membership response must not carry the account's other memberships.");
     }
 
-    private static async Task<HttpResponseMessage> InviteAsync(HttpClient client, string ownerToken, Guid shopId, string email, string role = "Manager")
+    private static async Task<HttpResponseMessage> InviteAsync(
+        HttpClient client,
+        string ownerToken,
+        Guid shopId,
+        string email,
+        string role = "Manager")
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, $"/api/shops/{shopId}/invitations");
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", ownerToken);

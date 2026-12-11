@@ -44,7 +44,9 @@ public sealed partial class OfflinePermitIssuanceLicensingTests
 
         foreach (var at in permitVector.GetProperty("invalidAt").EnumerateArray())
         {
-            Assert.Equal("OfflinePermit.OutsideValidity", Code(OfflinePermitSignatures.VerifyPermit(token, scope, at.GetDateTimeOffset(), Retained)));
+            Assert.Equal(
+                "OfflinePermit.OutsideValidity",
+                Code(OfflinePermitSignatures.VerifyPermit(token, scope, at.GetDateTimeOffset(), Retained)));
         }
 
         var validAt = permit.NotBefore;
@@ -93,7 +95,9 @@ public sealed partial class OfflinePermitIssuanceLicensingTests
     {
         var encoding = root.GetProperty("encoding");
         Assert.Equal(TimeSpan.FromHours(encoding.GetProperty("freshnessHours").GetInt32()), OfflineLicencePermitPolicy.Freshness);
-        Assert.Equal(TimeSpan.FromHours(encoding.GetProperty("snapshotLifetimeHours").GetInt32()), OfflineLicencePermitPolicy.SnapshotLifetime);
+        Assert.Equal(
+            TimeSpan.FromHours(encoding.GetProperty("snapshotLifetimeHours").GetInt32()),
+            OfflineLicencePermitPolicy.SnapshotLifetime);
         var every = new OfflinePermitCaps(default, default, default, default, default, default, default, default,
             DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch);
         Assert.Equal(encoding.GetProperty("tieOrder").EnumerateArray().Select(x => x.GetString()),

@@ -92,12 +92,27 @@ public sealed partial class LegacyQueueRecoveryLicensingTests
 
         if (include671dLease)
         {
-            await SeedUnanchoredLeaseAsync(actor, LegacyDevice, At("2027-01-20T11:00:00Z"), At("2027-01-23T11:00:00Z"), 1, "A/2627/", withReserver: true, sellerProfile: ArchivedSellerProfile());
+            await SeedUnanchoredLeaseAsync(
+                actor,
+                LegacyDevice,
+                At("2027-01-20T11:00:00Z"),
+                At("2027-01-23T11:00:00Z"),
+                1,
+                "A/2627/",
+                withReserver: true,
+                sellerProfile: ArchivedSellerProfile());
         }
 
         if (include7ff1Lease)
         {
-            await SeedUnanchoredLeaseAsync(actor, LegacyDevice, At("2027-01-20T11:00:00Z"), At("2027-01-23T11:00:00Z"), 1, "INV-2026-27-", withReserver: false);
+            await SeedUnanchoredLeaseAsync(
+                actor,
+                LegacyDevice,
+                At("2027-01-20T11:00:00Z"),
+                At("2027-01-23T11:00:00Z"),
+                1,
+                "INV-2026-27-",
+                withReserver: false);
         }
 
         return actor;
@@ -130,7 +145,8 @@ public sealed partial class LegacyQueueRecoveryLicensingTests
         db.Shops.Add(shop);
         db.ShopMemberships.Add(ShopMembership.Create(shopId, userId, ShopRole.Owner, true));
         db.ShopExpiryStates.Add(ShopExpiryState.Create(shopId, evidenceAt));
-        db.ExpiryPolicyRevisions.Add(ExpiryPolicyRevision.Create(shopId, null, 1, ExpiryPolicy.Default, userId, "Initial compatible policy", evidenceAt));
+        db.ExpiryPolicyRevisions.Add(
+            ExpiryPolicyRevision.Create(shopId, null, 1, ExpiryPolicy.Default, userId, "Initial compatible policy", evidenceAt));
         await db.SaveChangesAsync(Ct);
 
         await LegacyOfflineExpiryHistory.SeedAsync(db, shopId);
@@ -246,7 +262,9 @@ public sealed partial class LegacyQueueRecoveryLicensingTests
         var result = await new EntitlementProjectionStore(db, _clock, new ShopLicenceFence(db, new LicenceActionPolicy(), _clock))
             .ApplyAsync(snapshot, body, proof, Ct);
         Assert.False(result.IsError, result.IsError ? result.FirstError.Code : null);
-        Assert.Equal("Applied", JsonSerializer.Deserialize<EntitlementAcknowledgementV1>(result.Value, EntitlementSnapshotsV1.Json)?.Outcome);
+        Assert.Equal(
+            "Applied",
+            JsonSerializer.Deserialize<EntitlementAcknowledgementV1>(result.Value, EntitlementSnapshotsV1.Json)?.Outcome);
     }
 
     private async Task<InvoiceLease> SeedUnanchoredLeaseAsync(
@@ -283,7 +301,8 @@ public sealed partial class LegacyQueueRecoveryLicensingTests
         var checksum = Sha256Lower(rawInvoices);
         return "{\"format\":\"intelibill.offline-recovery\",\"version\":1,\"shopId\":" + JsonSerializer.Serialize(shopId) +
                ",\"deviceId\":" + JsonSerializer.Serialize(deviceId) +
-               ",\"exportedAt\":" + JsonSerializer.Serialize(exportedAt.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ss.fffZ", CultureInfo.InvariantCulture)) +
+               ",\"exportedAt\":" + JsonSerializer.Serialize(
+                   exportedAt.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ss.fffZ", CultureInfo.InvariantCulture)) +
                ",\"checksum\":" + JsonSerializer.Serialize(checksum) +
                ",\"invoices\":" + rawInvoices + "}";
     }
@@ -291,7 +310,10 @@ public sealed partial class LegacyQueueRecoveryLicensingTests
     private static Task<HttpResponseMessage> PostRawRecoveryBundleAsync(HttpClient client, string operationId, string rawBundleText)
     {
         var body = "{\"operationId\":" + JsonSerializer.Serialize(operationId) + ",\"bundle\":" + rawBundleText + "}";
-        return client.PostAsync("/api/offline-reconciliation/recovery-submissions", new StringContent(body, Encoding.UTF8, "application/json"), Ct);
+        return client.PostAsync(
+            "/api/offline-reconciliation/recovery-submissions",
+            new StringContent(body, Encoding.UTF8, "application/json"),
+            Ct);
     }
 
     private static async Task<JsonElement> SubmitRawRecoveryBundleAsync(HttpClient client, string operationId, string rawBundleText)
@@ -300,7 +322,14 @@ public sealed partial class LegacyQueueRecoveryLicensingTests
         return await ReadSuccessAsync(response);
     }
 
-    private static async Task<JsonElement> ResolveCaseAsync(HttpClient client, Guid caseId, uint expectedVersion, string operationId, string action, string reason, Guid? linkedOperationId = null)
+    private static async Task<JsonElement> ResolveCaseAsync(
+        HttpClient client,
+        Guid caseId,
+        uint expectedVersion,
+        string operationId,
+        string action,
+        string reason,
+        Guid? linkedOperationId = null)
     {
         using var response = await client.PostAsJsonAsync($"/api/offline-reconciliation/{caseId:D}/resolve", new
         {

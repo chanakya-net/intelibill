@@ -26,7 +26,10 @@ public sealed class OfflineSaleTillSettler(
     /// Takes the till lock: the claimed historical session's row lock for a reviewed sale, otherwise
     /// the till posting acquisition of the cashier's session.
     /// </summary>
-    internal async Task<ErrorOr<TillPreparation>> LockAndPrepareTillAsync(OfflineSalePostingRequest request, DateOnly businessDate, CancellationToken ct)
+    internal async Task<ErrorOr<TillPreparation>> LockAndPrepareTillAsync(
+        OfflineSalePostingRequest request,
+        DateOnly businessDate,
+        CancellationToken ct)
     {
         var gate = await tillPosting.GateAsync(request.ShopId, ct);
         if (gate.IsError)
@@ -35,7 +38,8 @@ public sealed class OfflineSaleTillSettler(
         }
 
         var sale = request.Sale;
-        var hasContext = sale.Till is not null || sale.TenderLines is not null || sale.TillBusinessDate is not null || sale.TillCashierId is not null;
+        var hasContext = sale.Till is not null
+            || sale.TenderLines is not null || sale.TillBusinessDate is not null || sale.TillCashierId is not null;
         if (request.ReviewedTill is { } reviewed)
         {
             if (!gate.Value)
@@ -50,7 +54,8 @@ public sealed class OfflineSaleTillSettler(
 
             var evidence = reviewed.Evidence;
             if (evidence is null || evidence.TenderLines is null || evidence.TenderLines.Any(x => x is null) ||
-                string.IsNullOrWhiteSpace(evidence.Reason) || evidence.Reason.Trim().Length > 500 || !StorableText.IsStorable(evidence.Reason))
+                string.IsNullOrWhiteSpace(
+                    evidence.Reason) || evidence.Reason.Trim().Length > 500 || !StorableText.IsStorable(evidence.Reason))
             {
                 return Errors.Till.ReviewRequired;
             }
@@ -170,9 +175,19 @@ public sealed class OfflineSaleTillSettler(
     }
 
     private static bool MatchesHistorical(OfflineSalePostingRequest request, TillSession session, DateOnly businessDate) =>
-        OfflineTillReconciliationEligibility.MatchesHistorical(request.ShopId, request.Sale, session, request.AttributedUserId, businessDate, request.Now);
+        OfflineTillReconciliationEligibility.MatchesHistorical(
+            request.ShopId,
+            request.Sale,
+            session,
+            request.AttributedUserId,
+            businessDate,
+            request.Now);
 
-    internal async Task<ErrorOr<Success>> StageTillAsync(OfflineSalePostingRequest request, Sale sale, TillPreparation till, CancellationToken ct)
+    internal async Task<ErrorOr<Success>> StageTillAsync(
+        OfflineSalePostingRequest request,
+        Sale sale,
+        TillPreparation till,
+        CancellationToken ct)
     {
         if (request.ReviewedTill is { } reviewed)
         {

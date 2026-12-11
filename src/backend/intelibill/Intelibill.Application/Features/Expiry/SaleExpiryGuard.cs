@@ -11,19 +11,35 @@ namespace Intelibill.Application.Features.Expiry;
 /// <summary>Online-only decisions. Posting callers hold the shared expiry fence until commit.</summary>
 public sealed class SaleExpiryGuard(IExpiryPolicyRepository policies, IShopRepository shops, IBusinessClock clock)
 {
-    public async Task<SaleExpiryEvaluation> BeginEvaluationAsync(Guid shopId, DateOnly businessDate, IEnumerable<Guid> itemIds, CancellationToken ct) =>
+    public async Task<SaleExpiryEvaluation> BeginEvaluationAsync(
+        Guid shopId,
+        DateOnly businessDate,
+        IEnumerable<Guid> itemIds,
+        CancellationToken ct) =>
         new(shopId, businessDate, await policies.GetEffectiveForItemsAsync(shopId, itemIds.Distinct().ToArray(), ct));
 
     public async Task<SellabilityDecision> EvaluateBatchAsync(InventoryBatch batch, DateOnly date, CancellationToken ct) =>
         (await BeginEvaluationAsync(batch.ShopId, date, [batch.ItemId], ct)).EvaluateBatch(batch);
 
-    public async Task<IReadOnlyList<SaleExpiryLineDecision>> EvaluateAsync(Guid shopId, DateOnly businessDate, IReadOnlyList<ValidatedSaleLine> lines, CancellationToken ct) =>
-        (await BeginEvaluationAsync(shopId, businessDate, lines.Where(x => x.Batch is not null).Select(x => x.Batch!.ItemId), ct)).EvaluateLines(lines);
+    public async Task<IReadOnlyList<SaleExpiryLineDecision>> EvaluateAsync(
+        Guid shopId,
+        DateOnly businessDate,
+        IReadOnlyList<ValidatedSaleLine> lines,
+        CancellationToken ct) =>
+        (await BeginEvaluationAsync(
+            shopId,
+            businessDate,
+            lines.Where(x => x.Batch is not null).Select(x => x.Batch!.ItemId),
+            ct)).EvaluateLines(lines);
 
     public async Task<ErrorOr<IReadOnlyList<SaleExpiryDecision>>> AuthorizeAsync(Guid shopId, Guid actor, DateOnly businessDate,
         IReadOnlyList<ValidatedSaleLine> lines, IReadOnlyList<ExpiryApprovalRequest>? approvals, CancellationToken ct)
     {
-        var evaluation = await BeginEvaluationAsync(shopId, businessDate, lines.Where(x => x.Batch is not null).Select(x => x.Batch!.ItemId), ct);
+        var evaluation = await BeginEvaluationAsync(
+            shopId,
+            businessDate,
+            lines.Where(x => x.Batch is not null).Select(x => x.Batch!.ItemId),
+            ct);
         var decisions = evaluation.EvaluateLines(lines);
         var blocked = decisions.FirstOrDefault(x => !x.Decision.Allowed);
         if (blocked is not null)
@@ -37,11 +53,13 @@ public sealed class SaleExpiryGuard(IExpiryPolicyRepository policies, IShopRepos
             return Errors.Expiry.MembershipRequired;
         }
 
-        var required = decisions.Where(x => x.Decision.RequiresApproval).GroupBy(x => x.InventoryBatchId).ToDictionary(x => x.Key, x => x.ToList());
+        var required = decisions.Where(
+            x => x.Decision.RequiresApproval).GroupBy(x => x.InventoryBatchId).ToDictionary(x => x.Key, x => x.ToList());
         var supplied = new Dictionary<Guid, ExpiryApprovalRequest>();
         foreach (var approval in approvals ?? [])
         {
-            if (approval is null || !supplied.TryAdd(approval.InventoryBatchId, approval) || !required.ContainsKey(approval.InventoryBatchId))
+            if (approval is null
+                || !supplied.TryAdd(approval.InventoryBatchId, approval) || !required.ContainsKey(approval.InventoryBatchId))
             {
                 return Errors.Expiry.ApprovalInvalid;
             }
@@ -64,7 +82,8 @@ public sealed class SaleExpiryGuard(IExpiryPolicyRepository policies, IShopRepos
             }
 
             var current = group[0];
-            if (approval.Quantity != group.Sum(x => x.Quantity) || approval.BatchVersion == 0 || approval.BatchVersion != current.BatchVersion ||
+            if (approval.Quantity != group.Sum(
+                x => x.Quantity) || approval.BatchVersion == 0 || approval.BatchVersion != current.BatchVersion ||
                 approval.PolicyVersion != current.Decision.PolicyVersion || approval.CatalogVersion != current.Decision.CatalogVersion)
             {
                 return Errors.Expiry.ApprovalStale;

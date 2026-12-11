@@ -72,7 +72,9 @@ public sealed partial class RefundApprovalTests
         Assert.Equal(original.GetProperty("accessEndsAt").GetDateTimeOffset(),
             (await TermAsync(paid.Shops[0])).GetProperty("accessEndsAt").GetDateTimeOffset());
         await RefundReconciliationTests.PumpRefundsAsync(fixture);
-        using var rejected = await paid.Payer.Client.PostAsJsonAsync(CheckoutQuoteTests.AcceptPath(stale), CheckoutQuoteTests.Accept(stale));
+        using var rejected = await paid.Payer.Client.PostAsJsonAsync(
+            CheckoutQuoteTests.AcceptPath(stale),
+            CheckoutQuoteTests.Accept(stale));
         Assert.Equal(HttpStatusCode.Conflict, rejected.StatusCode);
         var restoredAt = Boundary.AddDays(graceDays).AddSeconds(1);
         fixture.At(restoredAt);

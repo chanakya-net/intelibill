@@ -136,7 +136,8 @@ internal sealed partial class RealtimeRevocationWorker(
 
     [LoggerMessage(
         Level = LogLevel.Warning,
-        Message = "Could not re-check connection {ConnectionId}; it stays open until the next sweep. No payload reaches it meanwhile, because dispatch authorizes every recipient.")]
+        Message =
+            "Could not re-check connection {ConnectionId}; it stays open until the next sweep. No payload reaches it meanwhile, because dispatch authorizes every recipient.")]
     private static partial void LogAuthorityUnavailable(ILogger logger, string connectionId, Exception exception);
 
     [LoggerMessage(

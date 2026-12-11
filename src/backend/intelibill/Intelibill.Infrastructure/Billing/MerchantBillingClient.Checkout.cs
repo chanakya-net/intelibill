@@ -121,7 +121,8 @@ internal sealed partial class MerchantBillingClient
             CheckoutPlanSwitchV1.Rule => q.PreviewStartsAt >= q.CreatedAt && q.PreviewStartsAt - q.CreatedAt < TimeSpan.FromSeconds(1),
             "RestoredAccess" => q.TermId is not null && q.Ordinal == 0 && q.GraceDaysIncluded == 0,
             CapacityIncreaseOrderV1.Rule => q.TermId is not null && q.FreshStart is null && q.Ordinal >= 0 &&
-                q.Increase is { RoutingRevision: >= 0, SourceRevision: >= 0 and < long.MaxValue } change && CheckoutOrdersV1.IsHash(change.QuoteHash) &&
+                q.Increase is { RoutingRevision: >= 0, SourceRevision: >= 0 and < long.MaxValue } change
+                    && CheckoutOrdersV1.IsHash(change.QuoteHash) &&
                 CheckoutOrdersV1.IsHash(change.PinHash) && q.PreviewStartsAt <= q.CreatedAt && q.CreatedAt < q.PreviewEndsAt,
             "PriorPaidThrough" => q.TermId is not null && q.Ordinal is > 0 and <= 1201 && q.GraceDaysIncluded is >= 0 and <= 7,
             _ => false,
@@ -156,7 +157,9 @@ internal sealed partial class MerchantBillingClient
     {
         (HttpStatusCode.BadRequest, CheckoutOrdersV1.CreditCoversPrice) =>
             Error.Validation(code, CheckoutOrdersV1.CreditCoversPriceMessage),
-        (HttpStatusCode.BadRequest, CheckoutOrdersV1.Invalid) => Error.Validation(code, "Choose a supported full-payment package and confirm its terms."),
+        (HttpStatusCode.BadRequest, CheckoutOrdersV1.Invalid) => Error.Validation(
+            code,
+            "Choose a supported full-payment package and confirm its terms."),
         (HttpStatusCode.NotFound, CheckoutOrdersV1.NotFound) => Error.NotFound(code, "The quote was not found."),
         (HttpStatusCode.Conflict, CheckoutOrdersV1.SourceChanged) => Error.Conflict(code, "The quote revision or covered shops changed."),
         (HttpStatusCode.Conflict, CheckoutOrdersV1.Expired) => Error.Conflict(code, "The quote expired before acceptance."),

@@ -6,7 +6,16 @@ namespace Intelibill.Domain.Unit.Tests.Entities;
 public sealed class PurchaseReceiptValueTests
 {
     private static PurchaseReceiptValue Receipt(decimal total = 1000m) =>
-        PurchaseReceiptValue.Create(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 10m, total, " GRN-1 ", DateTimeOffset.UtcNow, Guid.NewGuid()).Value;
+        PurchaseReceiptValue.Create(
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            10m,
+            total,
+            " GRN-1 ",
+            DateTimeOffset.UtcNow,
+            Guid.NewGuid()).Value;
 
     [Fact]
     public void Create_KeepsTotalAsOriginalAndEffective()
@@ -25,7 +34,16 @@ public sealed class PurchaseReceiptValueTests
     [InlineData(100_000_000)]
     public void Create_RejectsInvalidTotal(decimal total)
     {
-        var result = PurchaseReceiptValue.Create(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), null, 1m, total, null, DateTimeOffset.UtcNow, Guid.NewGuid());
+        var result = PurchaseReceiptValue.Create(
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            null,
+            1m,
+            total,
+            null,
+            DateTimeOffset.UtcNow,
+            Guid.NewGuid());
 
         Assert.Equal("PurchaseReceipt.TotalCostInvalid", result.FirstError.Code);
     }
@@ -33,7 +51,16 @@ public sealed class PurchaseReceiptValueTests
     [Fact]
     public void Create_RejectsNonPositiveQuantity()
     {
-        var result = PurchaseReceiptValue.Create(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), null, 0m, 10m, null, DateTimeOffset.UtcNow, Guid.NewGuid());
+        var result = PurchaseReceiptValue.Create(
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            null,
+            0m,
+            10m,
+            null,
+            DateTimeOffset.UtcNow,
+            Guid.NewGuid());
 
         Assert.Equal("PurchaseReceipt.QuantityInvalid", result.FirstError.Code);
     }
@@ -91,7 +118,16 @@ public sealed class PurchaseReceiptValueTests
     [Fact]
     public void CostAdjustment_RecordsSignedDelta()
     {
-        var adjustment = PurchaseReceiptCostAdjustment.Create(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 1000m, 1100m, " Invoice ", Guid.NewGuid(), DateTimeOffset.UtcNow, Guid.NewGuid()).Value;
+        var adjustment = PurchaseReceiptCostAdjustment.Create(
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            1000m,
+            1100m,
+            " Invoice ",
+            Guid.NewGuid(),
+            DateTimeOffset.UtcNow,
+            Guid.NewGuid()).Value;
 
         Assert.Equal(100m, adjustment.Delta);
         Assert.Equal("Invoice", adjustment.Reason);
@@ -100,7 +136,16 @@ public sealed class PurchaseReceiptValueTests
     [Fact]
     public void CostAdjustment_RequiresReason()
     {
-        var result = PurchaseReceiptCostAdjustment.Create(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 1000m, 1100m, " ", Guid.NewGuid(), DateTimeOffset.UtcNow, Guid.NewGuid());
+        var result = PurchaseReceiptCostAdjustment.Create(
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            1000m,
+            1100m,
+            " ",
+            Guid.NewGuid(),
+            DateTimeOffset.UtcNow,
+            Guid.NewGuid());
 
         Assert.Equal("PurchaseReceipt.ReasonRequired", result.FirstError.Code);
     }
@@ -108,8 +153,24 @@ public sealed class PurchaseReceiptValueTests
     [Fact]
     public void CostAdjustedLedgerEntry_RequiresBatch()
     {
-        var withoutBatch = SupplierLedgerEntry.Create(Guid.NewGuid(), Guid.NewGuid(), null, SupplierLedgerEntryType.CostAdjusted, 100m, DateOnly.FromDateTime(DateTime.UtcNow), null, Guid.NewGuid());
-        var withBatch = SupplierLedgerEntry.Create(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), SupplierLedgerEntryType.CostAdjusted, -50m, DateOnly.FromDateTime(DateTime.UtcNow), null, Guid.NewGuid());
+        var withoutBatch = SupplierLedgerEntry.Create(
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            null,
+            SupplierLedgerEntryType.CostAdjusted,
+            100m,
+            DateOnly.FromDateTime(DateTime.UtcNow),
+            null,
+            Guid.NewGuid());
+        var withBatch = SupplierLedgerEntry.Create(
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            SupplierLedgerEntryType.CostAdjusted,
+            -50m,
+            DateOnly.FromDateTime(DateTime.UtcNow),
+            null,
+            Guid.NewGuid());
 
         Assert.Equal("SupplierLedgerEntry.BatchRequired", withoutBatch.FirstError.Code);
         Assert.False(withBatch.IsError);

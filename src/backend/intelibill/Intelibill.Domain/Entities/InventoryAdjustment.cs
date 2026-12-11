@@ -190,7 +190,9 @@ public sealed class InventoryAdjustment : BaseEntity
         // Stock is held to three places (kg, litres); costs stay at two.
         if (HasMoreThanThreeDecimalPlaces(quantity))
         {
-            return Error.Validation("InventoryAdjustment.QuantityScaleInvalid", "Adjustment quantity cannot have more than three decimal places.");
+            return Error.Validation(
+                "InventoryAdjustment.QuantityScaleInvalid",
+                "Adjustment quantity cannot have more than three decimal places.");
         }
 
         if (unitCost < 0)
@@ -222,13 +224,17 @@ public sealed class InventoryAdjustment : BaseEntity
         if (direction == InventoryAdjustmentDirection.Decrease
             && (batchQuantityBefore - quantity != batchQuantityAfter || inventoryQuantityBefore - quantity != inventoryQuantityAfter))
         {
-            return Error.Validation("InventoryAdjustment.QuantitySnapshotMismatch", "Decrease adjustment snapshots must subtract the adjustment quantity.");
+            return Error.Validation(
+                "InventoryAdjustment.QuantitySnapshotMismatch",
+                "Decrease adjustment snapshots must subtract the adjustment quantity.");
         }
 
         if (direction == InventoryAdjustmentDirection.Increase
             && (batchQuantityBefore + quantity != batchQuantityAfter || inventoryQuantityBefore + quantity != inventoryQuantityAfter))
         {
-            return Error.Validation("InventoryAdjustment.QuantitySnapshotMismatch", "Increase adjustment snapshots must add the adjustment quantity.");
+            return Error.Validation(
+                "InventoryAdjustment.QuantitySnapshotMismatch",
+                "Increase adjustment snapshots must add the adjustment quantity.");
         }
 
         return Result.Success;

@@ -82,7 +82,10 @@ internal sealed class SaleReturnRepository(ApplicationDbContext context)
         }
     }
 
-    public async Task<SaleReturn?> GetByReturnNumberAsync(Guid shopId, string returnNumber, CancellationToken cancellationToken = default) =>
+    public async Task<SaleReturn?> GetByReturnNumberAsync(
+        Guid shopId,
+        string returnNumber,
+        CancellationToken cancellationToken = default) =>
         await DbSet
             .Include(r => r.Items)
             .FirstOrDefaultAsync(r => r.ShopId == shopId && r.ReturnNumber == returnNumber, cancellationToken);
@@ -136,7 +139,10 @@ internal sealed class SaleReturnRepository(ApplicationDbContext context)
             .OrderByDescending(r => r.ProcessedAt)
             .ToListAsync(cancellationToken);
 
-    public async Task<IReadOnlyList<SaleReturnItem>> GetLinesBySaleItemAsync(Guid shopId, Guid saleItemId, CancellationToken cancellationToken = default) =>
+    public async Task<IReadOnlyList<SaleReturnItem>> GetLinesBySaleItemAsync(
+        Guid shopId,
+        Guid saleItemId,
+        CancellationToken cancellationToken = default) =>
         await _context.SaleReturnItems
             .Where(i => i.ShopId == shopId && i.SaleItemId == saleItemId)
             .OrderByDescending(i => i.CreatedAt)

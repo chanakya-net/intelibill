@@ -16,7 +16,12 @@ internal sealed partial class SuspensionStore(LicensingDbContext db, Entitlement
             ? new(restriction.Mode, effectiveAt, restriction.CustomerExplanation) : null;
 
     // Raw SQL reason: Pending EF conversion: preserve this legacy query's snapshot, null and authorization semantics until converted.
-    private Task<SurvivingRestriction?> ReadCurrentAsync(Guid account, Guid shop, Guid? excluded, DateTimeOffset at, CancellationToken ct) =>
+    private Task<SurvivingRestriction?> ReadCurrentAsync(
+        Guid account,
+        Guid shop,
+        Guid? excluded,
+        DateTimeOffset at,
+        CancellationToken ct) =>
         db.Database.SqlQuery<SurvivingRestriction>($"""
             SELECT id, mode, effective_at, customer_explanation FROM public.active_operational_restrictions
             WHERE account_id = {account} AND (shop_id IS NULL OR shop_id = {shop}) AND id IS DISTINCT FROM {excluded}::uuid

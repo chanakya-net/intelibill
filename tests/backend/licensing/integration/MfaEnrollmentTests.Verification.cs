@@ -25,7 +25,9 @@ public sealed partial class MfaEnrollmentTests
         await using var secondScope = replica.Services.CreateAsyncScope();
         var first = firstScope.ServiceProvider.GetService<IAdminMfaVerifier>();
         var second = secondScope.ServiceProvider.GetService<IAdminMfaVerifier>();
-        Assert.True(first is not null && second is not null, "The persistent MFA verifier must be available for later sign-in and recovery.");
+        Assert.True(
+            first is not null && second is not null,
+            "The persistent MFA verifier must be available for later sign-in and recovery.");
         Assert.True((await first!.ConsumeTotpAsync(adminId, firstCode, CancellationToken.None)).IsError);
 
         using var completed = await VerifyAsync(browser, csrf, firstCode);

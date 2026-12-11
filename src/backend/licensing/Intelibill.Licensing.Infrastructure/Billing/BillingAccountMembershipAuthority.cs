@@ -28,7 +28,8 @@ internal sealed class BillingAccountMembershipAuthority(LicensingDbContext db) :
             .Where(
                 persistedRow => ((persistedRow.AccountId == accountId
                 && persistedRow.MerchantUserId == actorId)
-                && persistedRow.Status == (Intelibill.Licensing.Domain.Entities.BillingAccountMemberStatus)((int)BillingAccountMemberStatus.Active)))
+                && persistedRow.Status == (Intelibill.Licensing.Domain.Entities.BillingAccountMemberStatus)((int)BillingAccountMemberStatus
+                    .Active)))
             .ForShare()
             .Select(persistedRow => (int)persistedRow.Role)
             .ToListAsync(cancellationToken);

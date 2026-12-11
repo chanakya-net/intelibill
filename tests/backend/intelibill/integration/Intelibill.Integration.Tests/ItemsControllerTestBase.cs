@@ -288,7 +288,14 @@ public abstract class ItemsControllerTestBase(PostgreSqlTestFixture fixture) : I
         var reorderUom = "bx";
         var outOfStockHsnCode = "1234";
 
-        var inStockItemId = await AddItemAsync(client, ownerToken, inStockName, inStockBarcode, isActive: true, description: inStockDescription, uom: "kg");
+        var inStockItemId = await AddItemAsync(
+            client,
+            ownerToken,
+            inStockName,
+            inStockBarcode,
+            isActive: true,
+            description: inStockDescription,
+            uom: "kg");
         var reorderItemId = await AddItemAsync(client, ownerToken, reorderName, reorderBarcode, isActive: true, uom: reorderUom);
         await AddItemAsync(client, ownerToken, outOfStockName, outOfStockBarcode, isActive: true, hsnCode: outOfStockHsnCode);
         await AddItemAsync(client, ownerToken, inactiveName, inactiveBarcode, isActive: false);

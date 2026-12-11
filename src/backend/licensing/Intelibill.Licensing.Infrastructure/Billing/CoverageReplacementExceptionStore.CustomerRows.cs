@@ -94,8 +94,10 @@ internal sealed partial class CoverageReplacementExceptionStore
             ExpiresAt = e.ExpiresAt,
             State = ((LicensingDbContext.CoverageExceptionStaleValue(e.ExceptionId, now) == true) ? "Blocked" : e.State),
             Reason = e.Reason,
-            OutgoingConsentState = ((e.OutgoingRevokeEvent != null) ? "Revoked" : (e.OutgoingConsentEvent != null) ? "Accepted" : "AwaitingConsent"),
-            IncomingConsentState = ((e.IncomingRevokeEvent != null) ? "Revoked" : (e.IncomingConsentEvent != null) ? "Accepted" : "AwaitingConsent"),
+            OutgoingConsentState = ((e.OutgoingRevokeEvent != null) ? "Revoked" : (e
+                .OutgoingConsentEvent != null) ? "Accepted" : "AwaitingConsent"),
+            IncomingConsentState = ((e.IncomingRevokeEvent != null) ? "Revoked" : (e
+                .IncomingConsentEvent != null) ? "Accepted" : "AwaitingConsent"),
             CourtesyGrantId = (Guid?)h.CourtesyGrantId,
             CourtesyStartsAt = (DateTimeOffset?)h.CourtesyStartsAt,
             CourtesyEndsAt = (DateTimeOffset?)((h.CourtesyGrantId != null) ? h.CutoverAt : null),

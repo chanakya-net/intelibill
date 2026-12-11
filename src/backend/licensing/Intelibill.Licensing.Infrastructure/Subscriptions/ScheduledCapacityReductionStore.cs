@@ -287,7 +287,13 @@ internal sealed partial class ScheduledCapacityReductionStore(LicensingDbContext
             }
 
             {
-                var statementRow = CreateScheduledCapacityReductionRecordForSaveSchedule(s, actor, key, requestHash, replay, expectedSourceRevision);
+                var statementRow = CreateScheduledCapacityReductionRecordForSaveSchedule(
+                    s,
+                    actor,
+                    key,
+                    requestHash,
+                    replay,
+                    expectedSourceRevision);
                 await using var statementWrite = await db.CreateStatementWriteAsync(ct);
                 statementWrite.Add(statementRow);
                 await statementWrite.SaveChangesAsync(ct);

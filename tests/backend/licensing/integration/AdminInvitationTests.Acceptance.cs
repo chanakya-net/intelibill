@@ -44,9 +44,15 @@ public sealed partial class AdminInvitationTests
         using var locked = await AcceptAsync(Browser(api), token, invitee, NewPassword());
         Assert.Equal(HttpStatusCode.Conflict, locked.StatusCode);
         Assert.Equal(0L, await ScalarAsync(provider.Runtime, "SELECT count(*) FROM admin_identities WHERE mfa_enrolled_at IS NULL"));
-        Assert.Equal(0L, await ScalarAsync(provider.Runtime, $"SELECT count(*) FROM bootstrap_enrollment_credentials WHERE owner_id <> '{provider.OwnerId}'"));
+        Assert.Equal(
+            0L,
+            await ScalarAsync(
+                provider.Runtime,
+                $"SELECT count(*) FROM bootstrap_enrollment_credentials WHERE owner_id <> '{provider.OwnerId}'"));
         var settled = await Assert.ThrowsAsync<Npgsql.PostgresException>(() =>
-            LicensingPostgreSqlFixture.ExecuteAsync(provider.Runtime, "UPDATE admin_invitations SET revoked_at = NULL, failed_attempts = 0"));
+            LicensingPostgreSqlFixture.ExecuteAsync(
+                provider.Runtime,
+                "UPDATE admin_invitations SET revoked_at = NULL, failed_attempts = 0"));
         Assert.Equal("55000", settled.SqlState);
         Assert.Equal(1L, await ScalarAsync(provider.Runtime, """
             SELECT count(*) FROM admin_invitations WHERE failed_attempts = 5 AND revoked_at IS NOT NULL AND accepted_at IS NULL
@@ -75,7 +81,9 @@ public sealed partial class AdminInvitationTests
         using var response = await AcceptAsync(Browser(api), token, invitee, NewPassword());
 
         Assert.Equal(expected, response.StatusCode);
-        Assert.Equal((long)admins, await ScalarAsync(provider.Runtime, "SELECT count(*) FROM admin_identities WHERE mfa_enrolled_at IS NULL"));
+        Assert.Equal(
+            (long)admins,
+            await ScalarAsync(provider.Runtime, "SELECT count(*) FROM admin_identities WHERE mfa_enrolled_at IS NULL"));
     }
 
     [Fact]
@@ -112,7 +120,11 @@ public sealed partial class AdminInvitationTests
         }
 
         await AssertEnrolledOnceAsync(provider, invitee);
-        Assert.Equal(1L, await ScalarAsync(provider.Runtime, "SELECT count(*) FROM bootstrap_enrollment_credentials WHERE revoked_at IS NULL AND owner_id <> (SELECT owner_id FROM initial_admin_bootstrap)"));
+        Assert.Equal(
+            1L,
+            await ScalarAsync(
+                provider.Runtime,
+                "SELECT count(*) FROM bootstrap_enrollment_credentials WHERE revoked_at IS NULL AND owner_id <> (SELECT owner_id FROM initial_admin_bootstrap)"));
     }
 
     [Fact]
@@ -142,7 +154,11 @@ public sealed partial class AdminInvitationTests
             Assert.Equal(HttpStatusCode.Forbidden, forged.StatusCode);
         }
 
-        Assert.Equal(0L, await ScalarAsync(provider.Runtime, "SELECT count(*) FROM admin_invitations WHERE accepted_at IS NOT NULL OR failed_attempts > 0"));
+        Assert.Equal(
+            0L,
+            await ScalarAsync(
+                provider.Runtime,
+                "SELECT count(*) FROM admin_invitations WHERE accepted_at IS NOT NULL OR failed_attempts > 0"));
 
         using var accepted = await PostAsync(browser, AcceptPath + "/accept", csrf, body);
         Assert.Equal(HttpStatusCode.OK, accepted.StatusCode);

@@ -18,7 +18,8 @@ internal sealed partial class CoverageTransferStore
         from persistedRow206 in db.Set<Intelibill.Licensing.Infrastructure.Data.Records.CoverageTransferProposalRecord>()
         .AsNoTracking()
         where (persistedRow206.TransferId == transfer)
-        select (Guid?)((persistedRow206.SourceAccountId == account) ? persistedRow206.DestinationAccountId : persistedRow206.SourceAccountId))
+        select (Guid?)((persistedRow206.SourceAccountId == account) ? persistedRow206.DestinationAccountId : persistedRow206
+            .SourceAccountId))
         .SingleOrDefaultAsync(ct);
 
     public async Task<ErrorOr<CoverageTransferListV1>> ListAsync(Guid account, Guid actor, CancellationToken ct)
@@ -111,7 +112,13 @@ internal sealed partial class CoverageTransferStore
         return new(p.TransferId, p.ProposalRevision, p.TermsDigest, p.SourceAccountId, p.SourceAccountName,
             p.DestinationAccountId, destinationName, p.ShopId, p.ShopName, p.Treatment, p.CutoverAt, p.SourcePaidThroughAt,
             p.ObservedPermitCount, p.ObservedPermitDeadline, true, p.CreatedAt, p.ExpiresAt, state,
-            p.ApprovalState is not null || p.Blocker is null or "Expired" ? null : p.Blocker, consents, collected, collected && p.ApprovalState is null, purposes, viewer?.Revision);
+            p.ApprovalState is not null
+                || p.Blocker is null or "Expired" ? null : p.Blocker,
+                consents,
+                collected,
+                collected && p.ApprovalState is null,
+                purposes,
+                viewer?.Revision);
     }
 
     /// <summary>The latest decision of a purpose. A revocation always wins its generation, whatever order rows arrived in.</summary>

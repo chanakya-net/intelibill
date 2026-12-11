@@ -12,7 +12,10 @@ public sealed class SaleCancellationAdjustmentReader(ISaleCancellationRepository
         return Project(facts.Where(c => c.BusinessDate >= from && c.BusinessDate <= to));
     }
 
-    public async Task<IReadOnlyList<SaleCancellationAdjustmentEntry>> ReadForSalesAsync(Guid shopId, IReadOnlyCollection<Guid> saleIds, CancellationToken cancellationToken) =>
+    public async Task<IReadOnlyList<SaleCancellationAdjustmentEntry>> ReadForSalesAsync(
+        Guid shopId,
+        IReadOnlyCollection<Guid> saleIds,
+        CancellationToken cancellationToken) =>
         Project(await repository.GetBySaleIdsAsync(shopId, saleIds, cancellationToken));
 
     public static List<SaleCancellationAdjustmentEntry> Project(IEnumerable<SaleCancellation> facts) =>

@@ -41,12 +41,31 @@ public class VoidBatchCommandHandlerTests
             .Returns(call =>
             {
                 var batch = _inventoryBatchRepository.GetByIdAsync(call.ArgAt<Guid>(1), CancellationToken.None).GetAwaiter().GetResult();
-                return batch is null ? [] : new[] { StockTransaction.Create(batch.ShopId, batch.ItemId, batch.Id, StockTransactionType.In, batch.OriginalQuantity, "ORIGINAL", null, DateTimeOffset.UtcNow, batch.CreatedBy, batch.CreatedBy).Value };
+                return batch is null ? [] : new[] { StockTransaction.Create(
+                    batch.ShopId,
+                    batch.ItemId,
+                    batch.Id,
+                    StockTransactionType.In,
+                    batch.OriginalQuantity,
+                    "ORIGINAL",
+                    null,
+                    DateTimeOffset.UtcNow,
+                    batch.CreatedBy,
+                    batch.CreatedBy).Value };
             });
         _purchaseReceiptValueRepository.GetByBatchAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(call =>
         {
             var batch = _inventoryBatchRepository.GetByIdAsync(call.ArgAt<Guid>(1), CancellationToken.None).GetAwaiter().GetResult();
-            return batch is null ? null : PurchaseReceiptValue.Create(batch.ShopId, batch.Id, batch.ItemId, batch.SupplierId, batch.OriginalQuantity, decimal.Round(batch.OriginalQuantity * batch.CostPrice, 2), null, DateTimeOffset.UtcNow, batch.CreatedBy).Value;
+            return batch is null ? null : PurchaseReceiptValue.Create(
+                batch.ShopId,
+                batch.Id,
+                batch.ItemId,
+                batch.SupplierId,
+                batch.OriginalQuantity,
+                decimal.Round(batch.OriginalQuantity * batch.CostPrice, 2),
+                null,
+                DateTimeOffset.UtcNow,
+                batch.CreatedBy).Value;
         });
         _inventoryAdjustmentRepository.GetByBatchAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(Array.Empty<InventoryAdjustment>());
@@ -63,7 +82,9 @@ public class VoidBatchCommandHandlerTests
         _inventoryBatchRepository.GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns((InventoryBatch?)null);
 
         var handler = CreateHandler();
-        var result = await handler.HandleAsync(new VoidBatchCommand(Guid.NewGuid(), actor.Id, shop.Id, Session: null), CancellationToken.None);
+        var result = await handler.HandleAsync(
+            new VoidBatchCommand(Guid.NewGuid(), actor.Id, shop.Id, Session: null),
+            CancellationToken.None);
 
         Assert.True(result.IsError);
         Assert.Equal(Errors.Inventory.BatchNotFound.Code, result.FirstError.Code);
@@ -102,15 +123,33 @@ public class VoidBatchCommandHandlerTests
 
         var itemId = Guid.NewGuid();
         var supplier = Supplier.CreateUnknownSystemSupplier(shop.Id);
-        var batch = InventoryBatch.Create(shop.Id, itemId, "FREE-1", 5m, 0m, 120m, 110m, 5m, false, null, null, supplier.Id, actor.Id).Value;
+        var batch = InventoryBatch.Create(
+            shop.Id,
+            itemId,
+            "FREE-1",
+            5m,
+            0m,
+            120m,
+            110m,
+            5m,
+            false,
+            null,
+            null,
+            supplier.Id,
+            actor.Id).Value;
         var inventory = DomainInventory.Create(shop.Id, itemId, 5m, 0m, 0m, actor.Id).Value;
 
         _userRepository.GetByIdWithDetailsAsync(actor.Id, Arg.Any<CancellationToken>()).Returns(actor);
         _inventoryBatchRepository.GetByIdAsync(batch.Id, Arg.Any<CancellationToken>()).Returns(batch);
         _inventoryRepository.GetByItemAsync(shop.Id, itemId, Arg.Any<CancellationToken>()).Returns(inventory);
-        _supplierLedgerEntryRepository.GetByBatchAsync(shop.Id, batch.Id, Arg.Any<CancellationToken>()).Returns(Array.Empty<SupplierLedgerEntry>());
+        _supplierLedgerEntryRepository.GetByBatchAsync(
+            shop.Id,
+            batch.Id,
+            Arg.Any<CancellationToken>()).Returns(Array.Empty<SupplierLedgerEntry>());
 
-        var result = await CreateHandler().HandleAsync(new VoidBatchCommand(batch.Id, actor.Id, shop.Id, Session: null), CancellationToken.None);
+        var result = await CreateHandler().HandleAsync(
+            new VoidBatchCommand(batch.Id, actor.Id, shop.Id, Session: null),
+            CancellationToken.None);
 
         Assert.False(result.IsError);
         Assert.Null(result.Value.LedgerReversalAmount);
@@ -129,7 +168,15 @@ public class VoidBatchCommandHandlerTests
         var supplier = Supplier.CreateUnknownSystemSupplier(shop.Id);
         // ₹0.01 for three units: a unit cost of ₹0.00, but a ₹0.01 payable.
         var batch = InventoryBatch.Create(shop.Id, itemId, "B-1", 3m, 0m, 120m, 110m, 5m, false, null, null, supplier.Id, actor.Id).Value;
-        var payable = SupplierLedgerEntry.Create(shop.Id, supplier.Id, batch.Id, SupplierLedgerEntryType.GoodsReceived, 0.01m, DateOnly.FromDateTime(DateTime.UtcNow), null, actor.Id).Value;
+        var payable = SupplierLedgerEntry.Create(
+            shop.Id,
+            supplier.Id,
+            batch.Id,
+            SupplierLedgerEntryType.GoodsReceived,
+            0.01m,
+            DateOnly.FromDateTime(DateTime.UtcNow),
+            null,
+            actor.Id).Value;
 
         _userRepository.GetByIdWithDetailsAsync(actor.Id, Arg.Any<CancellationToken>()).Returns(actor);
         _inventoryBatchRepository.GetByIdAsync(batch.Id, Arg.Any<CancellationToken>()).Returns(batch);
@@ -137,8 +184,13 @@ public class VoidBatchCommandHandlerTests
         _inventoryRepository.GetByItemAsync(shop.Id, itemId, Arg.Any<CancellationToken>())
             .Returns(DomainInventory.Create(shop.Id, itemId, 3m, 0m, 0m, actor.Id).Value);
 
-        _purchaseReceiptValueRepository.GetByBatchAsync(shop.Id, batch.Id, Arg.Any<CancellationToken>()).Returns((PurchaseReceiptValue?)null);
-        var result = await CreateHandler().HandleAsync(new VoidBatchCommand(batch.Id, actor.Id, shop.Id, Session: null), CancellationToken.None);
+        _purchaseReceiptValueRepository.GetByBatchAsync(
+            shop.Id,
+            batch.Id,
+            Arg.Any<CancellationToken>()).Returns((PurchaseReceiptValue?)null);
+        var result = await CreateHandler().HandleAsync(
+            new VoidBatchCommand(batch.Id, actor.Id, shop.Id, Session: null),
+            CancellationToken.None);
 
         Assert.True(result.IsError);
         Assert.Equal("PurchaseReceipt.EvidenceMissing", result.FirstError.Code);
@@ -153,7 +205,20 @@ public class VoidBatchCommandHandlerTests
         actor.AddShopMembership(ShopMembership.Create(shop.Id, actor.Id, ShopRole.Owner, true));
 
         var itemId = Guid.NewGuid();
-        var batch = InventoryBatch.Create(shop.Id, itemId, "B-1", 10m, 80m, 120m, 110m, 5m, false, null, null, Guid.NewGuid(), actor.Id).Value;
+        var batch = InventoryBatch.Create(
+            shop.Id,
+            itemId,
+            "B-1",
+            10m,
+            80m,
+            120m,
+            110m,
+            5m,
+            false,
+            null,
+            null,
+            Guid.NewGuid(),
+            actor.Id).Value;
         var inventory = DomainInventory.Create(shop.Id, itemId, 10m, 2m, 50m, actor.Id).Value;
 
         _userRepository.GetByIdWithDetailsAsync(actor.Id, Arg.Any<CancellationToken>()).Returns(actor);
@@ -176,7 +241,20 @@ public class VoidBatchCommandHandlerTests
         actor.AddShopMembership(ShopMembership.Create(shop.Id, actor.Id, ShopRole.Owner, true));
 
         var itemId = Guid.NewGuid();
-        var batch = InventoryBatch.Create(shop.Id, itemId, "B-1", 10m, 80m, 120m, 110m, 5m, false, null, null, Guid.NewGuid(), actor.Id).Value;
+        var batch = InventoryBatch.Create(
+            shop.Id,
+            itemId,
+            "B-1",
+            10m,
+            80m,
+            120m,
+            110m,
+            5m,
+            false,
+            null,
+            null,
+            Guid.NewGuid(),
+            actor.Id).Value;
         var inventory = DomainInventory.Create(shop.Id, itemId, 10m, 2m, 50m, actor.Id).Value;
 
         _userRepository.GetByIdWithDetailsAsync(actor.Id, Arg.Any<CancellationToken>()).Returns(actor);
@@ -198,7 +276,20 @@ public class VoidBatchCommandHandlerTests
         var shop = Shop.Create("Main", "Address", "City", "State", "560001", null, null, null);
         actor.AddShopMembership(ShopMembership.Create(shop.Id, actor.Id, ShopRole.Owner, true));
 
-        var batch = InventoryBatch.Create(shop.Id, Guid.NewGuid(), "B-1", 10m, 80m, 120m, 110m, 5m, false, null, null, Guid.NewGuid(), actor.Id).Value;
+        var batch = InventoryBatch.Create(
+            shop.Id,
+            Guid.NewGuid(),
+            "B-1",
+            10m,
+            80m,
+            120m,
+            110m,
+            5m,
+            false,
+            null,
+            null,
+            Guid.NewGuid(),
+            actor.Id).Value;
         batch.Void(actor.Id);
 
         _userRepository.GetByIdWithDetailsAsync(actor.Id, Arg.Any<CancellationToken>()).Returns(actor);
@@ -219,7 +310,20 @@ public class VoidBatchCommandHandlerTests
         actor.AddShopMembership(ShopMembership.Create(shop.Id, actor.Id, ShopRole.Owner, true));
 
         var itemId = Guid.NewGuid();
-        var batch = InventoryBatch.Create(shop.Id, itemId, "B-1", 10m, 80m, 120m, 110m, 5m, false, null, null, Guid.NewGuid(), actor.Id).Value;
+        var batch = InventoryBatch.Create(
+            shop.Id,
+            itemId,
+            "B-1",
+            10m,
+            80m,
+            120m,
+            110m,
+            5m,
+            false,
+            null,
+            null,
+            Guid.NewGuid(),
+            actor.Id).Value;
         batch.SubtractQuantity(4m, actor.Id);
         var inventory = DomainInventory.Create(shop.Id, itemId, 6m, 2m, 50m, actor.Id).Value;
 
@@ -227,7 +331,9 @@ public class VoidBatchCommandHandlerTests
         _inventoryBatchRepository.GetByIdAsync(batch.Id, Arg.Any<CancellationToken>()).Returns(batch);
         _inventoryRepository.GetByItemAsync(shop.Id, itemId, Arg.Any<CancellationToken>()).Returns(inventory);
 
-        var result = await CreateHandler().HandleAsync(new VoidBatchCommand(batch.Id, actor.Id, shop.Id, Session: null), CancellationToken.None);
+        var result = await CreateHandler().HandleAsync(
+            new VoidBatchCommand(batch.Id, actor.Id, shop.Id, Session: null),
+            CancellationToken.None);
 
         Assert.True(result.IsError);
         Assert.Equal(Errors.Inventory.BatchConsumed.Code, result.FirstError.Code);
@@ -246,15 +352,50 @@ public class VoidBatchCommandHandlerTests
         actor.AddShopMembership(ShopMembership.Create(shop.Id, actor.Id, ShopRole.Owner, true));
 
         var itemId = Guid.NewGuid();
-        var batch = InventoryBatch.Create(shop.Id, itemId, "B-1", 10m, 80m, 120m, 110m, 5m, false, null, null, Guid.NewGuid(), actor.Id).Value;
-        var sale = StockTransaction.Create(shop.Id, itemId, batch.Id, StockTransactionType.Out, -2m, "INV-1", null, DateTimeOffset.UtcNow, actor.Id, actor.Id).Value;
-        var returned = StockTransaction.Create(shop.Id, itemId, batch.Id, StockTransactionType.Ret, 2m, "RET-1", null, DateTimeOffset.UtcNow, actor.Id, actor.Id).Value;
+        var batch = InventoryBatch.Create(
+            shop.Id,
+            itemId,
+            "B-1",
+            10m,
+            80m,
+            120m,
+            110m,
+            5m,
+            false,
+            null,
+            null,
+            Guid.NewGuid(),
+            actor.Id).Value;
+        var sale = StockTransaction.Create(
+            shop.Id,
+            itemId,
+            batch.Id,
+            StockTransactionType.Out,
+            -2m,
+            "INV-1",
+            null,
+            DateTimeOffset.UtcNow,
+            actor.Id,
+            actor.Id).Value;
+        var returned = StockTransaction.Create(
+            shop.Id,
+            itemId,
+            batch.Id,
+            StockTransactionType.Ret,
+            2m,
+            "RET-1",
+            null,
+            DateTimeOffset.UtcNow,
+            actor.Id,
+            actor.Id).Value;
 
         _userRepository.GetByIdWithDetailsAsync(actor.Id, Arg.Any<CancellationToken>()).Returns(actor);
         _inventoryBatchRepository.GetByIdAsync(batch.Id, Arg.Any<CancellationToken>()).Returns(batch);
         _stockTransactionRepository.GetByBatchAsync(shop.Id, batch.Id, Arg.Any<CancellationToken>()).Returns([sale, returned]);
 
-        var result = await CreateHandler().HandleAsync(new VoidBatchCommand(batch.Id, actor.Id, shop.Id, Session: null), CancellationToken.None);
+        var result = await CreateHandler().HandleAsync(
+            new VoidBatchCommand(batch.Id, actor.Id, shop.Id, Session: null),
+            CancellationToken.None);
 
         Assert.True(result.IsError);
         Assert.Equal(Errors.Inventory.BatchConsumed.Code, result.FirstError.Code);
@@ -271,7 +412,17 @@ public class VoidBatchCommandHandlerTests
         var supplierId = Guid.NewGuid();
         var itemId = Guid.NewGuid();
         var batch = InventoryBatch.Create(shop.Id, itemId, "B-1", 10m, 80m, 120m, 110m, 5m, false, null, null, supplierId, actor.Id).Value;
-        var receipt = StockTransaction.Create(shop.Id, itemId, batch.Id, StockTransactionType.In, 10m, "GRN-1", null, DateTimeOffset.UtcNow, actor.Id, actor.Id).Value;
+        var receipt = StockTransaction.Create(
+            shop.Id,
+            itemId,
+            batch.Id,
+            StockTransactionType.In,
+            10m,
+            "GRN-1",
+            null,
+            DateTimeOffset.UtcNow,
+            actor.Id,
+            actor.Id).Value;
         var inventory = DomainInventory.Create(shop.Id, itemId, 30m, 2m, 50m, actor.Id).Value;
 
         _userRepository.GetByIdWithDetailsAsync(actor.Id, Arg.Any<CancellationToken>()).Returns(actor);
@@ -279,7 +430,9 @@ public class VoidBatchCommandHandlerTests
         _inventoryRepository.GetByItemAsync(shop.Id, itemId, Arg.Any<CancellationToken>()).Returns(inventory);
         _stockTransactionRepository.GetByBatchAsync(shop.Id, batch.Id, Arg.Any<CancellationToken>()).Returns([receipt]);
 
-        var result = await CreateHandler().HandleAsync(new VoidBatchCommand(batch.Id, actor.Id, shop.Id, Session: null), CancellationToken.None);
+        var result = await CreateHandler().HandleAsync(
+            new VoidBatchCommand(batch.Id, actor.Id, shop.Id, Session: null),
+            CancellationToken.None);
 
         Assert.False(result.IsError);
         Assert.Equal(10m, result.Value.OriginalQuantity);
@@ -288,8 +441,14 @@ public class VoidBatchCommandHandlerTests
         Assert.True(batch.IsVoided);
         Assert.Equal(20m, inventory.Quantity);
 
-        await _stockTransactionRepository.Received(1).AddAsync(Arg.Is<StockTransaction>(t => t.TransactionType == StockTransactionType.Reversal && t.Quantity == -10m), Arg.Any<CancellationToken>());
-        await _supplierLedgerEntryRepository.Received(1).AddAsync(Arg.Is<SupplierLedgerEntry>(e => e.EntryType == SupplierLedgerEntryType.Reversal && e.Amount == -800m), Arg.Any<CancellationToken>());
+        await _stockTransactionRepository.Received(
+            1).AddAsync(
+                Arg.Is<StockTransaction>(t => t.TransactionType == StockTransactionType.Reversal && t.Quantity == -10m),
+                Arg.Any<CancellationToken>());
+        await _supplierLedgerEntryRepository.Received(
+            1).AddAsync(
+                Arg.Is<SupplierLedgerEntry>(e => e.EntryType == SupplierLedgerEntryType.Reversal && e.Amount == -800m),
+                Arg.Any<CancellationToken>());
         _inventoryRepository.Received(1).Update(inventory);
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
         await _messageBus.Received(1).PublishAsync(
@@ -307,7 +466,20 @@ public class VoidBatchCommandHandlerTests
         actor.AddShopMembership(ShopMembership.Create(shop.Id, actor.Id, ShopRole.Owner, true));
 
         var itemId = Guid.NewGuid();
-        var batch = InventoryBatch.Create(shop.Id, itemId, "B-1", 10m, 80m, 120m, 110m, 5m, false, null, null, Guid.NewGuid(), actor.Id).Value;
+        var batch = InventoryBatch.Create(
+            shop.Id,
+            itemId,
+            "B-1",
+            10m,
+            80m,
+            120m,
+            110m,
+            5m,
+            false,
+            null,
+            null,
+            Guid.NewGuid(),
+            actor.Id).Value;
 
         var inventory = DomainInventory.Create(shop.Id, itemId, 5m, 2m, 50m, actor.Id).Value; // Only 5 in inventory, but 10 in batch
 
@@ -330,7 +502,20 @@ public class VoidBatchCommandHandlerTests
         actor.AddShopMembership(ShopMembership.Create(shop.Id, actor.Id, ShopRole.Owner, true));
 
         var itemId = Guid.NewGuid();
-        var batch = InventoryBatch.Create(shop.Id, itemId, "B-1", 10m, 80m, 120m, 110m, 5m, false, null, null, Guid.NewGuid(), actor.Id).Value;
+        var batch = InventoryBatch.Create(
+            shop.Id,
+            itemId,
+            "B-1",
+            10m,
+            80m,
+            120m,
+            110m,
+            5m,
+            false,
+            null,
+            null,
+            Guid.NewGuid(),
+            actor.Id).Value;
         var inventory = DomainInventory.Create(shop.Id, itemId, 30m, 2m, 50m, actor.Id).Value;
 
         _userRepository.GetByIdWithDetailsAsync(actor.Id, Arg.Any<CancellationToken>()).Returns(actor);
@@ -339,7 +524,9 @@ public class VoidBatchCommandHandlerTests
         _unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>())
             .ThrowsAsync(new DbUpdateConcurrencyException("conflict", new List<IUpdateEntry>()));
 
-        var result = await CreateHandler().HandleAsync(new VoidBatchCommand(batch.Id, actor.Id, shop.Id, Session: null), CancellationToken.None);
+        var result = await CreateHandler().HandleAsync(
+            new VoidBatchCommand(batch.Id, actor.Id, shop.Id, Session: null),
+            CancellationToken.None);
 
         Assert.True(result.IsError);
         Assert.Equal(Errors.Inventory.ConcurrentChange.Code, result.FirstError.Code);
@@ -357,10 +544,42 @@ public class VoidBatchCommandHandlerTests
         var itemId = Guid.NewGuid();
         var receiptSupplierId = Guid.NewGuid();
         // The batch carries no supplier (legacy), but the receipt is owed to one.
-        var batch = InventoryBatch.Create(shop.Id, itemId, "B-1", 3m, 33.33m, 120m, 110m, 0m, false, null, null, Guid.NewGuid(), actor.Id).Value;
-        var receiptValue = PurchaseReceiptValue.Create(shop.Id, batch.Id, itemId, receiptSupplierId, 3m, 100m, null, DateTimeOffset.UtcNow, actor.Id).Value;
+        var batch = InventoryBatch.Create(
+            shop.Id,
+            itemId,
+            "B-1",
+            3m,
+            33.33m,
+            120m,
+            110m,
+            0m,
+            false,
+            null,
+            null,
+            Guid.NewGuid(),
+            actor.Id).Value;
+        var receiptValue = PurchaseReceiptValue.Create(
+            shop.Id,
+            batch.Id,
+            itemId,
+            receiptSupplierId,
+            3m,
+            100m,
+            null,
+            DateTimeOffset.UtcNow,
+            actor.Id).Value;
         receiptValue.ApplyCostCorrection(110m);
-        var movement = StockTransaction.Create(shop.Id, itemId, batch.Id, StockTransactionType.In, 3m, "GRN-1", null, DateTimeOffset.UtcNow, actor.Id, actor.Id).Value;
+        var movement = StockTransaction.Create(
+            shop.Id,
+            itemId,
+            batch.Id,
+            StockTransactionType.In,
+            3m,
+            "GRN-1",
+            null,
+            DateTimeOffset.UtcNow,
+            actor.Id,
+            actor.Id).Value;
         var inventory = DomainInventory.Create(shop.Id, itemId, 3m, 0m, 50m, actor.Id).Value;
 
         _userRepository.GetByIdWithDetailsAsync(actor.Id, Arg.Any<CancellationToken>()).Returns(actor);
@@ -369,12 +588,15 @@ public class VoidBatchCommandHandlerTests
         _stockTransactionRepository.GetByBatchAsync(shop.Id, batch.Id, Arg.Any<CancellationToken>()).Returns([movement]);
         _purchaseReceiptValueRepository.GetByBatchAsync(shop.Id, batch.Id, Arg.Any<CancellationToken>()).Returns(receiptValue);
 
-        var result = await CreateHandler().HandleAsync(new VoidBatchCommand(batch.Id, actor.Id, shop.Id, Session: null), CancellationToken.None);
+        var result = await CreateHandler().HandleAsync(
+            new VoidBatchCommand(batch.Id, actor.Id, shop.Id, Session: null),
+            CancellationToken.None);
 
         Assert.False(result.IsError);
         Assert.Equal(-110m, result.Value.LedgerReversalAmount);
         await _supplierLedgerEntryRepository.Received(1).AddAsync(
-            Arg.Is<SupplierLedgerEntry>(e => e.EntryType == SupplierLedgerEntryType.Reversal && e.Amount == -110m && e.SupplierId == receiptSupplierId),
+            Arg.Is<SupplierLedgerEntry>(
+                e => e.EntryType == SupplierLedgerEntryType.Reversal && e.Amount == -110m && e.SupplierId == receiptSupplierId),
             Arg.Any<CancellationToken>());
         _purchaseReceiptValueRepository.Received(1).Update(receiptValue);
     }
@@ -396,7 +618,10 @@ public class VoidBatchCommandHandlerTests
                 _purchaseReceiptValueRepository,
                 _paymentReceiptRepository,
                 _inventoryRepository,
-                new PurchaseReceiptReversalPolicy(_supplierReturns, _stockTransactionRepository, Substitute.For<IBatchDispositionRepository>())),
+                new PurchaseReceiptReversalPolicy(
+                    _supplierReturns,
+                    _stockTransactionRepository,
+                    Substitute.For<IBatchDispositionRepository>())),
             new BatchVoidPoster(
                 _inventoryBatchRepository,
                 _stockTransactionRepository,
@@ -425,7 +650,17 @@ public class VoidBatchCommandHandlerTests
         var supplierId = Guid.NewGuid();
         var itemId = Guid.NewGuid();
         var batch = InventoryBatch.Create(shop.Id, itemId, "B-1", 10m, 80m, 120m, 110m, 5m, false, null, null, supplierId, actor.Id).Value;
-        var receipt = StockTransaction.Create(shop.Id, itemId, batch.Id, StockTransactionType.In, 10m, "GRN-1", null, DateTimeOffset.UtcNow, actor.Id, actor.Id).Value;
+        var receipt = StockTransaction.Create(
+            shop.Id,
+            itemId,
+            batch.Id,
+            StockTransactionType.In,
+            10m,
+            "GRN-1",
+            null,
+            DateTimeOffset.UtcNow,
+            actor.Id,
+            actor.Id).Value;
         var inventory = DomainInventory.Create(shop.Id, itemId, 30m, 2m, 50m, actor.Id).Value;
         _userRepository.GetByIdWithDetailsAsync(actor.Id, Arg.Any<CancellationToken>()).Returns(actor);
         _inventoryBatchRepository.GetByIdAsync(batch.Id, Arg.Any<CancellationToken>()).Returns(batch);
@@ -439,7 +674,9 @@ public class VoidBatchCommandHandlerTests
     {
         var x = ArrangeVoidableBatch();
 
-        var result = await CreateHandler().HandleAsync(new VoidBatchCommand(x.Batch.Id, x.Actor.Id, x.Shop.Id, Session: null), CancellationToken.None);
+        var result = await CreateHandler().HandleAsync(
+            new VoidBatchCommand(x.Batch.Id, x.Actor.Id, x.Shop.Id, Session: null),
+            CancellationToken.None);
 
         Assert.False(result.IsError);
         Received.InOrder(() =>
@@ -458,7 +695,9 @@ public class VoidBatchCommandHandlerTests
         _supplierLock.LockAsync(x.Shop.Id, x.SupplierId, Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
             .Returns(RowLockOutcome.TimedOut);
 
-        var result = await CreateHandler().HandleAsync(new VoidBatchCommand(x.Batch.Id, x.Actor.Id, x.Shop.Id, Session: null), CancellationToken.None);
+        var result = await CreateHandler().HandleAsync(
+            new VoidBatchCommand(x.Batch.Id, x.Actor.Id, x.Shop.Id, Session: null),
+            CancellationToken.None);
 
         Assert.Equal(Errors.PurchaseReceipt.Busy.Code, result.FirstError.Code);
         Assert.Equal(ErrorOr.ErrorType.Conflict, result.FirstError.Type);
@@ -476,13 +715,28 @@ public class VoidBatchCommandHandlerTests
         var actor = User.CreateWithEmail("owner@test.com", "hash", "Owner", "User");
         var shop = Shop.Create("Main", "Address", "City", "State", "560001", null, null, null);
         actor.AddShopMembership(ShopMembership.Create(shop.Id, actor.Id, ShopRole.Owner, true));
-        var batch = InventoryBatch.Create(shop.Id, Guid.NewGuid(), "B-1", 10m, 80m, 120m, 110m, 5m, false, null, null, Guid.NewGuid(), actor.Id).Value;
+        var batch = InventoryBatch.Create(
+            shop.Id,
+            Guid.NewGuid(),
+            "B-1",
+            10m,
+            80m,
+            120m,
+            110m,
+            5m,
+            false,
+            null,
+            null,
+            Guid.NewGuid(),
+            actor.Id).Value;
         _userRepository.GetByIdWithDetailsAsync(actor.Id, Arg.Any<CancellationToken>()).Returns(actor);
         _inventoryBatchRepository.GetByIdAsync(batch.Id, Arg.Any<CancellationToken>()).Returns(batch);
         _postingPeriods.AuthorizeForWriteAsync(shop.Id, Arg.Any<DateOnly>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<ErrorOr.ErrorOr<PostingPeriodLease>>(Errors.PostingPeriod.Closed(new DateOnly(2026, 7, 1))));
 
-        var result = await CreateHandler().HandleAsync(new VoidBatchCommand(batch.Id, actor.Id, shop.Id, Session: null), CancellationToken.None);
+        var result = await CreateHandler().HandleAsync(
+            new VoidBatchCommand(batch.Id, actor.Id, shop.Id, Session: null),
+            CancellationToken.None);
 
         Assert.True(result.IsError);
         Assert.Equal("PostingPeriod.Closed", result.FirstError.Code);

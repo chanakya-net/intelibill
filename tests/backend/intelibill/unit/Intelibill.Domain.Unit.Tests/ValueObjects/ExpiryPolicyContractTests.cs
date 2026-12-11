@@ -5,7 +5,9 @@ namespace Intelibill.Domain.Unit.Tests.ValueObjects;
 
 public sealed class ExpiryPolicyContractTests
 {
-    private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web) { Converters = { new JsonStringEnumConverter() } };
+    private static readonly JsonSerializerOptions Options = new(
+        JsonSerializerDefaults.Web)
+    { Converters = { new JsonStringEnumConverter() } };
     [Fact]
     public void Evaluator_MatchesSharedOfflineDecisionCases()
     {
@@ -16,10 +18,15 @@ public sealed class ExpiryPolicyContractTests
         }
 
         Assert.NotNull(directory);
-        using var document = JsonDocument.Parse(File.ReadAllText(Path.Combine(directory.FullName, "tests", "contracts", "expiry-policy-v1.json")));
+        using var document = JsonDocument.Parse(
+            File.ReadAllText(Path.Combine(directory.FullName, "tests", "contracts", "expiry-policy-v1.json")));
         foreach (var row in document.RootElement.GetProperty("cases").EnumerateArray())
         {
-            var actual = ExpiryPolicyEvaluator.Evaluate(row.GetProperty("batch").Deserialize<ExpiryBatchFacts>(Options)!, row.GetProperty("policy").Deserialize<ExpiryPolicy>(Options)!, row.GetProperty("catalogVersion").GetInt64(), row.GetProperty("businessDate").Deserialize<DateOnly>());
+            var actual = ExpiryPolicyEvaluator.Evaluate(
+                row.GetProperty("batch").Deserialize<ExpiryBatchFacts>(Options)!,
+                row.GetProperty("policy").Deserialize<ExpiryPolicy>(Options)!,
+                row.GetProperty("catalogVersion").GetInt64(),
+                row.GetProperty("businessDate").Deserialize<DateOnly>());
             var expected = row.GetProperty("expected");
             Assert.Equal(expected.GetProperty("allowed").GetBoolean(), actual.Allowed);
             Assert.Equal(expected.GetProperty("reasonCode").GetString(), actual.ReasonCode);

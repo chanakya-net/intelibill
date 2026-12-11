@@ -68,7 +68,9 @@ public sealed partial class SimulatorPurchaseTests
     [Fact]
     public async Task UnacceptedQuoteCannotStartPayment()
     {
-        await using var fixture = await SimulatorPurchaseFixture.StartAsync(database, new BillingDelegationClock { Now = ShopTrialFixture.Start });
+        await using var fixture = await SimulatorPurchaseFixture.StartAsync(
+            database,
+            new BillingDelegationClock { Now = ShopTrialFixture.Start });
         var (payer, account, _, accepted) = await fixture.AcceptedQuoteAsync(1);
         var plan = accepted.PlanVersionId;
         var other = await AccessStatusFixture.SignInAsync(fixture.Hosts, Intelibill.Domain.Enums.ShopRole.Owner);

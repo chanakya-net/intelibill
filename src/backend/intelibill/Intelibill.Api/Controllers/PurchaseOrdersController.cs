@@ -197,7 +197,12 @@ public sealed class PurchaseOrdersController : AuthenticatedControllerBase
         }
 
         var result = await Bus.InvokeAsync<ErrorOr<PurchaseOrderDetailDto>>(
-            new CancelPurchaseOrderCommand(UserId!.Value, ActiveShopId!.Value, purchaseOrderId, request.Reason, SessionClaims.TryRead(User)),
+            new CancelPurchaseOrderCommand(
+                UserId!.Value,
+                ActiveShopId!.Value,
+                purchaseOrderId,
+                request.Reason,
+                SessionClaims.TryRead(User)),
             cancellationToken);
 
         return result.ToActionResult(Ok);

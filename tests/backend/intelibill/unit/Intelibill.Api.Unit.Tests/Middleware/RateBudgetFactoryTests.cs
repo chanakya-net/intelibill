@@ -160,7 +160,8 @@ public sealed class RateBudgetFactoryTests
     [Fact]
     public void RelaxedPolicies_WidenSubjectBudgetsToTheDefault()
     {
-        var factory = CreateFactory(new RateLimitingOptions { BucketKey = CurrentKey, Limit = 100, PeriodInMinutes = 1, RelaxEndpointPolicies = true });
+        var factory = CreateFactory(
+            new RateLimitingOptions { BucketKey = CurrentKey, Limit = 100, PeriodInMinutes = 1, RelaxEndpointPolicies = true });
 
         var subject = factory.Create(Context(new Subject("a@example.com")), DestinationPolicy).Subject.Single();
 
@@ -186,7 +187,8 @@ public sealed class RateBudgetFactoryTests
         var httpContext = new DefaultHttpContext();
         if (user is not null)
         {
-            httpContext.User = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, user)], authenticationType: "Test"));
+            httpContext.User = new ClaimsPrincipal(
+                new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, user)], authenticationType: "Test"));
         }
 
         httpContext.Connection.RemoteIpAddress = IPAddress.Parse(address);

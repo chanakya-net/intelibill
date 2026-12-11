@@ -33,7 +33,9 @@ internal sealed partial class ShopRepository(ApplicationDbContext context)
         CancellationToken cancellationToken = default) =>
         await _context.ShopMemberships
             .Include(sm => sm.Shop)
-            .FirstOrDefaultAsync(sm => sm.UserId == userId && sm.ShopId == shopId && sm.Status == MembershipStatus.Active, cancellationToken);
+            .FirstOrDefaultAsync(
+                sm => sm.UserId == userId && sm.ShopId == shopId && sm.Status == MembershipStatus.Active,
+                cancellationToken);
 
     public async Task<ShopMembership?> GetDefaultMembershipAsync(
         Guid userId,

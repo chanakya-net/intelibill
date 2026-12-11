@@ -69,7 +69,10 @@ public sealed class BankAccountsController : AuthenticatedControllerBase
     [Authorize(Policy = "OwnerOnly")]
     [LicenceAction(LicenceAction.OperationalCapacity)]
     [SuspensionAtSource]
-    public async Task<IActionResult> UpdateBankAccount(Guid id, [FromBody] UpdateBankAccountRequest request, CancellationToken cancellationToken)
+    public async Task<IActionResult> UpdateBankAccount(
+        Guid id,
+        [FromBody] UpdateBankAccountRequest request,
+        CancellationToken cancellationToken)
     {
         var shop = CheckShop();
         if (shop is not null)

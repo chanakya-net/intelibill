@@ -12,8 +12,12 @@ internal sealed class SaleReturnItemConfiguration : IEntityTypeConfiguration<Sal
         builder.ToTable("sale_return_items", tableBuilder =>
         {
             tableBuilder.HasCheckConstraint("ck_sale_return_items_quantity_positive", "quantity > 0");
-            tableBuilder.HasCheckConstraint("ck_sale_return_items_tax_rate_range", "original_tax_rate_percent >= 0 AND original_tax_rate_percent <= 100");
-            tableBuilder.HasCheckConstraint("ck_sale_return_items_amounts_non_negative", "original_cost_price >= 0 AND original_sales_price >= 0 AND max_refund_amount >= 0 AND approved_refund_amount >= 0 AND taxable_amount >= 0 AND tax_amount >= 0");
+            tableBuilder.HasCheckConstraint(
+                "ck_sale_return_items_tax_rate_range",
+                "original_tax_rate_percent >= 0 AND original_tax_rate_percent <= 100");
+            tableBuilder.HasCheckConstraint(
+                "ck_sale_return_items_amounts_non_negative",
+                "original_cost_price >= 0 AND original_sales_price >= 0 AND max_refund_amount >= 0 AND approved_refund_amount >= 0 AND taxable_amount >= 0 AND tax_amount >= 0");
             tableBuilder.HasCheckConstraint(
                 "ck_sale_return_items_refund_cap",
                 "approved_refund_amount <= max_refund_amount OR notes IS NOT NULL");
@@ -24,7 +28,8 @@ internal sealed class SaleReturnItemConfiguration : IEntityTypeConfiguration<Sal
 
         builder.Property(x => x.QuarantinedQuantity).HasPrecision(18, 3).HasDefaultValue(0m);
         builder.Property(x => x.DispositionReasonCode).HasMaxLength(80);
-        builder.HasOne<BatchDispositionChange>().WithMany().HasPrincipalKey(x => new { x.Id, x.ShopId }).HasForeignKey(x => new { x.QuarantineChangeId, x.ShopId }).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<BatchDispositionChange>().WithMany().HasPrincipalKey(
+            x => new { x.Id, x.ShopId }).HasForeignKey(x => new { x.QuarantineChangeId, x.ShopId }).OnDelete(DeleteBehavior.Restrict);
         builder.HasKey(i => i.Id);
 
         builder.Property(i => i.SaleReturnId)

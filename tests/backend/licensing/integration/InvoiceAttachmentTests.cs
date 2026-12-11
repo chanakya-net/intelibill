@@ -107,7 +107,11 @@ public sealed partial class InvoiceAttachmentTests(LicensingPostgreSqlFixture da
     }
 
     internal static Task<SimulatorPurchaseFixture> StartAsync(LicensingPostgreSqlFixture database, bool browser = false) =>
-        SimulatorPurchaseFixture.StartAsync(database, new BillingDelegationClock { Now = Instant }, ManualPaymentTests.Settings, browser: browser);
+        SimulatorPurchaseFixture.StartAsync(
+            database,
+            new BillingDelegationClock { Now = Instant },
+            ManualPaymentTests.Settings,
+            browser: browser);
 
     internal static async Task<SessionRefreshCookieBrowser> SignInBillingAsync(SimulatorPurchaseFixture fixture)
     {
@@ -116,7 +120,11 @@ public sealed partial class InvoiceAttachmentTests(LicensingPostgreSqlFixture da
         return await fixture.Trial.Catalogue.SignInOperatorAsync(seed, ManualPaymentTests.BillingEmail);
     }
 
-    internal static async Task<string> EnrollAsync(SimulatorPurchaseFixture fixture, SessionRefreshCookieBrowser owner, string email, string capability)
+    internal static async Task<string> EnrollAsync(
+        SimulatorPurchaseFixture fixture,
+        SessionRefreshCookieBrowser owner,
+        string email,
+        string capability)
     {
         var seed = await fixture.Trial.Catalogue.EnrollOperatorAsync(owner, email);
         await CatalogueAdminFixture.GrantAsync(owner, email, capability);

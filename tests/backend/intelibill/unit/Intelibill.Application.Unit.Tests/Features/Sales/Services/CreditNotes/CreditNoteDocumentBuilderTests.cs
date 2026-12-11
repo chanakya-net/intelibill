@@ -111,10 +111,36 @@ public sealed class CreditNoteDocumentBuilderTests
     public void Build_MixedTaxableAndExemptInvoiceCumBill_MatchesGolden()
     {
         var item1 = WithId(
-            SaleItem.CreateGoods(ShopId, Guid.NewGuid(), Guid.NewGuid(), "Steel Bottle", "BOTTLE", 1m, 60m, 100m, 120m, 18m, false, false, hsnCode: "7323"),
+            SaleItem.CreateGoods(
+                ShopId,
+                Guid.NewGuid(),
+                Guid.NewGuid(),
+                "Steel Bottle",
+                "BOTTLE",
+                1m,
+                60m,
+                100m,
+                120m,
+                18m,
+                false,
+                false,
+                hsnCode: "7323"),
             Line1SaleItemId);
         var item2 = WithId(
-            SaleItem.CreateGoods(ShopId, Guid.NewGuid(), Guid.NewGuid(), "Fresh Milk", "MILK", 1m, 30m, 50m, 55m, 0m, false, false, hsnCode: "0401"),
+            SaleItem.CreateGoods(
+                ShopId,
+                Guid.NewGuid(),
+                Guid.NewGuid(),
+                "Fresh Milk",
+                "MILK",
+                1m,
+                30m,
+                50m,
+                55m,
+                0m,
+                false,
+                false,
+                hsnCode: "0401"),
             Line2SaleItemId);
         var sale = TestSales.Create(
             ShopId, "A/2627/000004", null, "Ravi", "9876543210", PaymentMethod.Cash, InvoiceAt, 168m, 0m, 168m, 18m, [item1, item2]);
@@ -139,8 +165,36 @@ public sealed class CreditNoteDocumentBuilderTests
             false,
             false,
             [
-                new InvoiceDocumentLine(1, "Steel Bottle", "7323", "NOS", 1m, 100m, 0m, 100m, 18m, false, components, 118m, GstSupplyClass.Taxable, Line1SaleItemId),
-                new InvoiceDocumentLine(2, "Fresh Milk", "0401", "LTR", 1m, 50m, 0m, 50m, 0m, true, [], 50m, GstSupplyClass.Exempt, Line2SaleItemId),
+                new InvoiceDocumentLine(
+                    1,
+                    "Steel Bottle",
+                    "7323",
+                    "NOS",
+                    1m,
+                    100m,
+                    0m,
+                    100m,
+                    18m,
+                    false,
+                    components,
+                    118m,
+                    GstSupplyClass.Taxable,
+                    Line1SaleItemId),
+                new InvoiceDocumentLine(
+                    2,
+                    "Fresh Milk",
+                    "0401",
+                    "LTR",
+                    1m,
+                    50m,
+                    0m,
+                    50m,
+                    0m,
+                    true,
+                    [],
+                    50m,
+                    GstSupplyClass.Exempt,
+                    Line2SaleItemId),
             ],
             new InvoiceDocumentTotals(100m, 50m, components, 18m, 0m, 168m),
             [],
@@ -152,8 +206,34 @@ public sealed class CreditNoteDocumentBuilderTests
             ShopId, sale.Id, "RET-20261110-0004", ReturnAt, new BusinessDay(ReturnDate, BusinessTimeZones.DefaultId), ActorId,
             null, 168m, 0m, 168m, ReturnPayoutDestination.Refund, 150m, 18m, null, null,
             [
-                new SaleReturnLineInput(ShopId, Line1SaleItemId, 1m, SaleReturnCondition.Restockable, 60m, 100m, 18m, false, 118m, 118m, 100m, 18m, null),
-                new SaleReturnLineInput(ShopId, Line2SaleItemId, 1m, SaleReturnCondition.Restockable, 30m, 50m, 0m, false, 50m, 50m, 50m, 0m, null),
+                new SaleReturnLineInput(
+                    ShopId,
+                    Line1SaleItemId,
+                    1m,
+                    SaleReturnCondition.Restockable,
+                    60m,
+                    100m,
+                    18m,
+                    false,
+                    118m,
+                    118m,
+                    100m,
+                    18m,
+                    null),
+                new SaleReturnLineInput(
+                    ShopId,
+                    Line2SaleItemId,
+                    1m,
+                    SaleReturnCondition.Restockable,
+                    30m,
+                    50m,
+                    0m,
+                    false,
+                    50m,
+                    50m,
+                    50m,
+                    0m,
+                    null),
             ]).Value;
         var accounting = ReturnAccountingSnapshot.Create(
             "proportional-line-tax/1",
@@ -380,7 +460,20 @@ public sealed class CreditNoteDocumentBuilderTests
         var saleReturnOrError = SaleReturn.Record(
             ShopId, sale.Id, "RET-20261110-0001", ReturnAt, new BusinessDay(ReturnDate, BusinessTimeZones.DefaultId), ActorId,
             null, approvedRefund, 0m, approvedRefund, ReturnPayoutDestination.Refund, lineTaxable, tax, null, null,
-            [new SaleReturnLineInput(ShopId, Line1SaleItemId, 1m, SaleReturnCondition.Restockable, 60m, 100m, rate, false, maxRefund, approvedRefund, lineTaxable, tax, "Partial or adjusted refund")]);
+            [new SaleReturnLineInput(
+                ShopId,
+                Line1SaleItemId,
+                1m,
+                SaleReturnCondition.Restockable,
+                60m,
+                100m,
+                rate,
+                false,
+                maxRefund,
+                approvedRefund,
+                lineTaxable,
+                tax,
+                "Partial or adjusted refund")]);
         Assert.False(saleReturnOrError.IsError, saleReturnOrError.IsError ? saleReturnOrError.FirstError.Code : null);
         var saleReturn = saleReturnOrError.Value;
         var accounting = ReturnAccountingSnapshot.Create(

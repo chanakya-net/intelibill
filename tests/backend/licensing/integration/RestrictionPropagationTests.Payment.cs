@@ -16,7 +16,9 @@ public sealed partial class RestrictionPropagationTests
     {
         await using var fixture = await SubscriptionRenewalFixture.StartAsync(database, March31, ManualPaymentTests.Settings);
         var package = await fixture.PackageAsync(1);
-        var quote = await SubscriptionRenewalFixture.AcceptAsync(package, await SubscriptionRenewalFixture.FirstQuoteAsync(package, "Month"));
+        var quote = await SubscriptionRenewalFixture.AcceptAsync(
+            package,
+            await SubscriptionRenewalFixture.FirstQuoteAsync(package, "Month"));
         var delivery = fixture.Checkout.Delivery;
         using var security = await SignInSecurityAsync(delivery, "billing");
         await ApplySuspensionAsync(security, package.Account, "Account", null, mode);
@@ -24,7 +26,10 @@ public sealed partial class RestrictionPropagationTests
 
         if (manual)
         {
-            using var receipt = await ComplimentaryGrantFixture.PostAsync(security, ManualPaymentTests.Path(quote), ManualPaymentTests.Receipt(quote, March31));
+            using var receipt = await ComplimentaryGrantFixture.PostAsync(
+                security,
+                ManualPaymentTests.Path(quote),
+                ManualPaymentTests.Receipt(quote, March31));
             Assert.Equal(HttpStatusCode.Created, receipt.StatusCode);
         }
         else
@@ -46,7 +51,9 @@ public sealed partial class RestrictionPropagationTests
     {
         await using var fixture = await SubscriptionRenewalFixture.StartAsync(database, March31, ManualPaymentTests.Settings);
         var package = await fixture.PackageAsync(1);
-        var quote = await SubscriptionRenewalFixture.AcceptAsync(package, await SubscriptionRenewalFixture.FirstQuoteAsync(package, "Month"));
+        var quote = await SubscriptionRenewalFixture.AcceptAsync(
+            package,
+            await SubscriptionRenewalFixture.FirstQuoteAsync(package, "Month"));
         var delivery = fixture.Checkout.Delivery;
         using var security = await SignInSecurityAsync(delivery);
         var shop = package.Payer.ShopId;
@@ -74,7 +81,9 @@ public sealed partial class RestrictionPropagationTests
     {
         await using var fixture = await SubscriptionRenewalFixture.StartAsync(database, March31, ManualPaymentTests.Settings);
         var package = await fixture.PackageAsync(1);
-        var quote = await SubscriptionRenewalFixture.AcceptAsync(package, await SubscriptionRenewalFixture.FirstQuoteAsync(package, "Month"));
+        var quote = await SubscriptionRenewalFixture.AcceptAsync(
+            package,
+            await SubscriptionRenewalFixture.FirstQuoteAsync(package, "Month"));
         var delivery = fixture.Checkout.Delivery;
         using var security = await SignInSecurityAsync(delivery, "billing");
         var effectiveAt = March31.AddSeconds(5);
@@ -90,7 +99,10 @@ public sealed partial class RestrictionPropagationTests
         }
         else
         {
-            using var receipt = await ComplimentaryGrantFixture.PostAsync(security, ManualPaymentTests.Path(quote), ManualPaymentTests.Receipt(quote, at));
+            using var receipt = await ComplimentaryGrantFixture.PostAsync(
+                security,
+                ManualPaymentTests.Path(quote),
+                ManualPaymentTests.Receipt(quote, at));
             Assert.True(receipt.StatusCode == HttpStatusCode.Created, await receipt.Content.ReadAsStringAsync());
         }
 
@@ -103,7 +115,12 @@ public sealed partial class RestrictionPropagationTests
         Assert.Equal(effectiveAt, latest.Account.Suspension?.EffectiveAt);
     }
 
-    internal static async Task<Guid> ApplySuspensionAsync(SessionRefreshCookieBrowser security, Guid account, string scope, Guid? shopId, string mode,
+    internal static async Task<Guid> ApplySuspensionAsync(
+        SessionRefreshCookieBrowser security,
+        Guid account,
+        string scope,
+        Guid? shopId,
+        string mode,
         DateTimeOffset? effectiveAt = null)
     {
         var path = $"/api/admin/accounts/{account:D}/restrictions";

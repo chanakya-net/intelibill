@@ -20,7 +20,8 @@ internal sealed class DatabaseOptionsValidator : IValidateOptions<DatabaseOption
 
         if (options.UseEntraAuth && !string.IsNullOrWhiteSpace(options.Password))
         {
-            errors.Add("Configuration key 'Database:Password' must not be set when 'Database:UseEntraAuth' is true — it is ignored, and its presence usually means the wrong environment's configuration was applied.");
+            errors.Add(
+                "Configuration key 'Database:Password' must not be set when 'Database:UseEntraAuth' is true — it is ignored, and its presence usually means the wrong environment's configuration was applied.");
         }
 
         return errors.Count > 0 ? ValidateOptionsResult.Fail(errors) : ValidateOptionsResult.Success;

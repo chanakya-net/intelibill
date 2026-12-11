@@ -87,10 +87,21 @@ public sealed class GetCustomerAccountQueryHandler(
     {
         var sales = await saleRepository.GetByCustomerAsync(query.ActiveShopId, query.CustomerId, cancellationToken);
         var ledgerEntries = await customerLedgerEntryRepository.GetByCustomerAsync(query.ActiveShopId, query.CustomerId, cancellationToken);
-        var outstandingDue = await customerLedgerEntryRepository.GetCustomerBalanceAsync(query.ActiveShopId, query.CustomerId, cancellationToken);
-        var invoiceBalances = (await invoiceBalanceReader.GetForCustomerAsync(query.ActiveShopId, query.CustomerId, null, cancellationToken))
+        var outstandingDue = await customerLedgerEntryRepository.GetCustomerBalanceAsync(
+            query.ActiveShopId,
+            query.CustomerId,
+            cancellationToken);
+        var invoiceBalances = (await invoiceBalanceReader.GetForCustomerAsync(
+            query.ActiveShopId,
+            query.CustomerId,
+            null,
+            cancellationToken))
             .ToDictionary(b => b.SaleId);
-        var receipts = await invoiceBalanceReader.GetReceiptsAsync(query.ActiveShopId, PaymentPartyType.Customer, query.CustomerId, cancellationToken);
+        var receipts = await invoiceBalanceReader.GetReceiptsAsync(
+            query.ActiveShopId,
+            PaymentPartyType.Customer,
+            query.CustomerId,
+            cancellationToken);
         var receiptByLedgerEntry = receipts.ToDictionary(r => r.LedgerEntryId, r => r.ReceiptId);
 
         return new AccountData(sales, ledgerEntries, outstandingDue, invoiceBalances, receipts, receiptByLedgerEntry);

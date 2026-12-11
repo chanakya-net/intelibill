@@ -33,7 +33,8 @@ public sealed partial class OfflinePermitIssuanceLicensingTests
         // Preserve original completion instant across waits and retries.
         _clock.Now = emptyDone.CompletedAt.AddMinutes(5);
         var emptyPermit = Issued(await IssueAsync(host, emptyActor, emptyGrant, emptyDone));
-        var emptyProven = Issued(await VerifyAsync(host, emptyActor, emptyPermit.SignedPermit, ScopeOf(emptyActor, emptyLease), _clock.Now));
+        var emptyProven = Issued(
+            await VerifyAsync(host, emptyActor, emptyPermit.SignedPermit, ScopeOf(emptyActor, emptyLease), _clock.Now));
         Assert.Equal((emptyDone.CompletedAt, _clock.Now), (emptyProven.SnapshotCompletedAt, emptyProven.NotBefore));
         _clock.Now = emptyDone.CompletedAt.AddMinutes(10);
         Assert.Equal(emptyPermit.SignedPermit, Issued(await IssueAsync(host, emptyActor, emptyGrant, emptyDone)).SignedPermit);
@@ -68,7 +69,8 @@ public sealed partial class OfflinePermitIssuanceLicensingTests
         var issue1At = t2.AddSeconds(15);
         _clock.Now = issue1At;
         var permit1 = Issued(await IssueAsync(host, actor, grant1, comp1));
-        var proven1 = Issued(await VerifyAsync(host, actor, permit1.SignedPermit, ScopeOf(actor, lease1, "offline-permit-issuance-res-1"), issue1At));
+        var proven1 = Issued(
+            await VerifyAsync(host, actor, permit1.SignedPermit, ScopeOf(actor, lease1, "offline-permit-issuance-res-1"), issue1At));
         Assert.Equal((t1, issue1At), (proven1.SnapshotCompletedAt, proven1.NotBefore));
 
         _clock.Now = issue1At.AddSeconds(30);
@@ -78,7 +80,8 @@ public sealed partial class OfflinePermitIssuanceLicensingTests
         await RefusedAsync(actor.Shop, "OfflinePermit.SnapshotIncomplete", () => IssueAsync(host, actor, grant1, alteredTime));
 
         var permit2 = Issued(await IssueAsync(host, actor, grant2, comp2));
-        var proven2 = Issued(await VerifyAsync(host, actor, permit2.SignedPermit, ScopeOf(actor, lease2, "offline-permit-issuance-res-2"), _clock.Now));
+        var proven2 = Issued(
+            await VerifyAsync(host, actor, permit2.SignedPermit, ScopeOf(actor, lease2, "offline-permit-issuance-res-2"), _clock.Now));
         Assert.Equal((t2, _clock.Now), (proven2.SnapshotCompletedAt, proven2.NotBefore));
     }
 

@@ -74,7 +74,10 @@ public sealed class FinancialOperationTests(PostgreSqlTestFixture fixture) : IAs
         await using var scope = _factory.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         Assert.Equal(1, await db.OperationReceipts.CountAsync(r => r.OperationKey == key));
-        Assert.Equal(1, await db.SupplierLedgerEntries.CountAsync(e => e.SupplierId == supplierId && e.EntryType == SupplierLedgerEntryType.PaymentMade));
+        Assert.Equal(
+            1,
+            await db.SupplierLedgerEntries.CountAsync(
+                e => e.SupplierId == supplierId && e.EntryType == SupplierLedgerEntryType.PaymentMade));
         Assert.Equal(1, await db.Expenses.CountAsync(e => e.SupplierLedgerEntryId == entryId));
     }
 
@@ -318,7 +321,9 @@ public sealed class FinancialOperationTests(PostgreSqlTestFixture fixture) : IAs
         var response = await PostSupplierPaymentAsync(client, ownerToken, supplierId, 250m, operationKey: null);
 
         var body = await response.Content.ReadAsStringAsync();
-        Assert.True(response.StatusCode == HttpStatusCode.BadRequest && body.Contains("\"code\":\"OperationKey\"", StringComparison.Ordinal), body);
+        Assert.True(
+            response.StatusCode == HttpStatusCode.BadRequest && body.Contains("\"code\":\"OperationKey\"", StringComparison.Ordinal),
+            body);
         await using var scope = _factory.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         Assert.Equal(0, await db.SupplierLedgerEntries.CountAsync(e => e.SupplierId == supplierId));

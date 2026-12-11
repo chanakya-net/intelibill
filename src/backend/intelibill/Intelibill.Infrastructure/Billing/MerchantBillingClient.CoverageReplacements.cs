@@ -40,7 +40,10 @@ internal sealed partial class MerchantBillingClient : IMerchantCoverageReplaceme
             }
 
             var detail = await ReadAffiliationAsync<CoverageReplacementV1>(caller, new(CoverageReplacementsV1.OwnerRead, HttpMethod.Get,
-                CoverageReplacementsV1.OwnerPath(account, shop, replacement), null, []), r => r.AccountId == account && r.IncomingShopId == shop &&
+                CoverageReplacementsV1.OwnerPath(
+                    account,
+                    shop,
+                    replacement), null, []), r => r.AccountId == account && r.IncomingShopId == shop &&
                     r.ReplacementId == replacement, ct);
             return detail.IsError ? detail.Errors : await replacementConsents.RunAsync(caller, detail.Value, action, key, ct);
         }

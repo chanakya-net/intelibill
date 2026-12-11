@@ -175,7 +175,9 @@ internal sealed partial class MerchantReductionReservationStore
                 live
             .OrderBy(r => r.ShopId)
             .Select(
-                r => $"{r.ShopId:D}/{r.AffiliationId:D}/{CheckoutOrdersV1.Instant(r.StartsAt)}/{r.Capacity}/{r.Members}/{r.SuspensionMode ?? "-"}/{(r.Closed ? 1 : 0)}/{r.ActiveMembers}/{r.SeatHash}")) + "/" + live[0].AccountRestriction;
+                r =>
+                    $"{r.ShopId:D}/{r.AffiliationId:D}/{CheckoutOrdersV1.Instant(r.StartsAt)}/{r.Capacity}/{r.Members}/{r.SuspensionMode ?? "-"}/{(r.Closed ? 1 : 0)}/{r.ActiveMembers}/{r.SeatHash}")) + "/" + live[
+                    0].AccountRestriction;
         return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(canonical)));
     }
 

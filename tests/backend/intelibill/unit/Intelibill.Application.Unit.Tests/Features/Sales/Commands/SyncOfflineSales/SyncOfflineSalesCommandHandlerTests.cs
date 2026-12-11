@@ -48,14 +48,23 @@ public class SyncOfflineSalesCommandHandlerTests
 
     public SyncOfflineSalesCommandHandlerTests()
     {
-        _expiryFence.AcquireAsync(Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult<ErrorOr<Success>>(Result.Success));
-        _expiryAuthority.ValidateFrozenAsync(Arg.Any<Guid>(), Arg.Any<OfflineSaleSyncCommand>(), Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>())
+        _expiryFence.AcquireAsync(
+            Arg.Any<Guid>(),
+            Arg.Any<bool>(),
+            Arg.Any<CancellationToken>()).Returns(Task.FromResult<ErrorOr<Success>>(Result.Success));
+        _expiryAuthority.ValidateFrozenAsync(
+            Arg.Any<Guid>(),
+            Arg.Any<OfflineSaleSyncCommand>(),
+            Arg.Any<DateTimeOffset>(),
+            Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<ErrorOr<IReadOnlyList<SaleExpiryDecision>>>(Array.Empty<SaleExpiryDecision>()));
 
         _varianceAnalyzer = new OfflineSaleVarianceAnalyzer(_reconciliationIssueRepository);
         StubRecordedEnvelope(candidate => candidate);
         _postingPeriods.AuthorizeForWriteAsync(Arg.Any<Guid>(), Arg.Any<DateOnly>(), Arg.Any<CancellationToken>())
-            .Returns(_ => Task.FromResult<ErrorOr<PostingPeriodLease>>(new PostingPeriodLease(Guid.NewGuid(), new DateOnly(2026, 1, 1), new DateOnly(2026, 1, 31))));
+            .Returns(
+                _ => Task.FromResult<ErrorOr<PostingPeriodLease>>(
+                    new PostingPeriodLease(Guid.NewGuid(), new DateOnly(2026, 1, 1), new DateOnly(2026, 1, 31))));
         _shopRepository.GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(_ => Task.FromResult<Shop?>(Shop.Create("Main", "42 MG Road", "Bengaluru", "Karnataka", "560001", null, null, null)));
         _customerResolver.ResolveAsync(
@@ -87,9 +96,22 @@ public class SyncOfflineSalesCommandHandlerTests
             new OfflineSalePoster(
                 _saleLineValidator,
                 new OfflineSaleCustomerReviewer(_customerResolver, _customerLedgerEntryRepository),
-                new OfflineSaleStockAndDuePoster(new SaleStockOutPoster(_stockTransactionRepository), _saleRepository, _varianceAnalyzer, _customerLedgerEntryRepository),
+                new OfflineSaleStockAndDuePoster(
+                    new SaleStockOutPoster(_stockTransactionRepository),
+                    _saleRepository,
+                    _varianceAnalyzer,
+                    _customerLedgerEntryRepository),
                 new OfflineSaleIssuingContextReader(_shopRepository, new BusinessClock(_clock), _filingProfileReader),
-                _postingPeriods, new OfflineSaleTillSettler(BusinessTestDoubles.DisabledTillPosting(), Substitute.For<ITillRepository>(), Substitute.For<IBankAccountRepository>(), new BusinessClock(_clock)), _expiryFence, _expiryAuthority, Substitute.For<Intelibill.Application.Common.Licensing.IShopLicenceFence>(), Substitute.For<IOfflineLicenceHistoryAuthority>()),
+                _postingPeriods,
+                new OfflineSaleTillSettler(
+                    BusinessTestDoubles.DisabledTillPosting(),
+                    Substitute.For<ITillRepository>(),
+                    Substitute.For<IBankAccountRepository>(),
+                    new BusinessClock(_clock)),
+                _expiryFence,
+                _expiryAuthority,
+                Substitute.For<Intelibill.Application.Common.Licensing.IShopLicenceFence>(),
+                Substitute.For<IOfflineLicenceHistoryAuthority>()),
             _unitOfWork,
             _clock);
 
@@ -262,7 +284,8 @@ public class SyncOfflineSalesCommandHandlerTests
                 {
                     if (!string.Equals(command.ItemName.Trim(), item.Name, StringComparison.OrdinalIgnoreCase))
                     {
-                        warnings.Add($"Item name mismatch for barcode '{command.Barcode}': provided '{command.ItemName}', found '{item.Name}'.");
+                        warnings.Add(
+                            $"Item name mismatch for barcode '{command.Barcode}': provided '{command.ItemName}', found '{item.Name}'.");
                     }
                 }
 
@@ -344,7 +367,12 @@ public class SyncOfflineSalesCommandHandlerTests
         Assert.Equal("failed", syncResult.Status);
         Assert.Contains(syncResult.Errors, error => error.Code == Errors.Sale.OfflineLineAmountsInvalid.Code);
         await _saleLineValidator.DidNotReceive()
-            .ValidateLinesAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<RecordSaleItemCommand>>(), Arg.Any<List<string>>(), Arg.Any<CancellationToken>(), Arg.Any<bool>());
+            .ValidateLinesAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<IReadOnlyList<RecordSaleItemCommand>>(),
+                Arg.Any<List<string>>(),
+                Arg.Any<CancellationToken>(),
+                Arg.Any<bool>());
         await _saleRepository.DidNotReceive().AddAsync(Arg.Any<Sale>(), Arg.Any<CancellationToken>());
     }
 
@@ -448,7 +476,14 @@ public class SyncOfflineSalesCommandHandlerTests
         var sale = CreateSale(
             $"offline-{Guid.NewGuid():N}",
             paidAmount: 413m,
-            items: [CreateLine(batch.Id) with { CostPrice = 400m, SalesPrice = 350m, TotalAmount = 413m, PreTaxAmountBeforeDiscount = 350m, TaxableAmount = 350m, TaxAmount = 63m }]);
+            items: [CreateLine(
+                batch.Id) with {
+                    CostPrice = 400m,
+                    SalesPrice = 350m,
+                    TotalAmount = 413m,
+                    PreTaxAmountBeforeDiscount = 350m,
+                    TaxableAmount = 350m,
+                    TaxAmount = 63m }]);
         var command = new SyncOfflineSalesCommand(actorId, shopId, deviceId, [sale]);
 
         _userRepository.GetByIdWithDetailsAsync(actorId, Arg.Any<CancellationToken>())
@@ -481,7 +516,13 @@ public class SyncOfflineSalesCommandHandlerTests
         var sale = CreateSale(
             $"offline-{Guid.NewGuid():N}",
             paidAmount: 413m,
-            items: [CreateLine(batch.Id) with { SalesPrice = 350m, TotalAmount = 413m, PreTaxAmountBeforeDiscount = 350m, TaxableAmount = 350m, TaxAmount = 63m }]);
+            items: [CreateLine(
+                batch.Id) with {
+                    SalesPrice = 350m,
+                    TotalAmount = 413m,
+                    PreTaxAmountBeforeDiscount = 350m,
+                    TaxableAmount = 350m,
+                    TaxAmount = 63m }]);
         var command = new SyncOfflineSalesCommand(actorId, shopId, deviceId, [sale]);
 
         _userRepository.GetByIdWithDetailsAsync(actorId, Arg.Any<CancellationToken>())
@@ -609,7 +650,19 @@ public class SyncOfflineSalesCommandHandlerTests
             0m,
             118m,
             18m,
-            [SaleItem.CreateGoods(shopId, Guid.NewGuid(), Guid.NewGuid(), lineName: "Item", lineCode: "BC-001", 1m, 80m, 100m, 120m, 18m, false, false)]);
+            [SaleItem.CreateGoods(
+                shopId,
+                Guid.NewGuid(),
+                Guid.NewGuid(),
+                lineName: "Item",
+                lineCode: "BC-001",
+                1m,
+                80m,
+                100m,
+                120m,
+                18m,
+                false,
+                false)]);
 
         _userRepository.GetByIdWithDetailsAsync(actorId, Arg.Any<CancellationToken>())
             .Returns(CreateMemberUser(shopId));
@@ -747,7 +800,19 @@ public class SyncOfflineSalesCommandHandlerTests
             sale.DueAmount,
             sale.TotalAmount,
             sale.TotalTaxAmount,
-            [SaleItem.CreateGoods(shopId, Guid.NewGuid(), Guid.NewGuid(), lineName: "Item", lineCode: "BC-001", 1m, 80m, 100m, 120m, 18m, false, false)],
+            [SaleItem.CreateGoods(
+                shopId,
+                Guid.NewGuid(),
+                Guid.NewGuid(),
+                lineName: "Item",
+                lineCode: "BC-001",
+                1m,
+                80m,
+                100m,
+                120m,
+                18m,
+                false,
+                false)],
             source: SaleSource.Offline,
             clientSaleId: sale.ClientSaleId,
             deviceId: deviceId,
@@ -765,7 +830,8 @@ public class SyncOfflineSalesCommandHandlerTests
         Assert.Equal("NeedsReview", syncResult.Status);
         Assert.Contains(syncResult.Errors, error => error.Code == Errors.Sale.IdempotencyConflict.Code);
         await _reconciliationIssueRepository.Received(1).AddAsync(
-            Arg.Is<ReconciliationIssue>(issue => issue.IssueType == ReconciliationIssueType.ValidationConflict && issue.SaleId == existingSale.Id),
+            Arg.Is<ReconciliationIssue>(
+                issue => issue.IssueType == ReconciliationIssueType.ValidationConflict && issue.SaleId == existingSale.Id),
             Arg.Any<CancellationToken>());
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
@@ -911,7 +977,11 @@ public class SyncOfflineSalesCommandHandlerTests
         Assert.Equal(existingSale.Id, item.SaleId);
         Assert.Equal(persistedWarnings, item.Warnings);
         await _saleLineValidator.DidNotReceive()
-            .ValidateLinesAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<RecordSaleItemCommand>>(), Arg.Any<List<string>>(), Arg.Any<CancellationToken>());
+            .ValidateLinesAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<IReadOnlyList<RecordSaleItemCommand>>(),
+                Arg.Any<List<string>>(),
+                Arg.Any<CancellationToken>());
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
@@ -1101,7 +1171,19 @@ public class SyncOfflineSalesCommandHandlerTests
             sale.DueAmount,
             sale.TotalAmount,
             sale.TotalTaxAmount,
-            [SaleItem.CreateGoods(shopId, item.Id, batch.Id, lineName: item.Name, lineCode: item.Barcode, 1m, 80m, 100m, 120m, 18m, false, false)],
+            [SaleItem.CreateGoods(
+                shopId,
+                item.Id,
+                batch.Id,
+                lineName: item.Name,
+                lineCode: item.Barcode,
+                1m,
+                80m,
+                100m,
+                120m,
+                18m,
+                false,
+                false)],
             source: SaleSource.Offline,
             clientSaleId: sale.ClientSaleId,
             deviceId: deviceId,
@@ -1154,7 +1236,19 @@ public class SyncOfflineSalesCommandHandlerTests
             sale.DueAmount,
             sale.TotalAmount,
             sale.TotalTaxAmount,
-            [SaleItem.CreateGoods(shopId, item.Id, batch.Id, lineName: item.Name, lineCode: item.Barcode, 1m, 80m, 100m, 120m, 18m, false, false)],
+            [SaleItem.CreateGoods(
+                shopId,
+                item.Id,
+                batch.Id,
+                lineName: item.Name,
+                lineCode: item.Barcode,
+                1m,
+                80m,
+                100m,
+                120m,
+                18m,
+                false,
+                false)],
             source: SaleSource.Offline,
             clientSaleId: sale.ClientSaleId,
             deviceId: deviceId,
@@ -1212,7 +1306,19 @@ public class SyncOfflineSalesCommandHandlerTests
             firstSale.DueAmount,
             firstSale.TotalAmount,
             firstSale.TotalTaxAmount,
-            [SaleItem.CreateGoods(shopId, item.Id, batch.Id, lineName: item.Name, lineCode: item.Barcode, 1m, 80m, 100m, 120m, 18m, false, false)],
+            [SaleItem.CreateGoods(
+                shopId,
+                item.Id,
+                batch.Id,
+                lineName: item.Name,
+                lineCode: item.Barcode,
+                1m,
+                80m,
+                100m,
+                120m,
+                18m,
+                false,
+                false)],
             source: SaleSource.Offline,
             clientSaleId: firstSale.ClientSaleId,
             deviceId: deviceId,
@@ -1487,7 +1593,9 @@ public class SyncOfflineSalesCommandHandlerTests
         ArrangeMemberWithLease(shopId, actorId, deviceId);
         SetupSuccessfulLineValidation(_saleLineValidator, shopId, item, batch, inventory);
 
-        var result = await CreateHandler().HandleAsync(new SyncOfflineSalesCommand(actorId, shopId, deviceId, [sale]), CancellationToken.None);
+        var result = await CreateHandler().HandleAsync(
+            new SyncOfflineSalesCommand(actorId, shopId, deviceId, [sale]),
+            CancellationToken.None);
 
         var syncResult = Assert.Single(result.Value.Results);
         Assert.Equal("NeedsReview", syncResult.Status);
@@ -1515,12 +1623,16 @@ public class SyncOfflineSalesCommandHandlerTests
         var issues = CaptureReconciliationIssues();
         ArrangeMemberWithLease(shopId, actorId, deviceId);
 
-        var result = await CreateHandler().HandleAsync(new SyncOfflineSalesCommand(actorId, shopId, deviceId, [sale]), CancellationToken.None);
+        var result = await CreateHandler().HandleAsync(
+            new SyncOfflineSalesCommand(actorId, shopId, deviceId, [sale]),
+            CancellationToken.None);
 
         var syncResult = Assert.Single(result.Value.Results);
         Assert.Equal("NeedsReview", syncResult.Status);
         Assert.Equal(Errors.Sale.OfflineCalculationVersionUnsupported.Code, Assert.Single(syncResult.Errors).Code);
-        Assert.Equal(new OfflineArithmeticMismatch("calculationVersion", 2m, 1m, "unsupported_version"), Assert.Single(syncResult.Mismatches));
+        Assert.Equal(
+            new OfflineArithmeticMismatch("calculationVersion", 2m, 1m, "unsupported_version"),
+            Assert.Single(syncResult.Mismatches));
         Assert.Equal(Assert.Single(issues).Id, syncResult.ReviewCaseId);
         await AssertNothingPostedAsync();
     }
@@ -1548,7 +1660,9 @@ public class SyncOfflineSalesCommandHandlerTests
                 Arg.Any<CancellationToken>())
             .Returns(openCaseId);
 
-        var result = await CreateHandler().HandleAsync(new SyncOfflineSalesCommand(actorId, shopId, deviceId, [sale]), CancellationToken.None);
+        var result = await CreateHandler().HandleAsync(
+            new SyncOfflineSalesCommand(actorId, shopId, deviceId, [sale]),
+            CancellationToken.None);
 
         var syncResult = Assert.Single(result.Value.Results);
         Assert.Equal("NeedsReview", syncResult.Status);
@@ -1575,7 +1689,9 @@ public class SyncOfflineSalesCommandHandlerTests
             .Returns(call => Task.FromResult(
                 issues.FirstOrDefault(i => i.OfflineSubmissionId == call.ArgAt<Guid?>(6))?.Id));
 
-        var result = await CreateHandler().HandleAsync(new SyncOfflineSalesCommand(actorId, shopId, deviceId, [first, second]), CancellationToken.None);
+        var result = await CreateHandler().HandleAsync(
+            new SyncOfflineSalesCommand(actorId, shopId, deviceId, [first, second]),
+            CancellationToken.None);
 
         Assert.Equal(2, result.Value.Results.Count);
         var (r1, r2) = (result.Value.Results[0], result.Value.Results[1]);
@@ -1603,7 +1719,9 @@ public class SyncOfflineSalesCommandHandlerTests
             .Returns(call => Task.FromResult(
                 issues.FirstOrDefault(i => i.OfflineSubmissionId == call.ArgAt<Guid?>(6))?.Id));
 
-        var result = await CreateHandler().HandleAsync(new SyncOfflineSalesCommand(actorId, shopId, deviceId, [sale, sale]), CancellationToken.None);
+        var result = await CreateHandler().HandleAsync(
+            new SyncOfflineSalesCommand(actorId, shopId, deviceId, [sale, sale]),
+            CancellationToken.None);
 
         Assert.Equal(result.Value.Results[0].ReviewCaseId, result.Value.Results[1].ReviewCaseId);
         Assert.Single(issues);
@@ -1616,12 +1734,17 @@ public class SyncOfflineSalesCommandHandlerTests
         var item = CreateItem(shopId);
         var batch = CreateBatch(shopId, item.Id);
         var inventory = CreateInventory(shopId, item.Id);
-        var bad = CreateSale($"offline-{Guid.NewGuid():N}", invoiceNumber: "INV-2025-26-000001", items: [CreateLine(batch.Id) with { ItemName = "Ri\0ce" }]);
+        var bad = CreateSale(
+            $"offline-{Guid.NewGuid():N}",
+            invoiceNumber: "INV-2025-26-000001",
+            items: [CreateLine(batch.Id) with { ItemName = "Ri\0ce" }]);
         var good = CreateSale($"offline-{Guid.NewGuid():N}", invoiceNumber: "INV-2025-26-000002", items: [CreateLine(batch.Id)]);
         ArrangeMemberWithLease(shopId, actorId, deviceId);
         SetupSuccessfulLineValidation(_saleLineValidator, shopId, item, batch, inventory);
 
-        var result = await CreateHandler().HandleAsync(new SyncOfflineSalesCommand(actorId, shopId, deviceId, [bad, good]), CancellationToken.None);
+        var result = await CreateHandler().HandleAsync(
+            new SyncOfflineSalesCommand(actorId, shopId, deviceId, [bad, good]),
+            CancellationToken.None);
 
         Assert.Equal("failed", result.Value.Results[0].Status);
         Assert.Equal(Errors.Sale.OfflineTextInvalid.Code, Assert.Single(result.Value.Results[0].Errors).Code);
@@ -1637,13 +1760,26 @@ public class SyncOfflineSalesCommandHandlerTests
         var item = CreateItem(shopId);
         var batch = CreateBatch(shopId, item.Id);
         var inventory = CreateInventory(shopId, item.Id);
-        var loneHigh = CreateSale($"offline-{Guid.NewGuid():N}", invoiceNumber: "INV-2025-26-000001", items: [CreateLine(batch.Id) with { ItemName = "Rice \uD83D" }]);
-        var loneLow = CreateSale($"offline-{Guid.NewGuid():N}", invoiceNumber: "INV-2025-26-000002", items: [CreateLine(batch.Id)]) with { CustomerName = "\uDE00 Ravi" };
-        var paired = CreateSale($"offline-{Guid.NewGuid():N}", invoiceNumber: "INV-2025-26-000003", items: [CreateLine(batch.Id)]) with { CustomerName = "Ravi \U0001F600" };
+        var loneHigh = CreateSale(
+            $"offline-{Guid.NewGuid():N}",
+            invoiceNumber: "INV-2025-26-000001",
+            items: [CreateLine(batch.Id) with { ItemName = "Rice \uD83D" }]);
+        var loneLow = CreateSale(
+            $"offline-{Guid.NewGuid():N}",
+            invoiceNumber: "INV-2025-26-000002",
+            items: [CreateLine(batch.Id)]) with
+        { CustomerName = "\uDE00 Ravi" };
+        var paired = CreateSale(
+            $"offline-{Guid.NewGuid():N}",
+            invoiceNumber: "INV-2025-26-000003",
+            items: [CreateLine(batch.Id)]) with
+        { CustomerName = "Ravi \U0001F600" };
         ArrangeMemberWithLease(shopId, actorId, deviceId);
         SetupSuccessfulLineValidation(_saleLineValidator, shopId, item, batch, inventory);
 
-        var result = await CreateHandler().HandleAsync(new SyncOfflineSalesCommand(actorId, shopId, deviceId, [loneHigh, loneLow, paired]), CancellationToken.None);
+        var result = await CreateHandler().HandleAsync(
+            new SyncOfflineSalesCommand(actorId, shopId, deviceId, [loneHigh, loneLow, paired]),
+            CancellationToken.None);
 
         Assert.Equal(Errors.Sale.OfflineTextInvalid.Code, Assert.Single(result.Value.Results[0].Errors).Code);
         Assert.Equal(Errors.Sale.OfflineTextInvalid.Code, Assert.Single(result.Value.Results[1].Errors).Code);
@@ -1706,7 +1842,18 @@ public class SyncOfflineSalesCommandHandlerTests
         var shopId = Guid.NewGuid();
         var (sale, item, batch, inventory) = ArrangeStagedSale(shopId, "A/2526/000201");
         var frozen = FrozenProfile(TaxRegime.Regular, "Main Shop Pvt Ltd");
-        var lease = InvoiceLease.Create(shopId, Guid.NewGuid(), "device-1", 2025, "A/2526/", 201, 400, 6, Now.AddDays(-1), Now.AddDays(6), sellerProfile: frozen);
+        var lease = InvoiceLease.Create(
+            shopId,
+            Guid.NewGuid(),
+            "device-1",
+            2025,
+            "A/2526/",
+            201,
+            400,
+            6,
+            Now.AddDays(-1),
+            Now.AddDays(6),
+            sellerProfile: frozen);
         // The shop has since been renamed; the document keeps the identity the range was reserved under.
         var renamed = Shop.Create("Renamed", "Elsewhere", "Mysuru", "Karnataka", "570001", null, null, null);
         _shopRepository.GetByIdAsync(shopId, Arg.Any<CancellationToken>()).Returns(renamed);
@@ -1761,8 +1908,23 @@ public class SyncOfflineSalesCommandHandlerTests
         var item = CreateItem(shopId);
         var batch = CreateBatch(shopId, item.Id, quantity: 5m);
         var inventory = CreateInventory(shopId, item.Id, quantity: 5m);
-        var sale = CreateSale($"offline-{Guid.NewGuid():N}", "A/2526/000201", paidAmount: 29.5m, items: [CreateLine(batch.Id, quantity: 0.25m)]);
-        var lease = InvoiceLease.Create(shopId, Guid.NewGuid(), "device-1", 2025, "A/2526/", 201, 400, 6, Now.AddDays(-1), Now.AddDays(6), sellerProfile: FrozenProfile(TaxRegime.Regular, "Main Shop Pvt Ltd"));
+        var sale = CreateSale(
+            $"offline-{Guid.NewGuid():N}",
+            "A/2526/000201",
+            paidAmount: 29.5m,
+            items: [CreateLine(batch.Id, quantity: 0.25m)]);
+        var lease = InvoiceLease.Create(
+            shopId,
+            Guid.NewGuid(),
+            "device-1",
+            2025,
+            "A/2526/",
+            201,
+            400,
+            6,
+            Now.AddDays(-1),
+            Now.AddDays(6),
+            sellerProfile: FrozenProfile(TaxRegime.Regular, "Main Shop Pvt Ltd"));
         SetupSuccessfulLineValidation(_saleLineValidator, shopId, item, batch, inventory);
         Sale? staged = null;
         _saleRepository.When(r => r.AddAsync(Arg.Any<Sale>(), Arg.Any<CancellationToken>())).Do(call => staged = call.Arg<Sale>());
@@ -1782,7 +1944,18 @@ public class SyncOfflineSalesCommandHandlerTests
     {
         var shopId = Guid.NewGuid();
         var (sale, item, batch, inventory) = ArrangeStagedSale(shopId, "A/2526/000201");
-        var lease = InvoiceLease.Create(shopId, Guid.NewGuid(), "device-1", 2025, "A/2526/", 201, 400, 6, Now.AddDays(-1), Now.AddDays(6), sellerProfile: FrozenProfile(TaxRegime.Composition, "Main"));
+        var lease = InvoiceLease.Create(
+            shopId,
+            Guid.NewGuid(),
+            "device-1",
+            2025,
+            "A/2526/",
+            201,
+            400,
+            6,
+            Now.AddDays(-1),
+            Now.AddDays(6),
+            sellerProfile: FrozenProfile(TaxRegime.Composition, "Main"));
         SetupSuccessfulLineValidation(_saleLineValidator, shopId, item, batch, inventory);
         Sale? staged = null;
         _saleRepository.When(r => r.AddAsync(Arg.Any<Sale>(), Arg.Any<CancellationToken>())).Do(call => staged = call.Arg<Sale>());
@@ -1835,7 +2008,12 @@ public class SyncOfflineSalesCommandHandlerTests
         var shopId = Guid.NewGuid();
         var (_, item, batch, inventory) = ArrangeStagedSale(shopId, "A/2526/000201");
         typeof(InventoryBatch).GetProperty(nameof(InventoryBatch.QuarantinedQuantity))!.SetValue(batch, batch.Quantity);
-        var lines = new[] { new ValidatedSaleLine(new RecordSaleItemCommand(item.Barcode, batch.BatchNumber, item.Name, 1, 1, 2, 2, 0, false, batch.Id), item, batch, inventory, false) };
+        var lines = new[] { new ValidatedSaleLine(
+            new RecordSaleItemCommand(item.Barcode, batch.BatchNumber, item.Name, 1, 1, 2, 2, 0, false, batch.Id),
+            item,
+            batch,
+            inventory,
+            false) };
         var issues = new List<ReconciliationIssue>();
         var plan = OfflineSaleSyncHelpers.BuildStockConsumptionPlan(shopId, Guid.NewGuid(), "client", "device", lines, [], issues);
         Assert.Equal(0, Assert.Single(plan).ConsumedQuantity);
@@ -1849,8 +2027,14 @@ public class SyncOfflineSalesCommandHandlerTests
     {
         var shopId = Guid.NewGuid();
         var (sale, _, batch, _) = ArrangeStagedSale(shopId, "A/2526/000201");
-        var error = transient ? Error.Failure("Database.Unavailable", "Retry the infrastructure operation.") : OfflineExpiryAuthority.ReviewRequired;
-        _expiryAuthority.ValidateFrozenAsync(Arg.Any<Guid>(), Arg.Any<OfflineSaleSyncCommand>(), Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>())
+        var error = transient ? Error.Failure(
+            "Database.Unavailable",
+            "Retry the infrastructure operation.") : OfflineExpiryAuthority.ReviewRequired;
+        _expiryAuthority.ValidateFrozenAsync(
+            Arg.Any<Guid>(),
+            Arg.Any<OfflineSaleSyncCommand>(),
+            Arg.Any<DateTimeOffset>(),
+            Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<ErrorOr<IReadOnlyList<SaleExpiryDecision>>>(error));
         var quantity = batch.Quantity;
         var result = await Poster().StageAsync(PostingRequest(shopId, sale, CreateLease(shopId)), default);
@@ -1891,9 +2075,22 @@ public class SyncOfflineSalesCommandHandlerTests
             Substitute.For<IOfflineLicenceHistoryAuthority>());
 
     private static OfflineSalePostingRequest PostingRequest(Guid shopId, OfflineSaleSyncCommand sale, InvoiceLease lease) =>
-        new(shopId, "device-1", sale.ClientSaleId, sale, "hash", Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Now, new Dictionary<Guid, DiscountRule>(), lease);
+        new(
+            shopId,
+            "device-1",
+            sale.ClientSaleId,
+            sale,
+            "hash",
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            Now,
+            new Dictionary<Guid, DiscountRule>(),
+            lease);
 
-    private static (OfflineSaleSyncCommand Sale, Item Item, InventoryBatch Batch, Domain.Entities.Inventory Inventory) ArrangeStagedSale(Guid shopId, string invoiceNumber)
+    private static (OfflineSaleSyncCommand Sale, Item Item, InventoryBatch Batch, Domain.Entities.Inventory Inventory) ArrangeStagedSale(
+        Guid shopId,
+        string invoiceNumber)
     {
         var item = CreateItem(shopId);
         var batch = CreateBatch(shopId, item.Id, quantity: 5m);
@@ -1905,7 +2102,16 @@ public class SyncOfflineSalesCommandHandlerTests
     private static InvoiceSellerProfile FrozenProfile(TaxRegime regime, string legalName)
     {
         var shop = Shop.Create("Main", "42 MG Road", "Bengaluru", "Karnataka", "560001", null, null, "29AAPFU0939F1ZR");
-        Assert.False(shop.DeclareTaxProfile(legalName, "29", regime, "29AAPFU0939F1ZR", null, EInvoiceStatus.BelowThreshold, Guid.NewGuid(), Now).IsError);
+        Assert.False(
+            shop.DeclareTaxProfile(
+                legalName,
+                "29",
+                regime,
+                "29AAPFU0939F1ZR",
+                null,
+                EInvoiceStatus.BelowThreshold,
+                Guid.NewGuid(),
+                Now).IsError);
         return InvoiceSellerProfileCapture.Capture(shop).Value;
     }
 
@@ -1923,7 +2129,9 @@ public class SyncOfflineSalesCommandHandlerTests
         CaptureReconciliationIssues();
         ArrangeMemberWithLease(shopId, actorId, deviceId);
 
-        var result = await CreateHandler().HandleAsync(new SyncOfflineSalesCommand(actorId, shopId, deviceId, [sale]), CancellationToken.None);
+        var result = await CreateHandler().HandleAsync(
+            new SyncOfflineSalesCommand(actorId, shopId, deviceId, [sale]),
+            CancellationToken.None);
 
         var syncResult = Assert.Single(result.Value.Results);
         Assert.Equal("NeedsReview", syncResult.Status);
@@ -1946,14 +2154,20 @@ public class SyncOfflineSalesCommandHandlerTests
         ArrangeMemberWithLease(shopId, actorId, deviceId);
         SetupSuccessfulLineValidation(_saleLineValidator, shopId, item, batch, inventory);
 
-        var result = await CreateHandler().HandleAsync(new SyncOfflineSalesCommand(actorId, shopId, deviceId, [sale]), CancellationToken.None);
+        var result = await CreateHandler().HandleAsync(
+            new SyncOfflineSalesCommand(actorId, shopId, deviceId, [sale]),
+            CancellationToken.None);
 
         var syncResult = Assert.Single(result.Value.Results);
         Assert.Equal("SyncedWithWarnings", syncResult.Status);
         Assert.Empty(syncResult.Mismatches);
-        Assert.Contains(syncResult.Warnings, w => w.Contains("printed 100", StringComparison.Ordinal) && w.Contains("current 200", StringComparison.Ordinal));
+        Assert.Contains(
+            syncResult.Warnings,
+            w => w.Contains("printed 100", StringComparison.Ordinal) && w.Contains("current 200", StringComparison.Ordinal));
         await _saleRepository.Received(1).AddAsync(
-            Arg.Is<Sale>(s => s.TotalAmount == 118m && s.TotalTaxAmount == 18m && s.Items.Single().SalesPrice == 100m && s.Items.Single().TotalAmount == 118m),
+            Arg.Is<Sale>(
+                s => s.TotalAmount == 118m
+                    && s.TotalTaxAmount == 18m && s.Items.Single().SalesPrice == 100m && s.Items.Single().TotalAmount == 118m),
             Arg.Any<CancellationToken>());
         Assert.Contains(issues, i => i.IssueType == ReconciliationIssueType.PricingVariance);
         Assert.DoesNotContain(issues, i => i.IssueType == ReconciliationIssueType.ArithmeticConflict);
@@ -1980,7 +2194,9 @@ public class SyncOfflineSalesCommandHandlerTests
         StubLeases(shopId, deviceId, lease);
         SetupSuccessfulLineValidation(_saleLineValidator, shopId, item, batch, inventory);
 
-        var result = await CreateHandler().HandleAsync(new SyncOfflineSalesCommand(actorId, shopId, deviceId, [sale]), CancellationToken.None);
+        var result = await CreateHandler().HandleAsync(
+            new SyncOfflineSalesCommand(actorId, shopId, deviceId, [sale]),
+            CancellationToken.None);
 
         var syncResult = Assert.Single(result.Value.Results);
         Assert.Equal("NeedsReview", syncResult.Status);
@@ -2019,7 +2235,9 @@ public class SyncOfflineSalesCommandHandlerTests
         StubLeases(shopId, deviceId, CreateLease(shopId, deviceId, reservedAt: Day(1), expiresAt: Day(8)));
         SetupSuccessfulLineValidation(_saleLineValidator, shopId, item, batch, inventory);
 
-        var result = await CreateHandler().HandleAsync(new SyncOfflineSalesCommand(actorId, shopId, deviceId, [sale]), CancellationToken.None);
+        var result = await CreateHandler().HandleAsync(
+            new SyncOfflineSalesCommand(actorId, shopId, deviceId, [sale]),
+            CancellationToken.None);
 
         var syncResult = Assert.Single(result.Value.Results);
         Assert.Equal("created", syncResult.Status);
@@ -2089,7 +2307,9 @@ public class SyncOfflineSalesCommandHandlerTests
         // The number stays the device's: the hold carries it, and nothing touched the lease.
         Assert.StartsWith("INV-2025-26-", issue.InvoiceNumber, StringComparison.Ordinal);
         Assert.Equal(_recordedSubmissions.Single().InvoiceNumber, issue.InvoiceNumber);
-        Assert.All(_invoiceLeaseRepository.ReceivedCalls(), call => Assert.Equal(nameof(IInvoiceLeaseRepository.FindReservedRangeAsync), call.GetMethodInfo().Name));
+        Assert.All(
+            _invoiceLeaseRepository.ReceivedCalls(),
+            call => Assert.Equal(nameof(IInvoiceLeaseRepository.FindReservedRangeAsync), call.GetMethodInfo().Name));
         await AssertNothingPostedAsync();
         await _unitOfWork.Received(1).RollbackToSavepointAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
@@ -2110,7 +2330,9 @@ public class SyncOfflineSalesCommandHandlerTests
             .Returns(Task.FromResult<ReconciliationIssue?>(openCase));
         var issues = CaptureReconciliationIssues();
 
-        var response = await CreateHandler().HandleAsync(new SyncOfflineSalesCommand(actorId, shopId, deviceId, [sale]), CancellationToken.None);
+        var response = await CreateHandler().HandleAsync(
+            new SyncOfflineSalesCommand(actorId, shopId, deviceId, [sale]),
+            CancellationToken.None);
 
         var result = Assert.Single(response.Value.Results);
         Assert.Equal("NeedsReview", result.Status);
@@ -2168,7 +2390,19 @@ public class SyncOfflineSalesCommandHandlerTests
             original.DueAmount,
             original.TotalAmount,
             original.TotalTaxAmount,
-            [SaleItem.CreateGoods(shopId, Guid.NewGuid(), Guid.NewGuid(), lineName: "Item", lineCode: "BC-001", 1m, 80m, 100m, 120m, 18m, false, false)],
+            [SaleItem.CreateGoods(
+                shopId,
+                Guid.NewGuid(),
+                Guid.NewGuid(),
+                lineName: "Item",
+                lineCode: "BC-001",
+                1m,
+                80m,
+                100m,
+                120m,
+                18m,
+                false,
+                false)],
             source: SaleSource.Offline,
             clientSaleId: original.ClientSaleId,
             deviceId: deviceId,
@@ -2180,7 +2414,9 @@ public class SyncOfflineSalesCommandHandlerTests
         StubLeases(shopId, deviceId, CreateLease(shopId, deviceId));
         _saleRepository.GetByClientSaleIdAsync(shopId, deviceId, original.ClientSaleId, Arg.Any<CancellationToken>()).Returns(existingSale);
 
-        var result = await CreateHandler().HandleAsync(new SyncOfflineSalesCommand(actorId, shopId, deviceId, [resend]), CancellationToken.None);
+        var result = await CreateHandler().HandleAsync(
+            new SyncOfflineSalesCommand(actorId, shopId, deviceId, [resend]),
+            CancellationToken.None);
 
         var syncResult = Assert.Single(result.Value.Results);
         Assert.Equal("NeedsReview", syncResult.Status);
@@ -2227,7 +2463,19 @@ public class SyncOfflineSalesCommandHandlerTests
             sale.DueAmount,
             sale.TotalAmount,
             sale.TotalTaxAmount,
-            [SaleItem.CreateGoods(shopId, Guid.NewGuid(), Guid.NewGuid(), lineName: "Item", lineCode: "BC-001", 1m, 80m, 100m, 120m, 18m, false, false)],
+            [SaleItem.CreateGoods(
+                shopId,
+                Guid.NewGuid(),
+                Guid.NewGuid(),
+                lineName: "Item",
+                lineCode: "BC-001",
+                1m,
+                80m,
+                100m,
+                120m,
+                18m,
+                false,
+                false)],
             source: SaleSource.Offline,
             clientSaleId: sale.ClientSaleId,
             deviceId: deviceId,
@@ -2235,7 +2483,9 @@ public class SyncOfflineSalesCommandHandlerTests
         _userRepository.GetByIdWithDetailsAsync(actorId, Arg.Any<CancellationToken>()).Returns(CreateMemberUser(shopId));
         _saleRepository.GetByClientSaleIdAsync(shopId, deviceId, sale.ClientSaleId, Arg.Any<CancellationToken>()).Returns(existingSale);
 
-        var result = await CreateHandler().HandleAsync(new SyncOfflineSalesCommand(actorId, shopId, deviceId, [sale]), CancellationToken.None);
+        var result = await CreateHandler().HandleAsync(
+            new SyncOfflineSalesCommand(actorId, shopId, deviceId, [sale]),
+            CancellationToken.None);
 
         var syncResult = Assert.Single(result.Value.Results);
         Assert.Equal("duplicate", syncResult.Status);
@@ -2269,7 +2519,9 @@ public class SyncOfflineSalesCommandHandlerTests
         _offlineSubmissionRepository.HasDeviceHistoryAsync(shopId, deviceId, issuerId, Arg.Any<CancellationToken>())
             .Returns(issuerHasDeviceHistory);
 
-        var result = await CreateHandler().HandleAsync(new SyncOfflineSalesCommand(actorId, shopId, deviceId, [sale]), CancellationToken.None);
+        var result = await CreateHandler().HandleAsync(
+            new SyncOfflineSalesCommand(actorId, shopId, deviceId, [sale]),
+            CancellationToken.None);
 
         var syncResult = Assert.Single(result.Value.Results);
         Assert.Equal("NeedsReview", syncResult.Status);
@@ -2299,7 +2551,9 @@ public class SyncOfflineSalesCommandHandlerTests
         ArrangeMemberWithLease(shopId, actorId, deviceId);
         SetupSuccessfulLineValidation(_saleLineValidator, shopId, item, batch, inventory);
 
-        var result = await CreateHandler().HandleAsync(new SyncOfflineSalesCommand(actorId, shopId, deviceId, [sale]), CancellationToken.None);
+        var result = await CreateHandler().HandleAsync(
+            new SyncOfflineSalesCommand(actorId, shopId, deviceId, [sale]),
+            CancellationToken.None);
 
         var syncResult = Assert.Single(result.Value.Results);
         Assert.Equal("created", syncResult.Status);
@@ -2309,8 +2563,15 @@ public class SyncOfflineSalesCommandHandlerTests
         Assert.Equal(syncResult.SaleId, envelope.SaleId);
         Assert.Equal(OfflineSaleSyncIdempotencyHasher.ComputeHash(shopId, deviceId, sale), envelope.PayloadHash);
         await _saleRepository.Received(1).AddAsync(Arg.Is<Sale>(s => s.ActorUserId == actorId), Arg.Any<CancellationToken>());
-        await _shopRepository.DidNotReceive().GetMembershipsForUsersInShopsAsync(Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>());
-        await _offlineSubmissionRepository.DidNotReceive().HasDeviceHistoryAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        await _shopRepository.DidNotReceive().GetMembershipsForUsersInShopsAsync(
+            Arg.Any<IReadOnlyList<Guid>>(),
+            Arg.Any<IReadOnlyList<Guid>>(),
+            Arg.Any<CancellationToken>());
+        await _offlineSubmissionRepository.DidNotReceive().HasDeviceHistoryAsync(
+            Arg.Any<Guid>(),
+            Arg.Any<string>(),
+            Arg.Any<Guid>(),
+            Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -2325,7 +2586,9 @@ public class SyncOfflineSalesCommandHandlerTests
         ArrangeMemberWithLease(shopId, actorId, deviceId);
         SetupSuccessfulLineValidation(_saleLineValidator, shopId, item, batch, inventory);
 
-        var result = await CreateHandler().HandleAsync(new SyncOfflineSalesCommand(actorId, shopId, deviceId, [sale]), CancellationToken.None);
+        var result = await CreateHandler().HandleAsync(
+            new SyncOfflineSalesCommand(actorId, shopId, deviceId, [sale]),
+            CancellationToken.None);
 
         var syncResult = Assert.Single(result.Value.Results);
         Assert.Equal("NeedsReview", syncResult.Status);
@@ -2350,7 +2613,9 @@ public class SyncOfflineSalesCommandHandlerTests
         ArrangeMemberWithLease(shopId, actorId, deviceId);
         SetupSuccessfulLineValidation(_saleLineValidator, shopId, item, batch, inventory);
 
-        var result = await CreateHandler().HandleAsync(new SyncOfflineSalesCommand(actorId, shopId, deviceId, [sale]), CancellationToken.None);
+        var result = await CreateHandler().HandleAsync(
+            new SyncOfflineSalesCommand(actorId, shopId, deviceId, [sale]),
+            CancellationToken.None);
 
         Assert.Equal("created", Assert.Single(result.Value.Results).Status);
         Received.InOrder(() =>
@@ -2374,7 +2639,9 @@ public class SyncOfflineSalesCommandHandlerTests
         ArrangeMemberWithLease(shopId, actorId, deviceId);
         SetupSuccessfulLineValidation(_saleLineValidator, shopId, item, batch, inventory);
 
-        var result = await CreateHandler().HandleAsync(new SyncOfflineSalesCommand(actorId, shopId, deviceId, [sale]), CancellationToken.None);
+        var result = await CreateHandler().HandleAsync(
+            new SyncOfflineSalesCommand(actorId, shopId, deviceId, [sale]),
+            CancellationToken.None);
 
         var syncResult = Assert.Single(result.Value.Results);
         Assert.Equal("SyncedWithWarnings", syncResult.Status);
@@ -2398,7 +2665,9 @@ public class SyncOfflineSalesCommandHandlerTests
         StubLeases(shopId, deviceId, CreateLease(shopId, deviceId, reservedAt: Day(1), expiresAt: Day(8)));
         SetupSuccessfulLineValidation(_saleLineValidator, shopId, item, batch, inventory);
 
-        var result = await CreateHandler().HandleAsync(new SyncOfflineSalesCommand(actorId, shopId, deviceId, [sale]), CancellationToken.None);
+        var result = await CreateHandler().HandleAsync(
+            new SyncOfflineSalesCommand(actorId, shopId, deviceId, [sale]),
+            CancellationToken.None);
 
         Assert.False(result.IsError);
         return Assert.Single(result.Value.Results);
@@ -2469,7 +2738,12 @@ public class SyncOfflineSalesCommandHandlerTests
     private async Task AssertNothingPostedAsync()
     {
         await _saleLineValidator.DidNotReceive()
-            .ValidateLinesAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<RecordSaleItemCommand>>(), Arg.Any<List<string>>(), Arg.Any<CancellationToken>(), Arg.Any<bool>());
+            .ValidateLinesAsync(
+                Arg.Any<Guid>(),
+                Arg.Any<IReadOnlyList<RecordSaleItemCommand>>(),
+                Arg.Any<List<string>>(),
+                Arg.Any<CancellationToken>(),
+                Arg.Any<bool>());
         await _saleRepository.DidNotReceive().AddAsync(Arg.Any<Sale>(), Arg.Any<CancellationToken>());
         await _stockTransactionRepository.DidNotReceive().AddAsync(Arg.Any<StockTransaction>(), Arg.Any<CancellationToken>());
         await _customerLedgerEntryRepository.DidNotReceive().AddAsync(Arg.Any<CustomerLedgerEntry>(), Arg.Any<CancellationToken>());
@@ -2504,10 +2778,16 @@ public class SyncOfflineSalesCommandHandlerTests
                 new Intelibill.Application.Common.Licensing.ShopLicenceLease(shopId, null, null, null,
                     new(Intelibill.Application.Common.Licensing.LicenceOutcome.Allowed, true))));
         var handler = new SyncOfflineSalesCommandHandler(
-            _userRepository, new OfflineSaleReceiptReader(_invoiceLeaseRepository, _shopRepository, _offlineSubmissionRepository), _offlineSubmissionRepository,
+            _userRepository,
+            new OfflineSaleReceiptReader(_invoiceLeaseRepository, _shopRepository, _offlineSubmissionRepository),
+            _offlineSubmissionRepository,
             _saleRepository, _discountRuleRepository, _varianceAnalyzer, _reconciliationIssueRepository,
             new OfflineSalePoster(_saleLineValidator, new OfflineSaleCustomerReviewer(_customerResolver, _customerLedgerEntryRepository),
-                new OfflineSaleStockAndDuePoster(new SaleStockOutPoster(_stockTransactionRepository), _saleRepository, _varianceAnalyzer, _customerLedgerEntryRepository),
+                new OfflineSaleStockAndDuePoster(
+                    new SaleStockOutPoster(_stockTransactionRepository),
+                    _saleRepository,
+                    _varianceAnalyzer,
+                    _customerLedgerEntryRepository),
                 new OfflineSaleIssuingContextReader(_shopRepository, new BusinessClock(_clock), _filingProfileReader),
                 _postingPeriods,
                 new OfflineSaleTillSettler(
@@ -2546,7 +2826,9 @@ public class SyncOfflineSalesCommandHandlerTests
             candidate.SubmittedByUserId, candidate.AssertedIssuerUserId, candidate.OriginalIssuerUserId,
             candidate.OriginalLeaseId, candidate.RecoveryOperationId));
 
-        var response = await CreateHandler().HandleAsync(new SyncOfflineSalesCommand(actorId, shopId, deviceId, [sale]), CancellationToken.None);
+        var response = await CreateHandler().HandleAsync(
+            new SyncOfflineSalesCommand(actorId, shopId, deviceId, [sale]),
+            CancellationToken.None);
 
         Assert.False(response.IsError);
         var row = Assert.Single(response.Value.Results);
@@ -2564,7 +2846,9 @@ public class SyncOfflineSalesCommandHandlerTests
         ArrangeMemberWithLease(shopId, actorId, deviceId);
         var materialized = StubMaterializedFreshEnvelope();
 
-        var result = await CreateHandler().HandleAsync(new SyncOfflineSalesCommand(actorId, shopId, deviceId, [sale]), CancellationToken.None);
+        var result = await CreateHandler().HandleAsync(
+            new SyncOfflineSalesCommand(actorId, shopId, deviceId, [sale]),
+            CancellationToken.None);
 
         Assert.False(result.IsError);
         var syncResult = Assert.Single(result.Value.Results);
@@ -2585,7 +2869,9 @@ public class SyncOfflineSalesCommandHandlerTests
         StubServiceOrMixedLineValidation(shopId, service);
         var materialized = StubMaterializedFreshEnvelope();
 
-        var result = await CreateHandler().HandleAsync(new SyncOfflineSalesCommand(actorId, shopId, deviceId, [sale]), CancellationToken.None);
+        var result = await CreateHandler().HandleAsync(
+            new SyncOfflineSalesCommand(actorId, shopId, deviceId, [sale]),
+            CancellationToken.None);
 
         Assert.False(result.IsError);
         var syncResult = Assert.Single(result.Value.Results);
@@ -2609,7 +2895,9 @@ public class SyncOfflineSalesCommandHandlerTests
         StubServiceOrMixedLineValidation(shopId, service, item, batch, inventory);
         var materialized = StubMaterializedFreshEnvelope();
 
-        var result = await CreateHandler().HandleAsync(new SyncOfflineSalesCommand(actorId, shopId, deviceId, [sale]), CancellationToken.None);
+        var result = await CreateHandler().HandleAsync(
+            new SyncOfflineSalesCommand(actorId, shopId, deviceId, [sale]),
+            CancellationToken.None);
 
         Assert.False(result.IsError);
         var syncResult = Assert.Single(result.Value.Results);
@@ -2632,7 +2920,9 @@ public class SyncOfflineSalesCommandHandlerTests
         var mutated = sale with { Items = [sale.Items[0] with { LineType = "Service", ServiceId = Guid.NewGuid() }] };
         var materialized = StubMaterializedFreshEnvelope(_ => OfflineSubmissionPayload.Serialize(mutated));
 
-        var result = await CreateHandler().HandleAsync(new SyncOfflineSalesCommand(actorId, shopId, deviceId, [sale]), CancellationToken.None);
+        var result = await CreateHandler().HandleAsync(
+            new SyncOfflineSalesCommand(actorId, shopId, deviceId, [sale]),
+            CancellationToken.None);
 
         Assert.False(result.IsError);
         var syncResult = Assert.Single(result.Value.Results);
@@ -2650,7 +2940,11 @@ public class SyncOfflineSalesCommandHandlerTests
         var item = CreateItem(shopId);
         var batch = CreateBatch(shopId, item.Id, quantity: 10m);
         var inventory = CreateInventory(shopId, item.Id, quantity: 10m);
-        var serviceSale = CreateSale("direct-svc-redeliver", paidAmount: 590m, items: [CreateServiceLine(serviceId)]) with { IssuedByUserId = actorId };
+        var serviceSale = CreateSale(
+            "direct-svc-redeliver",
+            paidAmount: 590m,
+            items: [CreateServiceLine(serviceId)]) with
+        { IssuedByUserId = actorId };
         var mixedSale = CreateSale("direct-mixed-redeliver", invoiceNumber: "INV-2025-26-000002", paidAmount: 708m,
             items: [CreateLine(batch.Id), CreateServiceLine(serviceId)]) with
         { IssuedByUserId = actorId };
@@ -2659,13 +2953,17 @@ public class SyncOfflineSalesCommandHandlerTests
         var postedByClientId = CapturePostedSalesByClientId(shopId);
         StubPersistentConflictEnvelopes();
 
-        var first = await CreateHandler().HandleAsync(new SyncOfflineSalesCommand(actorId, shopId, deviceId, [serviceSale, mixedSale]), CancellationToken.None);
+        var first = await CreateHandler().HandleAsync(
+            new SyncOfflineSalesCommand(actorId, shopId, deviceId, [serviceSale, mixedSale]),
+            CancellationToken.None);
         Assert.False(first.IsError);
         Assert.Equal(["created", "created"], first.Value.Results.Select(r => r.Status).ToArray());
         var expectedSaleIds = new[] { postedByClientId[serviceSale.ClientSaleId].Id, postedByClientId[mixedSale.ClientSaleId].Id };
         _reconciliationIssueRepository.ClearReceivedCalls();
 
-        var replay = await CreateHandler().HandleAsync(new SyncOfflineSalesCommand(actorId, shopId, deviceId, [serviceSale, mixedSale]), CancellationToken.None);
+        var replay = await CreateHandler().HandleAsync(
+            new SyncOfflineSalesCommand(actorId, shopId, deviceId, [serviceSale, mixedSale]),
+            CancellationToken.None);
         Assert.False(replay.IsError);
         Assert.Equal(["duplicate", "duplicate"], replay.Value.Results.Select(r => r.Status).ToArray());
         Assert.Equal(expectedSaleIds, replay.Value.Results.Select(r => Assert.NotNull(r.SaleId)).ToArray());
@@ -2678,19 +2976,32 @@ public class SyncOfflineSalesCommandHandlerTests
     [Fact]
     public async Task HandleAsync_RedeliveredDirectServiceCommand_ByDifferentUser_HoldsAsProvenanceReview()
     {
-        var (shopId, issuerId, otherUserId, deviceId, serviceId) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), "device-1", Guid.NewGuid());
+        var (shopId, issuerId, otherUserId, deviceId, serviceId) = (
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            "device-1",
+            Guid.NewGuid());
         var service = Service.Create(shopId, "SVC-001", "Repair Service", null, 500m, null, 18m, false, true, issuerId);
-        var sale = CreateSale("direct-svc-issuer-check", paidAmount: 590m, items: [CreateServiceLine(serviceId)]) with { IssuedByUserId = issuerId };
+        var sale = CreateSale(
+            "direct-svc-issuer-check",
+            paidAmount: 590m,
+            items: [CreateServiceLine(serviceId)]) with
+        { IssuedByUserId = issuerId };
         ArrangeMemberWithLease(shopId, issuerId, deviceId);
         _userRepository.GetByIdWithDetailsAsync(otherUserId, Arg.Any<CancellationToken>()).Returns(CreateMemberUser(shopId));
         StubServiceOrMixedLineValidation(shopId, service);
         CapturePostedSalesByClientId(shopId);
         StubPersistentConflictEnvelopes();
 
-        var first = await CreateHandler().HandleAsync(new SyncOfflineSalesCommand(issuerId, shopId, deviceId, [sale]), CancellationToken.None);
+        var first = await CreateHandler().HandleAsync(
+            new SyncOfflineSalesCommand(issuerId, shopId, deviceId, [sale]),
+            CancellationToken.None);
         Assert.Equal("created", Assert.Single(first.Value.Results).Status);
 
-        var replay = await CreateHandler().HandleAsync(new SyncOfflineSalesCommand(otherUserId, shopId, deviceId, [sale]), CancellationToken.None);
+        var replay = await CreateHandler().HandleAsync(
+            new SyncOfflineSalesCommand(otherUserId, shopId, deviceId, [sale]),
+            CancellationToken.None);
         var row = Assert.Single(replay.Value.Results);
         Assert.Equal("NeedsReview", row.Status);
         Assert.Null(row.SaleId);
@@ -2702,13 +3013,19 @@ public class SyncOfflineSalesCommandHandlerTests
     {
         var (shopId, actorId, deviceId, serviceId) = (Guid.NewGuid(), ActorId, "device-1", Guid.NewGuid());
         var service = Service.Create(shopId, "SVC-001", "Repair Service", null, 500m, null, 18m, false, true, actorId);
-        var sale = CreateSale("direct-svc-history-hold", paidAmount: 590m, items: [CreateServiceLine(serviceId)]) with { IssuedByUserId = actorId };
+        var sale = CreateSale(
+            "direct-svc-history-hold",
+            paidAmount: 590m,
+            items: [CreateServiceLine(serviceId)]) with
+        { IssuedByUserId = actorId };
         ArrangeMemberWithLease(shopId, actorId, deviceId);
         StubServiceOrMixedLineValidation(shopId, service);
         CapturePostedSalesByClientId(shopId);
         var storedByKey = StubPersistentConflictEnvelopes();
 
-        var first = await CreateHandler().HandleAsync(new SyncOfflineSalesCommand(actorId, shopId, deviceId, [sale]), CancellationToken.None);
+        var first = await CreateHandler().HandleAsync(
+            new SyncOfflineSalesCommand(actorId, shopId, deviceId, [sale]),
+            CancellationToken.None);
         Assert.Equal("created", Assert.Single(first.Value.Results).Status);
         var persisted = Assert.Single(storedByKey.Values);
         var priorHistory = ReconciliationIssue.Create(
@@ -2718,7 +3035,9 @@ public class SyncOfflineSalesCommandHandlerTests
         _reconciliationIssueRepository.FindCanonicalHistoryCaseAsync(shopId, persisted.Id, false, Arg.Any<CancellationToken>())
             .Returns(priorHistory);
 
-        var replay = await CreateHandler().HandleAsync(new SyncOfflineSalesCommand(actorId, shopId, deviceId, [sale]), CancellationToken.None);
+        var replay = await CreateHandler().HandleAsync(
+            new SyncOfflineSalesCommand(actorId, shopId, deviceId, [sale]),
+            CancellationToken.None);
         var row = Assert.Single(replay.Value.Results);
         Assert.Equal("NeedsReview", row.Status);
         Assert.Equal(priorHistory.Id, row.ReviewCaseId);
@@ -2730,17 +3049,25 @@ public class SyncOfflineSalesCommandHandlerTests
     {
         var (shopId, actorId, deviceId, serviceId) = (Guid.NewGuid(), ActorId, "device-1", Guid.NewGuid());
         var service = Service.Create(shopId, "SVC-001", "Repair Service", null, 500m, null, 18m, false, true, actorId);
-        var sale = CreateSale("direct-svc-unhashed-mut", paidAmount: 590m, items: [CreateServiceLine(serviceId)]) with { IssuedByUserId = actorId };
+        var sale = CreateSale(
+            "direct-svc-unhashed-mut",
+            paidAmount: 590m,
+            items: [CreateServiceLine(serviceId)]) with
+        { IssuedByUserId = actorId };
         ArrangeMemberWithLease(shopId, actorId, deviceId);
         StubServiceOrMixedLineValidation(shopId, service);
         CapturePostedSalesByClientId(shopId);
         StubPersistentConflictEnvelopes();
 
-        var first = await CreateHandler().HandleAsync(new SyncOfflineSalesCommand(actorId, shopId, deviceId, [sale]), CancellationToken.None);
+        var first = await CreateHandler().HandleAsync(
+            new SyncOfflineSalesCommand(actorId, shopId, deviceId, [sale]),
+            CancellationToken.None);
         Assert.Equal("created", Assert.Single(first.Value.Results).Status);
 
         var mutated = sale with { Items = [sale.Items[0] with { ServiceId = Guid.NewGuid() }] };
-        var replay = await CreateHandler().HandleAsync(new SyncOfflineSalesCommand(actorId, shopId, deviceId, [mutated]), CancellationToken.None);
+        var replay = await CreateHandler().HandleAsync(
+            new SyncOfflineSalesCommand(actorId, shopId, deviceId, [mutated]),
+            CancellationToken.None);
         var row = Assert.Single(replay.Value.Results);
         Assert.Equal("NeedsReview", row.Status);
         Assert.Null(row.SaleId);
@@ -2751,7 +3078,11 @@ public class SyncOfflineSalesCommandHandlerTests
     public async Task HandleAsync_RecoveryOriginatedEnvelopeWithTamperedServiceLine_HoldsAsEvidenceInvalidEvenOnDirectSync()
     {
         var (shopId, actorId, deviceId, serviceId) = (Guid.NewGuid(), ActorId, "device-1", Guid.NewGuid());
-        var sale = CreateSale("direct-svc-recovery-tamper", paidAmount: 590m, items: [CreateServiceLine(serviceId)]) with { IssuedByUserId = actorId };
+        var sale = CreateSale(
+            "direct-svc-recovery-tamper",
+            paidAmount: 590m,
+            items: [CreateServiceLine(serviceId)]) with
+        { IssuedByUserId = actorId };
         ArrangeMemberWithLease(shopId, actorId, deviceId);
         StubRecordedEnvelope(candidate => OfflineSubmission.Record(
             candidate.ShopId, candidate.DeviceId, candidate.ClientSaleId, candidate.InvoiceNumber,
@@ -2759,7 +3090,9 @@ public class SyncOfflineSalesCommandHandlerTests
             OfflineSubmissionSource.Recovery, candidate.SubmittedByUserId, candidate.AssertedIssuerUserId,
             candidate.OriginalIssuerUserId, candidate.OriginalLeaseId, "op-recovery"));
 
-        var response = await CreateHandler().HandleAsync(new SyncOfflineSalesCommand(actorId, shopId, deviceId, [sale]), CancellationToken.None);
+        var response = await CreateHandler().HandleAsync(
+            new SyncOfflineSalesCommand(actorId, shopId, deviceId, [sale]),
+            CancellationToken.None);
         var row = Assert.Single(response.Value.Results);
         Assert.Equal("NeedsReview", row.Status);
         Assert.Equal(Errors.OfflineLicenceHistory.EvidenceInvalid.Code, Assert.Single(row.Errors).Code);
@@ -2824,7 +3157,11 @@ public class SyncOfflineSalesCommandHandlerTests
         _saleRepository.GetByClientSaleIdAsync(shopId, Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns((Sale?)null);
         _saleLineValidator.ValidateLinesAsync(
-                shopId, Arg.Any<IReadOnlyList<RecordSaleItemCommand>>(), Arg.Any<List<string>>(), Arg.Any<CancellationToken>(), Arg.Any<bool>())
+                shopId,
+                Arg.Any<IReadOnlyList<RecordSaleItemCommand>>(),
+                Arg.Any<List<string>>(),
+                Arg.Any<CancellationToken>(),
+                Arg.Any<bool>())
             .Returns(call =>
             {
                 var commands = call.ArgAt<IReadOnlyList<RecordSaleItemCommand>>(1);
@@ -2878,7 +3215,8 @@ public class SyncOfflineSalesCommandHandlerTests
             source.PayloadHash, payloadJson, source.ClaimedSoldAt, source.ReceivedAt, source.Source,
             source.SubmittedByUserId, source.AssertedIssuerUserId, source.OriginalIssuerUserId,
             source.OriginalLeaseId, source.RecoveryOperationId);
-        typeof(global::Intelibill.Domain.Common.BaseEntity).GetProperty(nameof(global::Intelibill.Domain.Common.BaseEntity.Id))!.SetValue(copy, source.Id);
+        typeof(global::Intelibill.Domain.Common.BaseEntity).GetProperty(
+            nameof(global::Intelibill.Domain.Common.BaseEntity.Id))!.SetValue(copy, source.Id);
         return copy;
     }
 

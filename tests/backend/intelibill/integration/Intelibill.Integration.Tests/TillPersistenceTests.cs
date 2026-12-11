@@ -11,7 +11,16 @@ namespace Intelibill.Integration.Tests;
 [Collection("Integration Tests")]
 public sealed class TillPersistenceTests(PostgreSqlTestFixture fixture) : IAsyncLifetime
 {
-    private static readonly string[] Tables = ["tills", "till_sessions", "till_source_records", "till_movements", "till_closes", "till_close_reviews", "till_late_postings", "shop_till_settings", "shop_till_setting_events"];
+    private static readonly string[] Tables = [
+        "tills",
+        "till_sessions",
+        "till_source_records",
+        "till_movements",
+        "till_closes",
+        "till_close_reviews",
+        "till_late_postings",
+        "shop_till_settings",
+        "shop_till_setting_events"];
     private MerchantDatabaseLease? _database;
 
     public async ValueTask InitializeAsync() => _database = await fixture.AcquireDatabaseAsync();
@@ -25,7 +34,9 @@ public sealed class TillPersistenceTests(PostgreSqlTestFixture fixture) : IAsync
         await owner.OpenAsync();
         foreach (var table in Tables)
         {
-            await using var command = new NpgsqlCommand("SELECT count(*) FROM pg_class c JOIN pg_policy p ON p.polrelid=c.oid WHERE c.relname=@table AND c.relrowsecurity AND c.relforcerowsecurity AND p.polqual IS NOT NULL AND p.polwithcheck IS NOT NULL", owner);
+            await using var command = new NpgsqlCommand(
+                "SELECT count(*) FROM pg_class c JOIN pg_policy p ON p.polrelid=c.oid WHERE c.relname=@table AND c.relrowsecurity AND c.relforcerowsecurity AND p.polqual IS NOT NULL AND p.polwithcheck IS NOT NULL",
+                owner);
             command.Parameters.AddWithValue("table", table);
             Assert.Equal(1L, (long)(await command.ExecuteScalarAsync())!);
             await using var foreignKeys = new NpgsqlCommand("""
@@ -56,16 +67,57 @@ public sealed class TillPersistenceTests(PostgreSqlTestFixture fixture) : IAsync
         context.AddRange(shop, user, membership, setting, settingEvent);
         await context.SaveChangesAsync();
         var till = Till.Create(shop.Id, "Front", user.Id, now).Value;
-        var session = TillSession.Open(shop.Id, till.Id, user.Id, till.Name, "Till Cashier", user.Id, now, today, "Asia/Kolkata", 1000m, null).Value;
+        var session = TillSession.Open(
+            shop.Id,
+            till.Id,
+            user.Id,
+            till.Name,
+            "Till Cashier",
+            user.Id,
+            now,
+            today,
+            "Asia/Kolkata",
+            1000m,
+            null).Value;
         context.AddRange(till, session);
         await context.SaveChangesAsync();
         var version = session.Version;
-        var source = TillSourceRecord.Record(session, TillMovementSource.OnlineSale, Guid.NewGuid(), "sale", "op", user.Id, now, now, null, null, new(0, 0, 20m)).Value;
-        var movement = TillMovement.Record(session, source, 1, new(ReceiptTenderMethod.Cash, 300m, 500m, 200m, null, null), 1m, user.Id, now, null).Value;
+        var source = TillSourceRecord.Record(
+            session,
+            TillMovementSource.OnlineSale,
+            Guid.NewGuid(),
+            "sale",
+            "op",
+            user.Id,
+            now,
+            now,
+            null,
+            null,
+            new(0, 0, 20m)).Value;
+        var movement = TillMovement.Record(
+            session,
+            source,
+            1,
+            new(ReceiptTenderMethod.Cash, 300m, 500m, 200m, null, null),
+            1m,
+            user.Id,
+            now,
+            null).Value;
         context.AddRange(source, movement);
         await context.SaveChangesAsync();
         Assert.NotEqual(version, session.Version);
-        var duplicate = TillSourceRecord.Record(session, TillMovementSource.OnlineSale, source.SourceId, "sale", "other-operation", user.Id, now, now, null, null, new()).Value;
+        var duplicate = TillSourceRecord.Record(
+            session,
+            TillMovementSource.OnlineSale,
+            source.SourceId,
+            "sale",
+            "other-operation",
+            user.Id,
+            now,
+            now,
+            null,
+            null,
+            new()).Value;
         context.Add(duplicate);
         var replayFailure = await Assert.ThrowsAsync<DbUpdateException>(() => context.SaveChangesAsync());
         Assert.Equal(PostgresErrorCodes.UniqueViolation, ((PostgresException)replayFailure.InnerException!).SqlState);
@@ -123,14 +175,18 @@ public sealed class TillPersistenceTests(PostgreSqlTestFixture fixture) : IAsync
             var forged = System.Text.Json.Nodes.JsonNode.Parse(row)!.AsObject();
             forged["id"] = Guid.NewGuid();
             forged["shop_id"] = Guid.NewGuid();
-            await using var write = new NpgsqlCommand($"INSERT INTO {table} SELECT (json_populate_record(NULL::{table}, @row::json)).*", runtime);
+            await using var write = new NpgsqlCommand(
+                $"INSERT INTO {table} SELECT (json_populate_record(NULL::{table}, @row::json)).*",
+                runtime);
             write.Parameters.AddWithValue("row", forged.ToJsonString());
             var refused = await Assert.ThrowsAsync<PostgresException>(() => write.ExecuteNonQueryAsync());
             Assert.True(refused.SqlState == PostgresErrorCodes.InsufficientPrivilege, $"{table}: got {refused.SqlState}");
         }
         await using var mutation = new NpgsqlCommand("UPDATE till_closes SET counted_cash = 1 WHERE id=@id", runtime);
         mutation.Parameters.AddWithValue("id", close.Id);
-        Assert.Equal(PostgresErrorCodes.CheckViolation, (await Assert.ThrowsAsync<PostgresException>(() => mutation.ExecuteNonQueryAsync())).SqlState);
+        Assert.Equal(
+            PostgresErrorCodes.CheckViolation,
+            (await Assert.ThrowsAsync<PostgresException>(() => mutation.ExecuteNonQueryAsync())).SqlState);
     }
 
     [Fact]

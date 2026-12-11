@@ -96,12 +96,15 @@ internal static class RawSqlGovernance
 
         private static bool IsSqlSite(SyntaxNode node) => node switch
         {
-            InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax member } => IsSqlMethod(member.Name.Identifier.ValueText, member.Expression.ToString())
+            InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax member } => IsSqlMethod(
+                member.Name.Identifier.ValueText,
+                member.Expression.ToString())
                 || (HasDapperImport(node) && IsDapperVerb(member.Name.Identifier.ValueText)),
             InvocationExpressionSyntax { Expression: SimpleNameSyntax method } =>
                 IsSqlMethod(method.Identifier.ValueText, "")
                     || (HasDapperImport(node) && IsDapperVerb(method.Identifier.ValueText)),
-            ObjectCreationExpressionSyntax creation => creation.Type.ToString().Split('.').Last() is "NpgsqlCommand" or "NpgsqlBatchCommand",
+            ObjectCreationExpressionSyntax creation => creation.Type.ToString().Split(
+                '.').Last() is "NpgsqlCommand" or "NpgsqlBatchCommand",
             ImplicitObjectCreationExpressionSyntax creation => creation.Ancestors().OfType<VariableDeclarationSyntax>()
                 .FirstOrDefault()?.Type.ToString().Split('.').Last() is "NpgsqlCommand" or "NpgsqlBatchCommand",
             AssignmentExpressionSyntax { Left: MemberAccessExpressionSyntax { Name.Identifier.ValueText: "CommandText" } } => true,

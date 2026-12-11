@@ -33,25 +33,35 @@ public sealed partial class ReceiptCorrectionGateLicensingTests
         }
 
         var after = await FactsAsync(source);
-        Assert.Equal(before with { Effective = 1050, Adjustments = 2, Ledger = before.Ledger + 2, Operations = before.Operations + 2 }, after);
+        Assert.Equal(
+            before with { Effective = 1050, Adjustments = 2, Ledger = before.Ledger + 2, Operations = before.Operations + 2 },
+            after);
         Assert.Equal(6m, after.Quantity);
         Assert.Equal(100m, after.Cost);
         await AssertPostedDeltasAsync(source);
 
         using var report = await client.GetAsync($"/api/sales/profit-loss?from={saleDate:yyyy-MM-dd}&to={saleDate:yyyy-MM-dd}", Ct);
-        Assert.Equal(400m, (await ReadSuccessAsync(report)).GetProperty("summary").GetProperty("economics").GetProperty("cogs").GetDecimal());
-        _output.WriteLine("Committed receipt 1000 → 1100 → 1050, linked ledger +100/-50; P&L COGS 400. Before {0}; after {1}.", before, after);
+        Assert.Equal(
+            400m,
+            (await ReadSuccessAsync(report)).GetProperty("summary").GetProperty("economics").GetProperty("cogs").GetDecimal());
+        _output.WriteLine(
+            "Committed receipt 1000 → 1100 → 1050, linked ledger +100/-50; P&L COGS 400. Before {0}; after {1}.",
+            before,
+            after);
     }
 
     private async Task AssertPostedDeltasAsync(Source source)
     {
         await using var db = Open(Migrator);
-        Assert.Equal(1000m, await db.PurchaseReceiptValues.Where(x => x.Id == source.Receipt).Select(x => x.OriginalTotalCost).SingleAsync(Ct));
+        Assert.Equal(
+            1000m,
+            await db.PurchaseReceiptValues.Where(x => x.Id == source.Receipt).Select(x => x.OriginalTotalCost).SingleAsync(Ct));
         var line = await db.SaleItems.SingleAsync(x => x.ShopId == source.Shop, Ct);
         Assert.Equal(4m, line.Quantity);
         Assert.Equal(100m, line.CostPrice);
         var owner = await db.ShopMemberships.Where(x => x.ShopId == source.Shop).Select(x => x.UserId).SingleAsync(Ct);
-        var rows = await db.PurchaseReceiptCostAdjustments.Where(x => x.ShopId == source.Shop).OrderBy(x => x.PriorTotalCost).ToListAsync(Ct);
+        var rows = await db.PurchaseReceiptCostAdjustments.Where(
+            x => x.ShopId == source.Shop).OrderBy(x => x.PriorTotalCost).ToListAsync(Ct);
         Assert.Collection(rows,
             row => Assert.Equal((1000m, 1100m, 100m), (row.PriorTotalCost, row.RevisedTotalCost, row.Delta)),
             row => Assert.Equal((1100m, 1050m, -50m), (row.PriorTotalCost, row.RevisedTotalCost, row.Delta)));

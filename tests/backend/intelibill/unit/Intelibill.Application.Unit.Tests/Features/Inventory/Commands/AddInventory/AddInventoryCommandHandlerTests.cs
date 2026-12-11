@@ -89,7 +89,15 @@ public class AddInventoryCommandHandlerTests
             .Returns((InventoryBatch?)null);
 
         var supplierId = Guid.NewGuid();
-        var knownSupplier = Supplier.Create(shop.Id, "Known Supplier", null, null, new(null, null, null), TestSupplierProfiles.Karnataka, true, false);
+        var knownSupplier = Supplier.Create(
+            shop.Id,
+            "Known Supplier",
+            null,
+            null,
+            new(null, null, null),
+            TestSupplierProfiles.Karnataka,
+            true,
+            false);
 
         _supplierRepository.GetByIdAsync(supplierId, Arg.Any<CancellationToken>())
             .Returns(knownSupplier);
@@ -108,7 +116,10 @@ public class AddInventoryCommandHandlerTests
             b.OriginalQuantity == 10m &&
             b.Quantity == 10m &&
             !b.IsVoided), Arg.Any<CancellationToken>());
-        await _stockTransactionRepository.Received(1).AddAsync(Arg.Is<StockTransaction>(t => t.TransactionType == StockTransactionType.In && t.Quantity == 10m), Arg.Any<CancellationToken>());
+        await _stockTransactionRepository.Received(
+            1).AddAsync(
+                Arg.Is<StockTransaction>(t => t.TransactionType == StockTransactionType.In && t.Quantity == 10m),
+                Arg.Any<CancellationToken>());
         await _supplierLedgerEntryRepository.Received(1).AddAsync(
             Arg.Is<SupplierLedgerEntry>(e =>
                 e.EntryType == SupplierLedgerEntryType.GoodsReceived
@@ -321,7 +332,8 @@ public class AddInventoryCommandHandlerTests
         Assert.Equal(10m, result.Value.BatchQuantity);
         Assert.Equal(30m, result.Value.TotalQuantity);
 
-        await _inventoryBatchRepository.Received(1).AddAsync(Arg.Is<InventoryBatch>(b => b.BatchNumber == "B-1" && !b.IsVoided), Arg.Any<CancellationToken>());
+        await _inventoryBatchRepository.Received(
+            1).AddAsync(Arg.Is<InventoryBatch>(b => b.BatchNumber == "B-1" && !b.IsVoided), Arg.Any<CancellationToken>());
         _inventoryRepository.Received(1).Update(Arg.Is<DomainInventory>(i => i.Quantity == 30m));
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
@@ -471,7 +483,8 @@ public class AddInventoryCommandHandlerTests
         Assert.False(result.IsError);
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
         await _purchaseReceiptValueRepository.Received(1).AddAsync(
-            Arg.Is<PurchaseReceiptValue>(r => r.InventoryBatchId == result.Value.InventoryBatchId && r.OriginalTotalCost == r.EffectiveTotalCost),
+            Arg.Is<PurchaseReceiptValue>(
+                r => r.InventoryBatchId == result.Value.InventoryBatchId && r.OriginalTotalCost == r.EffectiveTotalCost),
             Arg.Any<CancellationToken>());
     }
 
@@ -514,9 +527,22 @@ public class AddInventoryCommandHandlerTests
 
     private readonly IPostingPeriodPolicy _postingPeriods = Substitute.For<IPostingPeriodPolicy>();
     private AddInventoryCommandHandler CreateHandler() =>
-        new(_userRepository, _inventoryRepository, _unitOfWork, BusinessTestDoubles.AnyShop(), _postingPeriods, BusinessTestDoubles.RealClock(), ExpiryTestDoubles.Fence(), IntakeAccess(),
+        new(
+            _userRepository,
+            _inventoryRepository,
+            _unitOfWork,
+            BusinessTestDoubles.AnyShop(),
+            _postingPeriods,
+            BusinessTestDoubles.RealClock(),
+            ExpiryTestDoubles.Fence(),
+            IntakeAccess(),
             new ReceiptIntakeResolver(_supplierRepository, _itemRepository, _inventoryBatchRepository, ExpiryTestDoubles.Dates()),
-            new ReceiptStockAndPayablePoster(_inventoryBatchRepository, _stockTransactionRepository, _supplierLedgerEntryRepository, _purchaseReceiptValueRepository, BusinessTestDoubles.RealClock()));
+            new ReceiptStockAndPayablePoster(
+                _inventoryBatchRepository,
+                _stockTransactionRepository,
+                _supplierLedgerEntryRepository,
+                _purchaseReceiptValueRepository,
+                BusinessTestDoubles.RealClock()));
 
     private static StockIntakeAccess IntakeAccess()
     {
@@ -526,7 +552,9 @@ public class AddInventoryCommandHandlerTests
         sessions.IsValidAsync(Arg.Any<SessionClaims>(), Arg.Any<CancellationToken>()).Returns(true);
         var fence = Substitute.For<IShopLicenceFence>();
         fence.EnterAsync(Arg.Any<Guid>(), LicenceAction.NewTrading, Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult<ErrorOr.ErrorOr<ShopLicenceLease>>(new ShopLicenceLease(Guid.Empty, null, null, null, new(LicenceOutcome.Allowed, false))));
+            .Returns(
+                Task.FromResult<ErrorOr.ErrorOr<ShopLicenceLease>>(
+                    new ShopLicenceLease(Guid.Empty, null, null, null, new(LicenceOutcome.Allowed, false))));
         return new(shops, sessions, fence);
     }
 

@@ -63,7 +63,9 @@ public sealed partial class ProtectedHistoryAccessLicensingTests(PostgreSqlTestF
             firstName = "Test",
             lastName = "Owner",
         });
-        client.DefaultRequestHeaders.Authorization = new("Bearer", (await ReadSuccessAsync(enrollment)).GetProperty("accessToken").GetString());
+        client.DefaultRequestHeaders.Authorization = new(
+            "Bearer",
+            (await ReadSuccessAsync(enrollment)).GetProperty("accessToken").GetString());
         using var created = await client.PostAsJsonAsync("/api/shops", new
         {
             name = "ProtectedHistoryAccess merchant",
@@ -115,7 +117,10 @@ public sealed partial class ProtectedHistoryAccessLicensingTests(PostgreSqlTestF
     {
         var path = EntitlementSnapshotsV1.SnapshotPath;
         var body = JsonSerializer.SerializeToUtf8Bytes(snapshot, EntitlementSnapshotsV1.Json);
-        var token = await SignedServiceAssertion.SignAsync(SignedServiceAssertion.LicensingDelivery, "protected-history-access-source", path,
+        var token = await SignedServiceAssertion.SignAsync(
+            SignedServiceAssertion.LicensingDelivery,
+            "protected-history-access-source",
+            path,
             body, _clock, (input, _) => ValueTask.FromResult(key.SignData(input, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1)), Ct);
         using var response = await LeasedHttpDeliveryPump.PostAsync(client, client.BaseAddress!, path, body, token, Ct);
         Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync(Ct));

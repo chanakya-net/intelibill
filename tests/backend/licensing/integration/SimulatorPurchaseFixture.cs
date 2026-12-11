@@ -154,7 +154,8 @@ internal sealed class SimulatorPurchaseFixture(EntitlementDeliveryFixture delive
         }
     }
 
-    internal static string PaymentPath(CheckoutQuoteV1 quote) => $"{CheckoutQuoteTests.OrdersPath(quote.AccountId)}/{quote.OrderId:D}/payment";
+    internal static string PaymentPath(
+        CheckoutQuoteV1 quote) => $"{CheckoutQuoteTests.OrdersPath(quote.AccountId)}/{quote.OrderId:D}/payment";
     internal static string AttemptsPath(CheckoutQuoteV1 quote) => $"{PaymentPath(quote)}/attempts";
     internal static string VerifyPath(CheckoutQuoteV1 quote, Guid attempt) => $"{AttemptsPath(quote)}/{attempt:D}/verify";
     internal static string CapturePath(CheckoutQuoteV1 quote, Guid attempt) => $"{AttemptsPath(quote)}/{attempt:D}/simulator/capture";

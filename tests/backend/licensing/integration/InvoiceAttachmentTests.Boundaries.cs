@@ -92,6 +92,7 @@ public sealed partial class InvoiceAttachmentTests
     private static byte[] InvalidCrossReference()
     {
         var valid = System.Text.Encoding.ASCII.GetString(Pdf());
-        return System.Text.Encoding.ASCII.GetBytes(valid[..valid.LastIndexOf("startxref", StringComparison.Ordinal)] + "startxref\n9\n%%EOF\n");
+        return System.Text.Encoding.ASCII.GetBytes(
+            valid[..valid.LastIndexOf("startxref", StringComparison.Ordinal)] + "startxref\n9\n%%EOF\n");
     }
 }

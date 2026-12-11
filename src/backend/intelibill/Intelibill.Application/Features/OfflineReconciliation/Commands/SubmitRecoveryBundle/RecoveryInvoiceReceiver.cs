@@ -46,7 +46,11 @@ public sealed class RecoveryInvoiceReceiver(
             return (null, Rejected(clientSaleId, invoiceNumber, structure.FirstError));
         }
 
-        var incomingLease = await invoiceLeaseRepository.FindReservedRangeAsync(context.ShopId, context.DeviceId, invoiceNumber, cancellationToken);
+        var incomingLease = await invoiceLeaseRepository.FindReservedRangeAsync(
+            context.ShopId,
+            context.DeviceId,
+            invoiceNumber,
+            cancellationToken);
         if (incomingLease is null)
         {
             return (null, Rejected(clientSaleId, invoiceNumber, Errors.Recovery.LeaseNotOwned));
@@ -97,5 +101,11 @@ public sealed class RecoveryInvoiceReceiver(
     }
 
     private static RecoveryInvoiceResultDto Rejected(string clientSaleId, string invoiceNumber, Error error) =>
-        new(clientSaleId, invoiceNumber, RecoveryInvoiceStatus.Rejected, null, null, [new OfflineSaleSyncErrorDto(error.Code, error.Description)]);
+        new(
+            clientSaleId,
+            invoiceNumber,
+            RecoveryInvoiceStatus.Rejected,
+            null,
+            null,
+            [new OfflineSaleSyncErrorDto(error.Code, error.Description)]);
 }

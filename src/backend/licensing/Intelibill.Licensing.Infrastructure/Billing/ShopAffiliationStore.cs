@@ -12,7 +12,10 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Intelibill.Licensing.Infrastructure.Billing;
 
-internal sealed partial class ShopAffiliationStore(LicensingDbContext db, TimeProvider clock, IEntitlementPublisher publisher) : IShopAffiliationStore
+internal sealed partial class ShopAffiliationStore(
+    LicensingDbContext db,
+    TimeProvider clock,
+    IEntitlementPublisher publisher) : IShopAffiliationStore
 {
 
     public async Task<ErrorOr<ShopAffiliationRequestV1>> RequestAsync(

@@ -13,7 +13,23 @@ internal static class SalesExcelCancellationRenderer
         }
 
         var sheet = workbook.Worksheets.Add("Sale Cancellations");
-        var headers = new[] { "Reference", "Date", "Original invoice", "Original date", "Original seller", "Original buyer", "Reason", "Revenue reversal", "COGS reversal", "Due reduction", "Confirmed cash refund", "Description", "Recovered quantity", "UQC", "Line recorded cost", "Disclaimer" };
+        var headers = new[] {
+            "Reference",
+            "Date",
+            "Original invoice",
+            "Original date",
+            "Original seller",
+            "Original buyer",
+            "Reason",
+            "Revenue reversal",
+            "COGS reversal",
+            "Due reduction",
+            "Confirmed cash refund",
+            "Description",
+            "Recovered quantity",
+            "UQC",
+            "Line recorded cost",
+            "Disclaimer" };
         for (var col = 0; col < headers.Length; col++)
         {
             sheet.Cell(1, col + 1).Value = headers[col];
@@ -66,7 +82,11 @@ internal static class SalesExcelCancellationRenderer
         totals.Cell(4, 1).Value = "Cancellations";
         totals.Cell(4, 2).Value = dataset.CancellationAdjustments.Sum(c => c.TotalAmount);
         totals.Cell(5, 1).Value = "Net sales";
-        totals.Cell(5, 2).Value = dataset.SummaryRows.Sum(r => r.TotalAmount) - dataset.ReturnAdjustments.Sum(r => r.FinancialAdjustment) - dataset.CancellationAdjustments.Sum(c => c.TotalAmount);
+        totals.Cell(
+            5,
+            2).Value = dataset.SummaryRows.Sum(
+                r => r.TotalAmount) - dataset.ReturnAdjustments.Sum(
+                    r => r.FinancialAdjustment) - dataset.CancellationAdjustments.Sum(c => c.TotalAmount);
         totals.Cell(6, 1).Value = "Net taxable revenue";
         totals.Cell(6, 2).Value = dataset.TaxBreakup.Sum(t => t.NetTaxableAmount);
         totals.Cell(7, 1).Value = "Net tax";

@@ -166,7 +166,9 @@ public sealed partial class SafeDiagnosticsConsumerRegressionTests(SharedPostgre
         string[] formFields = ["totp_code", "recovery-code", "recovery_codes"];
 
         Assert.All(challengeFields, name => Assert.Equal(LogEventRedactor.Masked, Assert.IsType<ScalarValue>(challenge[name]).Value));
-        Assert.All(formFields, name => Assert.Equal(LogEventRedactor.Masked, Assert.IsType<ScalarValue>(form[new ScalarValue(name)]).Value));
+        Assert.All(
+            formFields,
+            name => Assert.Equal(LogEventRedactor.Masked, Assert.IsType<ScalarValue>(form[new ScalarValue(name)]).Value));
         Assert.Equal("Internal.Unexpected", Assert.IsType<ScalarValue>(challenge["ErrorCode"]).Value);
         Assert.Equal(500, Assert.IsType<ScalarValue>(challenge["StatusCode"]).Value);
     }
@@ -219,7 +221,8 @@ public sealed partial class SafeDiagnosticsConsumerRegressionTests(SharedPostgre
                 var (_, _, body) = await ThrowAsync(host);
                 var traceId = JsonElement.Parse(body).GetProperty("traceId").GetString()!;
                 var span = await host.Spans.WaitForServerSpanAsync(traceId);
-                output.WriteLine($"{host.Name} span: status {span.Status}, description '{span.StatusDescription}', tags {string.Join(',', span.Tags.Keys)}");
+                output.WriteLine(
+                    $"{host.Name} span: status {span.Status}, description '{span.StatusDescription}', tags {string.Join(',', span.Tags.Keys)}");
 
                 Assert.Equal(ActivityStatusCode.Error, span.Status);
                 Assert.Null(span.StatusDescription);

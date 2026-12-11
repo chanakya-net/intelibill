@@ -78,7 +78,9 @@ public sealed class PurchaseReceiptDetailReader(
             net,
             Math.Max(0, net - allocated),
             Math.Max(0, allocated - net),
-            Math.Min(returnValue, decimal.Round(receipt.EffectiveTotalCost * ceiling / receipt.ReceivedQuantity, 2, MidpointRounding.AwayFromZero)),
+            Math.Min(
+                returnValue,
+                decimal.Round(receipt.EffectiveTotalCost * ceiling / receipt.ReceivedQuantity, 2, MidpointRounding.AwayFromZero)),
             batch.IsVoided,
             reasons,
             history.Select(Map).ToArray(),

@@ -27,12 +27,20 @@ public sealed class RecordSaleCommandValidator : AbstractValidator<RecordSaleCom
         {
             if (command.Till?.SessionId == Guid.Empty)
             {
-                context.AddFailure(new FluentValidation.Results.ValidationFailure(nameof(command.Till), Errors.Till.SessionRequired.Description) { ErrorCode = Errors.Till.SessionRequired.Code });
+                context.AddFailure(
+                    new FluentValidation.Results.ValidationFailure(
+                        nameof(command.Till),
+                        Errors.Till.SessionRequired.Description)
+                    { ErrorCode = Errors.Till.SessionRequired.Code });
             }
 
             if (command.Till?.OverrideReason?.Trim().Length > 500)
             {
-                context.AddFailure(new FluentValidation.Results.ValidationFailure(nameof(command.Till), Errors.Till.OverrideReasonRequired.Description) { ErrorCode = Errors.Till.OverrideReasonRequired.Code });
+                context.AddFailure(
+                    new FluentValidation.Results.ValidationFailure(
+                        nameof(command.Till),
+                        Errors.Till.OverrideReasonRequired.Description)
+                    { ErrorCode = Errors.Till.OverrideReasonRequired.Code });
             }
 
             if (command.TenderLines is not null)
@@ -42,7 +50,11 @@ public sealed class RecordSaleCommandValidator : AbstractValidator<RecordSaleCom
                 {
                     foreach (var error in valid.Errors)
                     {
-                        context.AddFailure(new FluentValidation.Results.ValidationFailure(nameof(command.TenderLines), error.Description) { ErrorCode = error.Code });
+                        context.AddFailure(
+                            new FluentValidation.Results.ValidationFailure(
+                                nameof(command.TenderLines),
+                                error.Description)
+                            { ErrorCode = error.Code });
                     }
                 }
             }
@@ -66,7 +78,9 @@ public sealed class RecordSaleCommandValidator : AbstractValidator<RecordSaleCom
     private void AddCreditOverrideRules()
     {
         RuleFor(x => x.CreditOverride!.Reason)
-            .Must(reason => !string.IsNullOrWhiteSpace(reason) && reason.Trim().Length <= Customers.Services.CustomerCreditPolicy.MaxOverrideReasonLength)
+            .Must(
+                reason => !string.IsNullOrWhiteSpace(
+                    reason) && reason.Trim().Length <= Customers.Services.CustomerCreditPolicy.MaxOverrideReasonLength)
             .WithErrorCode(Errors.CustomerCredit.OverrideReasonRequired.Code)
             .WithMessage(Errors.CustomerCredit.OverrideReasonRequired.Description)
             .When(x => x.CreditOverride is not null);

@@ -15,7 +15,10 @@ public sealed partial class PaymentReviewTests
     [InlineData(true)]
     public async Task PaidRevisionConflictRecoversOnlyOriginalAcceptedTerms(bool manual)
     {
-        await using var fixture = await SubscriptionRenewalFixture.StartAsync(database, new DateTimeOffset(2027, 1, 31, 4, 30, 0, TimeSpan.Zero), ManualPaymentTests.Settings);
+        await using var fixture = await SubscriptionRenewalFixture.StartAsync(
+            database,
+            new DateTimeOffset(2027, 1, 31, 4, 30, 0, TimeSpan.Zero),
+            ManualPaymentTests.Settings);
         var held = await HoldRenewalAsync(fixture, manual);
         using var finance = await ManualPaymentTests.SignInBillingAsync(fixture.Checkout);
         if (manual)
@@ -73,7 +76,11 @@ public sealed partial class PaymentReviewTests
         var verifiedAt = fixture.Checkout.CheckoutClock.Now;
         var future = verifiedAt.AddSeconds(1);
         probe.Tamper = payment => payment with { AmountPaise = payment.AmountPaise - 1 };
-        AssertStatus(await VerifyAsync(held.Package.Payer.Client, held.Quote, attempt), "PendingVerification", "NotFulfilled", "NotApplicable");
+        AssertStatus(
+            await VerifyAsync(held.Package.Payer.Client, held.Quote, attempt),
+            "PendingVerification",
+            "NotFulfilled",
+            "NotApplicable");
         probe.Tamper = payment => payment with { CapturedAt = future, CreatedAt = future };
         AssertStatus(await VerifyAsync(held.Package.Payer.Client, held.Quote, attempt), "Verified", "NeedsReview", "NotApplicable");
         Assert.Equal(1L, await fixture.Checkout.CountAsync("verified_payments"));
@@ -123,7 +130,10 @@ public sealed partial class PaymentReviewTests
         return refreshed;
     }
 
-    private static async Task AssertPublicationRollbackAsync(SubscriptionRenewalFixture fixture, SessionRefreshCookieBrowser finance, string path,
+    private static async Task AssertPublicationRollbackAsync(
+        SubscriptionRenewalFixture fixture,
+        SessionRefreshCookieBrowser finance,
+        string path,
         ReviewPaymentCommand command)
     {
         var owner = fixture.Hosts.LicensingOwner;
@@ -186,7 +196,9 @@ public sealed partial class PaymentReviewTests
         await fixture.Checkout.Delivery.DrainAsync(source: false);
         var plan = await CheckoutQuoteTests.PublishPlanAsync(fixture.Checkout.Trial);
         var package = new SubscriptionRenewalFixture.Package(payer, account, [payer, second], plan);
-        var quote = await SubscriptionRenewalFixture.AcceptAsync(package, await SubscriptionRenewalFixture.RenewalQuoteAsync(package, prior, "Month"));
+        var quote = await SubscriptionRenewalFixture.AcceptAsync(
+            package,
+            await SubscriptionRenewalFixture.RenewalQuoteAsync(package, prior, "Month"));
         Guid? attempt = manual ? null : await SubscriptionRenewalFixture.StartPaymentAsync(package, quote);
         var cancellation = await ScheduleAsync(package, prior);
         return new(package, quote, prior, attempt, cancellation);
@@ -203,7 +215,9 @@ public sealed partial class PaymentReviewTests
     internal static async Task WithdrawAsync(HeldRenewal held)
     {
         using var response = await held.Package.Payer.Client.PostAsJsonAsync(
-            CancellationWithdrawalTests.WithdrawalPath(held.Package.Account, held.Prior), CancellationWithdrawalTests.Withdraw(held.Cancellation, Guid.NewGuid()));
+            CancellationWithdrawalTests.WithdrawalPath(
+                held.Package.Account,
+                held.Prior), CancellationWithdrawalTests.Withdraw(held.Cancellation, Guid.NewGuid()));
         await AccessStatusFixture.ReadAsync(response);
     }
 

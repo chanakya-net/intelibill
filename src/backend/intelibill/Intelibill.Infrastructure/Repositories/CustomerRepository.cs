@@ -13,7 +13,10 @@ internal sealed class CustomerRepository(ApplicationDbContext context)
     : RepositoryBase<Customer>(context), ICustomerRepository
 {
 
-    public async Task<PartyDirectoryPage<Customer>> GetDirectoryAsync(Guid shopId, PartyDirectoryQuery query, CancellationToken cancellationToken = default)
+    public async Task<PartyDirectoryPage<Customer>> GetDirectoryAsync(
+        Guid shopId,
+        PartyDirectoryQuery query,
+        CancellationToken cancellationToken = default)
     {
         var parties = DbSet.AsNoTracking().Where(p => p.ShopId == shopId);
         var search = query.Search?.Trim();
@@ -37,7 +40,10 @@ internal sealed class CustomerRepository(ApplicationDbContext context)
         return new(items, count, query.PageNumber, query.PageSize);
     }
 
-    public async Task<CustomerDirectorySummary> GetDirectorySummaryAsync(Guid shopId, UtcDateWindow month, CancellationToken cancellationToken = default)
+    public async Task<CustomerDirectorySummary> GetDirectorySummaryAsync(
+        Guid shopId,
+        UtcDateWindow month,
+        CancellationToken cancellationToken = default)
     {
         var parties = DbSet.AsNoTracking().Where(p => p.ShopId == shopId);
         var summary = await parties.GroupBy(_ => 1)
@@ -122,7 +128,8 @@ internal sealed class CustomerRepository(ApplicationDbContext context)
                 .ToListAsync(cancellationToken);
         }
         // Npgsql counts a lock timeout as transient, so the execution strategy hands it back wrapped.
-        catch (Exception ex) when ((ex as PostgresException ?? ex.InnerException as PostgresException)?.SqlState == PostgresErrorCodes.LockNotAvailable)
+        catch (Exception ex) when ((ex as PostgresException ?? ex.InnerException as PostgresException)?.SqlState == PostgresErrorCodes
+            .LockNotAvailable)
         {
             // The statement failed, so the transaction is now aborted; the caller rolls it back.
             return RowLockOutcome.TimedOut;

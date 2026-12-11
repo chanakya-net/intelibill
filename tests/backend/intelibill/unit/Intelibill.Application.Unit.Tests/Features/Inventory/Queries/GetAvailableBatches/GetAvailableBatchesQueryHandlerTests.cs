@@ -16,7 +16,14 @@ public class GetAvailableBatchesQueryHandlerTests
     private readonly IInventoryBatchRepository _batchRepository = Substitute.For<IInventoryBatchRepository>();
 
     private GetAvailableBatchesQueryHandler CreateHandler() =>
-        new(_userRepository, _shopRepository, _batchRepository, ExpiryTestDoubles.Guard(), BusinessTestDoubles.RealClock(), ExpiryTestDoubles.Fence(), ExpiryTestDoubles.UnitOfWork());
+        new(
+            _userRepository,
+            _shopRepository,
+            _batchRepository,
+            ExpiryTestDoubles.Guard(),
+            BusinessTestDoubles.RealClock(),
+            ExpiryTestDoubles.Fence(),
+            ExpiryTestDoubles.UnitOfWork());
 
     private static User MakeUser() =>
         User.CreateWithEmail("inv@test.com", "hash", "Inv", "User");
@@ -40,7 +47,9 @@ public class GetAvailableBatchesQueryHandlerTests
     private static InventoryBatch MakeBatchWithItem(Guid shopId, Item item)
     {
         var batch = MakeBatch(shopId, item.Id);
-        typeof(InventoryBatch).GetProperty(nameof(InventoryBatch.Item), System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public)!
+        typeof(InventoryBatch).GetProperty(
+            nameof(InventoryBatch.Item),
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public)!
             .SetValue(batch, item);
         return batch;
     }
@@ -129,7 +138,8 @@ public class GetAvailableBatchesQueryHandlerTests
         Assert.Equal(batch.SalesPrice, result.Value[0].SalesPrice);
         Assert.Equal((item.Uom, 3), (result.Value[0].Uom, result.Value[0].QuantityScale));
 
-        await _batchRepository.Received(1).SearchAvailableByProductNameOrBatchNumberAsync(shop.Id, searchTerm, Arg.Any<CancellationToken>());
+        await _batchRepository.Received(
+            1).SearchAvailableByProductNameOrBatchNumberAsync(shop.Id, searchTerm, Arg.Any<CancellationToken>());
         await _batchRepository.DidNotReceive().GetAvailableByBarcodeAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
@@ -163,7 +173,10 @@ public class GetAvailableBatchesQueryHandlerTests
         Assert.Equal(batch.SalesPrice, result.Value[0].SalesPrice);
 
         await _batchRepository.Received(1).GetAvailableByBarcodeAsync(shop.Id, searchTerm, Arg.Any<CancellationToken>());
-        await _batchRepository.DidNotReceive().SearchAvailableByProductNameOrBatchNumberAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await _batchRepository.DidNotReceive().SearchAvailableByProductNameOrBatchNumberAsync(
+            Arg.Any<Guid>(),
+            Arg.Any<string>(),
+            Arg.Any<CancellationToken>());
     }
     [Fact]
     public async Task Handle_FefoTiesUseStableBatchId()

@@ -95,7 +95,11 @@ public sealed class TillPostingService(ITillRepository tills, IShopRepository sh
         return session;
     }
 
-    public async Task<ErrorOr<Success>> AppendAsync(TillSession session, TillSourcePosting source, Guid actorId, CancellationToken ct = default)
+    public async Task<ErrorOr<Success>> AppendAsync(
+        TillSession session,
+        TillSourcePosting source,
+        Guid actorId,
+        CancellationToken ct = default)
     {
         if (!IsHeld(session, actorId, out var acquisition))
         {
@@ -119,13 +123,16 @@ public sealed class TillPostingService(ITillRepository tills, IShopRepository sh
 
         if (source.Direction is not (1m or -1m) || !Enum.IsDefined(source.SourceType) || source.SourceId == Guid.Empty ||
             string.IsNullOrWhiteSpace(source.Purpose) || source.Purpose.Length > 100 || string.IsNullOrWhiteSpace(source.OperationKey) ||
-            source.OperationKey.Length > 128 || source.Reason?.Length > 500 || source.OccurredAt < session.OpenedAt || source.OccurredAt > clock.UtcNow ||
-            !TillMoney.IsValid(source.StoreCreditIssued) || !TillMoney.IsValid(source.StoreCreditRedeemed) || !TillMoney.IsValid(source.ReceivableChange))
+            source.OperationKey.Length > 128
+                || source.Reason?.Length > 500 || source.OccurredAt < session.OpenedAt || source.OccurredAt > clock.UtcNow ||
+            !TillMoney.IsValid(
+                source.StoreCreditIssued) || !TillMoney.IsValid(source.StoreCreditRedeemed) || !TillMoney.IsValid(source.ReceivableChange))
         {
             return Errors.Till.SourceInvalid;
         }
 
-        if (source.SourceType == TillMovementSource.ManualCash && (source.Lines.Count != 1 || source.Lines[0].Method != ReceiptTenderMethod.Cash || string.IsNullOrWhiteSpace(source.Reason)))
+        if (source.SourceType == TillMovementSource.ManualCash
+            && (source.Lines.Count != 1 || source.Lines[0].Method != ReceiptTenderMethod.Cash || string.IsNullOrWhiteSpace(source.Reason)))
         {
             return Errors.Till.ReasonRequired;
         }

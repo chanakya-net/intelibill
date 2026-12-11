@@ -42,7 +42,9 @@ public sealed partial class SubscriptionRenewalTests
         var successor = paid.GetProperty("termId").GetGuid();
         using var stale = await payer.Client.PostAsJsonAsync(originalPath, ScheduledCancellationTests.Accept(stalePreview, Guid.NewGuid()));
         Assert.Equal(HttpStatusCode.Conflict, stale.StatusCode);
-        Assert.Equal("Billing.CancellationConflict", (await stale.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("code").GetString());
+        Assert.Equal(
+            "Billing.CancellationConflict",
+            (await stale.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("code").GetString());
         Assert.Equal(original.GetRawText(), (await PostCancellationAsync(package, originalPath, oldSchedule)).GetRawText());
         Assert.Equal(withdrawn.GetRawText(), (await PostCancellationAsync(package, originalWithdrawalPath, oldWithdrawal)).GetRawText());
 

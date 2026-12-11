@@ -27,8 +27,14 @@ internal sealed class SupplierReturnConfiguration : IEntityTypeConfiguration<Sup
                 InvoiceDocumentJson.Comparer<IssuedPurchaseDebitNoteSnapshot>());
         b.HasIndex(x => new { x.ShopId, x.ReturnNumber }).IsUnique();
         b.HasIndex(x => new { x.ShopId, x.SupplierId, x.ShippedAt });
-        b.HasOne<Supplier>().WithMany().HasPrincipalKey(x => new { x.Id, x.ShopId }).HasForeignKey(x => new { x.SupplierId, x.ShopId }).OnDelete(DeleteBehavior.Restrict);
-        b.HasMany(x => x.Lines).WithOne().HasPrincipalKey(x => new { x.Id, x.ShopId }).HasForeignKey(x => new { x.SupplierReturnId, x.ShopId }).OnDelete(DeleteBehavior.Restrict);
-        b.HasOne(x => x.Credit).WithOne().HasPrincipalKey<SupplierReturn>(x => new { x.Id, x.ShopId }).HasForeignKey<SupplierReturnCredit>(x => new { x.SupplierReturnId, x.ShopId }).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<Supplier>().WithMany().HasPrincipalKey(
+            x => new { x.Id, x.ShopId }).HasForeignKey(x => new { x.SupplierId, x.ShopId }).OnDelete(DeleteBehavior.Restrict);
+        b.HasMany(
+            x => x.Lines).WithOne().HasPrincipalKey(
+                x => new { x.Id, x.ShopId }).HasForeignKey(x => new { x.SupplierReturnId, x.ShopId }).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne(
+            x => x.Credit).WithOne().HasPrincipalKey<SupplierReturn>(
+                x => new { x.Id, x.ShopId }).HasForeignKey<SupplierReturnCredit>(
+                    x => new { x.SupplierReturnId, x.ShopId }).OnDelete(DeleteBehavior.Restrict);
     }
 }

@@ -20,7 +20,8 @@ public sealed class ExpiryDispositionMidnightTests(PostgreSqlTestFixture fixture
         services.AddSingleton<MovingClock>();
         services.AddSingleton<IBusinessClock>(sp => new BusinessClock(sp.GetRequiredService<MovingClock>()));
         services.RemoveAll<IExpiryPolicyFence>();
-        services.AddScoped<IExpiryPolicyFence>(sp => new MovingFence(sp.GetRequiredService<ApplicationDbContext>(), sp.GetRequiredService<MovingClock>()));
+        services.AddScoped<IExpiryPolicyFence>(
+            sp => new MovingFence(sp.GetRequiredService<ApplicationDbContext>(), sp.GetRequiredService<MovingClock>()));
     });
     private sealed class MovingClock : TimeProvider
     {

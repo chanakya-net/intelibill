@@ -118,8 +118,14 @@ public sealed class CustomerCreditPolicyTests(PostgreSqlTestFixture fixture) : I
         var account = await GetAccountAsync(shop, customerId);
         Assert.Equal(100m, account.GetProperty("outstandingDue").GetDecimal());
         Assert.Equal(2, account.GetProperty("sales").GetArrayLength());
-        Assert.Equal(2, await QueryAsync(db => db.StockTransactions.CountAsync(t => t.InventoryBatchId == batch.BatchId && t.TransactionType == StockTransactionType.Out)));
-        Assert.Equal(10m, await QueryAsync(db => db.InventoryBatches.Where(b => b.Id == batch.BatchId).Select(b => b.Quantity).SingleAsync()));
+        Assert.Equal(
+            2,
+            await QueryAsync(
+                db => db.StockTransactions.CountAsync(
+                    t => t.InventoryBatchId == batch.BatchId && t.TransactionType == StockTransactionType.Out)));
+        Assert.Equal(
+            10m,
+            await QueryAsync(db => db.InventoryBatches.Where(b => b.Id == batch.BatchId).Select(b => b.Quantity).SingleAsync()));
     }
 
     [Fact]
@@ -136,7 +142,9 @@ public sealed class CustomerCreditPolicyTests(PostgreSqlTestFixture fixture) : I
         await AssertRefusedAsync(noCreditDue, HttpStatusCode.Conflict, "Customer.CreditNotExtended");
         await AssertRefusedAsync(inactiveDue, HttpStatusCode.Conflict, "Customer.CreditCustomerInactive");
         Assert.Equal(HttpStatusCode.Created, paidInFull.StatusCode);
-        Assert.Equal(0, await QueryAsync(db => db.CustomerLedgerEntries.CountAsync(e => e.CustomerId == noCredit || e.CustomerId == inactive)));
+        Assert.Equal(
+            0,
+            await QueryAsync(db => db.CustomerLedgerEntries.CountAsync(e => e.CustomerId == noCredit || e.CustomerId == inactive)));
     }
 
     [Fact]
@@ -193,7 +201,11 @@ public sealed class CustomerCreditPolicyTests(PostgreSqlTestFixture fixture) : I
         }
 
         var receiptId = payment.GetProperty("receiptId").GetGuid();
-        using (var reversal = await SendAsync(shop, HttpMethod.Post, $"/api/payments/{receiptId}/reversal", new { reason = "Cheque bounced", operationKey = $"rev-{Guid.NewGuid():N}" }))
+        using (var reversal = await SendAsync(
+            shop,
+            HttpMethod.Post,
+            $"/api/payments/{receiptId}/reversal",
+            new { reason = "Cheque bounced", operationKey = $"rev-{Guid.NewGuid():N}" }))
         {
             Assert.True(reversal.IsSuccessStatusCode, await reversal.Content.ReadAsStringAsync());
         }
@@ -286,7 +298,12 @@ public sealed class CustomerCreditPolicyTests(PostgreSqlTestFixture fixture) : I
         return await shop.Client.SendAsync(request);
     }
 
-    private static async Task<Guid> AddCustomerAsync(Shop shop, decimal creditLimit, string policy, int? termsDays = null, bool isActive = true)
+    private static async Task<Guid> AddCustomerAsync(
+        Shop shop,
+        decimal creditLimit,
+        string policy,
+        int? termsDays = null,
+        bool isActive = true)
     {
         using var response = await SendAsync(shop, HttpMethod.Post, "/api/customers", new
         {
@@ -400,7 +417,13 @@ public sealed class CustomerCreditPolicyTests(PostgreSqlTestFixture fixture) : I
         return JsonSerializer.Deserialize<JsonElement>(content).GetProperty("saleId").GetGuid();
     }
 
-    private static async Task<HttpResponseMessage> SellServiceAsync(Shop shop, Guid customerId, decimal price, decimal due, bool expectCreated, object? creditOverride = null)
+    private static async Task<HttpResponseMessage> SellServiceAsync(
+        Shop shop,
+        Guid customerId,
+        decimal price,
+        decimal due,
+        bool expectCreated,
+        object? creditOverride = null)
     {
         _ = expectCreated;
         var serviceId = await AddServiceAsync(shop, price);

@@ -88,7 +88,10 @@ public sealed partial class BillingAccountsTests
         var cursor = "00000000-0000-0000-0000-000000000064";
         var path = BillingAccountsFixture.AccountsPath + "/after/" + cursor;
         var proof = BillingAccountsFixture.Sign(fixture, actor, BillingAccountsFixture.List, [], data => data["path"] = path);
-        using (var tampered = await BillingAccountsFixture.SendAsync(client, proof, path: path.Replace("0064", "0063", StringComparison.Ordinal)))
+        using (var tampered = await BillingAccountsFixture.SendAsync(
+            client,
+            proof,
+            path: path.Replace("0064", "0063", StringComparison.Ordinal)))
         {
             await AssertProblemAsync(tampered, HttpStatusCode.Unauthorized, "Billing.DelegationInvalid");
         }

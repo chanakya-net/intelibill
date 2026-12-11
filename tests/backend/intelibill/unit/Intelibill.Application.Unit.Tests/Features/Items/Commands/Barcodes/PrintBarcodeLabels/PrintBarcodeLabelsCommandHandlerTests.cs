@@ -22,7 +22,9 @@ public sealed class PrintBarcodeLabelsCommandHandlerTests
             _barcodeLabelRepository,
             _barcodeLabelPdfRenderer);
 
-        var result = await handler.HandleAsync(CreateCommand(Guid.NewGuid(), Guid.NewGuid(), [new(Guid.NewGuid(), 1, null)]), CancellationToken.None);
+        var result = await handler.HandleAsync(
+            CreateCommand(Guid.NewGuid(), Guid.NewGuid(), [new(Guid.NewGuid(), 1, null)]),
+            CancellationToken.None);
 
         Assert.True(result.IsError);
         Assert.Equal(Errors.Auth.UserNotFound.Code, result.FirstError.Code);

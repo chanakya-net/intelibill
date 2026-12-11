@@ -12,9 +12,15 @@ internal sealed class TillCloseConfiguration : IEntityTypeConfiguration<TillClos
     {
         b.ToTable("till_closes", t =>
         {
-            t.HasCheckConstraint("ck_till_closes_amount", "opening_float >= 0 AND counted_cash >= 0 AND opening_float <= 9999999999999999.99 AND counted_cash <= 9999999999999999.99 AND opening_float = round(opening_float,2) AND counted_cash = round(counted_cash,2) AND expected_cash = round(expected_cash,2) AND variance = counted_cash - expected_cash");
-            t.HasCheckConstraint("ck_till_closes_reason", "(variance = 0 AND NOT is_overdue) OR (reason IS NOT NULL AND length(btrim(reason)) BETWEEN 1 AND 500)");
-            t.HasCheckConstraint("ck_till_closes_override", "closed_by = cashier_id OR (override_reason IS NOT NULL AND length(btrim(override_reason)) BETWEEN 1 AND 500)");
+            t.HasCheckConstraint(
+                "ck_till_closes_amount",
+                "opening_float >= 0 AND counted_cash >= 0 AND opening_float <= 9999999999999999.99 AND counted_cash <= 9999999999999999.99 AND opening_float = round(opening_float,2) AND counted_cash = round(counted_cash,2) AND expected_cash = round(expected_cash,2) AND variance = counted_cash - expected_cash");
+            t.HasCheckConstraint(
+                "ck_till_closes_reason",
+                "(variance = 0 AND NOT is_overdue) OR (reason IS NOT NULL AND length(btrim(reason)) BETWEEN 1 AND 500)");
+            t.HasCheckConstraint(
+                "ck_till_closes_override",
+                "closed_by = cashier_id OR (override_reason IS NOT NULL AND length(btrim(override_reason)) BETWEEN 1 AND 500)");
             t.HasCheckConstraint("ck_till_closes_sequence", "last_movement_sequence >= 0 AND (NOT awaiting_review OR variance <> 0)");
         });
         b.HasKey(x => x.Id);

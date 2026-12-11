@@ -72,7 +72,8 @@ public sealed class BillingAccountsBrowserTests(LicensingPostgreSqlFixture datab
             observations.GetProperty("deliberatelyLostResponses").GetInt32();
         Assert.InRange(traffic.AccountRequests, minimum, observations.GetProperty("accountRequestsStarted").GetInt32());
         Assert.True(traffic.Observations > 0);
-        output.WriteLine($"Local fixture verification: {traffic.AccountRequests} delegated licensing requests; four accounts owned by A; 101 by C, including a creation beyond page one retained after reload.");
+        output.WriteLine(
+            $"Local fixture verification: {traffic.AccountRequests} delegated licensing requests; four accounts owned by A; 101 by C, including a creation beyond page one retained after reload.");
         output.WriteLine($"Sanitized browser output directory {evidence}");
     }
 
@@ -80,8 +81,15 @@ public sealed class BillingAccountsBrowserTests(LicensingPostgreSqlFixture datab
         string emailB, string emailC, Guid shopB, string evidence, CancellationToken cancellationToken)
     {
         var adminRoot = Path.Combine(ProjectPaths.Root, "src/frontend/licensing");
-        var playwright = new ProcessStartInfo("bun") { WorkingDirectory = adminRoot, RedirectStandardOutput = true, RedirectStandardError = true };
-        foreach (var argument in new[] { "x", "playwright", "test", "--config", "../../../tests/backend/licensing/browser/playwright.billing-accounts.config.ts" })
+        var playwright = new ProcessStartInfo(
+            "bun")
+        { WorkingDirectory = adminRoot, RedirectStandardOutput = true, RedirectStandardError = true };
+        foreach (var argument in new[] {
+            "x",
+            "playwright",
+            "test",
+            "--config",
+            "../../../tests/backend/licensing/browser/playwright.billing-accounts.config.ts" })
         {
             playwright.ArgumentList.Add(argument);
         }

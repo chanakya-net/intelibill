@@ -36,7 +36,10 @@ public sealed class ExpiryPoliciesController(IMessageBus bus, ExpiryPolicyServic
     [HttpPut("items/{id:guid}")]
     [LicenceAction(LicenceAction.OperationalCapacity)]
     [SuspensionAtSource]
-    public Task<IActionResult> PutItem(Guid id, [FromBody] ExpiryPolicyUpdateRequest request, CancellationToken ct) => Update(id, request, ct);
+    public Task<IActionResult> PutItem(
+        Guid id,
+        [FromBody] ExpiryPolicyUpdateRequest request,
+        CancellationToken ct) => Update(id, request, ct);
     private async Task<IActionResult> Update(Guid? id, ExpiryPolicyUpdateRequest request, CancellationToken ct)
     {
         var auth = CheckAuthAndShop();
@@ -45,7 +48,13 @@ public sealed class ExpiryPoliciesController(IMessageBus bus, ExpiryPolicyServic
             return auth;
         }
 
-        return (await policies.UpdateAsync(ActiveShopId!.Value, UserId!.Value, id, request, SessionClaims.TryRead(User), ct)).ToActionResult(Ok);
+        return (await policies.UpdateAsync(
+            ActiveShopId!.Value,
+            UserId!.Value,
+            id,
+            request,
+            SessionClaims.TryRead(User),
+            ct)).ToActionResult(Ok);
     }
     [HttpGet("readiness")]
     [LicenceAction(LicenceAction.History)]

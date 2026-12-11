@@ -14,7 +14,9 @@ public sealed partial class PaymentReviewTests
     {
         await using var fixture = await SubscriptionRenewalFixture.StartAsync(database, March31, ManualPaymentTests.Settings);
         var package = await fixture.PackageAsync(1);
-        var quote = await SubscriptionRenewalFixture.AcceptAsync(package, await SubscriptionRenewalFixture.FirstQuoteAsync(package, "Month"));
+        var quote = await SubscriptionRenewalFixture.AcceptAsync(
+            package,
+            await SubscriptionRenewalFixture.FirstQuoteAsync(package, "Month"));
         await SetRestrictionAsync(fixture, package.Account, released: false);
         using var finance = await ManualPaymentTests.SignInBillingAsync(fixture.Checkout);
         var command = ManualPaymentTests.Receipt(quote, March31);

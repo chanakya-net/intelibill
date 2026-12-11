@@ -47,7 +47,9 @@ public class PaymentCommandHandlerTests
 
     private readonly IPostingPeriodPolicy _postingPeriods = Substitute.For<IPostingPeriodPolicy>();
     private readonly IExpenseRepository _expenses = Substitute.For<IExpenseRepository>();
-    private PaymentCompletionPolicy CompletionPolicy() => new PaymentCompletionPolicy(_balances, Substitute.For<ICustomerLedgerEntryRepository>(),
+    private PaymentCompletionPolicy CompletionPolicy() => new PaymentCompletionPolicy(
+        _balances,
+        Substitute.For<ICustomerLedgerEntryRepository>(),
                 Substitute.For<ISupplierLedgerEntryRepository>(), BusinessTestDoubles.AnyShop(), BusinessTestDoubles.RealClock());
 
     private ReversePaymentCommandHandler ReverseHandler() => new(
@@ -55,7 +57,10 @@ public class PaymentCommandHandlerTests
         _expenses, new PaymentTransactionRunner(_executor, _unitOfWork), Builder(), _unitOfWork,
         BusinessTestDoubles.AnyShop(), _postingPeriods, BusinessTestDoubles.RealClock(), BusinessTestDoubles.DisabledTillSettlement(),
         Substitute.For<IShopLicenceFence>(), CompletionPolicy(),
-        new ReversalLedgerEntryPoster(Substitute.For<ICustomerLedgerEntryRepository>(), Substitute.For<ISupplierLedgerEntryRepository>(), _expenses));
+        new ReversalLedgerEntryPoster(
+            Substitute.For<ICustomerLedgerEntryRepository>(),
+            Substitute.For<ISupplierLedgerEntryRepository>(),
+            _expenses));
 
     [Fact]
     public async Task Reverse_SuspendedOwner_IsRefusedBeforeReplay()
@@ -104,7 +109,12 @@ public class PaymentCommandHandlerTests
         var staff = Member(ShopRole.Staff);
         var receipt = StoredReceipt();
         var handler = new AllocatePaymentCommandHandler(
-            _users, _receipts, new PaymentAllocationPlanner(_balances), new PaymentTransactionRunner(_executor, _unitOfWork), Builder(), _unitOfWork,
+            _users,
+            _receipts,
+            new PaymentAllocationPlanner(_balances),
+            new PaymentTransactionRunner(_executor, _unitOfWork),
+            Builder(),
+            _unitOfWork,
             Substitute.For<IShopLicenceFence>(), CompletionPolicy());
 
         var result = await handler.HandleAsync(
@@ -127,7 +137,12 @@ public class PaymentCommandHandlerTests
             [new PaymentAllocationRequest(target, 10m), new PaymentAllocationRequest(target, 10m)], Guid.NewGuid(), CancellationToken.None);
         Assert.Equal("Payment.DuplicateAllocationTarget", duplicate.FirstError.Code);
 
-        var over = await planner.PlanAsync(receipt, 60m, [new PaymentAllocationRequest(target, 50m)], Guid.NewGuid(), CancellationToken.None);
+        var over = await planner.PlanAsync(
+            receipt,
+            60m,
+            [new PaymentAllocationRequest(target, 50m)],
+            Guid.NewGuid(),
+            CancellationToken.None);
         Assert.Equal("Payment.AllocationExceedsReceipt", over.FirstError.Code);
 
         var ok = await planner.PlanAsync(receipt, 60m, [new PaymentAllocationRequest(target, 40m)], Guid.NewGuid(), CancellationToken.None);

@@ -39,7 +39,12 @@ internal static class OfflineInvoiceArithmeticValidator
             && sale.ConfiguredSaleRuleType == DiscountRuleType.SaleThresholdPercentage
             && expected.EligibleSubtotal < sale.ConfiguredSaleRuleThresholdAmount!.Value)
         {
-            mismatches.Add(new OfflineArithmeticMismatch("configuredSaleRuleThresholdAmount", sale.ConfiguredSaleRuleThresholdAmount, expected.EligibleSubtotal, Codes.RuleThresholdNotMet));
+            mismatches.Add(
+                new OfflineArithmeticMismatch(
+                    "configuredSaleRuleThresholdAmount",
+                    sale.ConfiguredSaleRuleThresholdAmount,
+                    expected.EligibleSubtotal,
+                    Codes.RuleThresholdNotMet));
         }
 
         for (var i = 0; i < sale.Items.Count; i++)
@@ -56,20 +61,26 @@ internal static class OfflineInvoiceArithmeticValidator
         return new OfflineArithmeticVerdict(contract, mismatches);
     }
 
-    private static void CompareLine(int index, OfflineSaleSyncLineCommand line, OfflineExpectedLine expected, List<OfflineArithmeticMismatch> mismatches)
+    private static void CompareLine(
+        int index,
+        OfflineSaleSyncLineCommand line,
+        OfflineExpectedLine expected,
+        List<OfflineArithmeticMismatch> mismatches)
     {
         var prefix = $"items[{index}].";
         Compare(prefix + "preTaxAmountBeforeDiscount", line.PreTaxAmountBeforeDiscount, expected.PreTaxAmount, mismatches);
         if (line.ItemDiscountAmount != expected.ItemDiscountAmount)
         {
             var code = line.ItemDiscountAmount > expected.PreTaxAmount ? Codes.DiscountExceedsBasis : Codes.AmountMismatch;
-            mismatches.Add(new OfflineArithmeticMismatch(prefix + "itemDiscountAmount", line.ItemDiscountAmount, expected.ItemDiscountAmount, code));
+            mismatches.Add(
+                new OfflineArithmeticMismatch(prefix + "itemDiscountAmount", line.ItemDiscountAmount, expected.ItemDiscountAmount, code));
         }
 
         if (line.SaleDiscountAmount != expected.SaleDiscountAmount)
         {
             var code = line.SaleDiscountAmount > expected.TaxableBeforeSaleDiscount ? Codes.DiscountExceedsBasis : Codes.AmountMismatch;
-            mismatches.Add(new OfflineArithmeticMismatch(prefix + "saleDiscountAmount", line.SaleDiscountAmount, expected.SaleDiscountAmount, code));
+            mismatches.Add(
+                new OfflineArithmeticMismatch(prefix + "saleDiscountAmount", line.SaleDiscountAmount, expected.SaleDiscountAmount, code));
         }
 
         Compare(prefix + "taxableAmount", line.TaxableAmount, expected.TaxableAmount, mismatches);
@@ -99,7 +110,12 @@ internal static class OfflineInvoiceArithmeticValidator
             if (sale.ConfiguredSaleRuleType is not (DiscountRuleType.SalePercentage or DiscountRuleType.SaleThresholdPercentage))
             {
                 var supplied = sale.ConfiguredSaleRuleType is { } type ? (int)type : (decimal?)null;
-                mismatches.Add(new OfflineArithmeticMismatch("configuredSaleRuleType", supplied, null, sale.ConfiguredSaleRuleType is null ? Codes.RuleEvidenceMissing : Codes.UnsupportedValue));
+                mismatches.Add(
+                    new OfflineArithmeticMismatch(
+                        "configuredSaleRuleType",
+                        supplied,
+                        null,
+                        sale.ConfiguredSaleRuleType is null ? Codes.RuleEvidenceMissing : Codes.UnsupportedValue));
             }
 
             CheckRulePercentage("configuredSaleRulePercentage", sale.ConfiguredSaleRulePercentage, mismatches);
@@ -108,7 +124,8 @@ internal static class OfflineInvoiceArithmeticValidator
             {
                 if (sale.ConfiguredSaleRuleThresholdAmount is not { } threshold)
                 {
-                    mismatches.Add(new OfflineArithmeticMismatch("configuredSaleRuleThresholdAmount", null, null, Codes.RuleEvidenceMissing));
+                    mismatches.Add(
+                        new OfflineArithmeticMismatch("configuredSaleRuleThresholdAmount", null, null, Codes.RuleEvidenceMissing));
                 }
                 else
                 {
@@ -152,7 +169,11 @@ internal static class OfflineInvoiceArithmeticValidator
         }
     }
 
-    private static void CheckDiscountInput(string pathStem, InstantDiscountType type, decimal value, List<OfflineArithmeticMismatch> mismatches)
+    private static void CheckDiscountInput(
+        string pathStem,
+        InstantDiscountType type,
+        decimal value,
+        List<OfflineArithmeticMismatch> mismatches)
     {
         if (!Enum.IsDefined(type))
         {
@@ -183,7 +204,13 @@ internal static class OfflineInvoiceArithmeticValidator
         CheckRange(path, value, 0m, 100m, 2, mismatches);
     }
 
-    private static void CheckRange(string path, decimal value, decimal min, decimal max, int scale, List<OfflineArithmeticMismatch> mismatches)
+    private static void CheckRange(
+        string path,
+        decimal value,
+        decimal min,
+        decimal max,
+        int scale,
+        List<OfflineArithmeticMismatch> mismatches)
     {
         if (value < min || value > max)
         {
@@ -191,7 +218,12 @@ internal static class OfflineInvoiceArithmeticValidator
         }
         else if (!OfflineInvoiceArithmeticV1.FitsScale(value, scale))
         {
-            mismatches.Add(new OfflineArithmeticMismatch(path, value, decimal.Round(value, scale, MidpointRounding.AwayFromZero), Codes.ScaleExceeded));
+            mismatches.Add(
+                new OfflineArithmeticMismatch(
+                    path,
+                    value,
+                    decimal.Round(value, scale, MidpointRounding.AwayFromZero),
+                    Codes.ScaleExceeded));
         }
     }
 }

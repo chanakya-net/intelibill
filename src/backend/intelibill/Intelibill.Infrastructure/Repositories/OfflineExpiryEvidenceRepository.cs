@@ -8,10 +8,19 @@ internal sealed class OfflineExpiryEvidenceRepository(ApplicationDbContext db) :
 {
     public Task<OfflineExpiryEvidence?> GetAsync(Guid shopId, Guid evidenceId, CancellationToken ct) =>
         db.OfflineExpiryEvidence.AsNoTracking().SingleOrDefaultAsync(x => x.ShopId == shopId && x.Id == evidenceId, ct);
-    public Task<Guid?> GetBatchItemAsync(Guid shopId, Guid batchId, CancellationToken ct) => db.InventoryBatches.Where(x => x.ShopId == shopId && x.Id == batchId).Select(x => (Guid?)x.ItemId).SingleOrDefaultAsync(ct);
-    public async Task AddAsync(OfflineExpiryEvidence evidence, CancellationToken ct) => await db.OfflineExpiryEvidence.AddAsync(evidence, ct);
+    public Task<Guid?> GetBatchItemAsync(
+        Guid shopId,
+        Guid batchId,
+        CancellationToken ct) => db.InventoryBatches.Where(
+            x => x.ShopId == shopId && x.Id == batchId).Select(x => (Guid?)x.ItemId).SingleOrDefaultAsync(ct);
+    public async Task AddAsync(
+        OfflineExpiryEvidence evidence,
+        CancellationToken ct) => await db.OfflineExpiryEvidence.AddAsync(evidence, ct);
     public async Task<IReadOnlyList<InventoryBatch>> GetCapturePageAsync(Guid shopId, Guid? after, int pageSize, CancellationToken ct) =>
-        await db.InventoryBatches.AsNoTracking().Include(x => x.Item).Where(x => x.ShopId == shopId && !x.IsVoided && x.Quantity > 0 && x.Item.IsActive && (!after.HasValue || x.Id.CompareTo(after.Value) > 0))
+        await db.InventoryBatches.AsNoTracking().Include(
+            x => x.Item).Where(
+                x => x.ShopId == shopId
+                    && !x.IsVoided && x.Quantity > 0 && x.Item.IsActive && (!after.HasValue || x.Id.CompareTo(after.Value) > 0))
             .OrderBy(x => x.Id).Take(pageSize).ToListAsync(ct);
     public async Task<bool> HasRetainedCatalogAsync(Guid shopId, long catalogVersion, CancellationToken ct)
     {
@@ -29,7 +38,17 @@ internal sealed class OfflineExpiryEvidenceRepository(ApplicationDbContext db) :
     // Historical effective-policy equality checks default revisions, while an unaffected item override
     // tolerates them. Item override/reset events and this lot's date edits remain relevant even if
     // the resulting settings happen to match their earlier values.
-    public async Task<bool> HasRelevantChangeAsync(Guid shopId, Guid itemId, Guid batchId, long catalogVersion, DateTimeOffset asOf, CancellationToken ct) =>
-        await db.ExpiryPolicyRevisions.AnyAsync(x => x.ShopId == shopId && x.ItemId == itemId && x.CatalogVersion > catalogVersion && x.EffectiveAt <= asOf, ct)
-        || await db.BatchExpiryRevisions.AnyAsync(x => x.ShopId == shopId && x.InventoryBatchId == batchId && x.CatalogVersion > catalogVersion && x.EffectiveAt <= asOf, ct);
+    public async Task<bool> HasRelevantChangeAsync(
+        Guid shopId,
+        Guid itemId,
+        Guid batchId,
+        long catalogVersion,
+        DateTimeOffset asOf,
+        CancellationToken ct) =>
+        await db.ExpiryPolicyRevisions.AnyAsync(
+            x => x.ShopId == shopId && x.ItemId == itemId && x.CatalogVersion > catalogVersion && x.EffectiveAt <= asOf,
+            ct)
+        || await db.BatchExpiryRevisions.AnyAsync(
+            x => x.ShopId == shopId && x.InventoryBatchId == batchId && x.CatalogVersion > catalogVersion && x.EffectiveAt <= asOf,
+            ct);
 }

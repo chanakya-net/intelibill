@@ -95,7 +95,11 @@ internal sealed class OfflineLicenceHistoryAuthority(IOfflineLicenceEvidenceStor
                 SourceCompletionCutoff: decision.SourceCompletionCutoff);
             return decision.Enforced
                 ? new(OfflineLicenceHistoryDecision.Denied, denial, obs, SourceCompletionCutoff: decision.SourceCompletionCutoff)
-                : new(OfflineLicenceHistoryDecision.Hold, Errors.OfflineLicenceHistory.RestrictionConflict, obs, SourceCompletionCutoff: decision.SourceCompletionCutoff);
+                : new(
+                    OfflineLicenceHistoryDecision.Hold,
+                    Errors.OfflineLicenceHistory.RestrictionConflict,
+                    obs,
+                    SourceCompletionCutoff: decision.SourceCompletionCutoff);
         }
 
         if (request.Lease is not { } lease)
@@ -152,7 +156,12 @@ internal sealed class OfflineLicenceHistoryAuthority(IOfflineLicenceEvidenceStor
     {
         if (await store.HasGrantForLeaseAsync(request.ShopId, lease.Id, ct))
         {
-            return Hold(Errors.OfflineLicenceHistory.EvidenceMissing, "EvidenceMissingOnAnchoredLease", "licenceEvidence", licence, decision);
+            return Hold(
+                Errors.OfflineLicenceHistory.EvidenceMissing,
+                "EvidenceMissingOnAnchoredLease",
+                "licenceEvidence",
+                licence,
+                decision);
         }
 
         if (existingHistoryHold && !decision.Enforced)
@@ -178,7 +187,12 @@ internal sealed class OfflineLicenceHistoryAuthority(IOfflineLicenceEvidenceStor
 
         if (licence.ReleasedAccountRestriction > 0 || licence.ReleasedShopRestriction > 0)
         {
-            return Hold(Errors.OfflineLicenceHistory.RestrictionConflict, "RestrictionReleasedAfterIssue", "restriction", licence, decision);
+            return Hold(
+                Errors.OfflineLicenceHistory.RestrictionConflict,
+                "RestrictionReleasedAfterIssue",
+                "restriction",
+                licence,
+                decision);
         }
 
         if (decision.SourceCompletionCutoff <= soldAt
@@ -228,7 +242,12 @@ internal sealed class OfflineLicenceHistoryAuthority(IOfflineLicenceEvidenceStor
 
             if (HasRestrictionCovering(snapshot, soldAt))
             {
-                return Hold(Errors.OfflineLicenceHistory.RestrictionConflict, "HistoricalRestrictionConflict", "restriction", licence, decision);
+                return Hold(
+                    Errors.OfflineLicenceHistory.RestrictionConflict,
+                    "HistoricalRestrictionConflict",
+                    "restriction",
+                    licence,
+                    decision);
             }
 
             if (CoversSaleInstant(snapshot, row.IssuedAt, soldAt))
@@ -327,7 +346,8 @@ internal sealed class OfflineLicenceHistoryAuthority(IOfflineLicenceEvidenceStor
         ShopLicenceLease licence,
         LicenceDecision decision)
     {
-        if (permit is null || request.ReceivedPermitId != permit.Id || evidence.Id("permitId") != permit.Id || evidence.Id("grantId") != permit.GrantId)
+        if (permit is null
+            || request.ReceivedPermitId != permit.Id || evidence.Id("permitId") != permit.Id || evidence.Id("grantId") != permit.GrantId)
         {
             return Hold(Errors.OfflineLicenceHistory.EvidenceInvalid, "PermitNotMatched", "permitId", licence, decision, permit);
         }
@@ -386,7 +406,14 @@ internal sealed class OfflineLicenceHistoryAuthority(IOfflineLicenceEvidenceStor
 
         if (evidence.Text("grantSha256") != OfflinePermitContractV1.Digest(grant.SignedGrant))
         {
-            return Hold(Errors.OfflineLicenceHistory.EvidenceInvalid, "GrantDigestMismatch", "grantSha256", licence, decision, permit, grant);
+            return Hold(
+                Errors.OfflineLicenceHistory.EvidenceInvalid,
+                "GrantDigestMismatch",
+                "grantSha256",
+                licence,
+                decision,
+                permit,
+                grant);
         }
 
         return null;
@@ -407,17 +434,38 @@ internal sealed class OfflineLicenceHistoryAuthority(IOfflineLicenceEvidenceStor
 
         if (soldAt >= permit.ValidUntil)
         {
-            return Hold(Errors.OfflineLicenceHistory.OutsidePermitWindow, "SoldAtAtOrAfterPermitEnd", "soldAt", licence, decision, permit, grant);
+            return Hold(
+                Errors.OfflineLicenceHistory.OutsidePermitWindow,
+                "SoldAtAtOrAfterPermitEnd",
+                "soldAt",
+                licence,
+                decision,
+                permit,
+                grant);
         }
 
         if (firstReceivedAt is not { } receipt || receipt < permit.NotBefore)
         {
-            return Hold(Errors.OfflineLicenceHistory.OutsidePermitWindow, "FirstReceiptBeforePermit", "firstReceivedAt", licence, decision, permit, grant);
+            return Hold(
+                Errors.OfflineLicenceHistory.OutsidePermitWindow,
+                "FirstReceiptBeforePermit",
+                "firstReceivedAt",
+                licence,
+                decision,
+                permit,
+                grant);
         }
 
         if (soldAt > receipt + OfflineIssueTimingPolicy.ClockSkewAllowance)
         {
-            return Hold(Errors.OfflineLicenceHistory.OutsidePermitWindow, "SoldAtAfterFirstReceiptSkew", "soldAt", licence, decision, permit, grant);
+            return Hold(
+                Errors.OfflineLicenceHistory.OutsidePermitWindow,
+                "SoldAtAfterFirstReceiptSkew",
+                "soldAt",
+                licence,
+                decision,
+                permit,
+                grant);
         }
 
         return null;

@@ -42,7 +42,8 @@ public sealed class PaymentAllocationTests(PostgreSqlTestFixture fixture) : IAsy
         var customerId = await AddCustomerAsync(shop);
         var saleId = await SellServiceOnCreditAsync(shop, customerId);
 
-        var receipt = await ReadAsync(await PayCustomerAsync(shop, customerId, 30m, Allocate(saleId, 30m), method: "Upi", reference: "UPI-4471"));
+        var receipt = await ReadAsync(
+            await PayCustomerAsync(shop, customerId, 30m, Allocate(saleId, 30m), method: "Upi", reference: "UPI-4471"));
 
         var afterPart = await GetAccountAsync(shop, customerId);
         var invoice = SaleOf(afterPart, saleId);
@@ -120,7 +121,11 @@ public sealed class PaymentAllocationTests(PostgreSqlTestFixture fixture) : IAsy
             "Payment.AllocationExceedsOutstanding");
 
         Assert.Equal(0, await CountAsync(db => db.PaymentReceipts.CountAsync(r => r.PartyId == customerId)));
-        Assert.Equal(0, await CountAsync(db => db.CustomerLedgerEntries.CountAsync(e => e.CustomerId == customerId && e.EntryType == CustomerLedgerEntryType.PaymentReceived)));
+        Assert.Equal(
+            0,
+            await CountAsync(
+                db => db.CustomerLedgerEntries.CountAsync(
+                    e => e.CustomerId == customerId && e.EntryType == CustomerLedgerEntryType.PaymentReceived)));
     }
 
     [Fact]
@@ -148,7 +153,11 @@ public sealed class PaymentAllocationTests(PostgreSqlTestFixture fixture) : IAsy
         using var read = await SendAsync(foreign, HttpMethod.Get, $"/api/payments/{receiptId}");
         Assert.Equal(HttpStatusCode.NotFound, read.StatusCode);
         await AssertRefusedAsync(
-            await SendAsync(foreign, HttpMethod.Post, $"/api/payments/{receiptId}/allocations", new { allocations = new[] { Allocate(foreignInvoice, 10m) } }),
+            await SendAsync(
+                foreign,
+                HttpMethod.Post,
+                $"/api/payments/{receiptId}/allocations",
+                new { allocations = new[] { Allocate(foreignInvoice, 10m) } }),
             HttpStatusCode.NotFound,
             "Payment.ReceiptNotFound");
         Assert.Equal(0, await CountAsync(db => db.PaymentAllocations.CountAsync(a => a.ReceiptId == receiptId)));
@@ -176,7 +185,11 @@ public sealed class PaymentAllocationTests(PostgreSqlTestFixture fixture) : IAsy
         Assert.Equal(40m, body.GetProperty("unallocatedAmount").GetDecimal());
 
         await AssertRefusedAsync(
-            await SendAsync(shop, HttpMethod.Post, $"/api/payments/{receiptId}/allocations", new { allocations = new[] { Allocate(saleId, 50m) } }),
+            await SendAsync(
+                shop,
+                HttpMethod.Post,
+                $"/api/payments/{receiptId}/allocations",
+                new { allocations = new[] { Allocate(saleId, 50m) } }),
             HttpStatusCode.Conflict,
             "Payment.AllocationExceedsReceipt");
 
@@ -205,12 +218,14 @@ public sealed class PaymentAllocationTests(PostgreSqlTestFixture fixture) : IAsy
         await AssertOkAsync(paid);
 
         var balances = await GetBalancesAsync(shop, "Supplier", supplierId);
-        var receipt = balances.GetProperty("purchaseReceipts").EnumerateArray().Single(r => r.GetProperty("purchaseReceiptValueId").GetGuid() == receiptValueId);
+        var receipt = balances.GetProperty(
+            "purchaseReceipts").EnumerateArray().Single(r => r.GetProperty("purchaseReceiptValueId").GetGuid() == receiptValueId);
         Assert.Equal(800m, receipt.GetProperty("payableAmount").GetDecimal());
         Assert.Equal(300m, receipt.GetProperty("outstandingAmount").GetDecimal());
 
         // The payable can no longer be voided or corrected below what payments settled.
-        var batchId = await QueryAsync(db => db.PurchaseReceiptValues.Where(r => r.Id == receiptValueId).Select(r => r.InventoryBatchId).SingleAsync());
+        var batchId = await QueryAsync(
+            db => db.PurchaseReceiptValues.Where(r => r.Id == receiptValueId).Select(r => r.InventoryBatchId).SingleAsync());
         await AssertRefusedAsync(
             await SendAsync(shop, HttpMethod.Post, $"/api/inventory/batches/{batchId}/void", new { }),
             HttpStatusCode.Conflict,
@@ -223,7 +238,8 @@ public sealed class PaymentAllocationTests(PostgreSqlTestFixture fixture) : IAsy
         using var shop = await OpenShopAsync();
         var supplierId = await AddSupplierAsync(shop);
         var receiptValueId = await ReceiveStockAsync(shop, supplierId, 800m);
-        var versionBefore = await QueryAsync(db => db.PurchaseReceiptValues.Where(r => r.Id == receiptValueId).Select(r => r.Version).SingleAsync());
+        var versionBefore = await QueryAsync(
+            db => db.PurchaseReceiptValues.Where(r => r.Id == receiptValueId).Select(r => r.Version).SingleAsync());
 
         await AssertOkAsync(await SendAsync(shop, HttpMethod.Post, $"/api/suppliers/{supplierId}/payments", new
         {
@@ -247,7 +263,8 @@ public sealed class PaymentAllocationTests(PostgreSqlTestFixture fixture) : IAsy
             HttpStatusCode.Conflict,
             "PurchaseReceipt.VersionConflict");
 
-        var current = await QueryAsync(db => db.PurchaseReceiptValues.Where(r => r.Id == receiptValueId).Select(r => r.Version).SingleAsync());
+        var current = await QueryAsync(
+            db => db.PurchaseReceiptValues.Where(r => r.Id == receiptValueId).Select(r => r.Version).SingleAsync());
         await AssertRefusedAsync(
             await SendAsync(shop, HttpMethod.Post, $"/api/inventory/receipts/{receiptValueId}/cost-corrections", new
             {
@@ -273,7 +290,8 @@ public sealed class PaymentAllocationTests(PostgreSqlTestFixture fixture) : IAsy
             operationKey = $"sup-{Guid.NewGuid():N}",
         }));
         var receiptId = paid.GetProperty("receiptId").GetGuid();
-        var expenseId = (await QueryAsync(db => db.PaymentReceipts.Where(r => r.Id == receiptId).Select(r => r.ExpenseId).SingleAsync()))!.Value;
+        var expenseId = (await QueryAsync(
+            db => db.PaymentReceipts.Where(r => r.Id == receiptId).Select(r => r.ExpenseId).SingleAsync()))!.Value;
 
         await AssertRefusedAsync(await SendAsync(shop, HttpMethod.Post, $"/api/expenses/{expenseId}/correct", new
         {
@@ -300,7 +318,8 @@ public sealed class PaymentAllocationTests(PostgreSqlTestFixture fixture) : IAsy
         var paid = await ReadAsync(await PayCustomerAsync(shop, customerId, 30m, Allocate(saleId, 30m), method: "Cash"));
         var receiptId = paid.GetProperty("receiptId").GetGuid();
 
-        var reversed = await ReadAsync(await ReverseAsync(shop, receiptId, "Recorded against the wrong customer", $"rev-{Guid.NewGuid():N}"));
+        var reversed = await ReadAsync(
+            await ReverseAsync(shop, receiptId, "Recorded against the wrong customer", $"rev-{Guid.NewGuid():N}"));
         Assert.Equal("Recorded against the wrong customer", reversed.GetProperty("reversal").GetProperty("reason").GetString());
         Assert.Equal(0m, reversed.GetProperty("allocatedAmount").GetDecimal());
 
@@ -314,14 +333,22 @@ public sealed class PaymentAllocationTests(PostgreSqlTestFixture fixture) : IAsy
         Assert.Equal(ReceiptTenderMethod.Cash, original.Method);
         Assert.Equal(1, await CountAsync(db => db.PaymentAllocations.CountAsync(a => a.ReceiptId == receiptId)));
         Assert.Equal(1, await CountAsync(db => db.PaymentReversals.CountAsync(r => r.ReceiptId == receiptId)));
-        Assert.Equal(1, await CountAsync(db => db.CustomerLedgerEntries.CountAsync(e => e.CustomerId == customerId && e.EntryType == CustomerLedgerEntryType.PaymentReversal)));
+        Assert.Equal(
+            1,
+            await CountAsync(
+                db => db.CustomerLedgerEntries.CountAsync(
+                    e => e.CustomerId == customerId && e.EntryType == CustomerLedgerEntryType.PaymentReversal)));
 
         await AssertRefusedAsync(
             await ReverseAsync(shop, receiptId, "Second attempt", $"rev-{Guid.NewGuid():N}"),
             HttpStatusCode.Conflict,
             "Payment.AlreadyReversed");
         await AssertRefusedAsync(
-            await SendAsync(shop, HttpMethod.Post, $"/api/payments/{receiptId}/allocations", new { allocations = new[] { Allocate(saleId, 10m) } }),
+            await SendAsync(
+                shop,
+                HttpMethod.Post,
+                $"/api/payments/{receiptId}/allocations",
+                new { allocations = new[] { Allocate(saleId, 10m) } }),
             HttpStatusCode.Conflict,
             "Payment.ReversedReceiptCannotBeAllocated");
         await AssertBalancesReconcileAsync(shop, customerId);
@@ -349,7 +376,8 @@ public sealed class PaymentAllocationTests(PostgreSqlTestFixture fixture) : IAsy
 
         Assert.True(await QueryAsync(db => db.Expenses.Where(e => e.Id == expenseId).Select(e => e.IsVoided).SingleAsync()));
         var balances = await GetBalancesAsync(shop, "Supplier", supplierId);
-        var receipt = balances.GetProperty("purchaseReceipts").EnumerateArray().Single(r => r.GetProperty("purchaseReceiptValueId").GetGuid() == receiptValueId);
+        var receipt = balances.GetProperty(
+            "purchaseReceipts").EnumerateArray().Single(r => r.GetProperty("purchaseReceiptValueId").GetGuid() == receiptValueId);
         Assert.Equal(800m, receipt.GetProperty("outstandingAmount").GetDecimal());
         var ledgerBalance = await QueryAsync(async db =>
         {
@@ -374,7 +402,10 @@ public sealed class PaymentAllocationTests(PostgreSqlTestFixture fixture) : IAsy
             first.GetProperty("reversal").GetProperty("reversalId").GetGuid(),
             replay.GetProperty("reversal").GetProperty("reversalId").GetGuid());
 
-        await AssertRefusedAsync(await ReverseAsync(shop, receiptId, "Another reason", key), HttpStatusCode.Conflict, "Operation.PayloadMismatch");
+        await AssertRefusedAsync(
+            await ReverseAsync(shop, receiptId, "Another reason", key),
+            HttpStatusCode.Conflict,
+            "Operation.PayloadMismatch");
 
         // Two different keys racing: exactly one reversal commits.
         var second = await ReadAsync(await PayCustomerAsync(shop, customerId, 25m));
@@ -387,7 +418,11 @@ public sealed class PaymentAllocationTests(PostgreSqlTestFixture fixture) : IAsy
         Assert.Equal(1, raced.Count(r => r.StatusCode == HttpStatusCode.OK));
         Assert.All(raced.Where(r => r.StatusCode != HttpStatusCode.OK), r => Assert.Equal(HttpStatusCode.Conflict, r.StatusCode));
         Assert.Equal(1, await CountAsync(db => db.PaymentReversals.CountAsync(r => r.ReceiptId == racedId)));
-        Assert.Equal(2, await CountAsync(db => db.CustomerLedgerEntries.CountAsync(e => e.CustomerId == customerId && e.EntryType == CustomerLedgerEntryType.PaymentReversal)));
+        Assert.Equal(
+            2,
+            await CountAsync(
+                db => db.CustomerLedgerEntries.CountAsync(
+                    e => e.CustomerId == customerId && e.EntryType == CustomerLedgerEntryType.PaymentReversal)));
     }
 
     [Fact]
@@ -445,7 +480,8 @@ public sealed class PaymentAllocationTests(PostgreSqlTestFixture fixture) : IAsy
             }));
         Assert.Contains(raced, r => r.StatusCode == HttpStatusCode.OK);
 
-        var returned = await QueryAsync(db => db.SaleReturns.Where(r => r.SaleId == open && !r.IsVoided).SumAsync(r => r.DueReductionAmount));
+        var returned = await QueryAsync(
+            db => db.SaleReturns.Where(r => r.SaleId == open && !r.IsVoided).SumAsync(r => r.DueReductionAmount));
         var paidToInvoice = await QueryAsync(db => db.PaymentAllocations.Where(a => a.TargetId == open).SumAsync(a => a.Amount));
         Assert.True(returned + paidToInvoice <= InvoiceTotal, $"returned {returned} + allocated {paidToInvoice}");
         await AssertBalancesReconcileAsync(shop, customerId);

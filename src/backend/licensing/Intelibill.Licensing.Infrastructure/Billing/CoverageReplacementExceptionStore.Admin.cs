@@ -365,7 +365,8 @@ internal sealed partial class CoverageReplacementExceptionStore
             reasons.Add("ShopSuspended");
         }
 
-        if (live.LivePermitDeadline is { } seen && (seen > row.PaidCutoverAt || row.ObservedPermitDeadline is null || seen > row.ObservedPermitDeadline))
+        if (live.LivePermitDeadline is { } seen
+            && (seen > row.PaidCutoverAt || row.ObservedPermitDeadline is null || seen > row.ObservedPermitDeadline))
         {
             reasons.Add("PermitEvidenceChanged");
         }

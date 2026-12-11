@@ -17,7 +17,8 @@ public sealed partial class RefundApprovalTests
             SELECT c.confirmation_id FROM public.payment_confirmations c JOIN public.payment_fulfilments p USING (account_id,order_id)
             WHERE p.term_id='{otherTerm:D}'
             """))!;
-        var otherOrder = (Guid)(await fixture.ScalarAsync($"SELECT order_id FROM payment_confirmations WHERE confirmation_id='{otherConfirmation:D}'"))!;
+        var otherOrder = (Guid)(await fixture.ScalarAsync(
+            $"SELECT order_id FROM payment_confirmations WHERE confirmation_id='{otherConfirmation:D}'"))!;
         var otherRequest = await RequestRefundAsync(independent, otherOrder, otherConfirmation, 2000);
         using var billing = await ManualPaymentTests.SignInBillingAsync(fixture.Checkout);
         foreach (var (id, end) in new[] { (request, Boundary), (otherRequest, Boundary.AddDays(2)) })

@@ -33,8 +33,12 @@ public sealed partial class BillingInvitationTests
         using var changed = await IssueAsync(owner.Client, account, BillingAccountsFixture.UniqueEmail(), key);
         Assert.Equal(HttpStatusCode.Conflict, changed.StatusCode);
         Assert.Single(await InboxAsync(named.Client));
-        Assert.Equal(1L, await BillingAccountsFixture.CountAsync(database, host.Fixture, "SELECT count(*) FROM billing_account_invitations"));
-        Assert.Equal(5L, await BillingAccountsFixture.CountAsync(database, host.Fixture, "SELECT count(*) FROM billing_invitation_issue_receipts"));
+        Assert.Equal(
+            1L,
+            await BillingAccountsFixture.CountAsync(database, host.Fixture, "SELECT count(*) FROM billing_account_invitations"));
+        Assert.Equal(
+            5L,
+            await BillingAccountsFixture.CountAsync(database, host.Fixture, "SELECT count(*) FROM billing_invitation_issue_receipts"));
     }
 
     [Fact]

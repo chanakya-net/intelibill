@@ -75,7 +75,8 @@ internal static class OfflineSaleSyncHelpers
             return null;
         }
 
-        var error = arithmetic.IsUnsupportedVersion ? Errors.Sale.OfflineCalculationVersionUnsupported : Errors.Sale.OfflineArithmeticMismatch;
+        var error = arithmetic.IsUnsupportedVersion ? Errors.Sale.OfflineCalculationVersionUnsupported : Errors.Sale
+            .OfflineArithmeticMismatch;
         return new OfflineSalePostingOutcome.Held(
             ReconciliationIssueType.ArithmeticConflict,
             error,
@@ -238,12 +239,17 @@ internal static class OfflineSaleSyncHelpers
             var cost = SaleEconomicsCalculator.RecordedCost(frozen.Quantity, frozen.CostPrice);
             if (frozen.TaxableAmount < cost)
             {
-                Add("offline_sync.below_recorded_cost", FormattableString.Invariant($"Issued offline invoice retained: net revenue {frozen.TaxableAmount:0.00}, recorded cost {cost:0.00}, loss {cost - frozen.TaxableAmount:0.00}."));
+                Add(
+                    "offline_sync.below_recorded_cost",
+                    FormattableString.Invariant(
+                        $"Issued offline invoice retained: net revenue {frozen.TaxableAmount:0.00}, recorded cost {cost:0.00}, loss {cost - frozen.TaxableAmount:0.00}."));
             }
 
             if (frozen.CostPrice != validated.Batch!.CostPrice)
             {
-                Add("offline_sync.recorded_cost_variance", "Current recorded batch cost differs from the frozen invoice cost; the issued cost snapshot was preserved.");
+                Add(
+                    "offline_sync.recorded_cost_variance",
+                    "Current recorded batch cost differs from the frozen invoice cost; the issued cost snapshot was preserved.");
             }
 
             void Add(string code, string message)
@@ -283,7 +289,8 @@ internal static class OfflineSaleSyncHelpers
                     ? line
                     : null;
             var printedPrice = printedLine?.SalesPrice ?? validated.Command.SalesPrice;
-            var message = $"Offline price variance for item '{validated.Item!.Name}' batch '{validated.Batch!.BatchNumber}': printed {printedPrice}, current {validated.Batch!.SalesPrice}.";
+            var message =
+                $"Offline price variance for item '{validated.Item!.Name}' batch '{validated.Batch!.BatchNumber}': printed {printedPrice}, current {validated.Batch!.SalesPrice}.";
             warnings.Add(message);
             issues.Add(ReconciliationIssue.Create(
                 shopId,
@@ -419,7 +426,8 @@ internal static class OfflineSaleSyncHelpers
 
             if (consumedQuantity < validated.Command.Quantity)
             {
-                var message = $"Offline stock shortage for item '{validated.Item!.Name}' batch '{validated.Batch!.BatchNumber}': printed {validated.Command.Quantity}, consumed {consumedQuantity}.";
+                var message =
+                    $"Offline stock shortage for item '{validated.Item!.Name}' batch '{validated.Batch!.BatchNumber}': printed {validated.Command.Quantity}, consumed {consumedQuantity}.";
                 warnings.Add(message);
                 issues.Add(ReconciliationIssue.Create(
                     shopId,

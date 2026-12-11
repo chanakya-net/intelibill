@@ -333,7 +333,11 @@ internal sealed partial class BillingContactStore
         var existingOp = await ReadOperationAsync(row.AccountId, action, operationKey, ct);
         if (existingOp is not null)
         {
-            return MatchesOperation(existingOp, row.Id, actorId, payloadHash) ? ToContract(row) : Errors.Notifications.ContactOperationMismatch;
+            return MatchesOperation(
+                existingOp,
+                row.Id,
+                actorId,
+                payloadHash) ? ToContract(row) : Errors.Notifications.ContactOperationMismatch;
         }
 
         if (row.RevokedAt is not null)

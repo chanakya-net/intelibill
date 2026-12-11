@@ -22,7 +22,11 @@ public sealed class ReconciliationCaseAuthorizer(
         CancellationToken cancellationToken)
     {
         if (liveSessionAuthority is not null
-            && await liveSessionAuthority.SessionDenialAsync(command.Session, command.ActorUserId, command.ShopId, cancellationToken) is { } sessionDenied)
+            && await liveSessionAuthority.SessionDenialAsync(
+                command.Session,
+                command.ActorUserId,
+                command.ShopId,
+                cancellationToken) is { } sessionDenied)
         {
             return sessionDenied;
         }
@@ -55,7 +59,11 @@ public sealed class ReconciliationCaseAuthorizer(
         CancellationToken cancellationToken)
     {
         if (liveSessionAuthority is not null
-            && await liveSessionAuthority.SessionDenialAsync(command.Session, command.ActorUserId, command.ShopId, cancellationToken) is { } sessionDenied)
+            && await liveSessionAuthority.SessionDenialAsync(
+                command.Session,
+                command.ActorUserId,
+                command.ShopId,
+                cancellationToken) is { } sessionDenied)
         {
             return sessionDenied;
         }
@@ -85,12 +93,20 @@ public sealed class ReconciliationCaseAuthorizer(
         CancellationToken cancellationToken)
     {
         if (liveSessionAuthority is not null
-            && await liveSessionAuthority.SessionDenialAsync(command.Session, command.ActorUserId, command.ShopId, cancellationToken) is { } sessionDenied)
+            && await liveSessionAuthority.SessionDenialAsync(
+                command.Session,
+                command.ActorUserId,
+                command.ShopId,
+                cancellationToken) is { } sessionDenied)
         {
             return sessionDenied;
         }
 
-        var liveRoleResult = await ReconciliationActor.ResolveRoleAsync(userRepository, command.ActorUserId, command.ShopId, cancellationToken);
+        var liveRoleResult = await ReconciliationActor.ResolveRoleAsync(
+            userRepository,
+            command.ActorUserId,
+            command.ShopId,
+            cancellationToken);
         if (liveRoleResult.IsError)
         {
             return liveRoleResult.Errors;

@@ -9,7 +9,21 @@ namespace Intelibill.Integration.Tests;
 /// <summary>Request/operation-local observations; never captures SQL parameter values.</summary>
 internal sealed class ReadQueryProbe : DbCommandInterceptor
 {
-    private static readonly string[] BusinessTables = ["sales", "sale_items", "sale_returns", "sale_return_items", "sale_return_settlements", "sale_cancellations", "sale_cancellation_lines", "credit_notes", "items", "customers", "suppliers", "customer_ledger_entries", "supplier_ledger_entries", "discount_rules"];
+    private static readonly string[] BusinessTables = [
+        "sales",
+        "sale_items",
+        "sale_returns",
+        "sale_return_items",
+        "sale_return_settlements",
+        "sale_cancellations",
+        "sale_cancellation_lines",
+        "credit_notes",
+        "items",
+        "customers",
+        "suppliers",
+        "customer_ledger_entries",
+        "supplier_ledger_entries",
+        "discount_rules"];
     private readonly AsyncLocal<Observation?> _current = new();
     private readonly ConcurrentDictionary<string, Observation> _requests = new();
     public Func<string?>? RequestIdentity { get; set; }
@@ -24,7 +38,11 @@ internal sealed class ReadQueryProbe : DbCommandInterceptor
         return observation;
     }
 
-    public override ValueTask<DbDataReader> ReaderExecutedAsync(DbCommand command, CommandExecutedEventData eventData, DbDataReader result, CancellationToken cancellationToken = default)
+    public override ValueTask<DbDataReader> ReaderExecutedAsync(
+        DbCommand command,
+        CommandExecutedEventData eventData,
+        DbDataReader result,
+        CancellationToken cancellationToken = default)
     {
         var observation = _current.Value;
         if (observation is null && RequestIdentity?.Invoke() is { } id)
@@ -44,13 +62,19 @@ internal sealed class ReadQueryProbe : DbCommandInterceptor
 
     private static bool IsBusinessRead(string sql) => sql.TrimStart().StartsWith("SELECT", StringComparison.OrdinalIgnoreCase)
         && BusinessTables
-            .Any(table => sql.Contains($"FROM {table} ", StringComparison.Ordinal) || sql.Contains($"JOIN {table} ", StringComparison.Ordinal));
+            .Any(
+                table => sql.Contains(
+                    $"FROM {table} ",
+                    StringComparison.Ordinal) || sql.Contains($"JOIN {table} ", StringComparison.Ordinal));
 
     internal sealed class Read(string sql)
     {
         public string Sql { get; } = sql;
         public int Rows { get; internal set; }
-        public bool IsAggregate => Sql.Contains("count(", StringComparison.OrdinalIgnoreCase) || Sql.Contains("sum(", StringComparison.OrdinalIgnoreCase) || Sql.Contains("EXISTS", StringComparison.OrdinalIgnoreCase);
+        public bool IsAggregate => Sql.Contains(
+            "count(",
+            StringComparison.OrdinalIgnoreCase)
+                || Sql.Contains("sum(", StringComparison.OrdinalIgnoreCase) || Sql.Contains("EXISTS", StringComparison.OrdinalIgnoreCase);
     }
 
     internal sealed class Observation(string id, Action dispose) : IDisposable
@@ -105,7 +129,13 @@ internal sealed class ReadQueryProbe : DbCommandInterceptor
 
             return found;
         }
-        public override async ValueTask DisposeAsync() { await inner.DisposeAsync(); await CompleteAsync(); await base.DisposeAsync(); GC.SuppressFinalize(this); }
+        public override async ValueTask DisposeAsync()
+        {
+            await inner.DisposeAsync();
+            await CompleteAsync();
+            await base.DisposeAsync();
+            GC.SuppressFinalize(this);
+        }
         protected override void Dispose(bool disposing) { if (disposing) { inner.Dispose(); } base.Dispose(disposing); }
         public override void Close() => inner.Close();
         public override bool NextResult() => inner.NextResult();
@@ -119,9 +149,19 @@ internal sealed class ReadQueryProbe : DbCommandInterceptor
         public override object this[string name] => inner[name];
         public override bool GetBoolean(int ordinal) => inner.GetBoolean(ordinal);
         public override byte GetByte(int ordinal) => inner.GetByte(ordinal);
-        public override long GetBytes(int ordinal, long dataOffset, byte[]? buffer, int bufferOffset, int length) => inner.GetBytes(ordinal, dataOffset, buffer, bufferOffset, length);
+        public override long GetBytes(
+            int ordinal,
+            long dataOffset,
+            byte[]? buffer,
+            int bufferOffset,
+            int length) => inner.GetBytes(ordinal, dataOffset, buffer, bufferOffset, length);
         public override char GetChar(int ordinal) => inner.GetChar(ordinal);
-        public override long GetChars(int ordinal, long dataOffset, char[]? buffer, int bufferOffset, int length) => inner.GetChars(ordinal, dataOffset, buffer, bufferOffset, length);
+        public override long GetChars(
+            int ordinal,
+            long dataOffset,
+            char[]? buffer,
+            int bufferOffset,
+            int length) => inner.GetChars(ordinal, dataOffset, buffer, bufferOffset, length);
         public override string GetDataTypeName(int ordinal) => inner.GetDataTypeName(ordinal);
         public override DateTime GetDateTime(int ordinal) => inner.GetDateTime(ordinal);
         public override decimal GetDecimal(int ordinal) => inner.GetDecimal(ordinal);
@@ -138,9 +178,13 @@ internal sealed class ReadQueryProbe : DbCommandInterceptor
         public override object GetValue(int ordinal) => inner.GetValue(ordinal);
         public override int GetValues(object[] values) => inner.GetValues(values);
         public override bool IsDBNull(int ordinal) => inner.IsDBNull(ordinal);
-        public override Task<bool> IsDBNullAsync(int ordinal, CancellationToken cancellationToken) => inner.IsDBNullAsync(ordinal, cancellationToken);
+        public override Task<bool> IsDBNullAsync(
+            int ordinal,
+            CancellationToken cancellationToken) => inner.IsDBNullAsync(ordinal, cancellationToken);
         public override T GetFieldValue<T>(int ordinal) => inner.GetFieldValue<T>(ordinal);
-        public override Task<T> GetFieldValueAsync<T>(int ordinal, CancellationToken cancellationToken) => inner.GetFieldValueAsync<T>(ordinal, cancellationToken);
+        public override Task<T> GetFieldValueAsync<T>(
+            int ordinal,
+            CancellationToken cancellationToken) => inner.GetFieldValueAsync<T>(ordinal, cancellationToken);
         public override DataTable? GetSchemaTable() => inner.GetSchemaTable();
         public override IEnumerator GetEnumerator() => ((IEnumerable)inner).GetEnumerator();
     }

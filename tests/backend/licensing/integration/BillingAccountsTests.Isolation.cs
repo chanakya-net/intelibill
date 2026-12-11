@@ -56,7 +56,12 @@ public sealed partial class BillingAccountsTests
             await AssertProblemAsync(read, HttpStatusCode.Unauthorized, "Billing.DelegationInvalid");
         }
 
-        var listWithAccount = BillingAccountsFixture.Sign(fixture, owner, BillingAccountsFixture.List, [], claims => claims["account_id"] = account);
+        var listWithAccount = BillingAccountsFixture.Sign(
+            fixture,
+            owner,
+            BillingAccountsFixture.List,
+            [],
+            claims => claims["account_id"] = account);
         using (var list = await BillingAccountsFixture.SendAsync(client, listWithAccount))
         {
             await AssertProblemAsync(list, HttpStatusCode.Unauthorized, "Billing.DelegationInvalid");
@@ -161,7 +166,12 @@ public sealed partial class BillingAccountsTests
         Assert.Equal(0L, await ReadPoolAsync(dataSource, MemberCount));
     }
 
-    private static async Task AssertRuntimeRefusedAsync(BillingDelegationFixture fixture, Guid account, Guid actor, string state, string sql)
+    private static async Task AssertRuntimeRefusedAsync(
+        BillingDelegationFixture fixture,
+        Guid account,
+        Guid actor,
+        string state,
+        string sql)
     {
         var error = await Assert.ThrowsAsync<PostgresException>(() =>
             BillingAccountsFixture.RuntimeScalarAsync(fixture, account, actor, sql));

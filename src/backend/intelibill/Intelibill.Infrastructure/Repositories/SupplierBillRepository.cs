@@ -36,7 +36,12 @@ internal sealed class SupplierBillRepository(ApplicationDbContext db, IPaymentRe
             .ToArrayAsync(ct);
 
     public Task<bool> ExistsDocumentAsync(
-        Guid shopId, Guid supplierId, DateOnly fiscalYearStart, SupplierBillDocumentType type, string documentIdentity, CancellationToken ct) =>
+        Guid shopId,
+        Guid supplierId,
+        DateOnly fiscalYearStart,
+        SupplierBillDocumentType type,
+        string documentIdentity,
+        CancellationToken ct) =>
         DbSet.AnyAsync(bill => bill.ShopId == shopId
             && bill.SupplierId == supplierId
             && bill.FiscalYearStart == fiscalYearStart

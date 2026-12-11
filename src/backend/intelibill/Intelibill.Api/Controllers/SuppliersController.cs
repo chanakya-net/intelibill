@@ -35,7 +35,9 @@ public sealed class SuppliersController : AuthenticatedControllerBase
 
     [HttpGet]
     [LicenceAction(LicenceAction.History)]
-    public async Task<IActionResult> GetSuppliers([FromQuery(Name = "include_system")] bool includeSystem = true, CancellationToken cancellationToken = default)
+    public async Task<IActionResult> GetSuppliers(
+        [FromQuery(Name = "include_system")] bool includeSystem = true,
+        CancellationToken cancellationToken = default)
     {
         var auth = CheckAuthAndShop();
         if (auth is not null)
@@ -85,7 +87,11 @@ public sealed class SuppliersController : AuthenticatedControllerBase
         }
 
         var result = await Bus.InvokeAsync<ErrorOr<SupplierDirectoryDto>>(
-            new GetSupplierDirectoryQuery(UserId!.Value, ActiveShopId!.Value, new PartyDirectoryQuery(search, status, pageNumber, pageSize), includeSystem), cancellationToken);
+            new GetSupplierDirectoryQuery(
+                UserId!.Value,
+                ActiveShopId!.Value,
+                new PartyDirectoryQuery(search, status, pageNumber, pageSize),
+                includeSystem), cancellationToken);
         return result.ToActionResult(Ok);
     }
 
@@ -148,7 +154,10 @@ public sealed class SuppliersController : AuthenticatedControllerBase
     [HttpPut("{supplierId:guid}")]
     [Authorize(Policy = "OwnerOnly")]
     [LicenceAction(LicenceAction.OperationalCapacity)]
-    public async Task<IActionResult> EditSupplier(Guid supplierId, [FromBody] EditSupplierRequest request, CancellationToken cancellationToken)
+    public async Task<IActionResult> EditSupplier(
+        Guid supplierId,
+        [FromBody] EditSupplierRequest request,
+        CancellationToken cancellationToken)
     {
         var auth = CheckAuthAndShop();
         if (auth is not null)
@@ -210,7 +219,10 @@ public sealed class SuppliersController : AuthenticatedControllerBase
     [HttpPost("{supplierId:guid}/payments")]
     [Authorize(Policy = "OwnerOrManager")]
     [LicenceAction(LicenceAction.DueSettlement)]
-    public async Task<IActionResult> MakePayment(Guid supplierId, [FromBody] MakePaymentRequest request, CancellationToken cancellationToken)
+    public async Task<IActionResult> MakePayment(
+        Guid supplierId,
+        [FromBody] MakePaymentRequest request,
+        CancellationToken cancellationToken)
     {
         var auth = CheckAuthAndShop();
         if (auth is not null)

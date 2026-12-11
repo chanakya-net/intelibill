@@ -72,13 +72,16 @@ public sealed partial class RuntimeRoleGuard(
 
     public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "Restricted runtime role check skipped. Set Database:RequireRestrictedRuntimeRole to enable it.")]
+    [LoggerMessage(Level = LogLevel
+        .Information, Message = "Restricted runtime role check skipped. Set Database:RequireRestrictedRuntimeRole to enable it.")]
     private static partial void LogCheckSkipped(ILogger logger);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Runtime identity verified: it cannot bypass row-level security.")]
     private static partial void LogIdentityVerified(ILogger logger);
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Could not reach the database to verify the runtime identity (attempt {Attempt} of {Attempts}): {FailureType}, SQLSTATE {SqlState}. Retrying.")]
+    [LoggerMessage(Level = LogLevel
+        .Warning, Message =
+            "Could not reach the database to verify the runtime identity (attempt {Attempt} of {Attempts}): {FailureType}, SQLSTATE {SqlState}. Retrying.")]
     private static partial void LogConnectRetry(ILogger logger, int attempt, int attempts, string failureType, string? sqlState);
 
     /// <summary>

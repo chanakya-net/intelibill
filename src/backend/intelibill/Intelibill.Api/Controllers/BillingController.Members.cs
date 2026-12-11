@@ -43,7 +43,11 @@ public sealed partial class BillingController
             return SessionInvalid();
         }
 
-        var result = await invitations.LookupMemberAsync(caller, accountId, new(request.RecipientKind, request.Recipient), cancellationToken);
+        var result = await invitations.LookupMemberAsync(
+            caller,
+            accountId,
+            new(request.RecipientKind, request.Recipient),
+            cancellationToken);
         return result.IsError ? Failure(result.FirstError) : Ok(result.Value);
     }
 

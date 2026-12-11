@@ -86,7 +86,13 @@ internal sealed class OfflineSaleVarianceAnalyzer(
         {
             if (existing.Status != ReconciliationCaseStatus.Resolved && observation is not null)
             {
-                await AttachLicenceObservationAsync(existing, offlineSubmissionId, observation, observedAt, advanceVersionOnNewObservation: true, cancellationToken);
+                await AttachLicenceObservationAsync(
+                    existing,
+                    offlineSubmissionId,
+                    observation,
+                    observedAt,
+                    advanceVersionOnNewObservation: true,
+                    cancellationToken);
             }
 
             return existing;
@@ -111,7 +117,13 @@ internal sealed class OfflineSaleVarianceAnalyzer(
 
         if (observation is not null)
         {
-            await AttachLicenceObservationAsync(issue, offlineSubmissionId, observation, observedAt, advanceVersionOnNewObservation: false, cancellationToken);
+            await AttachLicenceObservationAsync(
+                issue,
+                offlineSubmissionId,
+                observation,
+                observedAt,
+                advanceVersionOnNewObservation: false,
+                cancellationToken);
         }
 
         return issue;

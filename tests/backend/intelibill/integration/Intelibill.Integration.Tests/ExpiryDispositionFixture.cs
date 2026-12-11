@@ -38,7 +38,8 @@ public abstract class ExpiryDispositionFixture(PostgreSqlTestFixture fixture) : 
     protected sealed record Shop(HttpClient Client, string Token) : IDisposable { public void Dispose() => Client.Dispose(); }
     protected sealed record SoldSale(Guid SaleId, string InvoiceNumber, Guid LineId, Guid BatchId);
 
-    protected Task<InventoryBatch> BatchAsync(SoldSale sale) => QueryAsync(db => db.InventoryBatches.Include(x => x.Item).SingleAsync(x => x.Id == sale.BatchId));
+    protected Task<InventoryBatch> BatchAsync(
+        SoldSale sale) => QueryAsync(db => db.InventoryBatches.Include(x => x.Item).SingleAsync(x => x.Id == sale.BatchId));
     protected Task<SaleReturn> ReturnAsync(Guid id) => QueryAsync(db => db.SaleReturns.Include(x => x.Items).SingleAsync(x => x.Id == id));
     protected async Task<(Guid Return, Guid Root, InventoryBatch Batch)> RecoverAsync(Shop shop, SoldSale sale, decimal quantity = 2m)
     {
@@ -48,8 +49,27 @@ public abstract class ExpiryDispositionFixture(PostgreSqlTestFixture fixture) : 
         Assert.NotNull(line.QuarantineChangeId);
         return (id, line.QuarantineChangeId!.Value, await BatchAsync(sale));
     }
-    protected static Task<HttpResponseMessage> DisposeAsync(Shop shop, Guid batchId, Guid root, uint version, decimal quantity = 2m, string? key = null, string action = "Dispose") =>
-        SendAsync(shop, HttpMethod.Post, $"/api/inventory/batches/{batchId}/dispositions", new { operationKey = key ?? Guid.NewGuid().ToString(), expectedVersion = version, quarantineChangeId = root, action, quantity, reason = "Recovered goods disposal" });
+    protected static Task<HttpResponseMessage> DisposeAsync(
+        Shop shop,
+        Guid batchId,
+        Guid root,
+        uint version,
+        decimal quantity = 2m,
+        string? key = null,
+        string action = "Dispose") =>
+        SendAsync(
+            shop,
+            HttpMethod.Post,
+            $"/api/inventory/batches/{batchId}/dispositions",
+            new
+            {
+                operationKey = key ?? Guid.NewGuid().ToString(),
+                expectedVersion = version,
+                quarantineChangeId = root,
+                action,
+                quantity,
+                reason = "Recovered goods disposal"
+            });
     protected static async Task AssertCodeAsync(HttpResponseMessage response, string code)
     {
         var content = await response.Content.ReadAsStringAsync();
@@ -80,7 +100,13 @@ public abstract class ExpiryDispositionFixture(PostgreSqlTestFixture fixture) : 
             paymentMethod = 1,
             paidAmount = decimal.Round(quantity * 118m, 2, MidpointRounding.AwayFromZero),
             dueAmount = 0m,
-            items = new[] { new { barcode = b.Item.Barcode,batchNumber = b.BatchNumber,itemName = b.Item.Name,quantity,costPrice = 80m,salesPrice = 100m,
+            items = new[] { new {
+                barcode = b.Item.Barcode,
+                batchNumber = b.BatchNumber,
+                itemName = b.Item.Name,
+                quantity,
+                costPrice = 80m,
+                salesPrice = 100m,
                 mrp = 120m,taxRatePercent = 18m,isPriceIncludingTax = false,inventoryBatchId = b.Id } }
         });
 

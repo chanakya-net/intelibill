@@ -130,7 +130,8 @@ public sealed partial class HostIsolationTests(IsolatedLicensingPostgreSqlFixtur
             var value = await LicensingPostgreSqlFixture.ReadScalarAsync(runtime,
                 "SELECT value FROM public.licensing_probe WHERE value = 43");
             Assert.Equal(43, value);
-            output.WriteLine("Both crossed database logins and runtime CREATE TABLE received SQLSTATE 42501; migrator DDL and runtime DML succeeded; row 43 retained after restart.");
+            output.WriteLine(
+                "Both crossed database logins and runtime CREATE TABLE received SQLSTATE 42501; migrator DDL and runtime DML succeeded; row 43 retained after restart.");
         }
         finally
         {

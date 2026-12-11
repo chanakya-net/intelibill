@@ -26,9 +26,21 @@ public sealed partial class InvoiceDownloadTests
         // Right account + no actor -> 0 rows.
         await AssertMemberReadAsync(fixture, purchase.Account, actor: null, action: null, expectedCount: 0, expectedBytes: null);
         // Right account + live member + unrelated delegation action in same tx -> 0 rows.
-        await AssertMemberReadAsync(fixture, purchase.Account, purchase.Payer.UserId, MerchantBillingDelegationV1.ReadAccount, expectedCount: 0, expectedBytes: null);
+        await AssertMemberReadAsync(
+            fixture,
+            purchase.Account,
+            purchase.Payer.UserId,
+            MerchantBillingDelegationV1.ReadAccount,
+            expectedCount: 0,
+            expectedBytes: null);
         // Right account + live member + consumed billing.document.download in same tx -> 1 row with exact bytes.
-        await AssertMemberReadAsync(fixture, purchase.Account, purchase.Payer.UserId, BillingDocumentsV1.Download, expectedCount: 1, expectedBytes: pdf);
+        await AssertMemberReadAsync(
+            fixture,
+            purchase.Account,
+            purchase.Payer.UserId,
+            BillingDocumentsV1.Download,
+            expectedCount: 1,
+            expectedBytes: pdf);
 
         Assert.Equal(1L, await fixture.CountAsync("billing_document_versions"));
     }

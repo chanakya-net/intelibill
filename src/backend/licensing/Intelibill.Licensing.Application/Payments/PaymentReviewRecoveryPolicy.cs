@@ -43,7 +43,9 @@ internal static class PaymentReviewRecoveryPolicy
             return null;
         }
 
-        return withdrawals.Where(w => w.RecordedAt <= quote.CreatedAt).Select(w => w.Revision).Prepend(0).Any(candidate => candidate < prior.CancellationRevision &&
+        return withdrawals.Where(
+            w => w.RecordedAt <= quote.CreatedAt).Select(
+                w => w.Revision).Prepend(0).Any(candidate => candidate < prior.CancellationRevision &&
             (original with { Prior = prior with { CancellationRevision = candidate } }).Matches(quote)) ? live : null;
     }
 }

@@ -56,7 +56,8 @@ public sealed partial class BillingManagerRemovalTests(LicensingPostgreSqlFixtur
         }
 
         await AssertDeniedAsync(await manager.PostAsJsonAsync(scenario.Path + "/affiliations", action));
-        await AssertDeniedAsync(await manager.PostAsJsonAsync(scenario.Path + "/affiliations", action with { operationKey = Guid.NewGuid() }));
+        await AssertDeniedAsync(
+            await manager.PostAsJsonAsync(scenario.Path + "/affiliations", action with { operationKey = Guid.NewGuid() }));
 
         using var shopConsent = await manager.GetAsync(consent);
         Assert.Equal(HttpStatusCode.OK, shopConsent.StatusCode);
@@ -71,7 +72,10 @@ public sealed partial class BillingManagerRemovalTests(LicensingPostgreSqlFixtur
     {
         await using var scenario = await StartAsync();
         await AssertDeniedAsync(await scenario.RemoveAsync(caller: scenario.Manager));
-        await AssertCodeAsync(await scenario.RemoveAsync(member: scenario.OwnerMember), HttpStatusCode.Conflict, "Billing.OwnerRemovalForbidden");
+        await AssertCodeAsync(
+            await scenario.RemoveAsync(member: scenario.OwnerMember),
+            HttpStatusCode.Conflict,
+            "Billing.OwnerRemovalForbidden");
         await AssertCodeAsync(await scenario.RemoveAsync(member: Guid.NewGuid()), HttpStatusCode.NotFound, "Billing.MemberUnavailable");
         await AssertCodeAsync(await scenario.RemoveAsync(version: 2), HttpStatusCode.Conflict, "Billing.MemberVersionConflict");
 
@@ -83,7 +87,10 @@ public sealed partial class BillingManagerRemovalTests(LicensingPostgreSqlFixtur
         Assert.Equal(body, await replay.Content.ReadAsStringAsync());
         await AssertDeniedAsync(await scenario.RemoveAsync(caller: scenario.Manager));
         await AssertCodeAsync(await scenario.RemoveAsync(reason: "Changed"), HttpStatusCode.Conflict, "Billing.OperationPayloadMismatch");
-        await AssertCodeAsync(await scenario.RemoveAsync(member: Guid.NewGuid()), HttpStatusCode.Conflict, "Billing.OperationPayloadMismatch");
+        await AssertCodeAsync(
+            await scenario.RemoveAsync(member: Guid.NewGuid()),
+            HttpStatusCode.Conflict,
+            "Billing.OperationPayloadMismatch");
         await AssertCodeAsync(await scenario.RemoveAsync(key: Guid.NewGuid()), HttpStatusCode.Conflict, "Billing.MemberVersionConflict");
         Assert.Equal(1L, await scenario.CountAsync("SELECT count(*) FROM billing_member_removals"));
     }
@@ -168,7 +175,8 @@ public sealed partial class BillingManagerRemovalTests(LicensingPostgreSqlFixtur
             {
                 var licensing = BillingAccountsFixture.LicensingApi(fixture, settings: settings);
                 var merchant = fixture.MerchantApi(
-                    handler: () => capture?.Attach(licensing.Server.CreateHandler()) ?? (HttpMessageHandler)licensing.Server.CreateHandler(),
+                    handler: () => capture?.Attach(
+                        licensing.Server.CreateHandler()) ?? (HttpMessageHandler)licensing.Server.CreateHandler(),
                     configure: services => services.AddSingleton<TimeProvider>(fixture.Clock),
                     settings: deliveryKey is null ? null : ShopAffiliationTests.MerchantSettings(deliveryKey));
                 scenario = new Scenario(database, fixture, licensing, merchant, leasedSlot, ownsSlot);
@@ -274,8 +282,12 @@ public sealed partial class BillingManagerRemovalTests(LicensingPostgreSqlFixtur
             ManagerActor = await BillingDelegationTests.SeedMerchantAsync(merchant.Services, ManagerEmail);
             Shop = await SeedShopAsync(database, ManagerActor, slot);
             ShopAuthorities = await ShopAuthoritiesAsync(database, slot);
-            Owner.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", await BillingDelegationTests.LoginAsync(Owner, OwnerEmail));
-            Manager.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", await BillingDelegationTests.LoginAsync(Manager, ManagerEmail));
+            Owner.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(
+                "Bearer",
+                await BillingDelegationTests.LoginAsync(Owner, OwnerEmail));
+            Manager.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(
+                "Bearer",
+                await BillingDelegationTests.LoginAsync(Manager, ManagerEmail));
             Path = $"/api/billing/accounts/{await CreateAsync(Owner):D}";
             using var issue = await Owner.PostAsJsonAsync(Path + "/invitations", new
             {

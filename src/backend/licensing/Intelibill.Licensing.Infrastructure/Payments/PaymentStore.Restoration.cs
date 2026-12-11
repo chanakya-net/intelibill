@@ -55,7 +55,13 @@ internal sealed partial class PaymentStore
         PaymentRestorationEvidence evidence,
         CancellationToken ct)
     {
-        var statementRow = CreatePaymentRestorationHoldRecordForRecordRestorationHold(account, order, attempt, receipt, effectiveAt, evidence);
+        var statementRow = CreatePaymentRestorationHoldRecordForRecordRestorationHold(
+            account,
+            order,
+            attempt,
+            receipt,
+            effectiveAt,
+            evidence);
         await using var statementWrite = await db.CreateStatementWriteAsync(ct);
         statementWrite.Add(statementRow);
         await statementWrite.SaveChangesAsync(ct);

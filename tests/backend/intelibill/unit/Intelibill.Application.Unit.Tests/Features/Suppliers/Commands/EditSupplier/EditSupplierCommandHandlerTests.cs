@@ -56,7 +56,15 @@ public class EditSupplierCommandHandlerTests
         actor.AddShopMembership(ShopMembership.Create(shop.Id, actor.Id, ShopRole.Owner, true));
 
         var otherShopId = Guid.NewGuid();
-        var supplier = Supplier.Create(otherShopId, "Other", null, null, new("Addr", "City", "560001"), TestSupplierProfiles.Karnataka, true, false);
+        var supplier = Supplier.Create(
+            otherShopId,
+            "Other",
+            null,
+            null,
+            new("Addr", "City", "560001"),
+            TestSupplierProfiles.Karnataka,
+            true,
+            false);
 
         _userRepository.GetByIdWithDetailsAsync(actor.Id, Arg.Any<CancellationToken>()).Returns(actor);
         _supplierRepository.GetByIdAsync(supplier.Id, Arg.Any<CancellationToken>()).Returns(supplier);
@@ -120,5 +128,11 @@ public class EditSupplierCommandHandlerTests
         await _unitOfWork.DidNotReceive().SaveChangesAndCommitAsync(Arg.Any<CancellationToken>());
     }
     private EditSupplierCommandHandler CreateHandler() =>
-        new(_userRepository, _supplierRepository, new DefinitionCreationTransaction(_unitOfWork, _authority, _fence), Substitute.For<ISupplierReturnMutationLock>(), _authority, _unitOfWork);
+        new(
+            _userRepository,
+            _supplierRepository,
+            new DefinitionCreationTransaction(_unitOfWork, _authority, _fence),
+            Substitute.For<ISupplierReturnMutationLock>(),
+            _authority,
+            _unitOfWork);
 }

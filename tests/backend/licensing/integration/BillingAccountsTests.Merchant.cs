@@ -34,7 +34,9 @@ public sealed partial class BillingAccountsTests
 
         var rows = await BillingAccountsFixture.ReadAccountRowsAsync(database, host.Fixture);
         Assert.Equal(3, rows.Length);
-        Assert.Equal(new[] { first, second }.Order(), rows.Where(row => row.MerchantUserId == a.Actor).Select(row => row.AccountId).Order());
+        Assert.Equal(
+            new[] { first, second }.Order(),
+            rows.Where(row => row.MerchantUserId == a.Actor).Select(row => row.AccountId).Order());
         Assert.Equal(other, Assert.Single(rows, row => row.MerchantUserId == b.Actor).AccountId);
         Assert.All(rows, row => Assert.Equal((1, 1), (row.Role, row.Status)));
         Assert.Equal(0L, await BillingAccountsFixture.CountAsync(database, host.Fixture, """

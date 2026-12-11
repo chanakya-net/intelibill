@@ -54,7 +54,10 @@ public sealed partial class QuarantineDispositionLicensingTests
         await using var db = Open(Factory.RuntimeConnectionString);
         var proofTime = verified ?? now;
         var snapshot = new EntitlementSnapshotV1(1, EntitlementSnapshotsV1.PolicyVersion, Guid.NewGuid(),
-            account, shopId, request, new(1, proofTime, accountSecurity ? "Security" : "Unrestricted", null, accountSecurity ? security : null),
+            account,
+            shopId,
+            request,
+            new(1, proofTime, accountSecurity ? "Security" : "Unrestricted", null, accountSecurity ? security : null),
             new(1, proofTime, state, term, "Paid", proofTime.AddDays(-1), end, end, 2, 3,
                 accountSecurity ? null : security));
         var body = JsonSerializer.SerializeToUtf8Bytes(snapshot, EntitlementSnapshotsV1.Json);
@@ -63,7 +66,9 @@ public sealed partial class QuarantineDispositionLicensingTests
         var fence = new ShopLicenceFence(db, new LicenceActionPolicy(), _clock);
         var result = await new EntitlementProjectionStore(db, _clock, fence).ApplyAsync(snapshot, body, proof, CancellationToken.None);
         Assert.False(result.IsError, result.IsError ? result.FirstError.Code : null);
-        Assert.Equal("Applied", JsonSerializer.Deserialize<EntitlementAcknowledgementV1>(result.Value, EntitlementSnapshotsV1.Json)?.Outcome);
+        Assert.Equal(
+            "Applied",
+            JsonSerializer.Deserialize<EntitlementAcknowledgementV1>(result.Value, EntitlementSnapshotsV1.Json)?.Outcome);
         if (enforced)
         {
             Assert.Equal(1, await migrator.Database.ExecuteSqlAsync($"""

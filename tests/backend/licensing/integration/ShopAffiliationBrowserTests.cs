@@ -27,7 +27,9 @@ public sealed class ShopAffiliationBrowserTests(LicensingPostgreSqlFixture datab
             settings: ShopAffiliationTests.LicensingSettings(fixture, key));
         licensing.UseKestrel(options => options.Listen(IPAddress.Loopback, 0));
         using var licensingClient = licensing.CreateClient();
-        await using var merchant = fixture.MerchantApi(licensingClient.BaseAddress!.AbsoluteUri, settings: ShopAffiliationTests.MerchantSettings(key));
+        await using var merchant = fixture.MerchantApi(
+            licensingClient.BaseAddress!.AbsoluteUri,
+            settings: ShopAffiliationTests.MerchantSettings(key));
         merchant.UseKestrel(options => options.Listen(IPAddress.Loopback, 0));
         using var merchantClient = merchant.CreateClient();
         var payerEmail = BillingAccountsFixture.UniqueEmail();
@@ -46,7 +48,12 @@ public sealed class ShopAffiliationBrowserTests(LicensingPostgreSqlFixture datab
 
         Assert.Equal(before, await MerchantAuthorityAsync(fixture));
         Assert.Equal(1L, await BillingAccountsFixture.CountAsync(database, fixture, "SELECT count(*) FROM public.shop_affiliations"));
-        Assert.Equal(1L, await BillingAccountsFixture.CountAsync(database, fixture, "SELECT count(*) FROM public.shop_affiliation_inbox WHERE status = 'Applied'"));
+        Assert.Equal(
+            1L,
+            await BillingAccountsFixture.CountAsync(
+                database,
+                fixture,
+                "SELECT count(*) FROM public.shop_affiliation_inbox WHERE status = 'Applied'"));
     }
 
     private static async Task<Guid> SeedShopAsync(BillingDelegationFixture fixture, Guid owner)
@@ -63,7 +70,9 @@ public sealed class ShopAffiliationBrowserTests(LicensingPostgreSqlFixture datab
 
     private async Task<Guid> SeedAccountAsync(HttpClient client, string payerEmail, BillingDelegationFixture fixture)
     {
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", await BillingDelegationTests.LoginAsync(client, payerEmail));
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(
+            "Bearer",
+            await BillingDelegationTests.LoginAsync(client, payerEmail));
         using var created = await client.PostAsJsonAsync("/api/billing/accounts",
             new { name = "Fixture Payer Account", operationKey = Guid.NewGuid() });
         Assert.Equal(HttpStatusCode.Created, created.StatusCode);
@@ -91,7 +100,12 @@ public sealed class ShopAffiliationBrowserTests(LicensingPostgreSqlFixture datab
             RedirectStandardOutput = true,
             RedirectStandardError = true,
         };
-        foreach (var argument in new[] { "x", "playwright", "test", "--config", "../../../tests/backend/licensing/browser/playwright.shop-affiliation.config.ts" })
+        foreach (var argument in new[] {
+            "x",
+            "playwright",
+            "test",
+            "--config",
+            "../../../tests/backend/licensing/browser/playwright.shop-affiliation.config.ts" })
         {
             start.ArgumentList.Add(argument);
         }

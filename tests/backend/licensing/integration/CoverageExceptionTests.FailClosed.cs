@@ -155,7 +155,9 @@ public sealed partial class CoverageExceptionTests
 
         // While Preparing: spare-slot assignment, #913 scheduled replacement, renewal quote, overlapping paid purchase,
         // and overlapping complimentary grant are all refused.
-        using (var slotBusy = await p.Payer.Client.PostAsJsonAsync(SlotAssignmentTests.Slots(p, term), SlotAssignmentTests.Request(p.Shops[3].ShopId, Guid.NewGuid())))
+        using (var slotBusy = await p.Payer.Client.PostAsJsonAsync(
+            SlotAssignmentTests.Slots(p, term),
+            SlotAssignmentTests.Request(p.Shops[3].ShopId, Guid.NewGuid())))
         {
             Assert.Equal("Coverage.SlotUnavailable", await CatalogueAdminFixture.CodeAsync(slotBusy));
         }

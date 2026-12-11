@@ -65,7 +65,9 @@ public sealed partial class SynchronizationStatusTests
         await SendAcknowledgementAsync(fixture, ack with { Outcome = "NeedsReview", Disposition = "ConflictingShopScope" });
         var review = await BothAsync(owner, manager, account, "NeedsReview", "Acknowledged");
         Assert.Equal("ConflictingShopScope", review.GetProperty("attention").GetString());
-        Assert.Equal(late.GetProperty("lastSynchronizedAt").GetDateTimeOffset(), review.GetProperty("lastSynchronizedAt").GetDateTimeOffset());
+        Assert.Equal(
+            late.GetProperty("lastSynchronizedAt").GetDateTimeOffset(),
+            review.GetProperty("lastSynchronizedAt").GetDateTimeOffset());
 
         var replacement = await ScanAtBoundaryAsync(fixture, underReview);
         await fixture.DrainAsync(source: true);

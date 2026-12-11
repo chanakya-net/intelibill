@@ -9,7 +9,13 @@ public sealed class TillClose : BaseEntity
     public Guid SessionId { get; private set; }
     public decimal OpeningFloat { get; private set; }
     public long LastMovementSequence { get; private set; }
-    public TillTotals Totals { get; private set; } = new(new Dictionary<Enums.ReceiptTenderMethod, decimal>(), new Dictionary<string, decimal>(), 0, 0, 0, 0);
+    public TillTotals Totals { get; private set; } = new(
+        new Dictionary<Enums.ReceiptTenderMethod, decimal>(),
+        new Dictionary<string, decimal>(),
+        0,
+        0,
+        0,
+        0);
     public decimal ExpectedCash { get; private set; }
     public decimal CountedCash { get; private set; }
     public decimal Variance { get; private set; }
@@ -34,7 +40,8 @@ public sealed class TillClose : BaseEntity
             LastMovementSequence = session.LastMovementSequence,
             Totals = totals with
             {
-                RecordedTenderTotals = new System.Collections.ObjectModel.ReadOnlyDictionary<Enums.ReceiptTenderMethod, decimal>(totals.RecordedTenderTotals.ToDictionary()),
+                RecordedTenderTotals = new System.Collections.ObjectModel.ReadOnlyDictionary<Enums.ReceiptTenderMethod, decimal>(
+                    totals.RecordedTenderTotals.ToDictionary()),
                 PurposeTotals = new System.Collections.ObjectModel.ReadOnlyDictionary<string, decimal>(totals.PurposeTotals.ToDictionary())
             },
             ExpectedCash = expectedCash,

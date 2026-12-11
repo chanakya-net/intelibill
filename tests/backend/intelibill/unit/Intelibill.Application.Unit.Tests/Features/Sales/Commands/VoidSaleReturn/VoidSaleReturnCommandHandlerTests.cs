@@ -45,10 +45,21 @@ public sealed class VoidSaleReturnCommandHandlerTests
             new SaleReturnStockPoster(_inventoryRepository, _inventoryBatchRepository, _stockTransactionRepository, dispositions),
             _customerLedgerEntryRepository,
             _creditNoteRepository,
-            new SaleReturnMutationCoordinator(_saleRepository, _shopRepository, _postingPeriods, new BusinessClock(_time), _unitOfWork, Substitute.For<IExpiryPolicyFence>(), Substitute.For<IShopLicenceFence>()),
+            new SaleReturnMutationCoordinator(
+                _saleRepository,
+                _shopRepository,
+                _postingPeriods,
+                new BusinessClock(_time),
+                _unitOfWork,
+                Substitute.For<IExpiryPolicyFence>(),
+                Substitute.For<IShopLicenceFence>()),
             _unitOfWork,
             new BusinessClock(_time),
-            new TillSourceSettlementService(Substitute.For<ITillSessionPolicy>(), BusinessTestDoubles.DisabledTillPosting(), _shopRepository, new BusinessClock(_time)),
+            new TillSourceSettlementService(
+                Substitute.For<ITillSessionPolicy>(),
+                BusinessTestDoubles.DisabledTillPosting(),
+                _shopRepository,
+                new BusinessClock(_time)),
             _executor, dispositions);
     }
 
@@ -137,7 +148,10 @@ public sealed class VoidSaleReturnCommandHandlerTests
             _saleReturnRepository.GetVoidTargetAsync(fixture.Shop.Id, fixture.SaleReturn.Id, Arg.Any<CancellationToken>());
             _saleRepository.LockForReturnMutationAsync(fixture.Shop.Id, fixture.Sale.Id, Arg.Any<CancellationToken>());
             _saleReturnRepository.GetByIdWithItemsAsync(fixture.Shop.Id, fixture.SaleReturn.Id, Arg.Any<CancellationToken>());
-            _creditNoteRepository.GetBySaleReturnIdForUpdateWithRedemptionsAsync(fixture.Shop.Id, fixture.SaleReturn.Id, Arg.Any<CancellationToken>());
+            _creditNoteRepository.GetBySaleReturnIdForUpdateWithRedemptionsAsync(
+                fixture.Shop.Id,
+                fixture.SaleReturn.Id,
+                Arg.Any<CancellationToken>());
             _unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>());
             _unitOfWork.CommitTransactionAsync(Arg.Any<CancellationToken>());
         });
@@ -220,7 +234,11 @@ public sealed class VoidSaleReturnCommandHandlerTests
     public async Task HandleAsync_WhenAlreadyVoided_ReturnsValidationError()
     {
         var fixture = Arrange(ShopRole.Owner);
-        fixture.SaleReturn.Void(DateTimeOffset.UtcNow, global::Intelibill.Domain.Common.BusinessCalendar.DateOf(DateTimeOffset.UtcNow), fixture.User.Id, "Earlier void");
+        fixture.SaleReturn.Void(
+            DateTimeOffset.UtcNow,
+            global::Intelibill.Domain.Common.BusinessCalendar.DateOf(DateTimeOffset.UtcNow),
+            fixture.User.Id,
+            "Earlier void");
 
         var result = await CreateHandler().HandleAsync(
             new VoidSaleReturnCommand(fixture.User.Id, fixture.Shop.Id, fixture.SaleReturn.Id, "Duplicate return"),
@@ -554,7 +572,9 @@ public sealed class VoidSaleReturnCommandHandlerTests
         var member = ShopMembership.Create(fixture.Shop.Id, fixture.User.Id, ShopRole.Owner, true);
         member.ChangeAuthority(ShopRole.Owner, MembershipStatus.Suspended);
         _shopRepository.GetMembershipAsync(fixture.User.Id, fixture.Shop.Id, Arg.Any<CancellationToken>()).Returns(member);
-        var result = await CreateHandler().HandleAsync(new(fixture.User.Id, fixture.Shop.Id, fixture.SaleReturn.Id, "Error", OperationKey: "committed-key"), default);
+        var result = await CreateHandler().HandleAsync(
+            new(fixture.User.Id, fixture.Shop.Id, fixture.SaleReturn.Id, "Error", OperationKey: "committed-key"),
+            default);
         Assert.Equal("Shop.MembershipNotFound", result.FirstError.Code);
         Assert.Empty(_executor.ReceivedCalls());
     }

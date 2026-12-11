@@ -15,7 +15,9 @@ public sealed partial class SlotAssignmentTests
     internal static async Task<Guid> BeginAsync(Package p, Guid term, Guid shop)
     {
         using var response = await p.Payer.Client.PostAsJsonAsync(Slots(p, term), Request(shop, Guid.NewGuid()));
-        Assert.True(response.IsSuccessStatusCode, $"Slot request returned {(int)response.StatusCode}: {await response.Content.ReadAsStringAsync()}");
+        Assert.True(
+            response.IsSuccessStatusCode,
+            $"Slot request returned {(int)response.StatusCode}: {await response.Content.ReadAsStringAsync()}");
         return (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("assignmentId").GetGuid();
     }
 

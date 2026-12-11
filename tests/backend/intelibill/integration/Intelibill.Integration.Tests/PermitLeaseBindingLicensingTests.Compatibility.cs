@@ -42,7 +42,12 @@ public sealed partial class PermitLeaseBindingLicensingTests
             }
 
             // 3) Enforced trading restriction refuses the reservation and rolls back everything.
-            await ApplyAsync(licensed.Binding, verified.AddDays(30), revision: 2, restriction: "Trading", suspensionEffectiveAt: _clock.Now);
+            await ApplyAsync(
+                licensed.Binding,
+                verified.AddDays(30),
+                revision: 2,
+                restriction: "Trading",
+                suspensionEffectiveAt: _clock.Now);
             await EnforceAsync(licensed.Shop);
             using var ownerClient = await CreateSecondSessionClientAsync(host, licensed, verified.AddDays(30));
             var restricted = await ownerClient.PostAsJsonAsync(

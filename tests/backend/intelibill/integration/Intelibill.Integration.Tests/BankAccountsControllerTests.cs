@@ -28,7 +28,9 @@ public sealed class BankAccountsControllerTests(PostgreSqlTestFixture fixture) :
 
     private static string UniqueEmail() => $"bank-{Guid.NewGuid():N}@test.com";
     private static string UniqueIfsc() => $"HDFC0{Guid.NewGuid():N}"[..11].ToUpperInvariant();
-    private static string UniqueAccountNumber() => $"{Math.Abs(Guid.NewGuid().GetHashCode()):D10}{Math.Abs(Guid.NewGuid().GetHashCode()):D10}"[..14];
+    private static string UniqueAccountNumber() =>
+        $"{Math.Abs(Guid.NewGuid().GetHashCode()):D10}{Math.Abs(Guid.NewGuid().GetHashCode()):D10}"[
+        ..14];
 
     private static async Task<string> RegisterAsync(HttpClient client)
     {

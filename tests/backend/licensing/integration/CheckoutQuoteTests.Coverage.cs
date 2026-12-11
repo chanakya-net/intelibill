@@ -75,7 +75,15 @@ public sealed partial class CheckoutQuoteTests
     {
         foreach (var shop in shops)
         {
-            await AffiliateAsync(fixture.LicensingOwner, account, payer.UserId, shop, payer.UserId, null, ShopTrialFixture.Start.AddDays(-1), null);
+            await AffiliateAsync(
+                fixture.LicensingOwner,
+                account,
+                payer.UserId,
+                shop,
+                payer.UserId,
+                null,
+                ShopTrialFixture.Start.AddDays(-1),
+                null);
         }
     }
 

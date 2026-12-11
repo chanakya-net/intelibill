@@ -35,7 +35,9 @@ public class GetShopDetailsQueryHandlerTests
         var user = User.CreateWithEmail("user@test.com", "pass", "Test", "User");
         var session = _setup.Session(user.Id);
 
-        var result = await Handler().HandleAsync(new GetShopDetailsQuery(user.Id, Guid.NewGuid()) { Session = session }, CancellationToken.None);
+        var result = await Handler().HandleAsync(
+            new GetShopDetailsQuery(user.Id, Guid.NewGuid()) { Session = session },
+            CancellationToken.None);
 
         Assert.Equal("Shop.MembershipNotFound", result.FirstError.Code);
     }

@@ -70,7 +70,10 @@ public sealed class TillCommandHandlerTests
     public async Task InvalidTender_IsRejectedWithoutStaging()
     {
         await _service.AcquireAsync(_shop.Id, _actor, new(_session.Id), _session.BusinessDate);
-        var result = await _service.AppendAsync(_session, Source([new(ReceiptTenderMethod.UnknownRecordedMethod, 10m, null, null, null, null)]), _actor);
+        var result = await _service.AppendAsync(
+            _session,
+            Source([new(ReceiptTenderMethod.UnknownRecordedMethod, 10m, null, null, null, null)]),
+            _actor);
         Assert.Equal("Till.TenderRequired", result.FirstError.Code);
         Assert.Equal(0, _session.SourceCount);
         Assert.Equal(0, _session.LastMovementSequence);
@@ -92,7 +95,10 @@ public sealed class TillCommandHandlerTests
         await _service.AcquireAsync(_shop.Id, _actor, new(_session.Id), _session.BusinessDate);
         var bank = BankAccount.Create(Guid.NewGuid(), "Bank", "1234", null, null, null);
         _banks.GetByIdAsync(bank.Id, Arg.Any<CancellationToken>()).Returns(bank);
-        var result = await _service.AppendAsync(_session, Source([new(ReceiptTenderMethod.BankTransfer, 10m, null, null, null, bank.Id)]), _actor);
+        var result = await _service.AppendAsync(
+            _session,
+            Source([new(ReceiptTenderMethod.BankTransfer, 10m, null, null, null, bank.Id)]),
+            _actor);
         Assert.Equal("Till.TenderReferenceInvalid", result.FirstError.Code);
         Assert.Equal(0, _session.SourceCount);
     }

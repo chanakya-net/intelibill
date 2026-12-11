@@ -35,7 +35,8 @@ internal sealed class RateLimitingOptionsValidator(IHostEnvironment? environment
             && !RateLimitKeyHasher.IsUnkeyedSentinel(options.PreviousBucketKey)
             && !RateLimitKeyHasher.TryParseKey(options.PreviousBucketKey, out _))
         {
-            errors.Add($"RateLimiting:PreviousBucketKey must be a base64-encoded 32-byte key, or '{RateLimitKeyHasher.UnkeyedSentinel}' while moving from unkeyed hashing.");
+            errors.Add(
+                $"RateLimiting:PreviousBucketKey must be a base64-encoded 32-byte key, or '{RateLimitKeyHasher.UnkeyedSentinel}' while moving from unkeyed hashing.");
         }
 
         ValidateSubject(options.Account, "Account", errors);

@@ -80,6 +80,7 @@ internal sealed partial class IdentitySmsWorker(IServiceScopeFactory scopes, ILo
         await db.SaveChangesAsync(ct);
     }
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Identity SMS delivery failed; durable bounded retry remains scheduled. Inspect queue attempt counts.")]
+    [LoggerMessage(Level = LogLevel
+        .Warning, Message = "Identity SMS delivery failed; durable bounded retry remains scheduled. Inspect queue attempt counts.")]
     private static partial void LogDeliveryFailure(ILogger logger);
 }

@@ -45,8 +45,15 @@ public sealed class CoverageTransferApprovalBrowserTests(LicensingPostgreSqlFixt
         await using var admin = await StartAdminWebAsync(adminRoot, adminApi.Origin, ct);
         await ManualPaymentBrowserTests.SetFixtureBrowserOriginAsync(s.F.Checkout, admin.Origin, ct);
         await WriteFixtureAsync(s, doc, scratch, seed, ct);
-        var start = new ProcessStartInfo("bun") { WorkingDirectory = adminRoot, RedirectStandardOutput = true, RedirectStandardError = true };
-        foreach (var arg in new[] { "x", "playwright", "test", "--config", "../../../tests/backend/licensing/browser/playwright.coverage-transfer-approval.config.ts" })
+        var start = new ProcessStartInfo(
+            "bun")
+        { WorkingDirectory = adminRoot, RedirectStandardOutput = true, RedirectStandardError = true };
+        foreach (var arg in new[] {
+            "x",
+            "playwright",
+            "test",
+            "--config",
+            "../../../tests/backend/licensing/browser/playwright.coverage-transfer-approval.config.ts" })
         {
             start.ArgumentList.Add(arg);
         }
@@ -159,8 +166,10 @@ public sealed class CoverageTransferApprovalBrowserTests(LicensingPostgreSqlFixt
             bindings,
             states = Checkpoints,
             originalInvoiceSha256 = InvoiceAttachmentTests.Hash(InvoiceAttachmentTests.Pdf()),
-            merchantIndexSha256 = InvoiceAttachmentTests.Hash(await File.ReadAllBytesAsync(Path.Combine(merchant, "dist/INVENTORY/browser/index.html"), ct)),
-            adminIndexSha256 = InvoiceAttachmentTests.Hash(await File.ReadAllBytesAsync(Path.Combine(admin, "dist/ADMIN/browser/index.html"), ct)),
+            merchantIndexSha256 = InvoiceAttachmentTests.Hash(
+                await File.ReadAllBytesAsync(Path.Combine(merchant, "dist/INVENTORY/browser/index.html"), ct)),
+            adminIndexSha256 = InvoiceAttachmentTests.Hash(
+                await File.ReadAllBytesAsync(Path.Combine(admin, "dist/ADMIN/browser/index.html"), ct)),
         }, ReportJson), ct);
     }
 }

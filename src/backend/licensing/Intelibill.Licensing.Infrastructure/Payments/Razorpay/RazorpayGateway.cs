@@ -82,7 +82,8 @@ internal sealed partial class RazorpayGateway(HttpClient http, RazorpayConfigura
             return new(GatewayOutcome.NotFound, null);
         }
 
-        if (items is not [var only] || RazorpayWire.Order(only) is not { } order || order.Receipt != RazorpayWire.Receipt(request.AttemptId) ||
+        if (items is not [var only]
+            || RazorpayWire.Order(only) is not { } order || order.Receipt != RazorpayWire.Receipt(request.AttemptId) ||
             !Owned(order, request with { AmountPaise = order.Amount, Currency = order.Currency }) || order.PartialPayment)
         {
             return GatewayResult.Rejected<CheckoutLookup>();
@@ -278,7 +279,9 @@ internal sealed partial class RazorpayGateway(HttpClient http, RazorpayConfigura
             return false;
         }
 
-        var expected = HMACSHA256.HashData(Encoding.UTF8.GetBytes(config.KeySecret), Encoding.UTF8.GetBytes($"{serverOrderReference}|{payment}"));
+        var expected = HMACSHA256.HashData(
+            Encoding.UTF8.GetBytes(config.KeySecret),
+            Encoding.UTF8.GetBytes($"{serverOrderReference}|{payment}"));
         return signature.Length == 64 && CryptographicOperations.FixedTimeEquals(
             Encoding.ASCII.GetBytes(Convert.ToHexStringLower(expected)), Encoding.ASCII.GetBytes(signature.ToLowerInvariant()));
     }

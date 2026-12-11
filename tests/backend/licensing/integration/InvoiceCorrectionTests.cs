@@ -30,7 +30,10 @@ public sealed partial class InvoiceCorrectionTests(LicensingPostgreSqlFixture da
         var pdf1 = DistinctPdf("Original invoice v1");
         var pdf2 = DistinctPdf("Corrected invoice v2 with revised customer details");
         var pdf3 = DistinctPdf("Reissued successor invoice v3 with updated reference");
-        Assert.Equal(3, new[] { InvoiceAttachmentTests.Hash(pdf1), InvoiceAttachmentTests.Hash(pdf2), InvoiceAttachmentTests.Hash(pdf3) }.Distinct().Count());
+        Assert.Equal(
+            3,
+            new[] { InvoiceAttachmentTests.Hash(
+                pdf1), InvoiceAttachmentTests.Hash(pdf2), InvoiceAttachmentTests.Hash(pdf3) }.Distinct().Count());
 
         var confirmationBefore = await ReadConfirmationEvidenceAsync(purchase);
         var fundingBefore = await FundingFactsAsync(fixture, purchase.Account, purchase.Quote.OrderId);

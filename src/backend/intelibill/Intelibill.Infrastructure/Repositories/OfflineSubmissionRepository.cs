@@ -24,7 +24,8 @@ internal sealed class OfflineSubmissionRepository(ApplicationDbContext context, 
             return RowLockOutcome.Acquired;
         }
 
-        var transaction = Context.Database.CurrentTransaction ?? throw new InvalidOperationException("The device intake lock must be taken inside a transaction.");
+        var transaction = Context.Database.CurrentTransaction ?? throw new InvalidOperationException(
+            "The device intake lock must be taken inside a transaction.");
         var lockKey = ComputeDeviceLockKey(shopId, deviceId);
         await transaction.CreateSavepointAsync(IntakeLockSavepoint, cancellationToken);
         try
@@ -39,7 +40,8 @@ internal sealed class OfflineSubmissionRepository(ApplicationDbContext context, 
             await transaction.ReleaseSavepointAsync(IntakeLockSavepoint, CancellationToken.None);
             return RowLockOutcome.Acquired;
         }
-        catch (Exception ex) when ((ex as PostgresException ?? ex.InnerException as PostgresException)?.SqlState == PostgresErrorCodes.LockNotAvailable)
+        catch (Exception ex) when ((ex as PostgresException ?? ex.InnerException as PostgresException)?.SqlState == PostgresErrorCodes
+            .LockNotAvailable)
         {
             await transaction.RollbackToSavepointAsync(IntakeLockSavepoint, CancellationToken.None);
             await transaction.ReleaseSavepointAsync(IntakeLockSavepoint, CancellationToken.None);

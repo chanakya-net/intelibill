@@ -37,11 +37,20 @@ public sealed partial class ExportQueryBudgetTests(PostgreSqlTestFixture fixture
         Assert.Empty(db.ChangeTracker.Entries());
         Assert.All(commands.Sql, sql => Assert.DoesNotContain("SELECT s.id,", sql, StringComparison.OrdinalIgnoreCase));
         commands.Sql.Clear();
-        var dataset = await new SalesExportDatasetBuilder().BuildAsync(snapshot, seed.Shop, seed.User, June.From, June.To, "lineItems", CancellationToken.None);
+        var dataset = await new SalesExportDatasetBuilder().BuildAsync(
+            snapshot,
+            seed.Shop,
+            seed.User,
+            June.From,
+            June.To,
+            "lineItems",
+            CancellationToken.None);
         Assert.Equal(2000, dataset.LineItemRows.Count);
         Assert.Equal(2000m, dataset.SummaryRows.Single().TotalAmount);
         Assert.Equal(2000m, dataset.TaxBreakup.Single().SaleTaxableAmount);
-        Assert.All(commands.Sql.Where(s => s.TrimStart().StartsWith("SELECT", StringComparison.OrdinalIgnoreCase)), sql => Assert.Contains("LIMIT", sql, StringComparison.OrdinalIgnoreCase));
+        Assert.All(
+            commands.Sql.Where(s => s.TrimStart().StartsWith("SELECT", StringComparison.OrdinalIgnoreCase)),
+            sql => Assert.Contains("LIMIT", sql, StringComparison.OrdinalIgnoreCase));
         Assert.Empty(db.ChangeTracker.Entries());
     }
 
@@ -54,7 +63,14 @@ public sealed partial class ExportQueryBudgetTests(PostgreSqlTestFixture fixture
         await using var snapshot = await new ExportReadStore(db).OpenSnapshotAsync(CancellationToken.None);
         Assert.Equal(new ExportCounts(2, 5), await snapshot.CountAsync(seed.Shop.Id, June, "summary", "pdf", CancellationToken.None));
         Assert.Equal(4, (await snapshot.CountAsync(seed.Shop.Id, June, "lineItems", "tallyXml", CancellationToken.None)).OutputRows);
-        var data = await new SalesExportDatasetBuilder().BuildAsync(snapshot, seed.Shop, seed.User, June.From, June.To, "summary", CancellationToken.None);
+        var data = await new SalesExportDatasetBuilder().BuildAsync(
+            snapshot,
+            seed.Shop,
+            seed.User,
+            June.From,
+            June.To,
+            "summary",
+            CancellationToken.None);
         Assert.Empty(data.SummaryRows);
         Assert.Equal(2, data.ReturnAdjustments.Count);
         Assert.All(data.ReturnAdjustments, r => Assert.Equal(returned.Id, r.SaleReturnId));
@@ -88,7 +104,9 @@ public sealed partial class ExportQueryBudgetTests(PostgreSqlTestFixture fixture
         Assert.Equal(50005, count.SourceRows);
         Assert.Empty(db.ChangeTracker.Entries());
         Assert.All(commands.Sql.Where(s => s.TrimStart().StartsWith("SELECT", StringComparison.OrdinalIgnoreCase)), sql =>
-            Assert.True(sql.Contains("count(", StringComparison.OrdinalIgnoreCase) || sql.Contains("EXISTS", StringComparison.OrdinalIgnoreCase), sql));
+            Assert.True(
+                sql.Contains("count(", StringComparison.OrdinalIgnoreCase) || sql.Contains("EXISTS", StringComparison.OrdinalIgnoreCase),
+                sql));
     }
 
     [Fact]
@@ -107,7 +125,14 @@ public sealed partial class ExportQueryBudgetTests(PostgreSqlTestFixture fixture
                 fact.Void(SoldAt.AddDays(4), new(2026, 6, 14), seed.User.Id, "Duplicate entry");
                 await owner.SaveChangesAsync();
             }
-            var data = await new SalesExportDatasetBuilder().BuildAsync(snapshot, seed.Shop, seed.User, June.From, June.To, "summary", CancellationToken.None);
+            var data = await new SalesExportDatasetBuilder().BuildAsync(
+                snapshot,
+                seed.Shop,
+                seed.User,
+                June.From,
+                June.To,
+                "summary",
+                CancellationToken.None);
             Assert.Single(data.ReturnAdjustments);
             Assert.Equal(0, (await snapshot.CountAsync(other.Shop.Id, June, "summary", "pdf", CancellationToken.None)).OutputRows);
             await Assert.ThrowsAsync<InvalidOperationException>(() => new ExportReadStore(db).OpenSnapshotAsync(CancellationToken.None));
@@ -129,13 +154,24 @@ public sealed partial class ExportQueryBudgetTests(PostgreSqlTestFixture fixture
         await using var snapshot = await new ExportReadStore(db).OpenSnapshotAsync(CancellationToken.None);
         Assert.Equal(new ExportCounts(1, 4), await snapshot.CountAsync(seed.Shop.Id, June, "lineItems", "pdf", CancellationToken.None));
         commands.Sql.Clear();
-        var data = await new SalesExportDatasetBuilder().BuildAsync(snapshot, seed.Shop, seed.User, June.From, June.To, "lineItems", CancellationToken.None);
+        var data = await new SalesExportDatasetBuilder().BuildAsync(
+            snapshot,
+            seed.Shop,
+            seed.User,
+            June.From,
+            June.To,
+            "lineItems",
+            CancellationToken.None);
         Assert.Empty(data.ReturnAdjustments);
         var line = Assert.Single(data.LineItemRows);
         Assert.Equal(1m, line.ReturnedQuantity);
         Assert.Equal("FullyReturned", line.ReturnStatus);
         Assert.Equal("RET-001", line.ReturnNumbers);
-        Assert.Contains(commands.Sql, sql => sql.Contains("GROUP BY", StringComparison.OrdinalIgnoreCase) && sql.Contains("sum(", StringComparison.OrdinalIgnoreCase));
+        Assert.Contains(
+            commands.Sql,
+            sql => sql.Contains(
+                "GROUP BY",
+                StringComparison.OrdinalIgnoreCase) && sql.Contains("sum(", StringComparison.OrdinalIgnoreCase));
     }
 
     [Fact]
@@ -200,11 +236,14 @@ public sealed partial class ExportQueryBudgetTests(PostgreSqlTestFixture fixture
         Assert.All(detailSelects, sql => Assert.Contains("LIMIT", sql, StringComparison.OrdinalIgnoreCase));
     }
 
-    private ApplicationDbContext Owner() => new(new DbContextOptionsBuilder<ApplicationDbContext>().UseNpgsql(_database!.MigratorConnectionString).UseSnakeCaseNamingConvention().Options);
+    private ApplicationDbContext Owner() => new(
+        new DbContextOptionsBuilder<ApplicationDbContext>().UseNpgsql(
+            _database!.MigratorConnectionString).UseSnakeCaseNamingConvention().Options);
 
     private async Task<ApplicationDbContext> RuntimeAsync(Guid shop, Guid user, DbCommandInterceptor? commands = null)
     {
-        var options = new DbContextOptionsBuilder<ApplicationDbContext>().UseNpgsql(_database!.RuntimeConnectionString).UseSnakeCaseNamingConvention();
+        var options = new DbContextOptionsBuilder<ApplicationDbContext>().UseNpgsql(
+            _database!.RuntimeConnectionString).UseSnakeCaseNamingConvention();
         if (commands is not null)
         {
             options.AddInterceptors(commands);
@@ -212,7 +251,8 @@ public sealed partial class ExportQueryBudgetTests(PostgreSqlTestFixture fixture
 
         var db = new ApplicationDbContext(options.Options);
         await db.Database.OpenConnectionAsync();
-        await db.Database.ExecuteSqlAsync($"SELECT set_config('app.active_shop_id', {shop.ToString()}, false), set_config('app.current_user_id', {user.ToString()}, false)");
+        await db.Database.ExecuteSqlAsync(
+            $"SELECT set_config('app.active_shop_id', {shop.ToString()}, false), set_config('app.current_user_id', {user.ToString()}, false)");
         return db;
     }
 
@@ -222,8 +262,23 @@ public sealed partial class ExportQueryBudgetTests(PostgreSqlTestFixture fixture
         var user = User.CreateWithEmail($"export-{Guid.NewGuid():N}@example.com", "hash", "Export", "User");
         var shop = Shop.Create("Export test", "Address", "City", "State", "560001", null, null, null);
         var service = Service.Create(shop.Id, "SVC", "Frozen service", null, 1m, null, 0, false, true, user.Id);
-        var items = Enumerable.Range(0, lines).Select(i => SaleItem.CreateService(shop.Id, service.Id, $"Frozen service {i}", "SVC", 1, 0, 1, 1, 0, false, false)).ToArray();
-        var sale = TestSales.Create(shop.Id, "INV-001", null, "Buyer", null, PaymentMethod.Cash, outsideWindow ? SoldAt.AddMonths(-1) : SoldAt, lines, 0, lines, 0, items);
+        var items = Enumerable.Range(
+            0,
+            lines).Select(
+                i => SaleItem.CreateService(shop.Id, service.Id, $"Frozen service {i}", "SVC", 1, 0, 1, 1, 0, false, false)).ToArray();
+        var sale = TestSales.Create(
+            shop.Id,
+            "INV-001",
+            null,
+            "Buyer",
+            null,
+            PaymentMethod.Cash,
+            outsideWindow ? SoldAt.AddMonths(-1) : SoldAt,
+            lines,
+            0,
+            lines,
+            0,
+            items);
         db.AddRange(user, shop, service, sale, ShopMembership.Create(shop.Id, user.Id, ShopRole.Owner, true));
         await db.SaveChangesAsync();
         return new(shop, user, sale);
@@ -233,10 +288,22 @@ public sealed partial class ExportQueryBudgetTests(PostgreSqlTestFixture fixture
     {
         await using var db = Owner();
         var line = seed.Sale.Items[0];
-        var returned = SaleReturn.Record(seed.Shop.Id, seed.Sale.Id, "RET-001", processedAt ?? SoldAt.AddDays(1), BusinessDay.InDefaultZone(processedAt ?? SoldAt.AddDays(1)), seed.User.Id, null,
+        var returned = SaleReturn.Record(
+            seed.Shop.Id,
+            seed.Sale.Id,
+            "RET-001",
+            processedAt ?? SoldAt.AddDays(1),
+            BusinessDay.InDefaultZone(processedAt ?? SoldAt.AddDays(1)),
+            seed.User.Id,
+            null,
             1, 0, 1, ReturnPayoutDestination.Refund, 1, 0, null, null,
             [new(seed.Shop.Id, line.Id, 1, SaleReturnCondition.Restockable, 0, 1, 0, false, 1, 1, 1, 0, null)]).Value;
-        Assert.False(returned.PostAccounting(ReturnAccountingSnapshot.Create("proportional-line-tax/1", [new(line.Id, 1, 0, 0)], [new(ReturnSettlementKind.ExternalRefund, 1)]).Value).IsError);
+        Assert.False(
+            returned.PostAccounting(
+                ReturnAccountingSnapshot.Create(
+                    "proportional-line-tax/1",
+                    [new(line.Id, 1, 0, 0)],
+                    [new(ReturnSettlementKind.ExternalRefund, 1)]).Value).IsError);
         if (voidInJune)
         {
             returned.Void(SoldAt.AddDays(4), new(2026, 6, 14), seed.User.Id, "Duplicate entry");
@@ -252,7 +319,11 @@ public sealed partial class ExportQueryBudgetTests(PostgreSqlTestFixture fixture
     private sealed class Commands : DbCommandInterceptor
     {
         public List<string> Sql { get; } = [];
-        public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result, CancellationToken cancellationToken = default)
+        public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
+            DbCommand command,
+            CommandEventData eventData,
+            InterceptionResult<DbDataReader> result,
+            CancellationToken cancellationToken = default)
         {
             Sql.Add(command.CommandText);
             return ValueTask.FromResult(result);

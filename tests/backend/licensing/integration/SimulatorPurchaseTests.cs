@@ -10,7 +10,9 @@ public sealed partial class SimulatorPurchaseTests(LicensingPostgreSqlFixture da
     [Fact]
     public async Task SuccessfulLocalCaptureActivatesWholePackageOnceAndAppliesAfterAcknowledgement()
     {
-        await using var fixture = await SimulatorPurchaseFixture.StartAsync(database, new BillingDelegationClock { Now = SimulatorPurchaseFixture.WholeSecondStart });
+        await using var fixture = await SimulatorPurchaseFixture.StartAsync(
+            database,
+            new BillingDelegationClock { Now = SimulatorPurchaseFixture.WholeSecondStart });
         var (payer, account, shops, quote) = await fixture.AcceptedQuoteAsync(3);
 
         var before = await StatusAsync(payer.Client, quote);
@@ -59,7 +61,9 @@ public sealed partial class SimulatorPurchaseTests(LicensingPostgreSqlFixture da
         Assert.Equal(account, applied.GetProperty("accountId").GetGuid());
     }
 
-    internal static async Task AssertSingleFulfilmentAsync(SimulatorPurchaseFixture fixture, Intelibill.Shared.Contracts.V1.CheckoutQuoteV1 quote,
+    internal static async Task AssertSingleFulfilmentAsync(
+        SimulatorPurchaseFixture fixture,
+        Intelibill.Shared.Contracts.V1.CheckoutQuoteV1 quote,
         int shops)
     {
         var order = $"order_id = '{quote.OrderId:D}'";

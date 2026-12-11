@@ -120,7 +120,10 @@ public sealed partial class SupplierReturnGateLicensingTests(PostgreSqlTestFixtu
         var db = connection ?? owned!;
         var now = _clock.Now;
         var proofTime = verified ?? now;
-        var suspension = securityEffectiveAt is null ? null : new CustomerSuspensionV1("Security", securityEffectiveAt.Value, "Fixture restriction");
+        var suspension = securityEffectiveAt is null ? null : new CustomerSuspensionV1(
+            "Security",
+            securityEffectiveAt.Value,
+            "Fixture restriction");
         var snapshot = new EntitlementSnapshotV1(1, EntitlementSnapshotsV1.PolicyVersion, Guid.NewGuid(),
             binding.Account, binding.Shop, binding.Request, new(revision, proofTime, restriction, releasedRevision),
             new(revision, proofTime, state, binding.Term, "Paid", proofTime.AddDays(-1), end, end, 2, 3, suspension));

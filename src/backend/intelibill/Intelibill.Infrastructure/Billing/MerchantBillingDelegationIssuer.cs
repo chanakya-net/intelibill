@@ -51,7 +51,8 @@ internal sealed class MerchantBillingDelegationIssuer(
                                    join actor in db.Users.AsNoTracking() on current.UserId equals actor.Id
                                    where current.Id == session.SessionId && actor.Id == session.UserId
                                        && current.RevokedAt == null && current.ActiveShopId == session.ActiveShopId
-                                       && current.SecurityVersion == session.SecurityVersion && actor.SecurityVersion == session.SecurityVersion
+                                       && current.SecurityVersion == session.SecurityVersion
+                                           && actor.SecurityVersion == session.SecurityVersion
                                        && actor.IsLoginEnabled && ((actor.Email != null && actor.IsEmailVerified) ||
                                            (actor.PhoneNumber != null && actor.IsPhoneVerified))
                                    select (DateTimeOffset?)current.ExpiresAt).SingleOrDefaultAsync(cancellationToken);
@@ -62,7 +63,8 @@ internal sealed class MerchantBillingDelegationIssuer(
         }
 
         var issued = clock.GetUtcNow().ToUnixTimeSeconds();
-        var lifetime = BillingChangeStampsV1.IsObservation(intent.Action) ? BillingChangeStampsV1.LifetimeSeconds : MerchantBillingDelegationV1.LifetimeSeconds;
+        var lifetime = BillingChangeStampsV1.IsObservation(
+            intent.Action) ? BillingChangeStampsV1.LifetimeSeconds : MerchantBillingDelegationV1.LifetimeSeconds;
         var expiry = Math.Min(Math.Min(sessionExpiry.Value.ToUnixTimeSeconds(), caller.AccessExpiry),
             issued + lifetime);
         if (expiry <= issued)

@@ -151,7 +151,14 @@ public sealed class ResolveReconciliationCaseCommandHandler(
 
         LicenseHistoryCaseEvaluation? historyEval = historyAssessment is null
             ? null
-            : await historyAssessment.EvaluateAsync(issue, submission, lease, now, fencedLicence, command.LinkedOperationId, cancellationToken);
+            : await historyAssessment.EvaluateAsync(
+                issue,
+                submission,
+                lease,
+                now,
+                fencedLicence,
+                command.LinkedOperationId,
+                cancellationToken);
         if (historyEval?.Denial is { } historyDenial)
         {
             return historyDenial;
@@ -168,10 +175,36 @@ public sealed class ResolveReconciliationCaseCommandHandler(
         {
             ReconciliationAction.Escalate => Escalate(issue, request, now),
             ReconciliationAction.AcknowledgeVariance => Close(issue, request, now, linkedOperationId: null, stockTransactionId: null),
-            ReconciliationAction.LinkStockCorrection => await stockCorrectionLinker.LinkStockCorrectionAsync(issue, request, now, cancellationToken),
-            ReconciliationAction.LinkExistingSale => await saleLinker.LinkExistingSaleAsync(issue, submission, isHistoryCase, request, now, cancellationToken),
-            ReconciliationAction.ReconcileTillSale => await saleLinker.RetryHistoricalLeaseUnderPostingLocksAsync(issue, submission, lease, isHistoryCase, fencedLicence, request, now, cancellationToken),
-            ReconciliationAction.RetryHistoricalLease => await saleLinker.RetryHistoricalLeaseUnderPostingLocksAsync(issue, submission, lease, isHistoryCase, fencedLicence, request, now, cancellationToken),
+            ReconciliationAction.LinkStockCorrection => await stockCorrectionLinker.LinkStockCorrectionAsync(
+                issue,
+                request,
+                now,
+                cancellationToken),
+            ReconciliationAction.LinkExistingSale => await saleLinker.LinkExistingSaleAsync(
+                issue,
+                submission,
+                isHistoryCase,
+                request,
+                now,
+                cancellationToken),
+            ReconciliationAction.ReconcileTillSale => await saleLinker.RetryHistoricalLeaseUnderPostingLocksAsync(
+                issue,
+                submission,
+                lease,
+                isHistoryCase,
+                fencedLicence,
+                request,
+                now,
+                cancellationToken),
+            ReconciliationAction.RetryHistoricalLease => await saleLinker.RetryHistoricalLeaseUnderPostingLocksAsync(
+                issue,
+                submission,
+                lease,
+                isHistoryCase,
+                fencedLicence,
+                request,
+                now,
+                cancellationToken),
             _ => Errors.Reconciliation.UnknownAction,
         };
         if (effect.IsError)
@@ -200,7 +233,10 @@ public sealed class ResolveReconciliationCaseCommandHandler(
     {
         var command = request.Command;
         if (!string.IsNullOrWhiteSpace(request.DeviceId)
-            && await submissionRepository.LockDeviceIntakeAsync(command.ShopId, request.DeviceId, cancellationToken) == RowLockOutcome.TimedOut)
+            && await submissionRepository.LockDeviceIntakeAsync(
+                command.ShopId,
+                request.DeviceId,
+                cancellationToken) == RowLockOutcome.TimedOut)
         {
             return Errors.Reconciliation.ConcurrentChange;
         }
@@ -338,6 +374,7 @@ public sealed class ResolveReconciliationCaseCommandHandler(
         string Action,
         string Reason,
         Guid? LinkedOperationId,
-        [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition
+            .WhenWritingNull)]
         TillReconciliationEvidence? TillReconciliationEvidence);
 }

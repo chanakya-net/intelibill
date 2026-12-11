@@ -187,7 +187,12 @@ public class SaleReturnAccountingTests
     public void PostAccounting_Voided_Refused()
     {
         var saleReturn = PartialRefund(dueReduction: 0m, payout: 50m, ReturnPayoutDestination.Refund);
-        Assert.False(saleReturn.Void(DateTimeOffset.UtcNow, global::Intelibill.Domain.Common.BusinessCalendar.DateOf(DateTimeOffset.UtcNow), Guid.NewGuid(), "Mistake").IsError);
+        Assert.False(
+            saleReturn.Void(
+                DateTimeOffset.UtcNow,
+                global::Intelibill.Domain.Common.BusinessCalendar.DateOf(DateTimeOffset.UtcNow),
+                Guid.NewGuid(),
+                "Mistake").IsError);
 
         var result = saleReturn.PostAccounting(Snapshot(
             [new ReturnLineAccounting(SaleItemId, 42.37m, 7.63m, 0m)],

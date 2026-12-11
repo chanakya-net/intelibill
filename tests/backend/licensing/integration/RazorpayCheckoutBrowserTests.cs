@@ -171,7 +171,10 @@ public sealed partial class RazorpayCheckoutBrowserTests(LicensingPostgreSqlFixt
         await fixture.Delivery.DrainAsync(source: true);
         await fixture.Delivery.DrainAsync(source: false);
         var plan = await CheckoutQuoteTests.PublishPlanAsync(fixture.Trial);
-        var quote = await CheckoutQuoteTests.CreateQuoteAsync(payer.Client, account, new(Guid.NewGuid(), plan, "Month", [shop.ShopId], 0, 1));
+        var quote = await CheckoutQuoteTests.CreateQuoteAsync(
+            payer.Client,
+            account,
+            new(Guid.NewGuid(), plan, "Month", [shop.ShopId], 0, 1));
         using var accepted = await payer.Client.PostAsJsonAsync(CheckoutQuoteTests.AcceptPath(quote), CheckoutQuoteTests.Accept(quote));
         Assert.Equal(HttpStatusCode.OK, accepted.StatusCode);
         return quote;
@@ -185,7 +188,10 @@ public sealed partial class RazorpayCheckoutBrowserTests(LicensingPostgreSqlFixt
         await fixture.Delivery.DrainAsync(source: true);
         await fixture.Delivery.DrainAsync(source: false);
         var plan = await CheckoutQuoteTests.PublishPlanAsync(fixture.Trial);
-        var quote = await CheckoutQuoteTests.CreateQuoteAsync(payer.Client, account, new(Guid.NewGuid(), plan, "Month", [payer.ShopId], 0, 1));
+        var quote = await CheckoutQuoteTests.CreateQuoteAsync(
+            payer.Client,
+            account,
+            new(Guid.NewGuid(), plan, "Month", [payer.ShopId], 0, 1));
         using var accepted = await payer.Client.PostAsJsonAsync(CheckoutQuoteTests.AcceptPath(quote), CheckoutQuoteTests.Accept(quote));
         Assert.Equal(HttpStatusCode.OK, accepted.StatusCode);
         return (payer, quote);
@@ -197,7 +203,9 @@ public sealed partial class RazorpayCheckoutBrowserTests(LicensingPostgreSqlFixt
     internal static async Task RunAsync(ITestOutputHelper output, Run run, string origin, string phase, string configuration,
         CancellationToken ct)
     {
-        var start = new ProcessStartInfo("bun") { WorkingDirectory = run.Frontend, RedirectStandardOutput = true, RedirectStandardError = true };
+        var start = new ProcessStartInfo(
+            "bun")
+        { WorkingDirectory = run.Frontend, RedirectStandardOutput = true, RedirectStandardError = true };
         foreach (var arg in new[] { "x", "playwright", "test", "--config", configuration, "--grep", "@" + phase })
         {
             start.ArgumentList.Add(arg);

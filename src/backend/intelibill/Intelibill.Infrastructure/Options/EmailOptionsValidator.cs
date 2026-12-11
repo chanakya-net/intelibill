@@ -11,7 +11,9 @@ namespace Intelibill.Infrastructure.Options;
 /// startup instead of surfacing later as a 503 on every recovery request. Failure text names the
 /// configuration key only, never its value.
 /// </remarks>
-internal sealed class EmailOptionsValidator(IHostEnvironment? environment = null, IConfiguration? configuration = null) : IValidateOptions<EmailOptions>
+internal sealed class EmailOptionsValidator(
+    IHostEnvironment? environment = null,
+    IConfiguration? configuration = null) : IValidateOptions<EmailOptions>
 {
     public ValidateOptionsResult Validate(string? name, EmailOptions options)
     {
@@ -19,7 +21,8 @@ internal sealed class EmailOptionsValidator(IHostEnvironment? environment = null
         if (!options.Enabled)
         {
             return deployed
-                ? ValidateOptionsResult.Fail("Email:Enabled must be true outside Development and Testing: enrollment, recovery and invitations depend on mail delivery.")
+                ? ValidateOptionsResult.Fail(
+                    "Email:Enabled must be true outside Development and Testing: enrollment, recovery and invitations depend on mail delivery.")
                 : ValidateOptionsResult.Success;
         }
 
@@ -55,7 +58,8 @@ internal sealed class EmailOptionsValidator(IHostEnvironment? environment = null
 
             if (!IsOutboxKey(configuration["Identity:OutboxKey"]))
             {
-                errors.Add("Configuration key 'Identity:OutboxKey' must contain a base64-encoded 32-byte key when email delivery is enabled.");
+                errors.Add(
+                    "Configuration key 'Identity:OutboxKey' must contain a base64-encoded 32-byte key when email delivery is enabled.");
             }
         }
 

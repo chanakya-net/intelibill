@@ -38,7 +38,16 @@ public class EmailOptionsTests
     [Fact]
     public void Validator_RejectsInvalidPortWhenEnabled()
     {
-        var options = new EmailOptions { Enabled = true, Host = "smtp.office365.com", Port = 0, Username = "user", Password = "pass", FromEmail = "from@example.com", FromName = "Intelibill" };
+        var options = new EmailOptions
+        {
+            Enabled = true,
+            Host = "smtp.office365.com",
+            Port = 0,
+            Username = "user",
+            Password = "pass",
+            FromEmail = "from@example.com",
+            FromName = "Intelibill"
+        };
         var validator = new EmailOptionsValidator();
 
         var result = validator.Validate(Microsoft.Extensions.Options.Options.DefaultName, options);
@@ -98,7 +107,9 @@ public class EmailOptionsTests
     [InlineData(null)]
     public void Production_NonHttpsBaseUrl_FailsValidation(string? baseUrl)
     {
-        var result = Validator(Environments.Production, baseUrl: baseUrl).Validate(Microsoft.Extensions.Options.Options.DefaultName, Smtp());
+        var result = Validator(
+            Environments.Production,
+            baseUrl: baseUrl).Validate(Microsoft.Extensions.Options.Options.DefaultName, Smtp());
 
         Assert.True(result.Failed);
         Assert.Contains(result.Failures, failure => failure.Contains("App:BaseUrl", StringComparison.Ordinal));
@@ -110,7 +121,9 @@ public class EmailOptionsTests
     [InlineData("c2hvcnQ=")]
     public void Production_MissingOutboxKey_FailsValidation(string? outboxKey)
     {
-        var result = Validator(Environments.Production, outboxKey: outboxKey).Validate(Microsoft.Extensions.Options.Options.DefaultName, Smtp());
+        var result = Validator(
+            Environments.Production,
+            outboxKey: outboxKey).Validate(Microsoft.Extensions.Options.Options.DefaultName, Smtp());
 
         Assert.True(result.Failed);
         Assert.Contains(result.Failures, failure => failure.Contains("Identity:OutboxKey", StringComparison.Ordinal));
@@ -131,7 +144,14 @@ public class EmailOptionsTests
     [Fact]
     public void Production_LocalCapture_FailsValidation()
     {
-        var options = new EmailOptions { Enabled = true, LocalCapture = true, Host = "localhost", FromEmail = "from@example.com", FromName = "Intelibill" };
+        var options = new EmailOptions
+        {
+            Enabled = true,
+            LocalCapture = true,
+            Host = "localhost",
+            FromEmail = "from@example.com",
+            FromName = "Intelibill"
+        };
 
         var result = Validator(Environments.Production).Validate(Microsoft.Extensions.Options.Options.DefaultName, options);
 

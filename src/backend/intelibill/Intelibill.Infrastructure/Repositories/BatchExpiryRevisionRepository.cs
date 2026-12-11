@@ -5,5 +5,7 @@ namespace Intelibill.Infrastructure.Repositories;
 
 public sealed class BatchExpiryRevisionRepository(ApplicationDbContext db) : IBatchExpiryRevisionRepository
 {
-    public async Task AddAsync(BatchExpiryRevision revision, CancellationToken ct) => await db.Set<BatchExpiryRevision>().AddAsync(revision, ct);
+    public async Task AddAsync(
+        BatchExpiryRevision revision,
+        CancellationToken ct) => await db.Set<BatchExpiryRevision>().AddAsync(revision, ct);
 }

@@ -48,7 +48,11 @@ internal sealed class TrialPolicyReader(LicensingDbContext db, ICataloguePublica
                 persistedRow.TrialTermsVersion,
                 (int)persistedRow.Source))
             .SingleOrDefaultAsync(ct);
-        if (row is not { DurationDays: ShopTrialsV1.DurationDays, ActiveMemberCap: > 0, MaxConcurrentTrialShops: > 0, TrialTermsVersion.Length: > 0, Revision: > 0 }
+        if (row is not
+            {
+                DurationDays: ShopTrialsV1.DurationDays, ActiveMemberCap: > 0, MaxConcurrentTrialShops: > 0, TrialTermsVersion
+            .Length: > 0, Revision: > 0
+            }
                 || !approval.Allows((CatalogueSource)row.Source))
         {
             return null;

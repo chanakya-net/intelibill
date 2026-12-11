@@ -15,7 +15,9 @@ public sealed partial class SimulatorPurchaseTests
     public async Task AttemptIntentCommitsBeforeDispatchAndNoTransactionSpansGatewayCalls()
     {
         var probe = new GatewayProbe();
-        await using var fixture = await SimulatorPurchaseFixture.StartAsync(database, new BillingDelegationClock { Now = ShopTrialFixture.Start },
+        await using var fixture = await SimulatorPurchaseFixture.StartAsync(
+            database,
+            new BillingDelegationClock { Now = ShopTrialFixture.Start },
             services: services => probe.Install(services));
         probe.Database = fixture.Hosts.LicensingOwner;
         var (payer, account, _, quote) = await fixture.AcceptedQuoteAsync(1);
@@ -32,7 +34,9 @@ public sealed partial class SimulatorPurchaseTests
     public async Task WrongAmountCurrencyOrAccountFailsClosedWithoutPaymentOrTerm()
     {
         var probe = new GatewayProbe();
-        await using var fixture = await SimulatorPurchaseFixture.StartAsync(database, new BillingDelegationClock { Now = ShopTrialFixture.Start },
+        await using var fixture = await SimulatorPurchaseFixture.StartAsync(
+            database,
+            new BillingDelegationClock { Now = ShopTrialFixture.Start },
             services: services => probe.Install(services));
         probe.Database = fixture.Hosts.LicensingOwner;
         var (payer, account, _, quote) = await fixture.AcceptedQuoteAsync(1);
@@ -65,7 +69,9 @@ public sealed partial class SimulatorPurchaseTests
     [Fact]
     public async Task ConcurrentVerificationsFulfilOnceAndEvidenceIsRetained()
     {
-        await using var fixture = await SimulatorPurchaseFixture.StartAsync(database, new BillingDelegationClock { Now = ShopTrialFixture.Start });
+        await using var fixture = await SimulatorPurchaseFixture.StartAsync(
+            database,
+            new BillingDelegationClock { Now = ShopTrialFixture.Start });
         var (payer, _, _, quote) = await fixture.AcceptedQuoteAsync(2);
         var attempt = (await StartAsync(payer.Client, quote, HttpStatusCode.Created)).GetProperty("attemptId").GetGuid();
         await CaptureAsync(payer.Client, quote, attempt);
@@ -97,7 +103,9 @@ public sealed partial class SimulatorPurchaseTests
     [Fact]
     public async Task PaidShopsCannotBePurchasedOrJoinedAgain()
     {
-        await using var fixture = await SimulatorPurchaseFixture.StartAsync(database, new BillingDelegationClock { Now = ShopTrialFixture.Start });
+        await using var fixture = await SimulatorPurchaseFixture.StartAsync(
+            database,
+            new BillingDelegationClock { Now = ShopTrialFixture.Start });
         var (payer, account, shops, quote) = await fixture.AcceptedQuoteAsync(1);
         var attempt = (await StartAsync(payer.Client, quote, HttpStatusCode.Created)).GetProperty("attemptId").GetGuid();
         await CaptureAsync(payer.Client, quote, attempt);
@@ -161,7 +169,8 @@ public sealed partial class SimulatorPurchaseTests
             command.Parameters.AddWithValue(Account.ToString("D"));
             await using var reader = await command.ExecuteReaderAsync();
             await reader.ReadAsync();
-            Observations.Enqueue($"{call}:{(reader.GetBoolean(0) ? "committed" : "missing")}:{(reader.GetBoolean(1) ? "unlocked" : "locked")}");
+            Observations.Enqueue(
+                $"{call}:{(reader.GetBoolean(0) ? "committed" : "missing")}:{(reader.GetBoolean(1) ? "unlocked" : "locked")}");
         }
 
         private sealed class Resolver(IPaymentGatewayResolver inner, GatewayProbe probe) : IPaymentGatewayResolver
@@ -236,7 +245,9 @@ public sealed partial class SimulatorPurchaseTests
                 inner.RequestRefundAsync(request, ct);
             public Task<GatewayResult<RefundObservation>> GetRefundAsync(string reference, CancellationToken ct) =>
                 inner.GetRefundAsync(reference, ct);
-            public GatewayResult<VerifiedGatewayEvent> ValidateWebhook(ReadOnlySpan<byte> body, IReadOnlyDictionary<string, string> headers) =>
+            public GatewayResult<VerifiedGatewayEvent> ValidateWebhook(
+                ReadOnlySpan<byte> body,
+                IReadOnlyDictionary<string, string> headers) =>
                 inner.ValidateWebhook(body, headers);
         }
     }

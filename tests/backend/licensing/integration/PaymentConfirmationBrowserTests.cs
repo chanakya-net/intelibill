@@ -54,7 +54,13 @@ public sealed class PaymentConfirmationBrowserTests(LicensingPostgreSqlFixture d
         await RecordAsync(fixture, purchase, evidence, adminRoot, merchantRoot, ct);
     }
 
-    private static async Task MutateAfterDownloadAsync(Process process, SimulatorPurchaseFixture fixture, Purchase purchase, string scratch, string adminOrigin, CancellationToken ct)
+    private static async Task MutateAfterDownloadAsync(
+        Process process,
+        SimulatorPurchaseFixture fixture,
+        Purchase purchase,
+        string scratch,
+        string adminOrigin,
+        CancellationToken ct)
     {
         while (!process.HasExited && !File.Exists(Path.Combine(scratch, "downloaded")))
         {
@@ -68,10 +74,18 @@ public sealed class PaymentConfirmationBrowserTests(LicensingPostgreSqlFixture d
 
         await PaymentConfirmationTests.MutateAsync(fixture, purchase);
         await ManualPaymentBrowserTests.SetFixtureBrowserOriginAsync(fixture, adminOrigin, ct);
-        await File.WriteAllTextAsync(Path.Combine(scratch, "mutated"), fixture.Hosts.Fixture.Clock.GetUtcNow().ToUnixTimeSeconds().ToString(System.Globalization.CultureInfo.InvariantCulture), ct);
+        await File.WriteAllTextAsync(
+            Path.Combine(scratch, "mutated"),
+            fixture.Hosts.Fixture.Clock.GetUtcNow().ToUnixTimeSeconds().ToString(System.Globalization.CultureInfo.InvariantCulture),
+            ct);
     }
 
-    private static async Task SecretsAsync(string scratch, SimulatorPurchaseFixture fixture, Purchase purchase, string seed, CancellationToken ct)
+    private static async Task SecretsAsync(
+        string scratch,
+        SimulatorPurchaseFixture fixture,
+        Purchase purchase,
+        string seed,
+        CancellationToken ct)
     {
         var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write };
         if (!OperatingSystem.IsWindows())
@@ -91,10 +105,22 @@ public sealed class PaymentConfirmationBrowserTests(LicensingPostgreSqlFixture d
         }, cancellationToken: ct);
     }
 
-    private static ProcessStartInfo BrowserStart(string root, string admin, string merchant, string scratch, string evidence, Purchase purchase, Guid other)
+    private static ProcessStartInfo BrowserStart(
+        string root,
+        string admin,
+        string merchant,
+        string scratch,
+        string evidence,
+        Purchase purchase,
+        Guid other)
     {
         var start = new ProcessStartInfo("bun") { WorkingDirectory = root, RedirectStandardOutput = true, RedirectStandardError = true };
-        foreach (var argument in new[] { "x", "playwright", "test", "--config", "../../../tests/backend/licensing/browser/playwright.payment-confirmation.config.ts" })
+        foreach (var argument in new[] {
+            "x",
+            "playwright",
+            "test",
+            "--config",
+            "../../../tests/backend/licensing/browser/playwright.payment-confirmation.config.ts" })
         {
             start.ArgumentList.Add(argument);
         }
@@ -117,13 +143,22 @@ public sealed class PaymentConfirmationBrowserTests(LicensingPostgreSqlFixture d
         return start;
     }
 
-    private static async Task RecordAsync(SimulatorPurchaseFixture fixture, Purchase purchase, string evidence, string admin, string merchant, CancellationToken ct)
+    private static async Task RecordAsync(
+        SimulatorPurchaseFixture fixture,
+        Purchase purchase,
+        string evidence,
+        string admin,
+        string merchant,
+        CancellationToken ct)
     {
         Assert.Equal(1L, await fixture.CountAsync("payment_confirmations"));
         Assert.Equal(1L, await fixture.CountAsync("payment_fulfilments"));
         AssertStatus(await StatusAsync(purchase.Payer.Client, purchase.Quote), "Verified", "Fulfilled", "Applied");
-        var row = Assert.Single((await purchase.Payer.Client.GetFromJsonAsync<PaymentConfirmationV1[]>(PaymentPath(purchase.Quote) + "/confirmations", ct))!);
-        var bytes = await purchase.Payer.Client.GetByteArrayAsync(PaymentPath(purchase.Quote) + $"/confirmations/{row.ConfirmationId}/document", ct);
+        var row = Assert.Single(
+            (await purchase.Payer.Client.GetFromJsonAsync<PaymentConfirmationV1[]>(PaymentPath(purchase.Quote) + "/confirmations", ct))!);
+        var bytes = await purchase.Payer.Client.GetByteArrayAsync(
+            PaymentPath(purchase.Quote) + $"/confirmations/{row.ConfirmationId}/document",
+            ct);
         Assert.Equal(bytes, await File.ReadAllBytesAsync(Path.Combine(evidence, "merchant-original.txt"), ct));
         Assert.Equal(bytes, await File.ReadAllBytesAsync(Path.Combine(evidence, "merchant-after-edits.txt"), ct));
         Assert.Equal(bytes, await File.ReadAllBytesAsync(Path.Combine(evidence, "admin-identical.txt"), ct));
@@ -135,9 +170,12 @@ public sealed class PaymentConfirmationBrowserTests(LicensingPostgreSqlFixture d
             access = "Applied",
             identicalDownloads = 3,
             documentSha256 = Convert.ToHexStringLower(SHA256.HashData(bytes)),
-            adminIndexSha = Convert.ToHexStringLower(SHA256.HashData(await File.ReadAllBytesAsync(Path.Combine(admin, "dist/ADMIN/browser/index.html"), ct))),
-            merchantManifestSha = Convert.ToHexStringLower(SHA256.HashData(await File.ReadAllBytesAsync(Path.Combine(merchant, "dist/INVENTORY/browser/ngsw.json"), ct))),
-            boundary = "Current merchant/admin builds, real APIs and PostgreSQL; development simulator receipt fixture only. No live provider verification."
+            adminIndexSha = Convert.ToHexStringLower(
+                SHA256.HashData(await File.ReadAllBytesAsync(Path.Combine(admin, "dist/ADMIN/browser/index.html"), ct))),
+            merchantManifestSha = Convert.ToHexStringLower(
+                SHA256.HashData(await File.ReadAllBytesAsync(Path.Combine(merchant, "dist/INVENTORY/browser/ngsw.json"), ct))),
+            boundary =
+                "Current merchant/admin builds, real APIs and PostgreSQL; development simulator receipt fixture only. No live provider verification."
         }), ct);
     }
 }

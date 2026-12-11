@@ -294,7 +294,14 @@ public sealed partial class EntitlementProjectionStore(
 
         if (plan.ExceptionActivation is { } exActivated)
         {
-            await CoverageExceptionActivationGate.RecordAsync(db, snapshot, exActivated.Id, exActivated.Leg, exActivated.Generation, appliedAt, ct);
+            await CoverageExceptionActivationGate.RecordAsync(
+                db,
+                snapshot,
+                exActivated.Id,
+                exActivated.Leg,
+                exActivated.Generation,
+                appliedAt,
+                ct);
         }
 
         if (plan.ActivatingAssignment is { } activatedId)
@@ -333,7 +340,10 @@ public sealed partial class EntitlementProjectionStore(
             return (false, null);
         }
 
-        var named = nextShop ? incomingShop.SlotAssignmentId : (await CoverageActivationEvidence.ReadAsync(db, candShop.EvidenceId, ct))?.SlotAssignment;
+        var named = nextShop ? incomingShop.SlotAssignmentId : (await CoverageActivationEvidence.ReadAsync(
+            db,
+            candShop.EvidenceId,
+            ct))?.SlotAssignment;
         if (named is not { } namedId
                 || await SlotActivationGate.FindPendingAsync(
                 db,
@@ -382,14 +392,22 @@ public sealed partial class EntitlementProjectionStore(
         }
 
         var s = snapshot.Shop!;
-        var copy = new ShopLicenseState { ShopId = snapshot.ShopId, AccountId = snapshot.AccountId, AffiliationRequestId = snapshot.AffiliationRequestId };
+        var copy = new ShopLicenseState
+        {
+            ShopId = snapshot.ShopId,
+            AccountId = snapshot.AccountId,
+            AffiliationRequestId = snapshot.AffiliationRequestId
+        };
         copy.Apply(s.Revision, s.UpstreamVerifiedAt, s.State, s.TermId, s.Basis, s.StartsAt, s.AccessEndsAt,
             s.NextBoundary, s.ShopCapacity, s.MemberAllowance, snapshot.EventId, s.Suspension?.Mode,
             s.Suspension?.EffectiveAt, s.Suspension?.CustomerExplanation, s.ReleasedRevision, s.ReopenedRevision, s.ClosureRevision);
         return copy;
     }
 
-    private static AccountLicenseRestriction BuildCandidateAccount(EntitlementSnapshotV1 snapshot, AccountLicenseRestriction? saved, bool advance)
+    private static AccountLicenseRestriction BuildCandidateAccount(
+        EntitlementSnapshotV1 snapshot,
+        AccountLicenseRestriction? saved,
+        bool advance)
     {
         if (!advance && saved is not null)
         {

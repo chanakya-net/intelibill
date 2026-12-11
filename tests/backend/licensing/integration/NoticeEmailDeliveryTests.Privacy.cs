@@ -18,7 +18,10 @@ public sealed partial class NoticeEmailDeliveryTests
     public async Task OnlyCurrentlyAuthorizedMailboxReceivesItsAudienceTemplate(bool contactOnSameAccount)
     {
         var clock = new BillingDelegationClock { Now = ShopTrialFixture.Start };
-        await using var fixture = await EntitlementDeliveryFixture.StartAsync(database, licensingExtras: mailpit.BillingSettings(), businessClock: clock);
+        await using var fixture = await EntitlementDeliveryFixture.StartAsync(
+            database,
+            licensingExtras: mailpit.BillingSettings(),
+            businessClock: clock);
         var owner = await SignInAsync(fixture.Hosts);
         var shop = await SignInAsync(fixture.Hosts, ShopRole.Owner);
         var manager = await SignInAsync(fixture.Hosts);
@@ -26,7 +29,11 @@ public sealed partial class NoticeEmailDeliveryTests
         var other = await CreateAccountAsync(otherOwner.Client);
         var account = await CreateAccountAsync(owner.Client);
         await EntitlementDeliveryFixture.LinkAsync(account, owner, shop);
-        var membership = await LicenceNoticePlanningTests.InviteBillingManagerAsync(fixture.Hosts.LicensingOwner, owner.Client, account, manager);
+        var membership = await LicenceNoticePlanningTests.InviteBillingManagerAsync(
+            fixture.Hosts.LicensingOwner,
+            owner.Client,
+            account,
+            manager);
         Assert.Equal("Applied", (await ShopTrialTests.StartAndWaitAsync(shop, fixture.Trial.Accept())).Status);
         await LicenceNoticePlanningTests.RunPlannerPassAsync(fixture.Hosts.Licensing.Services);
         await VerifyContactAsync(fixture, contactOnSameAccount ? owner : otherOwner, contactOnSameAccount ? account : other, manager.Email);
@@ -58,7 +65,10 @@ public sealed partial class NoticeEmailDeliveryTests
     public async Task ChangedVerifiedAddressDoesNotRedirectAlreadyScheduledEmail()
     {
         var clock = new BillingDelegationClock { Now = ShopTrialFixture.Start };
-        await using var fixture = await EntitlementDeliveryFixture.StartAsync(database, licensingExtras: mailpit.BillingSettings(), businessClock: clock);
+        await using var fixture = await EntitlementDeliveryFixture.StartAsync(
+            database,
+            licensingExtras: mailpit.BillingSettings(),
+            businessClock: clock);
         var owner = await SignInAsync(fixture.Hosts);
         var shop = await SignInAsync(fixture.Hosts, ShopRole.Owner);
         var account = await CreateAccountAsync(owner.Client);
@@ -101,7 +111,10 @@ public sealed partial class NoticeEmailDeliveryTests
     public async Task EnqueueFailureRollsBackScheduleAndReplayCreatesOneDeliveryPerEmail()
     {
         var clock = new BillingDelegationClock { Now = ShopTrialFixture.Start };
-        await using var fixture = await EntitlementDeliveryFixture.StartAsync(database, licensingExtras: mailpit.BillingSettings(), businessClock: clock);
+        await using var fixture = await EntitlementDeliveryFixture.StartAsync(
+            database,
+            licensingExtras: mailpit.BillingSettings(),
+            businessClock: clock);
         var owner = await SignInAsync(fixture.Hosts);
         var shop = await SignInAsync(fixture.Hosts, ShopRole.Owner);
         var account = await CreateAccountAsync(owner.Client);

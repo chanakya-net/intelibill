@@ -93,7 +93,8 @@ public sealed class SaleReturnItem : BaseEntity, IQuarantineSource
             return Error.Validation("SaleReturnItem.TaxRateOutOfRange", "Tax rate must be between 0 and 100.");
         }
 
-        if (originalCostPrice < 0 || originalSalesPrice < 0 || maxRefundAmount < 0 || approvedRefundAmount < 0 || taxableAmount < 0 || taxAmount < 0)
+        if (originalCostPrice < 0
+            || originalSalesPrice < 0 || maxRefundAmount < 0 || approvedRefundAmount < 0 || taxableAmount < 0 || taxAmount < 0)
         {
             return Error.Validation("SaleReturnItem.AmountNegative", "Return line amounts cannot be negative.");
         }

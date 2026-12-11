@@ -67,5 +67,11 @@ public sealed partial class StockIntakeGateLicensingTests
             await db.OperationReceipts.CountAsync(x => x.ShopId == shop, Ct));
     }
 
-    private sealed record CountFacts(int Counts, int Movements, int Adjustments, decimal BatchQuantity, decimal ShopQuantity, int Operations);
+    private sealed record CountFacts(
+        int Counts,
+        int Movements,
+        int Adjustments,
+        decimal BatchQuantity,
+        decimal ShopQuantity,
+        int Operations);
 }

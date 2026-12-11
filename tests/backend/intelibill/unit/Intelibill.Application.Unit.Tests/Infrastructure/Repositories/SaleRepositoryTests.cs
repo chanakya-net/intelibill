@@ -27,7 +27,13 @@ public sealed class SaleRepositoryTests
             CreateSale(shop.Id, actorId, "INV-005", "Dinesh", new DateTimeOffset(2026, 5, 5, 9, 0, 0, TimeSpan.Zero), 500m),
             CreateSale(shop.Id, actorId, "INV-006", null, new DateTimeOffset(2026, 5, 6, 9, 0, 0, TimeSpan.Zero), 600m),
         };
-        var otherSale = CreateSale(otherShop.Id, actorId, "INV-OTHER", "Other", new DateTimeOffset(2026, 5, 7, 9, 0, 0, TimeSpan.Zero), 700m);
+        var otherSale = CreateSale(
+            otherShop.Id,
+            actorId,
+            "INV-OTHER",
+            "Other",
+            new DateTimeOffset(2026, 5, 7, 9, 0, 0, TimeSpan.Zero),
+            700m);
 
         await context.AddRangeAsync(shop, otherShop, otherSale, sales[0], sales[1], sales[2], sales[3], sales[4], sales[5]);
         await context.SaveChangesAsync();
@@ -55,11 +61,67 @@ public sealed class SaleRepositoryTests
         var actorId = Guid.NewGuid();
         var shop = Shop.Create("Main", "Address", "City", "State", "560001", null, null, null);
 
-        var firstSaleItem = SaleItem.CreateGoods(shop.Id, Guid.NewGuid(), Guid.NewGuid(), "Item A", "BC-A", 1m, 80m, 100m, 100m, 0m, false, false);
-        var secondSaleItem = SaleItem.CreateGoods(shop.Id, Guid.NewGuid(), Guid.NewGuid(), "Item B", "BC-B", 1m, 160m, 200m, 200m, 0m, false, false);
+        var firstSaleItem = SaleItem.CreateGoods(
+            shop.Id,
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            "Item A",
+            "BC-A",
+            1m,
+            80m,
+            100m,
+            100m,
+            0m,
+            false,
+            false);
+        var secondSaleItem = SaleItem.CreateGoods(
+            shop.Id,
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            "Item B",
+            "BC-B",
+            1m,
+            160m,
+            200m,
+            200m,
+            0m,
+            false,
+            false);
 
-        var firstSale = Sale.Create(shop.Id, actorId, "idem-1", "hash-1", "INV-001", null, null, null, PaymentMethod.Cash, new DateTimeOffset(2026, 5, 1, 9, 0, 0, TimeSpan.Zero), global::Intelibill.Domain.ValueObjects.BusinessDay.InDefaultZone(new DateTimeOffset(2026, 5, 1, 9, 0, 0, TimeSpan.Zero)), 100m, 0m, 100m, 0m, [firstSaleItem]);
-        var secondSale = Sale.Create(shop.Id, actorId, "idem-2", "hash-2", "INV-002", null, null, null, PaymentMethod.Cash, new DateTimeOffset(2026, 5, 3, 9, 0, 0, TimeSpan.Zero), global::Intelibill.Domain.ValueObjects.BusinessDay.InDefaultZone(new DateTimeOffset(2026, 5, 3, 9, 0, 0, TimeSpan.Zero)), 200m, 0m, 200m, 0m, [secondSaleItem]);
+        var firstSale = Sale.Create(
+            shop.Id,
+            actorId,
+            "idem-1",
+            "hash-1",
+            "INV-001",
+            null,
+            null,
+            null,
+            PaymentMethod.Cash,
+            new DateTimeOffset(2026, 5, 1, 9, 0, 0, TimeSpan.Zero),
+            global::Intelibill.Domain.ValueObjects.BusinessDay.InDefaultZone(new DateTimeOffset(2026, 5, 1, 9, 0, 0, TimeSpan.Zero)),
+            100m,
+            0m,
+            100m,
+            0m,
+            [firstSaleItem]);
+        var secondSale = Sale.Create(
+            shop.Id,
+            actorId,
+            "idem-2",
+            "hash-2",
+            "INV-002",
+            null,
+            null,
+            null,
+            PaymentMethod.Cash,
+            new DateTimeOffset(2026, 5, 3, 9, 0, 0, TimeSpan.Zero),
+            global::Intelibill.Domain.ValueObjects.BusinessDay.InDefaultZone(new DateTimeOffset(2026, 5, 3, 9, 0, 0, TimeSpan.Zero)),
+            200m,
+            0m,
+            200m,
+            0m,
+            [secondSaleItem]);
 
         var activeReturn = SaleReturn.Record(
             shop.Id,
@@ -126,7 +188,11 @@ public sealed class SaleRepositoryTests
                     0m,
                     null),
             ]).Value;
-        _ = voidedReturn.Void(new DateTimeOffset(2026, 5, 3, 13, 0, 0, TimeSpan.Zero), global::Intelibill.Domain.Common.BusinessCalendar.DateOf(new DateTimeOffset(2026, 5, 3, 13, 0, 0, TimeSpan.Zero)), actorId, "Cancelled").Value;
+        _ = voidedReturn.Void(
+            new DateTimeOffset(2026, 5, 3, 13, 0, 0, TimeSpan.Zero),
+            global::Intelibill.Domain.Common.BusinessCalendar.DateOf(new DateTimeOffset(2026, 5, 3, 13, 0, 0, TimeSpan.Zero)),
+            actorId,
+            "Cancelled").Value;
 
         await context.AddRangeAsync(shop, firstSale, secondSale, activeReturn, voidedReturn);
         await context.SaveChangesAsync();
@@ -158,14 +224,55 @@ public sealed class SaleRepositoryTests
 
         var actorId = Guid.NewGuid();
         var shop = Shop.Create("Main", "Address", "City", "State", "560001", null, null, null);
-        var saleItem = SaleItem.CreateGoods(shop.Id, Guid.NewGuid(), Guid.NewGuid(), "Item A", "BC-A", 1m, 80m, 100m, 100m, 0m, false, false);
+        var saleItem = SaleItem.CreateGoods(
+            shop.Id,
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            "Item A",
+            "BC-A",
+            1m,
+            80m,
+            100m,
+            100m,
+            0m,
+            false,
+            false);
         var soldAt = new DateTimeOffset(2026, 5, 1, 9, 0, 0, TimeSpan.Zero);
-        var sale = Sale.Create(shop.Id, actorId, "idem-v", "hash-v", "INV-V", null, null, null, PaymentMethod.Cash, soldAt, global::Intelibill.Domain.ValueObjects.BusinessDay.InDefaultZone(soldAt), 100m, 0m, 100m, 0m, [saleItem]);
+        var sale = Sale.Create(
+            shop.Id,
+            actorId,
+            "idem-v",
+            "hash-v",
+            "INV-V",
+            null,
+            null,
+            null,
+            PaymentMethod.Cash,
+            soldAt,
+            global::Intelibill.Domain.ValueObjects.BusinessDay.InDefaultZone(soldAt),
+            100m,
+            0m,
+            100m,
+            0m,
+            [saleItem]);
         var returnedAt = new DateTimeOffset(2026, 5, 2, 9, 0, 0, TimeSpan.Zero);
         var saleReturn = SaleReturn.Record(
             shop.Id, sale.Id, "RET-V", returnedAt, global::Intelibill.Domain.ValueObjects.BusinessDay.InDefaultZone(returnedAt),
             actorId, null, 30m, 0m, 30m, ReturnPayoutDestination.Refund, 30m, 0m, null, null,
-            [new SaleReturnLineInput(shop.Id, saleItem.Id, 1m, SaleReturnCondition.Restockable, 80m, 100m, 0m, false, 30m, 30m, 30m, 0m, null)]).Value;
+            [new SaleReturnLineInput(
+                shop.Id,
+                saleItem.Id,
+                1m,
+                SaleReturnCondition.Restockable,
+                80m,
+                100m,
+                0m,
+                false,
+                30m,
+                30m,
+                30m,
+                0m,
+                null)]).Value;
         var voidedAt = new DateTimeOffset(2026, 5, 4, 9, 0, 0, TimeSpan.Zero);
         _ = saleReturn.Void(voidedAt, global::Intelibill.Domain.Common.BusinessCalendar.DateOf(voidedAt), actorId, "Cancelled").Value;
 
@@ -187,8 +294,36 @@ public sealed class SaleRepositoryTests
 
         var actorId = Guid.NewGuid();
         var shop = Shop.Create("Main", "Address", "City", "State", "560001", null, null, null);
-        var saleItem = SaleItem.CreateGoods(shop.Id, Guid.NewGuid(), Guid.NewGuid(), "Item A", "BC-A", 1m, 80m, 100m, 100m, 0m, false, false);
-        var sale = Sale.Create(shop.Id, actorId, "idem-credit-note", "hash-credit-note", "INV-CN-001", null, null, null, PaymentMethod.Cash, new DateTimeOffset(2026, 5, 4, 9, 0, 0, TimeSpan.Zero), global::Intelibill.Domain.ValueObjects.BusinessDay.InDefaultZone(new DateTimeOffset(2026, 5, 4, 9, 0, 0, TimeSpan.Zero)), 100m, 0m, 100m, 0m, [saleItem]);
+        var saleItem = SaleItem.CreateGoods(
+            shop.Id,
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            "Item A",
+            "BC-A",
+            1m,
+            80m,
+            100m,
+            100m,
+            0m,
+            false,
+            false);
+        var sale = Sale.Create(
+            shop.Id,
+            actorId,
+            "idem-credit-note",
+            "hash-credit-note",
+            "INV-CN-001",
+            null,
+            null,
+            null,
+            PaymentMethod.Cash,
+            new DateTimeOffset(2026, 5, 4, 9, 0, 0, TimeSpan.Zero),
+            global::Intelibill.Domain.ValueObjects.BusinessDay.InDefaultZone(new DateTimeOffset(2026, 5, 4, 9, 0, 0, TimeSpan.Zero)),
+            100m,
+            0m,
+            100m,
+            0m,
+            [saleItem]);
         var saleReturn = SaleReturn.Record(
             shop.Id,
             sale.Id,

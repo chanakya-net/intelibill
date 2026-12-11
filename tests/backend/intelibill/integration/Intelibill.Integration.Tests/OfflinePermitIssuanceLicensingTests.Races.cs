@@ -27,7 +27,11 @@ public sealed partial class OfflinePermitIssuanceLicensingTests
         using var client = CreateClient(host);
         using var siblingClient = CreateClient(host);
         var actor = await OpenShopAsync(client, verified, verified.AddDays(30));
-        var sibling = throughSibling ? await OpenShopAsync(siblingClient, verified, verified.AddDays(30), account: actor.Binding.Account) : null;
+        var sibling = throughSibling ? await OpenShopAsync(
+            siblingClient,
+            verified,
+            verified.AddDays(30),
+            account: actor.Binding.Account) : null;
         _clock.Now = verified.AddHours(1);
         var (lease, captured) = await ReserveAsync(host, actor);
         var grant = Issued(captured).GrantId;
@@ -36,7 +40,12 @@ public sealed partial class OfflinePermitIssuanceLicensingTests
 
         // The restriction is account-wide; delivered for this shop or for a sibling under the same account.
         var target = sibling?.Binding ?? actor.Binding;
-        Task RestrictAsync() => ApplyAsync(target, verified.AddDays(30), revision: 2, restriction: "Trading", suspensionEffectiveAt: suspendAt);
+        Task RestrictAsync() => ApplyAsync(
+            target,
+            verified.AddDays(30),
+            revision: 2,
+            restriction: "Trading",
+            suspensionEffectiveAt: suspendAt);
 
         await using var holder = await RowHold.BeginAsync(Migrator,
             $"SELECT public.take_merchant_licence_fence('{target.Account:D}'::uuid, '{target.Shop:D}'::uuid, false)");
@@ -54,7 +63,8 @@ public sealed partial class OfflinePermitIssuanceLicensingTests
         await restriction;
         var result = await issuance;
         var later = await IssueAsync(host, actor, grant, await SnapshotAsync(host, actor, grant, lease));
-        _output.WriteLine("restrictionFirst={0} throughSibling={1}: both queued behind backend {2} after {3:F0} ms, settled after {4:F0} ms; " +
+        _output.WriteLine(
+            "restrictionFirst={0} throughSibling={1}: both queued behind backend {2} after {3:F0} ms, settled after {4:F0} ms; " +
             "issuance {5}, next attempt {6}", restrictionFirst, throughSibling, holder.Pid, queued.TotalMilliseconds,
             timer.Elapsed.TotalMilliseconds, Code(result), Code(later));
 
@@ -69,7 +79,9 @@ public sealed partial class OfflinePermitIssuanceLicensingTests
         // The issuer ran first: one permit at the revisions it was fenced under, then the restriction.
         var permit = Issued(result);
         var signed = Issued(await VerifyAsync(host, actor, permit.SignedPermit, ScopeOf(actor, lease), suspendAt));
-        Assert.Equal((1L, 1L, 1L, 1L), (signed.AccountRevision, signed.ShopRevision, signed.CurrentAccountRevision, signed.CurrentShopRevision));
+        Assert.Equal(
+            (1L, 1L, 1L, 1L),
+            (signed.AccountRevision, signed.ShopRevision, signed.CurrentAccountRevision, signed.CurrentShopRevision));
         Assert.Equal(1, (await EvidenceAsync(actor.Shop)).Permits);
     }
 
@@ -93,11 +105,15 @@ public sealed partial class OfflinePermitIssuanceLicensingTests
 
         var write = change switch
         {
-            "revocation" => $"UPDATE auth_sessions SET revoked_at = now(), revocation_reason = 'offline-permit-issuance-under-lock' WHERE id = '{actor.Session:D}'",
-            "role-loss" => $"UPDATE shop_memberships SET status = 'Suspended', authority_version = authority_version + 1 WHERE user_id = '{actor.User:D}'",
+            "revocation" =>
+                $"UPDATE auth_sessions SET revoked_at = now(), revocation_reason = 'offline-permit-issuance-under-lock' WHERE id = '{actor.Session:D}'",
+            "role-loss" =>
+                $"UPDATE shop_memberships SET status = 'Suspended', authority_version = authority_version + 1 WHERE user_id = '{actor.User:D}'",
             _ => $"UPDATE shop_memberships SET authority_version = authority_version + 1 WHERE user_id = '{actor.User:D}'",
         };
-        await using var holder = await RowHold.BeginAsync(Migrator, $"SELECT 1 FROM users WHERE id = '{actor.User:D}' FOR UPDATE; {write};");
+        await using var holder = await RowHold.BeginAsync(
+            Migrator,
+            $"SELECT 1 FROM users WHERE id = '{actor.User:D}' FOR UPDATE; {write};");
         var issuance = IssueAsync(host, actor, grant, done);
         await WaitForBlockedByAsync(issuance, holder.Pid);
         await holder.ReleaseAsync();
@@ -252,7 +268,8 @@ public sealed partial class OfflinePermitIssuanceLicensingTests
         while (!operation.IsCompleted)
         {
             await using var command = new NpgsqlCommand(
-                "SELECT pid FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND @holder = ANY(pg_blocking_pids(pid)) LIMIT 1", connection);
+                "SELECT pid FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND @holder = ANY(pg_blocking_pids(pid)) LIMIT 1",
+                connection);
             command.Parameters.AddWithValue("holder", holder);
             if (await command.ExecuteScalarAsync(timeout.Token) is int waiter)
             {

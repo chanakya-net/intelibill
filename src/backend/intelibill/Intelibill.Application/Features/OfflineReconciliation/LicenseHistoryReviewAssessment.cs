@@ -59,7 +59,15 @@ public sealed class LicenseHistoryReviewAssessment(
         var linkEligible = issue.Status != ReconciliationCaseStatus.Resolved && matchedSales.Count > 0;
 
         var payload = DeserializeValidatedPayload(issue.ShopId, submission, out var payloadCorrupted);
-        var (assess, denial) = await AssessAuthorityAsync(issue, submission, lease, payload, payloadCorrupted, now, existingLicence, cancellationToken);
+        var (assess, denial) = await AssessAuthorityAsync(
+            issue,
+            submission,
+            lease,
+            payload,
+            payloadCorrupted,
+            now,
+            existingLicence,
+            cancellationToken);
         if (denial is not null)
         {
             var deniedDto = await BuildDtoAsync(issue, submission, payload, observations, assess, denial, false, false, cancellationToken);
@@ -74,7 +82,16 @@ public sealed class LicenseHistoryReviewAssessment(
             && !payloadCorrupted
             && assess?.Decision == OfflineLicenceHistoryDecision.Supported;
 
-        var dto = await BuildDtoAsync(issue, submission, payload, observations, assess, null, retryEligible, linkEligible, cancellationToken);
+        var dto = await BuildDtoAsync(
+            issue,
+            submission,
+            payload,
+            observations,
+            assess,
+            null,
+            retryEligible,
+            linkEligible,
+            cancellationToken);
         return new(true, hasObservations, retryEligible, linkEligible, matchedSales, dto);
     }
 
@@ -96,7 +113,11 @@ public sealed class LicenseHistoryReviewAssessment(
             candidates.Add(byId);
         }
 
-        if (await saleRepository.GetByClientSaleIdAsync(issue.ShopId, submission.DeviceId, submission.ClientSaleId, cancellationToken) is { } byIdentity
+        if (await saleRepository.GetByClientSaleIdAsync(
+            issue.ShopId,
+            submission.DeviceId,
+            submission.ClientSaleId,
+            cancellationToken) is { } byIdentity
             && candidates.TrueForAll(s => s.Id != byIdentity.Id))
         {
             candidates.Add(byIdentity);
@@ -112,7 +133,12 @@ public sealed class LicenseHistoryReviewAssessment(
         var verified = new List<Sale>(candidates.Count);
         foreach (var sale in candidates)
         {
-            if (await ReconciliationLinkRules.CheckHistorySaleAsync(issue, submission, sale, submissionRepository, cancellationToken) is not null)
+            if (await ReconciliationLinkRules.CheckHistorySaleAsync(
+                issue,
+                submission,
+                sale,
+                submissionRepository,
+                cancellationToken) is not null)
             {
                 continue;
             }
@@ -245,7 +271,10 @@ public sealed class LicenseHistoryReviewAssessment(
                 ? SupportedCode
                 : assess?.Error?.Code ?? issue.Code);
         var currentSubreason = denial is { } deniedError
-            ? (string.Equals(deniedError.Code, Errors.Licence.SecuritySuspended.Code, StringComparison.Ordinal) ? "SecuritySuspended" : "LicenceDenied")
+            ? (string.Equals(
+                deniedError.Code,
+                Errors.Licence.SecuritySuspended.Code,
+                StringComparison.Ordinal) ? "SecuritySuspended" : "LicenceDenied")
             : (assess?.Decision == OfflineLicenceHistoryDecision.Supported
                 ? "Supported"
                 : assess?.Observation?.Subreason ?? "Unknown");

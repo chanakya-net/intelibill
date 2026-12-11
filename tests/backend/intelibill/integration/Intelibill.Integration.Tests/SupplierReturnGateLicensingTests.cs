@@ -190,7 +190,8 @@ public sealed partial class SupplierReturnGateLicensingTests
         operationKey = key,
         expectedVersion = pending.GetProperty("version").GetUInt32(),
         reason = "Supplier agreed",
-        lines = new[] { new { returnLineId = pending.GetProperty("lines")[0].GetProperty("returnLineId").GetGuid(), acceptedAmount = 300 } },
+        lines = new[] { new { returnLineId = pending.GetProperty(
+            "lines")[0].GetProperty("returnLineId").GetGuid(), acceptedAmount = 300 } },
     };
 
     private static ReversalVersions ReversalLine(JsonElement detail) => new(
@@ -228,5 +229,13 @@ public sealed partial class SupplierReturnGateLicensingTests
     private sealed record Source(Guid Shop, Guid Supplier, Guid Receipt, Guid Item, string Barcode, Binding Binding);
     private sealed record Group(Guid Order, Guid Line, Guid Id, Guid[] Lots);
     private sealed record ReversalVersions(Guid ReceiptValueId, uint ExpectedReceiptVersion, uint ExpectedBatchVersion);
-    private sealed record SourceFacts(int Operations, int Shipments, int Credits, int Reversals, int Movements, int Ledger, int Receipts, decimal Stock);
+    private sealed record SourceFacts(
+        int Operations,
+        int Shipments,
+        int Credits,
+        int Reversals,
+        int Movements,
+        int Ledger,
+        int Receipts,
+        decimal Stock);
 }

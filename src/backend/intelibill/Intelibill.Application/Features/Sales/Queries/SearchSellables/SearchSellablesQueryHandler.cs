@@ -16,7 +16,11 @@ public sealed class SearchSellablesQueryHandler(
     IUserRepository userRepository,
     IShopRepository shopRepository,
     IInventoryBatchRepository inventoryBatchRepository,
-    IServiceRepository serviceRepository, SaleExpiryGuard expiryGuard, IBusinessClock clock, IExpiryPolicyFence expiryFence, IUnitOfWork unitOfWork)
+    IServiceRepository serviceRepository,
+    SaleExpiryGuard expiryGuard,
+    IBusinessClock clock,
+    IExpiryPolicyFence expiryFence,
+    IUnitOfWork unitOfWork)
 {
     [LicenceAction(LicenceAction.History)]
     public async Task<ErrorOr<IReadOnlyList<SellableDto>>> HandleAsync(
@@ -64,7 +68,11 @@ public sealed class SearchSellablesQueryHandler(
 
             var evaluation = await expiryGuard.BeginEvaluationAsync(query.ShopId, date, goodsBatches.Select(x => x.ItemId), ct);
             var sellables = new List<SellableDto>();
-            foreach (var batch in goodsBatches.OrderBy(x => x.Item?.Name).ThenBy(x => x.ItemId).ThenBy(x => x.ExpiryDate is null).ThenBy(x => x.ExpiryDate).ThenBy(x => x.BatchNumber, StringComparer.Ordinal).ThenBy(x => x.Id))
+            foreach (var batch in goodsBatches.OrderBy(
+                x => x.Item?.Name).ThenBy(
+                    x => x.ItemId).ThenBy(
+                        x => x.ExpiryDate is null).ThenBy(
+                            x => x.ExpiryDate).ThenBy(x => x.BatchNumber, StringComparer.Ordinal).ThenBy(x => x.Id))
             {
                 var decision = evaluation.EvaluateBatch(batch);
                 if (!query.IncludeUnavailable && !decision.Allowed)

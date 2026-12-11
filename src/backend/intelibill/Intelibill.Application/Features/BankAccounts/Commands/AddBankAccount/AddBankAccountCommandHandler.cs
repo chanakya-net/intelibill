@@ -25,7 +25,10 @@ public sealed class AddBankAccountCommandHandler(
             (_, lease, token) => WriteAsync(command, lease, token), ct);
     }
 
-    private async Task<ErrorOr<BankAccountDto>> WriteAsync(AddBankAccountCommand command, ShopLicenceLease lease, CancellationToken cancellationToken)
+    private async Task<ErrorOr<BankAccountDto>> WriteAsync(
+        AddBankAccountCommand command,
+        ShopLicenceLease lease,
+        CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(command.BankName) || string.IsNullOrWhiteSpace(command.AccountNumber))
         {

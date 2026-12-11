@@ -92,7 +92,11 @@ internal sealed partial class CoverageReplacementExceptionStore
                                         coalesce((SELECT revision FROM public.entitlement_shop_heads WHERE account_id = {account} AND shop_id = {row.IncomingShopId}), 0) AS in_rev
                                     """)
             .SingleAsync(ct);
-        var obs = (await ReadObservedPermitsAsync(account, [row.OutgoingShopId], now, ct)).GetValueOrDefault((row.OutgoingShopId, row.OutgoingAffiliationId));
+        var obs = (await ReadObservedPermitsAsync(
+            account,
+            [row.OutgoingShopId],
+            now,
+            ct)).GetValueOrDefault((row.OutgoingShopId, row.OutgoingAffiliationId));
         var incomingSuspended = await db.SelectScalar(
                 () => ((
             from r in db.Set<Intelibill.Licensing.Infrastructure.Data.Views.ActiveOperationalRestrictionsView>()

@@ -9,7 +9,8 @@ internal sealed partial class RazorpayGateway
     public bool SupportsRefund(RefundRequest request) => request.Pin == Pin && request.Payment is { } original &&
         request.RefundId != Guid.Empty && request.Currency == "INR" && original.Currency == request.Currency &&
         request.AmountPaise >= 100 && request.AmountPaise <= original.AmountPaise &&
-        request.ProviderOrderReference is { } order && SafeReference(order, "order_") && SafeReference(request.ProviderPaymentReference, "pay_");
+        request.ProviderOrderReference is { } order
+            && SafeReference(order, "order_") && SafeReference(request.ProviderPaymentReference, "pay_");
 
     public async Task<GatewayOutcome> PreflightRefundAsync(RefundRequest request, CancellationToken ct) =>
         !SupportsRefund(request) ? GatewayOutcome.Unsupported : await OriginalCaptureOutcomeAsync(request, ct);
@@ -100,7 +101,10 @@ internal sealed partial class RazorpayGateway
             ? GatewayOutcome.Succeeded : GatewayOutcome.Rejected;
     }
 
-    private async Task<(GatewayOutcome? Failure, string? Reference)> FindRefundAsync(RefundRequest request, string path, CancellationToken ct)
+    private async Task<(GatewayOutcome? Failure, string? Reference)> FindRefundAsync(
+        RefundRequest request,
+        string path,
+        CancellationToken ct)
     {
         const int size = 10;
         string? match = null;
@@ -159,7 +163,9 @@ internal sealed partial class RazorpayGateway
         if (state is null || Text(row, "entity") != "refund" || Text(row, "id") is not { } id ||
             !SafeReference(id, "rfnd_") || (reference is not null && reference != id) ||
             Text(row, "receipt") is not { Length: > 0 } receipt || Text(row, "payment_id") != request.ProviderPaymentReference ||
-            Text(row, "currency") is not { Length: 3 } currency || Property(row, "amount") is not { ValueKind: JsonValueKind.Number } amount ||
+            Text(
+                row,
+                "currency") is not { Length: 3 } currency || Property(row, "amount") is not { ValueKind: JsonValueKind.Number } amount ||
             !amount.TryGetInt64(out var paise))
         {
             return GatewayResult.Rejected<RefundObservation>();

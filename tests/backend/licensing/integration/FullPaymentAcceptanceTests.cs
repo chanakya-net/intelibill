@@ -37,7 +37,9 @@ public sealed partial class FullPaymentAcceptanceTests(LicensingPostgreSqlFixtur
             "ALTER TABLE public.entitlement_snapshots ADD CONSTRAINT fixture_full_payment_acceptance_refuse CHECK (false) NOT VALID");
         try
         {
-            using var failed = await purchase.Payer.Client.PostAsJsonAsync(VerifyPath(purchase.Quote, attempt), new { launcherOutcome = "Success" });
+            using var failed = await purchase.Payer.Client.PostAsJsonAsync(
+                VerifyPath(purchase.Quote, attempt),
+                new { launcherOutcome = "Success" });
             Assert.Equal(CheckoutPaymentsV1.Unavailable, await CatalogueAdminFixture.CodeAsync(failed));
             foreach (var table in new[] { "verified_payments", "payment_fulfilments", "payment_fulfilment_shops", "payment_confirmations" })
             {

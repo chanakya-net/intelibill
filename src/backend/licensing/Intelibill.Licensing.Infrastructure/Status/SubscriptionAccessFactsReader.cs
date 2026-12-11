@@ -125,7 +125,8 @@ internal sealed partial class SubscriptionAccessFactsReader(LicensingDbContext d
             var chainStart = predecessors.Count > 0 ? predecessors[^1].StartsAt : term.StartsAt;
             var paidFrom = binding.Trial is null
                     && paidLink?.CoverageFrom is { } joined
-                    && joined.ToUniversalTime() > chainStart ? joined.ToUniversalTime() : predecessors.Count > 0 ? chainStart : (DateTimeOffset?)null;
+                    && joined.ToUniversalTime() > chainStart ? joined.ToUniversalTime() : predecessors
+                        .Count > 0 ? chainStart : (DateTimeOffset?)null;
             var slotAssignmentId = binding.Trial is null ? paidLink?.SlotAssignmentId : null;
             var handoffEndsAt = binding.Trial is null
                     && paidLink is { IsReleased: true, CoverageEndsAt: { } end } ? end.ToUniversalTime() : (DateTimeOffset?)null;
@@ -215,7 +216,9 @@ internal sealed partial class SubscriptionAccessFactsReader(LicensingDbContext d
                 && (x.Kind == "RestoredAccess"
                 || x.Kind == "PlanSwitch"))
                 select 1)).Any())
-            select new PredecessorLink(f.TermId, (Guid)f.PredecessorTermId!)).ToDictionaryAsync(link => link.TermId, link => link.PredecessorTermId, ct);
+            select new PredecessorLink(
+                f.TermId,
+                (Guid)f.PredecessorTermId!)).ToDictionaryAsync(link => link.TermId, link => link.PredecessorTermId, ct);
         var candidates = byId.Values.ToLookup(row => row.EndsAt);
         var periods = new List<TermFactsRow>();
         var seen = new HashSet<Guid>

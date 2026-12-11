@@ -67,9 +67,17 @@ public sealed partial class LicenceNoticePlanningTests
         var catalogue = paid.Checkout.Trial.Catalogue;
         using var platformOwner = await catalogue.SignInOwnerAsync();
         using var billing = await SignInAdminWithAsync(catalogue, platformOwner, "licence-notice-planning.billing@example.test", "billing");
-        using var licensingMgr = await SignInAdminWithAsync(catalogue, platformOwner, "licence-notice-planning.licmgr@example.test", "licensing-manager");
+        using var licensingMgr = await SignInAdminWithAsync(
+            catalogue,
+            platformOwner,
+            "licence-notice-planning.licmgr@example.test",
+            "licensing-manager");
         using var support = await SignInAdminWithAsync(catalogue, platformOwner, "licence-notice-planning.support@example.test", "support");
-        using var security = await SignInAdminWithAsync(catalogue, platformOwner, "licence-notice-planning.security@example.test", "security-administrator");
+        using var security = await SignInAdminWithAsync(
+            catalogue,
+            platformOwner,
+            "licence-notice-planning.security@example.test",
+            "security-administrator");
         var pathA = $"/api/admin/accounts/{packageA.Account:D}/notifications";
 
         await AssertCommercialAndRedactedPreviewAsync(pathA, billing, licensingMgr, support);
@@ -77,7 +85,9 @@ public sealed partial class LicenceNoticePlanningTests
         Assert.Equal(beforeCount, await CountJobsForAccountAsync(paid.Hosts.LicensingOwner, packageA.Account));
     }
 
-    private static async Task<AuthorityRoles> SeedAuthorityRolesAsync(SubscriptionRenewalFixture paid, SubscriptionRenewalFixture.Package packageA)
+    private static async Task<AuthorityRoles> SeedAuthorityRolesAsync(
+        SubscriptionRenewalFixture paid,
+        SubscriptionRenewalFixture.Package packageA)
     {
         var noShopManager = await SignInAsync(paid.Hosts);
         await InviteBillingManagerAsync(paid.Hosts.LicensingOwner, packageA.Payer.Client, packageA.Account, noShopManager);
@@ -89,15 +99,21 @@ public sealed partial class LicenceNoticePlanningTests
         var staff = await SignInAsync(paid.Hosts, ShopRole.Staff, packageA.Shops[0].ShopId);
         var disabled = await SignInAsync(paid.Hosts);
         await InviteBillingManagerAsync(paid.Hosts.LicensingOwner, packageA.Payer.Client, packageA.Account, disabled);
-        await LicensingPostgreSqlFixture.ExecuteAsync(paid.Checkout.Delivery.MerchantDb, $"UPDATE users SET is_login_enabled = false WHERE id = '{disabled.UserId:D}'");
+        await LicensingPostgreSqlFixture.ExecuteAsync(
+            paid.Checkout.Delivery.MerchantDb,
+            $"UPDATE users SET is_login_enabled = false WHERE id = '{disabled.UserId:D}'");
 
         var unverified = await SignInAsync(paid.Hosts);
         await InviteBillingManagerAsync(paid.Hosts.LicensingOwner, packageA.Payer.Client, packageA.Account, unverified);
-        await LicensingPostgreSqlFixture.ExecuteAsync(paid.Checkout.Delivery.MerchantDb, $"UPDATE users SET is_email_verified = false, is_phone_verified = false WHERE id = '{unverified.UserId:D}'");
+        await LicensingPostgreSqlFixture.ExecuteAsync(
+            paid.Checkout.Delivery.MerchantDb,
+            $"UPDATE users SET is_email_verified = false, is_phone_verified = false WHERE id = '{unverified.UserId:D}'");
 
         var removed = await SignInAsync(paid.Hosts);
         var removedId = await InviteBillingManagerAsync(paid.Hosts.LicensingOwner, packageA.Payer.Client, packageA.Account, removed);
-        await LicensingPostgreSqlFixture.ExecuteAsync(paid.Hosts.LicensingOwner, $"UPDATE billing_account_members SET status = {(int)BillingAccountMemberStatus.Removed}, revision = revision + 1 WHERE id = '{removedId:D}'");
+        await LicensingPostgreSqlFixture.ExecuteAsync(
+            paid.Hosts.LicensingOwner,
+            $"UPDATE billing_account_members SET status = {(int)BillingAccountMemberStatus.Removed}, revision = revision + 1 WHERE id = '{removedId:D}'");
 
         return new AuthorityRoles(noShopManager, phoneManager, staff, disabled, unverified, removed);
     }
@@ -108,21 +124,40 @@ public sealed partial class LicenceNoticePlanningTests
         SubscriptionRenewalFixture.Package packageB,
         AuthorityRoles roles)
     {
-        var ownerJobs = await ReadJobsForRecipientAsync(licensingDb, packageA.Account, LicenseNoticesV1.ScopeAccount, $"user:{packageA.Payer.UserId:D}");
+        var ownerJobs = await ReadJobsForRecipientAsync(
+            licensingDb,
+            packageA.Account,
+            LicenseNoticesV1.ScopeAccount,
+            $"user:{packageA.Payer.UserId:D}");
         Assert.Equal(5, ownerJobs.Count);
         Assert.All(ownerJobs, j => Assert.Equal([LicenseNoticesV1.ChannelInApp, LicenseNoticesV1.ChannelEmail], j.Channels));
 
-        Assert.Equal(5, (await ReadJobsForRecipientAsync(licensingDb, packageA.Account, LicenseNoticesV1.ScopeAccount, $"user:{roles.NoShopManager.UserId:D}")).Count);
-        var phoneJobs = await ReadJobsForRecipientAsync(licensingDb, packageA.Account, LicenseNoticesV1.ScopeAccount, $"user:{roles.PhoneManager.UserId:D}");
+        Assert.Equal(
+            5,
+            (await ReadJobsForRecipientAsync(
+                licensingDb,
+                packageA.Account,
+                LicenseNoticesV1.ScopeAccount,
+                $"user:{roles.NoShopManager.UserId:D}")).Count);
+        var phoneJobs = await ReadJobsForRecipientAsync(
+            licensingDb,
+            packageA.Account,
+            LicenseNoticesV1.ScopeAccount,
+            $"user:{roles.PhoneManager.UserId:D}");
         Assert.Equal(5, phoneJobs.Count);
         Assert.All(phoneJobs, j => { Assert.Equal([LicenseNoticesV1.ChannelInApp], j.Channels); Assert.Null(j.ProtectedDestination); });
 
         foreach (var excluded in new[] { roles.Disabled.UserId, roles.Unverified.UserId, roles.Removed.UserId, packageB.Payer.UserId })
         {
-            Assert.Empty(await ReadJobsForRecipientAsync(licensingDb, packageA.Account, LicenseNoticesV1.ScopeAccount, $"user:{excluded:D}"));
+            Assert.Empty(
+                await ReadJobsForRecipientAsync(licensingDb, packageA.Account, LicenseNoticesV1.ScopeAccount, $"user:{excluded:D}"));
         }
 
-        var staffJobs = await ReadJobsForRecipientAsync(licensingDb, packageA.Account, LicenseNoticesV1.ScopeShop, $"user:{roles.Staff.UserId:D}");
+        var staffJobs = await ReadJobsForRecipientAsync(
+            licensingDb,
+            packageA.Account,
+            LicenseNoticesV1.ScopeShop,
+            $"user:{roles.Staff.UserId:D}");
         Assert.Equal(5, staffJobs.Count);
         Assert.All(staffJobs, j =>
         {
@@ -131,14 +166,23 @@ public sealed partial class LicenceNoticePlanningTests
             Assert.DoesNotContain("evidencedTermPricePaise", j.TemplateArgs);
         });
 
-        var shop2OwnerJobs = await ReadJobsForRecipientAsync(licensingDb, packageA.Account, LicenseNoticesV1.ScopeShop, $"user:{packageA.Shops[1].UserId:D}");
+        var shop2OwnerJobs = await ReadJobsForRecipientAsync(
+            licensingDb,
+            packageA.Account,
+            LicenseNoticesV1.ScopeShop,
+            $"user:{packageA.Shops[1].UserId:D}");
         Assert.Equal(5, shop2OwnerJobs.Count);
         Assert.All(shop2OwnerJobs, j =>
         {
             Assert.Equal([LicenseNoticesV1.ChannelInApp, LicenseNoticesV1.ChannelEmail], j.Channels);
             Assert.DoesNotContain("North Shop", j.TemplateArgs);
         });
-        Assert.Empty(await ReadJobsForRecipientAsync(licensingDb, packageA.Account, LicenseNoticesV1.ScopeAccount, $"user:{packageA.Shops[1].UserId:D}"));
+        Assert.Empty(
+            await ReadJobsForRecipientAsync(
+                licensingDb,
+                packageA.Account,
+                LicenseNoticesV1.ScopeAccount,
+                $"user:{packageA.Shops[1].UserId:D}"));
     }
 
     private static async Task AssertMerchantReadIsolationAsync(
@@ -156,14 +200,24 @@ public sealed partial class LicenceNoticePlanningTests
         Assert.DoesNotContain(packageA.Account.ToString("D"), staffBody);
         Assert.DoesNotContain(packageB.Account.ToString("D"), staffBody);
 
-        Assert.Equal(HttpStatusCode.Forbidden, (await roles.Staff.Client.GetAsync($"/api/billing/accounts/{packageA.Account:D}/notices")).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await packageA.Shops[1].Client.GetAsync($"/api/billing/accounts/{packageA.Account:D}/notices")).StatusCode);
+        Assert.Equal(
+            HttpStatusCode.Forbidden,
+            (await roles.Staff.Client.GetAsync($"/api/billing/accounts/{packageA.Account:D}/notices")).StatusCode);
+        Assert.Equal(
+            HttpStatusCode.Forbidden,
+            (await packageA.Shops[1].Client.GetAsync($"/api/billing/accounts/{packageA.Account:D}/notices")).StatusCode);
 
         using var mgrRead = await roles.NoShopManager.Client.GetAsync($"/api/billing/accounts/{packageA.Account:D}/notices");
         Assert.Equal(HttpStatusCode.OK, mgrRead.StatusCode);
-        Assert.Equal(12000L, Assert.Single((await mgrRead.Content.ReadFromJsonAsync<AccountLicenseNoticesV1>())!.Notices).EvidencedTermPricePaise);
-        Assert.Equal(HttpStatusCode.Forbidden, (await roles.NoShopManager.Client.GetAsync($"/api/licensing/shops/{packageA.Shops[0].ShopId:D}/notices")).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await roles.NoShopManager.Client.GetAsync($"/api/billing/accounts/{packageB.Account:D}/notices")).StatusCode);
+        Assert.Equal(
+            12000L,
+            Assert.Single((await mgrRead.Content.ReadFromJsonAsync<AccountLicenseNoticesV1>())!.Notices).EvidencedTermPricePaise);
+        Assert.Equal(
+            HttpStatusCode.Forbidden,
+            (await roles.NoShopManager.Client.GetAsync($"/api/licensing/shops/{packageA.Shops[0].ShopId:D}/notices")).StatusCode);
+        Assert.Equal(
+            HttpStatusCode.Forbidden,
+            (await roles.NoShopManager.Client.GetAsync($"/api/billing/accounts/{packageB.Account:D}/notices")).StatusCode);
     }
 
     private static async Task AssertCommercialAndRedactedPreviewAsync(

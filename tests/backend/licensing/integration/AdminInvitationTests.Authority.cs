@@ -16,7 +16,8 @@ public sealed partial class AdminInvitationTests
         await AssertRefusedAsync(provider, invitee, HttpStatusCode.Forbidden,
             settings => settings["AdminFixtures:AdminId"] = Guid.NewGuid().ToString());
         await AssertRefusedAsync(provider, invitee, HttpStatusCode.Forbidden, settings =>
-            settings["AdminFixtures:MfaVerifiedAt"] = provider.Clock.GetUtcNow().AddMinutes(-5).ToString("O", CultureInfo.InvariantCulture));
+            settings[
+                "AdminFixtures:MfaVerifiedAt"] = provider.Clock.GetUtcNow().AddMinutes(-5).ToString("O", CultureInfo.InvariantCulture));
         await AssertRefusedAsync(provider, invitee, HttpStatusCode.Forbidden, settings =>
             settings["AdminFixtures:MfaVerifiedAt"] = provider.Clock.GetUtcNow().AddSeconds(1).ToString("O", CultureInfo.InvariantCulture));
 

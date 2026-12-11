@@ -32,7 +32,12 @@ internal sealed class TillTestContext : IAsyncDisposable
     public TillTestClock Time { get; }
     public IBusinessClock Clock { get; }
 
-    public TillTestContext(string connection, Guid shopId, TillTestClock? time = null, TillSessionOptions? options = null, bool enforceLicence = false)
+    public TillTestContext(
+        string connection,
+        Guid shopId,
+        TillTestClock? time = null,
+        TillSessionOptions? options = null,
+        bool enforceLicence = false)
     {
         Time = time ?? new();
         Clock = new BusinessClock(Time);
@@ -63,20 +68,26 @@ internal sealed class TillTestContext : IAsyncDisposable
 
     public static async Task OptInAsync(string connection, Guid shopId)
     {
-        await using var db = new ApplicationDbContext(new DbContextOptionsBuilder<ApplicationDbContext>().UseNpgsql(connection).UseSnakeCaseNamingConvention().Options);
+        await using var db = new ApplicationDbContext(
+            new DbContextOptionsBuilder<ApplicationDbContext>().UseNpgsql(connection).UseSnakeCaseNamingConvention().Options);
         db.Add(ShopTillSetting.Create(shopId, true));
         await db.SaveChangesAsync();
     }
 
     public static async Task<(Guid ShopId, Guid Owner, Guid Cashier, Guid Other)> SeedAsync(string connection, bool enabled = true)
     {
-        await using var db = new ApplicationDbContext(new DbContextOptionsBuilder<ApplicationDbContext>().UseNpgsql(connection).UseSnakeCaseNamingConvention().Options);
+        await using var db = new ApplicationDbContext(
+            new DbContextOptionsBuilder<ApplicationDbContext>().UseNpgsql(connection).UseSnakeCaseNamingConvention().Options);
         var shop = Shop.Create("Till lifecycle", "address", "city", "state", "560001", null, null, null);
         var owner = User.CreateWithEmail($"till-owner-{Guid.NewGuid():N}@example.test", "hash", "Owner", "Name");
         var cashier = User.CreateWithEmail($"till-staff-{Guid.NewGuid():N}@example.test", "hash", "Cashier", "Name");
         var other = User.CreateWithEmail($"till-other-{Guid.NewGuid():N}@example.test", "hash", "Other", "Name");
         db.AddRange(shop, owner, cashier, other, ShopMembership.Create(shop.Id, owner.Id, ShopRole.Owner, false),
-            ShopMembership.Create(shop.Id, cashier.Id, ShopRole.Staff, false), ShopMembership.Create(shop.Id, other.Id, ShopRole.Staff, false));
+            ShopMembership.Create(
+                shop.Id,
+                cashier.Id,
+                ShopRole.Staff,
+                false), ShopMembership.Create(shop.Id, other.Id, ShopRole.Staff, false));
         if (enabled)
         {
             db.Add(ShopTillSetting.Create(shop.Id, true));

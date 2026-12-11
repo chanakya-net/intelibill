@@ -71,7 +71,8 @@ public sealed partial class StockIntakeGateLicensingTests
         {
             var waiter = await barrier.WaitForBlockedByAsync(firstPid);
             await using var db = Open(Migrator);
-            var statement = await db.Database.SqlQuery<string>($"""SELECT query AS "Value" FROM pg_stat_activity WHERE pid = {waiter}""").SingleAsync(Ct);
+            var statement = await db.Database.SqlQuery<string>(
+                $"""SELECT query AS "Value" FROM pg_stat_activity WHERE pid = {waiter}""").SingleAsync(Ct);
             Assert.Contains("INSERT INTO operation_receipts", statement, StringComparison.Ordinal);
             _output.WriteLine("Replay reservation backend {0} waits for posting backend {1}.", waiter, firstPid);
             using var revoked = await owner.DeleteAsync($"/api/users/me/sessions/{session}", Ct);
@@ -86,7 +87,9 @@ public sealed partial class StockIntakeGateLicensingTests
         var outcome = await ReadSuccessAsync(posted);
         using var refused = await retry;
         var refusedBody = await refused.Content.ReadAsStringAsync(Ct);
-        Assert.DoesNotContain(outcome.GetProperty("succeeded")[0].GetProperty("result").GetProperty("inventoryBatchId").GetString()!, refusedBody);
+        Assert.DoesNotContain(
+            outcome.GetProperty("succeeded")[0].GetProperty("result").GetProperty("inventoryBatchId").GetString()!,
+            refusedBody);
         await AssertProblemAsync(refused, HttpStatusCode.Unauthorized, "Auth.SessionInvalidated");
         Assert.Equal(new StockFacts(1, 1, 2, 1, 1, 0, 2), await FactsAsync(shop));
     }

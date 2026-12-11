@@ -22,7 +22,10 @@ internal sealed class TillSessionPolicy : ITillSessionPolicy
         _tills = tills;
         if (_options.MixedTenderEnabled)
         {
-            throw new OptionsValidationException(TillSessionOptions.SectionName, typeof(TillSessionOptions), ["Mixed tender is not supported."]);
+            throw new OptionsValidationException(
+                TillSessionOptions.SectionName,
+                typeof(TillSessionOptions),
+                ["Mixed tender is not supported."]);
         }
     }
 
@@ -32,7 +35,12 @@ internal sealed class TillSessionPolicy : ITillSessionPolicy
     public async Task<bool> IsEnabledAsync(Guid shopId, CancellationToken ct = default) =>
         IsAvailable(shopId) && (await _tills.GetSettingsAsync(shopId, ct))?.Enabled == true;
 
-    public async Task<ErrorOr<Success>> AuthorizeAsync(Guid shopId, Guid actorId, Guid cashierId, string? overrideReason, CancellationToken ct = default)
+    public async Task<ErrorOr<Success>> AuthorizeAsync(
+        Guid shopId,
+        Guid actorId,
+        Guid cashierId,
+        string? overrideReason,
+        CancellationToken ct = default)
     {
         var role = await _shops.GetActiveRoleAsync(actorId, shopId, ct);
         if (role is null)

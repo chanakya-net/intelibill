@@ -53,7 +53,16 @@ public sealed class ExpiryDispositionTests(PostgreSqlTestFixture fixture) : Expi
         using var posted = await DisposeAsync(shop, sale.BatchId, held.Root, held.Batch.Version, key: key);
         var body = await posted.Content.ReadAsStringAsync();
         Assert.True(posted.IsSuccessStatusCode, body);
-        using (var policy = await SendAsync(shop, HttpMethod.Put, "/api/expiry-policies", new { expectedCatalogVersion = 1, policy = new { mode = 2, expiryRequired = false, sellThroughExpiryDate = true, warningDays = 7, overrideAllowed = false }, reason = "Block expired selling after disposal" }))
+        using (var policy = await SendAsync(
+            shop,
+            HttpMethod.Put,
+            "/api/expiry-policies",
+            new
+            {
+                expectedCatalogVersion = 1,
+                policy = new { mode = 2, expiryRequired = false, sellThroughExpiryDate = true, warningDays = 7, overrideAllowed = false },
+                reason = "Block expired selling after disposal"
+            }))
         {
             Assert.True(policy.IsSuccessStatusCode, await policy.Content.ReadAsStringAsync());
         }
@@ -62,12 +71,17 @@ public sealed class ExpiryDispositionTests(PostgreSqlTestFixture fixture) : Expi
         Assert.Equal(body, await replay.Content.ReadAsStringAsync());
         var batch = await BatchAsync(sale);
         Assert.Equal((5m, 0m), (batch.Quantity, batch.QuarantinedQuantity));
-        var loss = Assert.Single(await QueryAsync(db => db.InventoryAdjustments.Where(x => x.InventoryBatchId == sale.BatchId).ToListAsync()));
+        var loss = Assert.Single(
+            await QueryAsync(db => db.InventoryAdjustments.Where(x => x.InventoryBatchId == sale.BatchId).ToListAsync()));
         Assert.Equal((2m, 80m, 160m), (loss.Quantity, loss.UnitCost, loss.CostImpact));
         Assert.NotNull(loss.DispositionChangeId);
         using var changed = await DisposeAsync(shop, sale.BatchId, held.Root, held.Batch.Version, 1m, key);
         await AssertCodeAsync(changed, "Operation.PayloadMismatch");
-        using var voidLoss = await SendAsync(shop, HttpMethod.Post, $"/api/inventory/adjustments/{loss.Id}/void", new { reason = "Undo disposal" });
+        using var voidLoss = await SendAsync(
+            shop,
+            HttpMethod.Post,
+            $"/api/inventory/adjustments/{loss.Id}/void",
+            new { reason = "Undo disposal" });
         await AssertCodeAsync(voidLoss, "Expiry.DisposalCannotBeVoided");
         using var lookup = await SendAsync(shop, HttpMethod.Get, $"/api/financial-operations/batch-disposition/{key}");
         Assert.True(lookup.IsSuccessStatusCode, await lookup.Content.ReadAsStringAsync());
@@ -99,7 +113,16 @@ public sealed class ExpiryDispositionTests(PostgreSqlTestFixture fixture) : Expi
     {
         using var shop = await OpenShopAsync();
         var sale = await SellGoodsAsync(shop, quantity: 5m, missingDate: true);
-        using (var policy = await SendAsync(shop, HttpMethod.Put, "/api/expiry-policies", new { expectedCatalogVersion = 1, policy = new { mode = 0, expiryRequired = true, sellThroughExpiryDate = true, warningDays = 7, overrideAllowed = false }, reason = "Require source dates" }))
+        using (var policy = await SendAsync(
+            shop,
+            HttpMethod.Put,
+            "/api/expiry-policies",
+            new
+            {
+                expectedCatalogVersion = 1,
+                policy = new { mode = 0, expiryRequired = true, sellThroughExpiryDate = true, warningDays = 7, overrideAllowed = false },
+                reason = "Require source dates"
+            }))
         {
             Assert.True(policy.IsSuccessStatusCode, await policy.Content.ReadAsStringAsync());
         }
@@ -116,7 +139,11 @@ public sealed class ExpiryDispositionTests(PostgreSqlTestFixture fixture) : Expi
         Assert.True(released.IsSuccessStatusCode, await released.Content.ReadAsStringAsync());
         batch = await BatchAsync(sale);
         Assert.Equal((7m, 0m), (batch.Quantity, batch.QuarantinedQuantity));
-        using var voided = await SendAsync(shop, HttpMethod.Post, $"/api/sales/returns/{held.Return}/void", new { reason = "Wrong return" });
+        using var voided = await SendAsync(
+            shop,
+            HttpMethod.Post,
+            $"/api/sales/returns/{held.Return}/void",
+            new { reason = "Wrong return" });
         await AssertCodeAsync(voided, "Expiry.SourceDispositionConsumed");
     }
 
@@ -127,7 +154,11 @@ public sealed class ExpiryDispositionTests(PostgreSqlTestFixture fixture) : Expi
         var sale = await SellGoodsAsync(shop, quantity: 5m);
         var held = await RecoverAsync(shop, sale);
         await CorrectDateAsync(shop, held.Batch);
-        using var voided = await SendAsync(shop, HttpMethod.Post, $"/api/sales/returns/{held.Return}/void", new { reason = "Wrong return" });
+        using var voided = await SendAsync(
+            shop,
+            HttpMethod.Post,
+            $"/api/sales/returns/{held.Return}/void",
+            new { reason = "Wrong return" });
         Assert.True(voided.StatusCode == HttpStatusCode.NoContent, await voided.Content.ReadAsStringAsync());
         var batch = await BatchAsync(sale);
         Assert.Equal((5m, 0m), (batch.Quantity, batch.QuarantinedQuantity));
@@ -149,12 +180,20 @@ public sealed class ExpiryDispositionTests(PostgreSqlTestFixture fixture) : Expi
             Assert.True(disposed.IsSuccessStatusCode, await disposed.Content.ReadAsStringAsync());
         }
 
-        using (var refused = await SendAsync(shop, HttpMethod.Post, $"/api/sales/returns/{first.Return}/void", new { reason = "Wrong return" }))
+        using (var refused = await SendAsync(
+            shop,
+            HttpMethod.Post,
+            $"/api/sales/returns/{first.Return}/void",
+            new { reason = "Wrong return" }))
         {
             await AssertCodeAsync(refused, "Expiry.SourceDispositionConsumed");
         }
 
-        using (var allowed = await SendAsync(shop, HttpMethod.Post, $"/api/sales/returns/{second.Return}/void", new { reason = "Wrong return" }))
+        using (var allowed = await SendAsync(
+            shop,
+            HttpMethod.Post,
+            $"/api/sales/returns/{second.Return}/void",
+            new { reason = "Wrong return" }))
         {
             Assert.True(allowed.StatusCode == HttpStatusCode.NoContent, await allowed.Content.ReadAsStringAsync());
         }
@@ -171,12 +210,20 @@ public sealed class ExpiryDispositionTests(PostgreSqlTestFixture fixture) : Expi
         using var shop = await OpenShopAsync();
         var sale = await SellGoodsAsync(shop, quantity: 5m);
         var held = await RecoverAsync(shop, sale);
-        using (var count = await SendAsync(shop, HttpMethod.Post, $"/api/inventory/batches/{sale.BatchId}/count", new { expectedVersion = held.Batch.Version, countedQuantity = 1m, reason = "Physical count" }))
+        using (var count = await SendAsync(
+            shop,
+            HttpMethod.Post,
+            $"/api/inventory/batches/{sale.BatchId}/count",
+            new { expectedVersion = held.Batch.Version, countedQuantity = 1m, reason = "Physical count" }))
         {
             await AssertCodeAsync(count, "Expiry.QuarantineProtected");
         }
 
-        using (var decrease = await SendAsync(shop, HttpMethod.Post, $"/api/inventory/batches/{sale.BatchId}/adjust", new { direction = 2, reason = 6, quantity = 6m, notes = "Ordinary loss" }))
+        using (var decrease = await SendAsync(
+            shop,
+            HttpMethod.Post,
+            $"/api/inventory/batches/{sale.BatchId}/adjust",
+            new { direction = 2, reason = 6, quantity = 6m, notes = "Ordinary loss" }))
         {
             Assert.False(decrease.IsSuccessStatusCode);
         }
@@ -230,13 +277,23 @@ public sealed class ExpiryDispositionTests(PostgreSqlTestFixture fixture) : Expi
     {
         using var shop = await OpenShopAsync();
         var sale = await SellGoodsAsync(shop, quantity: 5m, missingDate: true);
-        using (var policy = await SendAsync(shop, HttpMethod.Put, "/api/expiry-policies", new { expectedCatalogVersion = 1, policy = new { mode = 0, expiryRequired = true, sellThroughExpiryDate = true, warningDays = 7, overrideAllowed = false }, reason = "Require source dates" }))
+        using (var policy = await SendAsync(
+            shop,
+            HttpMethod.Put,
+            "/api/expiry-policies",
+            new
+            {
+                expectedCatalogVersion = 1,
+                policy = new { mode = 0, expiryRequired = true, sellThroughExpiryDate = true, warningDays = 7, overrideAllowed = false },
+                reason = "Require source dates"
+            }))
         {
             Assert.True(policy.IsSuccessStatusCode, await policy.Content.ReadAsStringAsync());
         }
 
         var held = await RecoverAsync(shop, sale);
-        await QueryAsync(db => db.Database.ExecuteSqlAsync($"UPDATE inventory_batches SET expiry_date = {Today.AddDays(30)} WHERE id = {sale.BatchId}"));
+        await QueryAsync(
+            db => db.Database.ExecuteSqlAsync($"UPDATE inventory_batches SET expiry_date = {Today.AddDays(30)} WHERE id = {sale.BatchId}"));
         var batch = await BatchAsync(sale);
         using var response = await DisposeAsync(shop, batch.Id, held.Root, batch.Version, action: "Release");
         await AssertCodeAsync(response, "Expiry.ReleaseIneligible");
@@ -251,25 +308,30 @@ public sealed class ExpiryDispositionTests(PostgreSqlTestFixture fixture) : Expi
         using var other = await OpenShopAsync();
         var foreign = await SellGoodsAsync(other, quantity: 5m);
         var foreignHeld = await RecoverAsync(other, foreign);
-        await using var db = new ApplicationDbContext(new DbContextOptionsBuilder<ApplicationDbContext>().UseNpgsql(RuntimeConnectionString).UseSnakeCaseNamingConvention().Options);
+        await using var db = new ApplicationDbContext(
+            new DbContextOptionsBuilder<ApplicationDbContext>().UseNpgsql(RuntimeConnectionString).UseSnakeCaseNamingConvention().Options);
         await using (var tx = await db.Database.BeginTransactionAsync())
         {
             await db.Database.ExecuteSqlAsync($"SELECT set_config('app.active_shop_id', {held.Batch.ShopId.ToString()}, true)");
             Assert.Equal(0, await db.BatchDispositionChanges.CountAsync(x => x.Id == foreignHeld.Root));
             Assert.Single(await db.BatchDispositionChanges.ToListAsync());
-            var exception = await Assert.ThrowsAsync<Npgsql.PostgresException>(() => db.Database.ExecuteSqlAsync($"UPDATE batch_disposition_changes SET quantity = 1 WHERE id = {held.Root}"));
+            var exception = await Assert.ThrowsAsync<Npgsql.PostgresException>(
+                () => db.Database.ExecuteSqlAsync($"UPDATE batch_disposition_changes SET quantity = 1 WHERE id = {held.Root}"));
             Assert.Equal(Npgsql.PostgresErrorCodes.CheckViolation, exception.SqlState);
         }
         await using (var tx = await db.Database.BeginTransactionAsync())
         {
             await db.Database.ExecuteSqlAsync($"SELECT set_config('app.active_shop_id', {held.Batch.ShopId.ToString()}, true)");
-            var exception = await Assert.ThrowsAsync<Npgsql.PostgresException>(() => db.Database.ExecuteSqlAsync($"DELETE FROM batch_disposition_changes WHERE id = {held.Root}"));
+            var exception = await Assert.ThrowsAsync<Npgsql.PostgresException>(
+                () => db.Database.ExecuteSqlAsync($"DELETE FROM batch_disposition_changes WHERE id = {held.Root}"));
             Assert.Equal(Npgsql.PostgresErrorCodes.CheckViolation, exception.SqlState);
         }
         await using (var tx = await db.Database.BeginTransactionAsync())
         {
             await db.Database.ExecuteSqlAsync($"SELECT set_config('app.active_shop_id', {held.Batch.ShopId.ToString()}, true)");
-            var exception = await Assert.ThrowsAsync<Npgsql.PostgresException>(() => db.Database.ExecuteSqlAsync($"UPDATE sale_return_items SET quarantine_change_id = {foreignHeld.Root} WHERE sale_return_id = {held.Return}"));
+            var exception = await Assert.ThrowsAsync<Npgsql.PostgresException>(
+                () => db.Database.ExecuteSqlAsync(
+                    $"UPDATE sale_return_items SET quarantine_change_id = {foreignHeld.Root} WHERE sale_return_id = {held.Return}"));
             Assert.Equal(Npgsql.PostgresErrorCodes.CheckViolation, exception.SqlState);
         }
     }
@@ -311,7 +373,8 @@ public sealed class ExpiryDispositionTests(PostgreSqlTestFixture fixture) : Expi
     }
 
     private Task<int> SetQuarantinedQuantityAsync(Guid batchId, decimal quantity) =>
-        QueryAsync(db => db.Database.ExecuteSqlAsync($"UPDATE inventory_batches SET quarantined_quantity = {quantity} WHERE id = {batchId}"));
+        QueryAsync(
+            db => db.Database.ExecuteSqlAsync($"UPDATE inventory_batches SET quarantined_quantity = {quantity} WHERE id = {batchId}"));
 
     [Fact]
     public async Task Disposition_ReplayRefusesLostOwnerAuthority()
@@ -325,12 +388,20 @@ public sealed class ExpiryDispositionTests(PostgreSqlTestFixture fixture) : Expi
             Assert.True(posted.IsSuccessStatusCode, await posted.Content.ReadAsStringAsync());
         }
 
-        await QueryAsync(db => db.Database.ExecuteSqlAsync($"UPDATE shop_memberships SET role = 'Manager', authority_version = authority_version + 1 WHERE shop_id = {held.Batch.ShopId}"));
+        await QueryAsync(
+            db => db.Database.ExecuteSqlAsync(
+                $"UPDATE shop_memberships SET role = 'Manager', authority_version = authority_version + 1 WHERE shop_id = {held.Batch.ShopId}"));
         using var replay = await DisposeAsync(shop, sale.BatchId, held.Root, held.Batch.Version, key: key);
         Assert.False(replay.IsSuccessStatusCode);
         await using var scope = Factory.Services.CreateAsyncScope();
         var service = scope.ServiceProvider.GetRequiredService<Intelibill.Application.Features.Expiry.BatchDispositionService>();
-        var denied = await service.PostAsync(held.Batch.ShopId, held.Batch.CreatedBy, sale.BatchId, new(key, held.Batch.Version, held.Root, "Dispose", 2m, "Recovered goods disposal"), null, default);
+        var denied = await service.PostAsync(
+            held.Batch.ShopId,
+            held.Batch.CreatedBy,
+            sale.BatchId,
+            new(key, held.Batch.Version, held.Root, "Dispose", 2m, "Recovered goods disposal"),
+            null,
+            default);
         Assert.Equal("Auth.SessionInvalidated", denied.FirstError.Code);
     }
 
@@ -408,7 +479,10 @@ public sealed class ExpiryDispositionTests(PostgreSqlTestFixture fixture) : Expi
             Assert.Equal(240m, e.GetProperty("cogs").GetDecimal());
             Assert.Equal(160m, e.GetProperty("stockLoss").GetDecimal());
         }
-        using var export = await SendAsync(shop, HttpMethod.Get, $"/api/exports/profit-loss?from={Today:yyyy-MM-dd}&to={Today:yyyy-MM-dd}&format=xlsx");
+        using var export = await SendAsync(
+            shop,
+            HttpMethod.Get,
+            $"/api/exports/profit-loss?from={Today:yyyy-MM-dd}&to={Today:yyyy-MM-dd}&format=xlsx");
         Assert.True(export.IsSuccessStatusCode, await export.Content.ReadAsStringAsync());
         using var stream = new MemoryStream(await export.Content.ReadAsByteArrayAsync());
         using var book = new XLWorkbook(stream);
@@ -448,18 +522,30 @@ public sealed class ExpiryDispositionTests(PostgreSqlTestFixture fixture) : Expi
         using var shop = await OpenShopAsync();
         var sale = await SellGoodsAsync(shop, quantity: 5m);
         var held = await RecoverAsync(shop, sale);
-        using (var counted = await SendAsync(shop, HttpMethod.Post, $"/api/inventory/batches/{sale.BatchId}/count", new { expectedVersion = held.Batch.Version, countedQuantity = 10m, reason = "Physical count includes held units" }))
+        using (var counted = await SendAsync(
+            shop,
+            HttpMethod.Post,
+            $"/api/inventory/batches/{sale.BatchId}/count",
+            new { expectedVersion = held.Batch.Version, countedQuantity = 10m, reason = "Physical count includes held units" }))
         {
             Assert.True(counted.IsSuccessStatusCode, await counted.Content.ReadAsStringAsync());
         }
 
         foreach (var direction in new[] { 1, 2 })
         {
-            using var adjustment = await SendAsync(shop, HttpMethod.Post, $"/api/inventory/batches/{sale.BatchId}/adjust", new { direction, reason = direction == 1 ? 9 : 6, quantity = 1m, notes = "Ordinary stock correction" });
+            using var adjustment = await SendAsync(
+                shop,
+                HttpMethod.Post,
+                $"/api/inventory/batches/{sale.BatchId}/adjust",
+                new { direction, reason = direction == 1 ? 9 : 6, quantity = 1m, notes = "Ordinary stock correction" });
             Assert.True(adjustment.IsSuccessStatusCode, await adjustment.Content.ReadAsStringAsync());
             var id = (await adjustment.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("adjustmentId").GetGuid();
             Assert.Equal(2m, (await BatchAsync(sale)).QuarantinedQuantity);
-            using var reversed = await SendAsync(shop, HttpMethod.Post, $"/api/inventory/adjustments/{id}/void", new { reason = "Correction entered incorrectly" });
+            using var reversed = await SendAsync(
+                shop,
+                HttpMethod.Post,
+                $"/api/inventory/adjustments/{id}/void",
+                new { reason = "Correction entered incorrectly" });
             Assert.True(reversed.IsSuccessStatusCode, await reversed.Content.ReadAsStringAsync());
             var batch = await BatchAsync(sale);
             Assert.Equal((10m, 2m), (batch.Quantity, batch.QuarantinedQuantity));
@@ -474,7 +560,8 @@ public sealed class ExpiryDispositionTests(PostgreSqlTestFixture fixture) : Expi
         using var other = await OpenShopAsync();
         var otherSale = await SellGoodsAsync(other, quantity: 5m);
         var claimedRoot = (await RecoverAsync(other, otherSale)).Root;
-        await using var db = new ApplicationDbContext(new DbContextOptionsBuilder<ApplicationDbContext>().UseNpgsql(RuntimeConnectionString).UseSnakeCaseNamingConvention().Options);
+        await using var db = new ApplicationDbContext(
+            new DbContextOptionsBuilder<ApplicationDbContext>().UseNpgsql(RuntimeConnectionString).UseSnakeCaseNamingConvention().Options);
         await using var tx = await db.Database.BeginTransactionAsync();
         await db.Database.ExecuteSqlAsync($"SELECT set_config('app.active_shop_id', {held.Batch.ShopId.ToString()}, true)");
         var exception = await Assert.ThrowsAsync<Npgsql.PostgresException>(async () =>
@@ -497,7 +584,16 @@ public sealed class ExpiryDispositionTests(PostgreSqlTestFixture fixture) : Expi
     {
         using var shop = await OpenShopAsync();
         var sale = await SellGoodsAsync(shop, quantity: 5m, missingDate: true);
-        using (var policy = await SendAsync(shop, HttpMethod.Put, "/api/expiry-policies", new { expectedCatalogVersion = 1, policy = new { mode = 0, expiryRequired = true, sellThroughExpiryDate = true, warningDays = 7, overrideAllowed = false }, reason = "Require source dates" }))
+        using (var policy = await SendAsync(
+            shop,
+            HttpMethod.Put,
+            "/api/expiry-policies",
+            new
+            {
+                expectedCatalogVersion = 1,
+                policy = new { mode = 0, expiryRequired = true, sellThroughExpiryDate = true, warningDays = 7, overrideAllowed = false },
+                reason = "Require source dates"
+            }))
         {
             Assert.True(policy.IsSuccessStatusCode, await policy.Content.ReadAsStringAsync());
         }
@@ -543,7 +639,11 @@ public sealed class ExpiryDispositionTests(PostgreSqlTestFixture fixture) : Expi
             Assert.True(sold.IsSuccessStatusCode, await sold.Content.ReadAsStringAsync());
         }
 
-        using var refused = await SendAsync(shop, HttpMethod.Post, $"/api/sales/returns/{cleanReturn}/void", new { reason = "Wrong clean return" });
+        using var refused = await SendAsync(
+            shop,
+            HttpMethod.Post,
+            $"/api/sales/returns/{cleanReturn}/void",
+            new { reason = "Wrong clean return" });
         await AssertCodeAsync(refused, "InventoryBatch.InsufficientStock");
         Assert.False((await ReturnAsync(cleanReturn)).IsVoided);
         var current = await BatchAsync(sale);

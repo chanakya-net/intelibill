@@ -11,9 +11,16 @@ using Intelibill.Domain.ValueObjects;
 
 namespace Intelibill.Application.Features.SupplierReturns.Services;
 
-public sealed class PurchaseReceiptReversalPolicy(ISupplierReturnRepository returns, IStockTransactionRepository movements, IBatchDispositionRepository dispositions)
+public sealed class PurchaseReceiptReversalPolicy(
+    ISupplierReturnRepository returns,
+    IStockTransactionRepository movements,
+    IBatchDispositionRepository dispositions)
 {
-    public async Task<List<string>> GetReasonsAsync(PurchaseReceiptValue receipt, InventoryBatch batch, decimal allocated, CancellationToken ct)
+    public async Task<List<string>> GetReasonsAsync(
+        PurchaseReceiptValue receipt,
+        InventoryBatch batch,
+        decimal allocated,
+        CancellationToken ct)
     {
         var result = new List<string>();
         if (receipt.SupplierBillId.HasValue)
@@ -52,7 +59,8 @@ public sealed class PurchaseReceiptReversalPolicy(ISupplierReturnRepository retu
         }
 
         var history = await movements.GetByBatchAsync(receipt.ShopId, batch.Id, ct);
-        if (history.Any(x => x.TransactionType != StockTransactionType.In) || history.Count(x => x.TransactionType == StockTransactionType.In) != 1)
+        if (history.Any(
+            x => x.TransactionType != StockTransactionType.In) || history.Count(x => x.TransactionType == StockTransactionType.In) != 1)
         {
             result.Add("Inventory.BatchConsumed");
         }

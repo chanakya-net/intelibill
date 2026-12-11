@@ -19,7 +19,9 @@ public sealed class SupplierReturnAccess(IUserRepository users, IShopRepository 
         var membership = actor?.ShopMemberships.FirstOrDefault(x => x.ShopId == shopId && x.IsActive);
         if (membership is null || (owner ? membership.Role != ShopRole.Owner : membership.Role is not (ShopRole.Owner or ShopRole.Manager)))
         {
-            return Error.Forbidden("SupplierReturn.Forbidden", owner ? "Only an owner may accept credit or reverse a receipt." : "Only an owner or manager may manage supplier returns.");
+            return Error.Forbidden(
+                "SupplierReturn.Forbidden",
+                owner ? "Only an owner may accept credit or reverse a receipt." : "Only an owner or manager may manage supplier returns.");
         }
 
         var shop = await shops.GetByIdAsync(shopId, ct);

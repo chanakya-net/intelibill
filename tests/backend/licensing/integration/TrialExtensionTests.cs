@@ -64,7 +64,14 @@ public sealed partial class TrialExtensionTests(LicensingPostgreSqlFixture datab
     internal static async Task<JsonElement> PreviewAsync(SessionRefreshCookieBrowser manager, string path, DateTimeOffset? end = null)
     {
         using var response = await ComplimentaryGrantFixture.PostAsync(manager, path + "/preview",
-            new { endsAt = (end ?? End).ToString("O", System.Globalization.CultureInfo.InvariantCulture), reason = Reason, reviewReference = Review });
+            new
+            {
+                endsAt = (end ?? End).ToString(
+                "O",
+                System.Globalization.CultureInfo.InvariantCulture),
+                reason = Reason,
+                reviewReference = Review
+            });
         Assert.True(response.StatusCode == HttpStatusCode.OK, $"{(int)response.StatusCode}: {await response.Content.ReadAsStringAsync()}");
         return await CatalogueAdminFixture.BodyAsync(response);
     }

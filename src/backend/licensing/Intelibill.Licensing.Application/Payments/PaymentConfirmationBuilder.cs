@@ -45,12 +45,14 @@ public static class PaymentConfirmationBuilder
 
     private static void Terms(List<string> lines, PaymentConfirmationTermsV1 t)
     {
-        lines.Add($"Purchased plan: {Text(t.PlanName)} / version {t.PlanVersion.ToString(CultureInfo.InvariantCulture)} / {t.PlanVersionId:D}");
+        lines.Add(
+            $"Purchased plan: {Text(t.PlanName)} / version {t.PlanVersion.ToString(CultureInfo.InvariantCulture)} / {t.PlanVersionId:D}");
         lines.Add($"Purchased period: {t.Period}; start rule: {t.StartRule}");
         lines.Add(FormattableString.Invariant($"Capacity: {t.Capacity}; named shops: {t.ShopCount}; members per shop: {t.MembersPerShop}"));
         lines.Add($"Accepted: {Instant(t.AcceptedAt)}; quote revision: {t.QuoteRevision.ToString(CultureInfo.InvariantCulture)}");
         lines.Add($"Accepted snapshot: {t.SnapshotHash}");
-        lines.Add($"Policies: terms {Text(t.CustomerTermsVersion)}; refund {Text(t.RefundPolicyVersion)}; calendar {Text(t.CalendarVersion)}; renewal {Text(t.RenewalPolicyVersion)}");
+        lines.Add(
+            $"Policies: terms {Text(t.CustomerTermsVersion)}; refund {Text(t.RefundPolicyVersion)}; calendar {Text(t.CalendarVersion)}; renewal {Text(t.RenewalPolicyVersion)}");
         lines.Add($"Billing time zone: {t.BillingTimeZone}");
         foreach (var shop in t.Shops)
         {

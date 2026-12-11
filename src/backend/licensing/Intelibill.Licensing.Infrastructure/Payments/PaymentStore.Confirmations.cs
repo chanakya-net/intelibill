@@ -11,7 +11,13 @@ internal sealed partial class PaymentStore : IPaymentConfirmationStore
 {
     private static readonly JsonSerializerOptions ConfirmationJson = new(JsonSerializerDefaults.Web);
 
-    public async Task IssueAsync(Guid account, Guid order, Guid? attempt, Guid? manualReceipt, DateTimeOffset issuedAt, CancellationToken ct)
+    public async Task IssueAsync(
+        Guid account,
+        Guid order,
+        Guid? attempt,
+        Guid? manualReceipt,
+        DateTimeOffset issuedAt,
+        CancellationToken ct)
     {
         var id = Guid.NewGuid();
         var count = await ReferenceInsert.RunAsync(db, "payment_confirmations", () =>

@@ -166,7 +166,9 @@ public sealed partial class RefundApprovalTests
         var status = await TermAsync(package.Shops[0]);
         Assert.Equal(Boundary, status.GetProperty("paidThrough").GetDateTimeOffset());
         Assert.Equal(Boundary.AddDays(3), status.GetProperty("accessEndsAt").GetDateTimeOffset());
-        Assert.Equal(1L, await fixture.CountAsync("subscription_coverage_terms", $"term_id = '{term:D}' AND ends_at > '{Boundary.AddDays(3):O}'"));
+        Assert.Equal(
+            1L,
+            await fixture.CountAsync("subscription_coverage_terms", $"term_id = '{term:D}' AND ends_at > '{Boundary.AddDays(3):O}'"));
         using var renewal = await TryRenewalQuoteAsync(package, term, "Month");
         Assert.False(renewal.IsSuccessStatusCode);
     }
@@ -203,10 +205,14 @@ public sealed partial class RefundApprovalTests
     private static async Task<string> UnrelatedFactsAsync(SubscriptionRenewalFixture fixture, AccessStatusFixture.Merchant independent) =>
         string.Join('|',
             (await TermAsync(independent)).GetRawText(),
-            await fixture.ScalarAsync("SELECT string_agg(term_id::text || starts_at::text || ends_at::text || capacity::text, ',' ORDER BY term_id) FROM public.subscription_coverage_terms"),
-            await fixture.ScalarAsync("SELECT string_agg(term_id::text || price_paise::text || anchor_local::text, ',' ORDER BY term_id) FROM public.subscription_term_facts"),
-            await fixture.ScalarAsync("SELECT string_agg(shop_id::text || coalesce(term_id::text, '') || request_id::text, ',' ORDER BY shop_id) FROM public.shop_affiliations"),
-            await fixture.ScalarAsync("SELECT string_agg(merchant_user_id::text || role::text || status::text, ',' ORDER BY merchant_user_id) FROM public.billing_account_members"),
+            await fixture.ScalarAsync(
+                "SELECT string_agg(term_id::text || starts_at::text || ends_at::text || capacity::text, ',' ORDER BY term_id) FROM public.subscription_coverage_terms"),
+            await fixture.ScalarAsync(
+                "SELECT string_agg(term_id::text || price_paise::text || anchor_local::text, ',' ORDER BY term_id) FROM public.subscription_term_facts"),
+            await fixture.ScalarAsync(
+                "SELECT string_agg(shop_id::text || coalesce(term_id::text, '') || request_id::text, ',' ORDER BY shop_id) FROM public.shop_affiliations"),
+            await fixture.ScalarAsync(
+                "SELECT string_agg(merchant_user_id::text || role::text || status::text, ',' ORDER BY merchant_user_id) FROM public.billing_account_members"),
             await fixture.CountAsync("payment_fulfilments"), await fixture.CountAsync("verified_payments"),
             await fixture.CountAsync("payment_confirmations"), await fixture.CountAsync("payment_events"),
             await fixture.CountAsync("operational_restrictions"), await fixture.CountAsync("operational_closures"),

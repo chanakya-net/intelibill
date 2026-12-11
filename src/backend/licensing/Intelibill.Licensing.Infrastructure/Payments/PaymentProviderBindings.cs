@@ -55,7 +55,8 @@ internal sealed class PaymentProviderBindings(LicensingDbContext db, TimeProvide
     }
 
     private static bool Same(BindingRow prior, PaymentProviderProfile profile) =>
-        prior.ProfileId == profile.Id && prior.CredentialReference == profile.CredentialReference && prior.WebhookReference == profile.WebhookSecretReference;
+        prior.ProfileId == profile.Id
+            && prior.CredentialReference == profile.CredentialReference && prior.WebhookReference == profile.WebhookSecretReference;
 
     private sealed record BindingRow(string ProfileId, string? CredentialReference, string? WebhookReference);
 }

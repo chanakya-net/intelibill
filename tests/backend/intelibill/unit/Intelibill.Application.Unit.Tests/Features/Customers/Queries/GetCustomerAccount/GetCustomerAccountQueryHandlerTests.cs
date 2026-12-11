@@ -26,7 +26,11 @@ public class GetCustomerAccountQueryHandlerTests
     {
         _shopRepository.GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(_ => Task.FromResult<Shop?>(Shop.Create("Main", "Address", "City", "State", "560001", null, null, null)));
-        _balanceReader.GetForCustomerAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<IReadOnlyCollection<Guid>?>(), Arg.Any<CancellationToken>())
+        _balanceReader.GetForCustomerAsync(
+            Arg.Any<Guid>(),
+            Arg.Any<Guid>(),
+            Arg.Any<IReadOnlyCollection<Guid>?>(),
+            Arg.Any<CancellationToken>())
             .Returns(Array.Empty<CustomerInvoiceBalanceDto>());
         _balanceReader.GetReceiptsAsync(Arg.Any<Guid>(), Arg.Any<PaymentPartyType>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(Array.Empty<PaymentReceiptSummaryDto>());
@@ -135,7 +139,10 @@ public class GetCustomerAccountQueryHandlerTests
             fixture.manager.Id).Value;
 
         _userRepository.GetByIdWithDetailsAsync(fixture.manager.Id, Arg.Any<CancellationToken>()).Returns(fixture.manager);
-        _customerRepository.GetByShopAndIdAsync(fixture.shop.Id, fixture.customer.Id, Arg.Any<CancellationToken>()).Returns(fixture.customer);
+        _customerRepository.GetByShopAndIdAsync(
+            fixture.shop.Id,
+            fixture.customer.Id,
+            Arg.Any<CancellationToken>()).Returns(fixture.customer);
         _saleRepository.GetByCustomerAsync(fixture.shop.Id, fixture.customer.Id, Arg.Any<CancellationToken>()).Returns([sale]);
         _customerLedgerEntryRepository.GetByCustomerAsync(fixture.shop.Id, fixture.customer.Id, Arg.Any<CancellationToken>())
             .Returns([dueEntry, paymentEntry, returnCreditEntry, returnCreditReversalEntry]);
@@ -204,7 +211,10 @@ public class GetCustomerAccountQueryHandlerTests
             [discountedItem]);
 
         _userRepository.GetByIdWithDetailsAsync(fixture.manager.Id, Arg.Any<CancellationToken>()).Returns(fixture.manager);
-        _customerRepository.GetByShopAndIdAsync(fixture.shop.Id, fixture.customer.Id, Arg.Any<CancellationToken>()).Returns(fixture.customer);
+        _customerRepository.GetByShopAndIdAsync(
+            fixture.shop.Id,
+            fixture.customer.Id,
+            Arg.Any<CancellationToken>()).Returns(fixture.customer);
         _saleRepository.GetByCustomerAsync(fixture.shop.Id, fixture.customer.Id, Arg.Any<CancellationToken>()).Returns([sale]);
         _customerLedgerEntryRepository.GetByCustomerAsync(fixture.shop.Id, fixture.customer.Id, Arg.Any<CancellationToken>())
             .Returns(Array.Empty<CustomerLedgerEntry>());
@@ -293,10 +303,29 @@ public class GetCustomerAccountQueryHandlerTests
             due,
             0m,
             [
-                SaleItem.CreateGoods(shopId, Guid.NewGuid(), Guid.NewGuid(), lineName: "Item", lineCode: "BC-001", 1m, 1m, due, due, 0m, false, false, totalAmount: due)
+                SaleItem.CreateGoods(
+                    shopId,
+                    Guid.NewGuid(),
+                    Guid.NewGuid(),
+                    lineName: "Item",
+                    lineCode: "BC-001",
+                    1m,
+                    1m,
+                    due,
+                    due,
+                    0m,
+                    false,
+                    false,
+                    totalAmount: due)
             ]);
 
-    private static CustomerLedgerEntry Entry(Guid shopId, Guid customerId, CustomerLedgerEntryType type, decimal amount, DateOnly date, Guid? saleId = null) =>
+    private static CustomerLedgerEntry Entry(
+        Guid shopId,
+        Guid customerId,
+        CustomerLedgerEntryType type,
+        decimal amount,
+        DateOnly date,
+        Guid? saleId = null) =>
         CustomerLedgerEntry.Create(
             shopId,
             customerId,
@@ -315,9 +344,15 @@ public class GetCustomerAccountQueryHandlerTests
     {
         _userRepository.GetByIdWithDetailsAsync(fixture.owner.Id, Arg.Any<CancellationToken>()).Returns(fixture.owner);
         _shopRepository.GetByIdAsync(fixture.shop.Id, Arg.Any<CancellationToken>()).Returns(fixture.shop);
-        _customerRepository.GetByShopAndIdAsync(fixture.shop.Id, fixture.customer.Id, Arg.Any<CancellationToken>()).Returns(fixture.customer);
+        _customerRepository.GetByShopAndIdAsync(
+            fixture.shop.Id,
+            fixture.customer.Id,
+            Arg.Any<CancellationToken>()).Returns(fixture.customer);
         _saleRepository.GetByCustomerAsync(fixture.shop.Id, fixture.customer.Id, Arg.Any<CancellationToken>()).Returns(sales);
-        _customerLedgerEntryRepository.GetByCustomerAsync(fixture.shop.Id, fixture.customer.Id, Arg.Any<CancellationToken>()).Returns(entries);
+        _customerLedgerEntryRepository.GetByCustomerAsync(
+            fixture.shop.Id,
+            fixture.customer.Id,
+            Arg.Any<CancellationToken>()).Returns(entries);
         _customerLedgerEntryRepository.GetCustomerBalanceAsync(fixture.shop.Id, fixture.customer.Id, Arg.Any<CancellationToken>())
             .Returns(entries.Sum(e => e.EntryType.ToBalanceDelta(e.Amount)));
         if (balances is not null)
@@ -349,11 +384,40 @@ public class GetCustomerAccountQueryHandlerTests
         var customer = Customer.Create(fixture.shop.Id, "Customer A", "+919000000001", null, true, 2000m);
         Assert.False(customer.SetCreditPolicy(CreditPolicyMode.Enforced, null).IsError);
         fixture.customer = customer;
-        var bigSale = TestSales.Create(fixture.shop.Id, "INV-BIG", customer.Id, customer.Name, customer.PhoneNumber, PaymentMethod.Cash, DateTimeOffset.UtcNow, 19500m, 500m, 20000m, 0m,
-            [SaleItem.CreateGoods(fixture.shop.Id, Guid.NewGuid(), Guid.NewGuid(), lineName: "Item", lineCode: "BC-001", 1m, 1m, 20000m, 20000m, 0m, false, false, totalAmount: 20000m)]);
-        Arrange(fixture, [bigSale], [Entry(fixture.shop.Id, customer.Id, CustomerLedgerEntryType.SaleDue, 500m, new DateOnly(2026, 10, 1), bigSale.Id)]);
+        var bigSale = TestSales.Create(
+            fixture.shop.Id,
+            "INV-BIG",
+            customer.Id,
+            customer.Name,
+            customer.PhoneNumber,
+            PaymentMethod.Cash,
+            DateTimeOffset.UtcNow,
+            19500m,
+            500m,
+            20000m,
+            0m,
+            [SaleItem.CreateGoods(
+                fixture.shop.Id,
+                Guid.NewGuid(),
+                Guid.NewGuid(),
+                lineName: "Item",
+                lineCode: "BC-001",
+                1m,
+                1m,
+                20000m,
+                20000m,
+                0m,
+                false,
+                false,
+                totalAmount: 20000m)]);
+        Arrange(
+            fixture,
+            [bigSale],
+            [Entry(fixture.shop.Id, customer.Id, CustomerLedgerEntryType.SaleDue, 500m, new DateOnly(2026, 10, 1), bigSale.Id)]);
 
-        var result = await CreateHandler().HandleAsync(new GetCustomerAccountQuery(fixture.owner.Id, fixture.shop.Id, customer.Id), CancellationToken.None);
+        var result = await CreateHandler().HandleAsync(
+            new GetCustomerAccountQuery(fixture.owner.Id, fixture.shop.Id, customer.Id),
+            CancellationToken.None);
 
         Assert.False(result.IsError);
         Assert.Equal(2000m, result.Value.CreditLimit);
@@ -368,7 +432,9 @@ public class GetCustomerAccountQueryHandlerTests
         var fixture = BuildFixture();
         Arrange(fixture, [], []);
 
-        var result = await CreateHandler().HandleAsync(new GetCustomerAccountQuery(fixture.owner.Id, fixture.shop.Id, fixture.customer.Id), CancellationToken.None);
+        var result = await CreateHandler().HandleAsync(
+            new GetCustomerAccountQuery(fixture.owner.Id, fixture.shop.Id, fixture.customer.Id),
+            CancellationToken.None);
 
         Assert.Equal(CreditPolicyMode.NoCredit, result.Value.CreditPolicyMode);
         Assert.Equal(0m, result.Value.AvailableCredit);
@@ -399,7 +465,9 @@ public class GetCustomerAccountQueryHandlerTests
             [Entry(fixture.shop.Id, customer.Id, CustomerLedgerEntryType.SaleDue, 500m, asOf, sale.Id)],
             [new CustomerInvoiceBalanceDto(sale.Id, sale.InvoiceNumber, sale.SoldAt, 500m, 0m, 0m, 500m, dueDate)]);
 
-        var result = await CreateHandler().HandleAsync(new GetCustomerAccountQuery(fixture.owner.Id, fixture.shop.Id, customer.Id, AsOf: asOf), CancellationToken.None);
+        var result = await CreateHandler().HandleAsync(
+            new GetCustomerAccountQuery(fixture.owner.Id, fixture.shop.Id, customer.Id, AsOf: asOf),
+            CancellationToken.None);
 
         Assert.Equal(dueDate, result.Value.Sales[0].DueDate);
         Assert.Equal(expectedOverdue, result.Value.Sales[0].IsOverdue);
@@ -413,9 +481,15 @@ public class GetCustomerAccountQueryHandlerTests
         var fixture = BuildFixture();
         var asOf = new DateOnly(2026, 11, 6);
         var sale = DueSale(fixture.shop.Id, fixture.customer, 500m, DateTimeOffset.UtcNow.AddDays(-40));
-        Arrange(fixture, [sale], [], [new CustomerInvoiceBalanceDto(sale.Id, sale.InvoiceNumber, sale.SoldAt, 500m, 500m, 0m, 0m, asOf.AddDays(-10))]);
+        Arrange(
+            fixture,
+            [sale],
+            [],
+            [new CustomerInvoiceBalanceDto(sale.Id, sale.InvoiceNumber, sale.SoldAt, 500m, 500m, 0m, 0m, asOf.AddDays(-10))]);
 
-        var result = await CreateHandler().HandleAsync(new GetCustomerAccountQuery(fixture.owner.Id, fixture.shop.Id, fixture.customer.Id, AsOf: asOf), CancellationToken.None);
+        var result = await CreateHandler().HandleAsync(
+            new GetCustomerAccountQuery(fixture.owner.Id, fixture.shop.Id, fixture.customer.Id, AsOf: asOf),
+            CancellationToken.None);
 
         Assert.False(result.Value.Sales[0].IsOverdue);
     }
@@ -437,7 +511,9 @@ public class GetCustomerAccountQueryHandlerTests
             ],
             [new CustomerInvoiceBalanceDto(sale.Id, sale.InvoiceNumber, sale.SoldAt, 500m, 0m, 0m, 500m, asOf.AddDays(-10))]);
 
-        var result = await CreateHandler().HandleAsync(new GetCustomerAccountQuery(fixture.owner.Id, fixture.shop.Id, fixture.customer.Id, AsOf: asOf), CancellationToken.None);
+        var result = await CreateHandler().HandleAsync(
+            new GetCustomerAccountQuery(fixture.owner.Id, fixture.shop.Id, fixture.customer.Id, AsOf: asOf),
+            CancellationToken.None);
 
         Assert.True(result.Value.Sales[0].IsOverdue);
         Assert.Equal(100m, result.Value.OverdueAmount);
@@ -450,7 +526,12 @@ public class GetCustomerAccountQueryHandlerTests
         Arrange(fixture, [], []);
 
         var result = await CreateHandler().HandleAsync(
-            new GetCustomerAccountQuery(fixture.owner.Id, fixture.shop.Id, fixture.customer.Id, From: new DateOnly(2026, 11, 2), To: new DateOnly(2026, 11, 1)),
+            new GetCustomerAccountQuery(
+                fixture.owner.Id,
+                fixture.shop.Id,
+                fixture.customer.Id,
+                From: new DateOnly(2026, 11, 2),
+                To: new DateOnly(2026, 11, 1)),
             CancellationToken.None);
 
         Assert.Equal(Errors.Customer.StatementWindowInvalid.Code, result.FirstError.Code);
@@ -461,9 +542,14 @@ public class GetCustomerAccountQueryHandlerTests
     {
         var fixture = BuildFixture();
         var sale = DueSale(fixture.shop.Id, fixture.customer, 500m, DateTimeOffset.UtcNow);
-        Arrange(fixture, [sale], [Entry(fixture.shop.Id, fixture.customer.Id, CustomerLedgerEntryType.SaleDue, 500m, new DateOnly(2026, 10, 1), sale.Id)]);
+        Arrange(
+            fixture,
+            [sale],
+            [Entry(fixture.shop.Id, fixture.customer.Id, CustomerLedgerEntryType.SaleDue, 500m, new DateOnly(2026, 10, 1), sale.Id)]);
 
-        var result = await CreateHandler().HandleAsync(new GetCustomerAccountQuery(fixture.owner.Id, fixture.shop.Id, fixture.customer.Id), CancellationToken.None);
+        var result = await CreateHandler().HandleAsync(
+            new GetCustomerAccountQuery(fixture.owner.Id, fixture.shop.Id, fixture.customer.Id),
+            CancellationToken.None);
 
         Assert.Equal(0m, result.Value.OpeningBalance);
         Assert.Equal(500m, result.Value.ClosingBalance);
@@ -514,9 +600,13 @@ public class GetCustomerAccountQueryHandlerTests
         typeof(CustomerLedgerEntry).GetProperty("CreatedAt")!.SetValue(b, a.CreatedAt);
         Arrange(fixture, [], [b, a]);
 
-        var first = await CreateHandler().HandleAsync(new GetCustomerAccountQuery(fixture.owner.Id, fixture.shop.Id, fixture.customer.Id), CancellationToken.None);
+        var first = await CreateHandler().HandleAsync(
+            new GetCustomerAccountQuery(fixture.owner.Id, fixture.shop.Id, fixture.customer.Id),
+            CancellationToken.None);
         Arrange(fixture, [], [a, b]);
-        var second = await CreateHandler().HandleAsync(new GetCustomerAccountQuery(fixture.owner.Id, fixture.shop.Id, fixture.customer.Id), CancellationToken.None);
+        var second = await CreateHandler().HandleAsync(
+            new GetCustomerAccountQuery(fixture.owner.Id, fixture.shop.Id, fixture.customer.Id),
+            CancellationToken.None);
 
         Assert.Equal(first.Value.LedgerEntries.Select(e => e.EntryId), second.Value.LedgerEntries.Select(e => e.EntryId));
         Assert.Equal(60m, first.Value.ClosingBalance);

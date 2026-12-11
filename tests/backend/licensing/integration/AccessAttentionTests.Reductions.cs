@@ -20,7 +20,13 @@ public sealed partial class AccessAttentionTests
         var paidThrough = await UtcScalarAsync(
             fixture,
             $"SELECT ends_at FROM public.subscription_coverage_terms WHERE term_id = '{term:D}'");
-        var targetPlan = await CapacityReductionTests.PublishReductionPlanAsync(fixture, "single-shop", "AccessAttention Generation Target", 1, 2, 6000);
+        var targetPlan = await CapacityReductionTests.PublishReductionPlanAsync(
+            fixture,
+            "single-shop",
+            "AccessAttention Generation Target",
+            1,
+            2,
+            6000);
         var preview = await CapacityReductionTests.CreatePreviewAsync(package, term, targetPlan, 1, 3, 5, paidThrough);
         var schedule = await CapacityReductionTests.ScheduleAsync(package, term, preview, [package.Shops[0].ShopId]);
         var order = await AcceptAsync(package, await CapacityReductionTests.CreateReductionOrderAsync(package, term, schedule));
@@ -31,7 +37,11 @@ public sealed partial class AccessAttentionTests
 
         var delivery = fixture.Checkout.Delivery;
         using var platform = await AccessTimelineTests.SignInPlatformAsync(delivery);
-        using var billing = await AccessTimelineTests.SignInRoleAsync(delivery, platform, "billing", "access-attention-gen-billing@example.test");
+        using var billing = await AccessTimelineTests.SignInRoleAsync(
+            delivery,
+            platform,
+            "billing",
+            "access-attention-gen-billing@example.test");
         using var manager = await AccessTimelineTests.SignInRoleAsync(
             delivery,
             platform,

@@ -54,7 +54,9 @@ public class CreateShopCommandHandlerTests
         _sessions.RescopeAsync(user.Id, sessionId, Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(call => AuthResults.Scope(call.ArgAt<Guid>(2)));
 
-        var result = await Handler().HandleAsync(command with { Session = _setup.Session(command.UserId, sessionId: command.SessionId) }, CancellationToken.None);
+        var result = await Handler().HandleAsync(
+            command with { Session = _setup.Session(command.UserId, sessionId: command.SessionId) },
+            CancellationToken.None);
 
         Assert.False(result.IsError);
         Assert.NotNull(result.Value.ActiveShopId);

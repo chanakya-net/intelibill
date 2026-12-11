@@ -18,7 +18,9 @@ public sealed class BillingUpdatesHub(
     BillingChangeSignals signals,
     IOptions<BillingChangeHintOptions> hints) : Hub
 {
-    public async IAsyncEnumerable<BillingChangeStampsV1> WatchBilling(Guid? account, [EnumeratorCancellation] CancellationToken cancellationToken)
+    public async IAsyncEnumerable<BillingChangeStampsV1> WatchBilling(
+        Guid? account,
+        [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         if (account == Guid.Empty || SessionClaims.TryRead(Context.User) is not { } session ||
             !long.TryParse(Context.User?.FindFirst(JwtRegisteredClaimNames.Exp)?.Value, NumberStyles.None,

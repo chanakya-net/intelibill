@@ -28,8 +28,10 @@ public sealed class TillSession : BaseEntity
         Guid actorId, DateTimeOffset now, DateOnly businessDate, string zone, decimal openingFloat, string? overrideReason)
     {
         if (shopId == Guid.Empty || tillId == Guid.Empty || cashierId == Guid.Empty || actorId == Guid.Empty ||
-            string.IsNullOrWhiteSpace(tillName) || tillName.Length > 100 || string.IsNullOrWhiteSpace(cashierName) || cashierName.Length > 200 ||
-            string.IsNullOrWhiteSpace(zone) || zone.Length > 64 || overrideReason?.Trim().Length > 500 || !TillMoney.IsValid(openingFloat) || openingFloat < 0)
+            string.IsNullOrWhiteSpace(
+                tillName) || tillName.Length > 100 || string.IsNullOrWhiteSpace(cashierName) || cashierName.Length > 200 ||
+            string.IsNullOrWhiteSpace(
+                zone) || zone.Length > 64 || overrideReason?.Trim().Length > 500 || !TillMoney.IsValid(openingFloat) || openingFloat < 0)
         {
             return Error.Validation("Till.OpenInvalid", "Opening requires valid references, labels and a nonnegative INR float.");
         }

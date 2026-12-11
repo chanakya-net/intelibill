@@ -143,7 +143,9 @@ public sealed class PurchaseOrderLifecycleTests(PostgreSqlTestFixture fixture) :
         using var receiveRequest = CreateReceiveRequest(managerToken, poId, lineId, $"B-{Guid.NewGuid():N}", quantity: 1);
         var receiveResponse = await client.SendAsync(receiveRequest);
         receiveResponse.EnsureSuccessStatusCode();
-        Assert.Equal("PartiallyReceived", (await receiveResponse.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("status").GetString());
+        Assert.Equal(
+            "PartiallyReceived",
+            (await receiveResponse.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("status").GetString());
 
         using var closeRequest = new HttpRequestMessage(HttpMethod.Post, $"/api/purchase-orders/{poId}/close");
         closeRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", managerToken);
@@ -220,7 +222,12 @@ public sealed class PurchaseOrderLifecycleTests(PostgreSqlTestFixture fixture) :
         cancelRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", staffToken);
         cancelRequest.Content = JsonContent.Create(new { reason = "Staff cancel" });
 
-        using var receiveRequest = CreateReceiveRequest(staffToken, placed.PurchaseOrderId, placed.LineId, $"B-{Guid.NewGuid():N}", quantity: 1);
+        using var receiveRequest = CreateReceiveRequest(
+            staffToken,
+            placed.PurchaseOrderId,
+            placed.LineId,
+            $"B-{Guid.NewGuid():N}",
+            quantity: 1);
 
         using var closeRequest = new HttpRequestMessage(HttpMethod.Post, $"/api/purchase-orders/{placed.PurchaseOrderId}/close");
         closeRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", staffToken);

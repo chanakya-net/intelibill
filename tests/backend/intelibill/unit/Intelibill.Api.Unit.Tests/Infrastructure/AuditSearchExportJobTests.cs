@@ -54,7 +54,8 @@ public sealed class AuditSearchExportJobTests
         await sut.TryRecordViewAsync(ShopA, OwnerA, Now.AddMinutes(30), CancellationToken.None);
         await sut.TryRecordViewAsync(ShopA, OwnerA, Now.AddMinutes(59).AddSeconds(59), CancellationToken.None);
         await outboxWriter.Received(1).WriteAsync(
-            Arg.Is<SerializedAuditEvent>(e => e.ShopId == ShopA && e.PayloadJson.Contains(AuditActions.AuditLogViewed, StringComparison.Ordinal)),
+            Arg.Is<SerializedAuditEvent>(
+                e => e.ShopId == ShopA && e.PayloadJson.Contains(AuditActions.AuditLogViewed, StringComparison.Ordinal)),
             Arg.Any<CancellationToken>());
 
         // After 1 hour -> records again.

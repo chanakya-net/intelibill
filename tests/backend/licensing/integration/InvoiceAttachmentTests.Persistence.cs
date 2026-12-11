@@ -18,12 +18,14 @@ public sealed partial class InvoiceAttachmentTests
         await AttachAsync(billing, Path(purchase.Quote), Pdf());
         foreach (var mutation in new[]
         {
-            "UPDATE billing_document_versions SET content = '\\x00'", "UPDATE billing_document_versions SET content_sha256 = repeat('a',64)",
+            "UPDATE billing_document_versions SET content = '\\x00'",
+            "UPDATE billing_document_versions SET content_sha256 = repeat('a',64)",
             "UPDATE billing_document_versions SET issuer_reference = 'CHANGE'", "DELETE FROM billing_document_versions",
             "TRUNCATE billing_document_versions",
         })
         {
-            var rejected = await Assert.ThrowsAsync<PostgresException>(() => LicensingPostgreSqlFixture.ExecuteAsync(fixture.Hosts.LicensingOwner, mutation));
+            var rejected = await Assert.ThrowsAsync<PostgresException>(
+                () => LicensingPostgreSqlFixture.ExecuteAsync(fixture.Hosts.LicensingOwner, mutation));
             Assert.Equal("55000", rejected.SqlState);
         }
         Assert.Equal(Pdf(), await StoredBytesAsync(fixture));

@@ -32,7 +32,10 @@ internal sealed class OfflinePermitSigningKeys(
     // Every other purpose of the same facility. A key that signs requests must never sign permits.
     private static readonly string[] OtherPurposes =
     [
-        Microsoft.Extensions.Options.Options.DefaultName, ShopAffiliationDeliveryV1.Section, ShopTrialsV1.DeliverySection, EntitlementSnapshotsV1.Section,
+        Microsoft.Extensions.Options.Options.DefaultName,
+        ShopAffiliationDeliveryV1.Section,
+        ShopTrialsV1.DeliverySection,
+        EntitlementSnapshotsV1.Section,
     ];
 
     public async Task<OfflinePermitSignature?> SignAsync(string type, byte[] payload, CancellationToken ct)

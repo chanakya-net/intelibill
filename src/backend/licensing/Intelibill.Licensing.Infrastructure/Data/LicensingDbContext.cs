@@ -44,7 +44,9 @@ public sealed partial class LicensingDbContext(DbContextOptions<LicensingDbConte
     }
 
     protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder) =>
-        optionsBuilder.AddInterceptors(BillingChangeVersions.Instance, Intelibill.Shared.Web.Persistence.RowLockCommandInterceptor.Instance);
+        optionsBuilder.AddInterceptors(
+            BillingChangeVersions.Instance,
+            Intelibill.Shared.Web.Persistence.RowLockCommandInterceptor.Instance);
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -52,7 +54,8 @@ public sealed partial class LicensingDbContext(DbContextOptions<LicensingDbConte
         base.OnModelCreating(modelBuilder);
         modelBuilder.ApplyConfigurationsFromAssembly(
                 typeof(LicensingDbContext).Assembly,
-                type => type.Namespace is "Intelibill.Licensing.Infrastructure.Data.Records" or "Intelibill.Licensing.Infrastructure.Data.Functions" or "Intelibill.Licensing.Infrastructure.Data.Views");
+                type =>
+                    type.Namespace is "Intelibill.Licensing.Infrastructure.Data.Records" or "Intelibill.Licensing.Infrastructure.Data.Functions" or "Intelibill.Licensing.Infrastructure.Data.Views");
         modelBuilder.ApplyConfiguration(new BootstrapMapping());
         modelBuilder.ApplyConfiguration(new AdminIdentityMapping());
         modelBuilder.ApplyConfiguration(new EnrollmentCredentialMapping());

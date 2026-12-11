@@ -24,7 +24,9 @@ public sealed partial class SessionRefreshTests(LicensingPostgreSqlFixture datab
         using var refreshed = await RefreshAsync(signed.Browser, signed.Csrf);
         Assert.Equal(HttpStatusCode.OK, refreshed.StatusCode);
         Assert.True(refreshed.Headers.CacheControl?.NoStore);
-        Assert.Contains(refreshed.Headers.GetValues("Set-Cookie"), header => header.StartsWith(RefreshCookie + "=", StringComparison.Ordinal)
+        Assert.Contains(
+            refreshed.Headers.GetValues("Set-Cookie"),
+            header => header.StartsWith(RefreshCookie + "=", StringComparison.Ordinal)
             && header.Contains("path=/;", StringComparison.OrdinalIgnoreCase)
             && header.Contains("secure", StringComparison.OrdinalIgnoreCase)
             && header.Contains("httponly", StringComparison.OrdinalIgnoreCase)

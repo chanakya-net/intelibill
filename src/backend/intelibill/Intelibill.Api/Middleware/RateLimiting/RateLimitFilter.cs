@@ -59,7 +59,10 @@ public sealed partial class RateLimitFilter(
         catch (RateLimitStoreUnavailableException exception)
         {
             metrics.StoreUnavailable(policy.FailClosed);
-            LogStoreUnavailable(logger, exception.InnerException?.GetType().Name ?? nameof(RateLimitStoreUnavailableException), policy.FailClosed);
+            LogStoreUnavailable(
+                logger,
+                exception.InnerException?.GetType().Name ?? nameof(RateLimitStoreUnavailableException),
+                policy.FailClosed);
 
             // A credential check or a message send is not worth making without the shared limit:
             // a per-replica count would let the attempts it exists to stop through.
@@ -134,7 +137,8 @@ public sealed partial class RateLimitFilter(
             Status = StatusCodes.Status429TooManyRequests,
             Title = "RateLimitExceeded",
             Detail = "Too many requests. Try again later.",
-            Extensions = { ["errors"] = new[] { new { Code = "RateLimitExceeded", Description = "Rate limit reached or backoff in effect." } } }
+            Extensions = { [
+                "errors"] = new[] { new { Code = "RateLimitExceeded", Description = "Rate limit reached or backoff in effect." } } }
         };
 
         return new ObjectResult(problemDetails) { StatusCode = StatusCodes.Status429TooManyRequests };

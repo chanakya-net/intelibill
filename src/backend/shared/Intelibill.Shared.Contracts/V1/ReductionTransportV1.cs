@@ -27,7 +27,8 @@ public static class ReductionTransportV1
         Convert.ToHexStringLower(SHA256.HashData(Encoding.ASCII.GetBytes(
             string.Join(',', shops.OrderBy(s => s.ShopId).Select(s => $"{s.ShopId:D}/{s.AffiliationRequestId:D}")))));
 
-    public static string ObservationDigest(IEnumerable<(Guid ShopId, Guid AffiliationRequestId, int ActiveMembers, string SeatHash)> shops) =>
+    public static string ObservationDigest(
+        IEnumerable<(Guid ShopId, Guid AffiliationRequestId, int ActiveMembers, string SeatHash)> shops) =>
         Convert.ToHexStringLower(SHA256.HashData(Encoding.ASCII.GetBytes(
             string.Join(',', shops.OrderBy(s => s.ShopId)
                 .Select(s => $"{s.ShopId:D}/{s.AffiliationRequestId:D}/{s.ActiveMembers}/{s.SeatHash}")))));

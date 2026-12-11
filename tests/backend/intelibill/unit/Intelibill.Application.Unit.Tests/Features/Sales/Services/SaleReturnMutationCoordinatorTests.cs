@@ -28,7 +28,14 @@ public sealed class SaleReturnMutationCoordinatorTests
     private readonly IPostingPeriodPolicy _postingPeriods = Substitute.For<IPostingPeriodPolicy>();
 
     private SaleReturnMutationCoordinator CreateCoordinator() =>
-        new(_saleRepository, BusinessTestDoubles.AnyShop(), _postingPeriods, BusinessTestDoubles.RealClock(), _unitOfWork, Substitute.For<IExpiryPolicyFence>(), _licenceFence);
+        new(
+            _saleRepository,
+            BusinessTestDoubles.AnyShop(),
+            _postingPeriods,
+            BusinessTestDoubles.RealClock(),
+            _unitOfWork,
+            Substitute.For<IExpiryPolicyFence>(),
+            _licenceFence);
 
     private void LockReturns(RowLockOutcome outcome) =>
         _saleRepository.LockForReturnMutationAsync(_shopId, _saleId, Arg.Any<CancellationToken>()).Returns(outcome);
@@ -208,7 +215,8 @@ public sealed class SaleReturnMutationCoordinatorTests
         LockReturns(RowLockOutcome.Acquired);
         _unitOfWork.RollbackTransactionAsync(Arg.Any<CancellationToken>()).ThrowsAsync(new InvalidOperationException("connection broken"));
 
-        var thrown = await Assert.ThrowsAsync<InvalidOperationException>(() => RunAsync(() => throw new InvalidOperationException("original")));
+        var thrown = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => RunAsync(() => throw new InvalidOperationException("original")));
 
         Assert.Equal("original", thrown.Message);
     }

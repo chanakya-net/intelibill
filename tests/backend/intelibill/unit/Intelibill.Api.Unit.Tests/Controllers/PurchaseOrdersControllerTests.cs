@@ -391,7 +391,20 @@ public class PurchaseOrdersControllerTests
                 "REF-1",
                 "Notes",
                 DateTimeOffset.UtcNow,
-                [new ReceivePurchaseOrderLineRequest(lineId, "IT-PO-001", "B-1", 1, 10m, 12m, 11m, 5m, false, true, null, null, clientId)], operationId),
+                [new ReceivePurchaseOrderLineRequest(
+                    lineId,
+                    "IT-PO-001",
+                    "B-1",
+                    1,
+                    10m,
+                    12m,
+                    11m,
+                    5m,
+                    false,
+                    true,
+                    null,
+                    null,
+                    clientId)], operationId),
             CancellationToken.None);
 
         var ok = Assert.IsType<OkObjectResult>(result);

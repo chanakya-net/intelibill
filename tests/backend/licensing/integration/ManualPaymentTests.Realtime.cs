@@ -21,7 +21,10 @@ public sealed partial class ManualPaymentTests
         await using (var publicHub = Connect(fixture, payer))
         {
             await publicHub.StartAsync(timeout.Token);
-            await using var publicView = publicHub.StreamAsync<JsonElement>("WatchBilling", (Guid?)null, timeout.Token).GetAsyncEnumerator();
+            await using var publicView = publicHub.StreamAsync<JsonElement>(
+                "WatchBilling",
+                (Guid?)null,
+                timeout.Token).GetAsyncEnumerator();
             Assert.True(await publicView.MoveNextAsync());
             Assert.Equal(JsonValueKind.Null, publicView.Current.GetProperty("account").ValueKind);
             Assert.True(Guid.TryParseExact(publicView.Current.GetProperty("memberships").GetString(), "N", out _));
@@ -29,7 +32,10 @@ public sealed partial class ManualPaymentTests
         await using (var foreignHub = Connect(fixture, payer))
         {
             await foreignHub.StartAsync(timeout.Token);
-            await using var foreign = foreignHub.StreamAsync<JsonElement>("WatchBilling", Guid.NewGuid(), timeout.Token).GetAsyncEnumerator();
+            await using var foreign = foreignHub.StreamAsync<JsonElement>(
+                "WatchBilling",
+                Guid.NewGuid(),
+                timeout.Token).GetAsyncEnumerator();
             var refused = await Assert.ThrowsAsync<HubException>(async () => await foreign.MoveNextAsync());
             Assert.Contains("Billing.AccessDenied", refused.Message, StringComparison.Ordinal);
         }
@@ -66,7 +72,8 @@ public sealed partial class ManualPaymentTests
         Microsoft.AspNetCore.TestHost.TestServer? replica = null)
     {
         var websocket = (replica ?? fixture.Hosts.Merchant.Server).CreateWebSocketClient();
-        websocket.ConfigureRequest = request => request.Headers.Authorization = payer.Client.DefaultRequestHeaders.Authorization!.ToString();
+        websocket.ConfigureRequest = request => request.Headers.Authorization = payer.Client.DefaultRequestHeaders.Authorization!
+            .ToString();
         return new HubConnectionBuilder().WithUrl(new Uri("https://localhost/hubs/billing-updates"), options =>
         {
             options.Transports = HttpTransportType.WebSockets;

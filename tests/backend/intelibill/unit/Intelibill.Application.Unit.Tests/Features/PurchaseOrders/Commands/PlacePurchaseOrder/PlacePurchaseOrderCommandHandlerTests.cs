@@ -44,7 +44,11 @@ public class PlacePurchaseOrderCommandHandlerTests
         _userRepository.GetByIdWithDetailsAsync(actor.Id, Arg.Any<CancellationToken>()).Returns(actor);
 
         var result = await CreateHandler().HandleAsync(
-            new PlacePurchaseOrderCommand(actor.Id, shop.Id, Guid.NewGuid(), Session: PurchaseOrderAccessTestDoubles.Session(actor.Id, shop.Id)),
+            new PlacePurchaseOrderCommand(
+                actor.Id,
+                shop.Id,
+                Guid.NewGuid(),
+                Session: PurchaseOrderAccessTestDoubles.Session(actor.Id, shop.Id)),
             CancellationToken.None);
 
         Assert.True(result.IsError);
@@ -60,7 +64,11 @@ public class PlacePurchaseOrderCommandHandlerTests
             .Returns((PurchaseOrder)null!);
 
         var result = await CreateHandler().HandleAsync(
-            new PlacePurchaseOrderCommand(actor.Id, shop.Id, Guid.NewGuid(), Session: PurchaseOrderAccessTestDoubles.Session(actor.Id, shop.Id)),
+            new PlacePurchaseOrderCommand(
+                actor.Id,
+                shop.Id,
+                Guid.NewGuid(),
+                Session: PurchaseOrderAccessTestDoubles.Session(actor.Id, shop.Id)),
             CancellationToken.None);
 
         Assert.True(result.IsError);
@@ -129,7 +137,15 @@ public class PlacePurchaseOrderCommandHandlerTests
     public async Task HandleAsync_WhenSupplierIsInactive_ReturnsSupplierInvalidForPlacement()
     {
         var (actor, shop) = MakeOwner();
-        var inactiveSupplier = Supplier.Create(shop.Id, "Inactive Co", null, null, new(null, null, null), TestSupplierProfiles.Karnataka, false, false);
+        var inactiveSupplier = Supplier.Create(
+            shop.Id,
+            "Inactive Co",
+            null,
+            null,
+            new(null, null, null),
+            TestSupplierProfiles.Karnataka,
+            false,
+            false);
         var po = PurchaseOrder.CreateDraft(shop.Id, "PO-2026-000001", inactiveSupplier.Id, null, null, null, null);
         po.AddLine(Guid.NewGuid(), "Widget", 1, 10m);
 
@@ -150,7 +166,15 @@ public class PlacePurchaseOrderCommandHandlerTests
     {
         var (actor, shop) = MakeOwner();
         var otherShop = Shop.Create("Other", "Addr", "City", "State", "560001", null, null, null);
-        var otherSupplier = Supplier.Create(otherShop.Id, "Other Supplier", null, null, new(null, null, null), TestSupplierProfiles.Karnataka, true, false);
+        var otherSupplier = Supplier.Create(
+            otherShop.Id,
+            "Other Supplier",
+            null,
+            null,
+            new(null, null, null),
+            TestSupplierProfiles.Karnataka,
+            true,
+            false);
         var po = PurchaseOrder.CreateDraft(shop.Id, "PO-2026-000001", otherSupplier.Id, null, null, null, null);
         po.AddLine(Guid.NewGuid(), "Widget", 1, 10m);
 

@@ -42,7 +42,8 @@ internal sealed partial class MerchantBillingClient
             return value is { SchemaVersion: 1, AffectedShopCount: > 0, Cancellation: { } change }
                 && value.AccountId == account && value.TermId == term && value.OperationKey == key
                 && IsCancellationValid(change, change.EffectiveAt)
-                && (request is null || request.AcceptedEffectiveAt == change.EffectiveAt && request.AffectedShopCount == value.AffectedShopCount)
+                && (request is null
+                    || request.AcceptedEffectiveAt == change.EffectiveAt && request.AffectedShopCount == value.AffectedShopCount)
                 ? value : Unavailable("InvalidCancellationContract");
         }, ct);
 
@@ -91,8 +92,10 @@ internal sealed partial class MerchantBillingClient
             return false;
         }
 
-        if (value.ChangeId is null ? !SubscriptionCancellationsV1.IsOpenVersion(value.Version) || !SubscriptionCancellationsV1.IsDigest(value.SourceHash)
-            : value.ChangeId == Guid.Empty || !SubscriptionCancellationsV1.IsScheduledVersion(value.Version) || value.SourceHash is not null)
+        if (value.ChangeId is null ? !SubscriptionCancellationsV1.IsOpenVersion(
+            value.Version) || !SubscriptionCancellationsV1.IsDigest(value.SourceHash)
+            : value.ChangeId == Guid.Empty
+                || !SubscriptionCancellationsV1.IsScheduledVersion(value.Version) || value.SourceHash is not null)
         {
             return false;
         }
@@ -100,7 +103,8 @@ internal sealed partial class MerchantBillingClient
         var prior = after;
         foreach (var shop in shops)
         {
-            if (shop is not { ShopName.Length: > 0 and <= SubscriptionCancellationsV1.MaximumShopNameLength } || shop.ShopId == Guid.Empty || prior >= shop.ShopId)
+            if (shop is not { ShopName.Length: > 0 and <= SubscriptionCancellationsV1.MaximumShopNameLength }
+                || shop.ShopId == Guid.Empty || prior >= shop.ShopId)
             {
                 return false;
             }

@@ -4,7 +4,12 @@ using Intelibill.Shared.Contracts.V1;
 
 namespace Intelibill.Licensing.Application.Subscriptions;
 
-public sealed record CancellationShop(Guid ShopId, Guid RequestId, string ShopName, DateTimeOffset AppliedAt, DateTimeOffset? CoverageEndsAt);
+public sealed record CancellationShop(
+    Guid ShopId,
+    Guid RequestId,
+    string ShopName,
+    DateTimeOffset AppliedAt,
+    DateTimeOffset? CoverageEndsAt);
 
 /// <summary>The immutable receipt of one accepted cancellation change, scheduling or withdrawing.</summary>
 public sealed record CancellationReceipt(Guid ActorId, string PayloadHash, Guid TermId, string Kind, Guid ChangeId,

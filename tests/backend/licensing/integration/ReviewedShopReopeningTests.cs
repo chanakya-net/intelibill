@@ -38,7 +38,8 @@ public sealed partial class ReviewedShopReopeningTests(LicensingPostgreSqlFixtur
                 AND owner_consent_evidence = '{command.OwnerConsentEvidence}' AND reason = '{command.Reason}'
                 AND reopened_by IS NOT NULL AND session_id IS NOT NULL AND mfa_verified_at <= reopened_at
             """));
-        var trial = await owner.Client.GetFromJsonAsync<Intelibill.Shared.Contracts.V1.ShopTrialPreviewV1>(ShopTrialTests.Path(owner.ShopId));
+        var trial = await owner.Client.GetFromJsonAsync<Intelibill.Shared.Contracts.V1.ShopTrialPreviewV1>(
+            ShopTrialTests.Path(owner.ShopId));
         Assert.False(trial!.Eligible);
         Assert.Equal(1L, await fixture.Trial.CountAsync("subscription_coverage_terms"));
         Assert.Equal(0L, await fixture.Trial.CountAsync("trial_history"));
@@ -61,7 +62,10 @@ public sealed partial class ReviewedShopReopeningTests(LicensingPostgreSqlFixtur
         return (owner, account, await CloseShopAsync(owner, account));
     }
 
-    private static async Task<(Merchant Owner, Guid Account)> OpenShopAsync(EntitlementDeliveryFixture fixture, DateTimeOffset at, bool paid = true)
+    private static async Task<(Merchant Owner, Guid Account)> OpenShopAsync(
+        EntitlementDeliveryFixture fixture,
+        DateTimeOffset at,
+        bool paid = true)
     {
         var owner = await CreateTradingShopAsync(fixture.Hosts);
         var account = await CreateAccountAsync(owner.Client);
@@ -102,7 +106,9 @@ public sealed partial class ReviewedShopReopeningTests(LicensingPostgreSqlFixtur
             review.GetProperty("workDigest").GetString()!, true, true, "NoFinancialChange");
     }
 
-    internal static async Task<SessionRefreshCookieBrowser> SignInAsync(EntitlementDeliveryFixture fixture, string capability = "licensing-manager",
+    internal static async Task<SessionRefreshCookieBrowser> SignInAsync(
+        EntitlementDeliveryFixture fixture,
+        string capability = "licensing-manager",
         SessionRefreshCookieBrowser? ownerSession = null, string? operatorEmail = null)
     {
         var catalogue = fixture.Trial.Catalogue;

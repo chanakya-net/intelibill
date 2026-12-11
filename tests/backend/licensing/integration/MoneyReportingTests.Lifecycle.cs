@@ -20,13 +20,17 @@ public sealed partial class MoneyReportingTests
         await StartPaymentAsync(launched.Package, launched.Quote);
         var failed = await AcceptedAsync(fixture);
         var failedAttempt = await StartPaymentAsync(failed.Package, failed.Quote);
-        await SimulatorPurchaseFixture.PostAsync(failed.Package.Payer.Client, SimulatorPurchaseFixture.CapturePath(failed.Quote, failedAttempt),
+        await SimulatorPurchaseFixture.PostAsync(
+            failed.Package.Payer.Client,
+            SimulatorPurchaseFixture.CapturePath(failed.Quote, failedAttempt),
             new { outcome = "Failed" });
-        SimulatorPurchaseFixture.AssertStatus(await SimulatorPurchaseFixture.VerifyAsync(failed.Package.Payer.Client, failed.Quote, failedAttempt),
+        SimulatorPurchaseFixture.AssertStatus(
+            await SimulatorPurchaseFixture.VerifyAsync(failed.Package.Payer.Client, failed.Quote, failedAttempt),
             "Failed", "NotFulfilled", "NotApplicable");
         var resumed = await AcceptedAsync(fixture);
         var claim = await StartPaymentAsync(resumed.Package, resumed.Quote);
-        SimulatorPurchaseFixture.AssertStatus(await SimulatorPurchaseFixture.VerifyAsync(resumed.Package.Payer.Client, resumed.Quote, claim, "Success"),
+        SimulatorPurchaseFixture.AssertStatus(
+            await SimulatorPurchaseFixture.VerifyAsync(resumed.Package.Payer.Client, resumed.Quote, claim, "Success"),
             "PendingVerification", "NotFulfilled", "NotApplicable");
         using var billing = await SeededBillingAsync(fixture);
         var resumeAt = Instant.AddMinutes(1);

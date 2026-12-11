@@ -54,7 +54,9 @@ public sealed class EnforcementAcceptanceBrowserTests(LicensingPostgreSqlFixture
 
     private static OwnedProcess StartBrowser(string frontend, string evidence, string origin, string email, string serviceCode)
     {
-        var start = new ProcessStartInfo("bun") { WorkingDirectory = frontend, RedirectStandardOutput = true, RedirectStandardError = true };
+        var start = new ProcessStartInfo(
+            "bun")
+        { WorkingDirectory = frontend, RedirectStandardOutput = true, RedirectStandardError = true };
         foreach (var arg in new[] { "x", "playwright", "test", "--config", Config })
         {
             start.ArgumentList.Add(arg);
@@ -107,7 +109,8 @@ public sealed class EnforcementAcceptanceBrowserTests(LicensingPostgreSqlFixture
         Assert.StartsWith(original + ",", docs);
         var sales = (long)(await fixture.MerchantScalarAsync($"SELECT count(*) FROM sales WHERE shop_id = '{shop:D}'"))!;
         Assert.Equal(2L, sales);
-        var enrolled = await fixture.MerchantScalarAsync("SELECT count(*) FROM shop_license_states WHERE enforcement_activated_at IS NOT NULL");
+        var enrolled = await fixture.MerchantScalarAsync(
+            "SELECT count(*) FROM shop_license_states WHERE enforcement_activated_at IS NOT NULL");
         Assert.Equal(1L, enrolled);
         await File.WriteAllTextAsync(Path.Combine(evidence, "postgres-evidence.json"), JsonSerializer.Serialize(new
         {

@@ -91,7 +91,8 @@ public sealed partial class RestrictionPropagationTests
             _shopId = shop.ShopId;
             _products = hub == "ProductHub";
             var client = fixture.Hosts.Merchant.Server.CreateWebSocketClient();
-            client.ConfigureRequest = request => request.Headers.Authorization = shop.Client.DefaultRequestHeaders.Authorization!.ToString();
+            client.ConfigureRequest = request => request.Headers.Authorization = shop.Client.DefaultRequestHeaders.Authorization!
+                .ToString();
             _connection = new HubConnectionBuilder().WithUrl(new Uri($"https://localhost{path}"), options =>
             {
                 options.Transports = HttpTransportType.WebSockets;

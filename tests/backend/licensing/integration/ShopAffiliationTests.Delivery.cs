@@ -49,7 +49,13 @@ public sealed partial class ShopAffiliationTests
         }
 
         await AssertDeliveryProblemAsync(client, ChangeOwnerName(body), valid, HttpStatusCode.Unauthorized, "Billing.DelegationInvalid");
-        await AssertDeliveryProblemAsync(client, body, valid, HttpStatusCode.Unauthorized, "Billing.DelegationInvalid", DeliveryPath + "?other=1");
+        await AssertDeliveryProblemAsync(
+            client,
+            body,
+            valid,
+            HttpStatusCode.Unauthorized,
+            "Billing.DelegationInvalid",
+            DeliveryPath + "?other=1");
         Assert.Equal((0L, 0L, 0L), await DeliveryCountsAsync(host));
 
         await CompleteDeliveryAsync(owner, path, captured);

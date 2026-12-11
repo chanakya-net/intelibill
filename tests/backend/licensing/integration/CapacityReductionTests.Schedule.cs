@@ -92,7 +92,8 @@ public sealed partial class CapacityReductionTests
 
         // Find whichever key won; verify idempotent 200 replay, 409 mismatch on changed payload, and recovery route.
         var winnerKey = (await fixture.ScalarAsync(
-            $"SELECT operation_key FROM scheduled_capacity_reductions WHERE schedule_id = '{saved.ScheduleId:D}'")) is Guid k ? k : Guid.Empty;
+            $"SELECT operation_key FROM scheduled_capacity_reductions WHERE schedule_id = '{saved.ScheduleId:D}'")) is Guid k ? k : Guid
+                .Empty;
         using var replay = await PostScheduleAsync(package, term, fresh, [package.Shops[0].ShopId], winnerKey);
         Assert.Equal(HttpStatusCode.OK, replay.StatusCode);
         Assert.Equal(saved.ScheduleId, (await replay.Content.ReadFromJsonAsync<ScheduledCapacityReductionV1>())!.ScheduleId);

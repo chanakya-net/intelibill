@@ -66,7 +66,9 @@ public sealed partial class ManualPaymentTests
         await AssertCodeAsync(billing, path, command with { Reason = "Different reason" }, "ManualPayment.PayloadMismatch");
         using var replay = await ComplimentaryGrantFixture.PostAsync(billing, path, command);
         Assert.Equal(HttpStatusCode.OK, replay.StatusCode);
-        Assert.Equal(original.GetProperty("receiptId").GetGuid(), (await CatalogueAdminFixture.BodyAsync(replay)).GetProperty("receiptId").GetGuid());
+        Assert.Equal(
+            original.GetProperty("receiptId").GetGuid(),
+            (await CatalogueAdminFixture.BodyAsync(replay)).GetProperty("receiptId").GetGuid());
         await AssertCodeAsync(billing, path, command with { OperationKey = Guid.NewGuid() }, "ManualPayment.ReferenceConflict");
 
         var duplicate = await ConfirmAsync(billing, path, Receipt(quote, now), "NeedsReview");
@@ -89,7 +91,10 @@ public sealed partial class ManualPaymentTests
         await AssertCodeAsync(other, path, command, "ManualPayment.PayloadMismatch");
         using var hidden = await other.SendAsync(HttpMethod.Get, $"{path}/operations/{command.OperationKey:D}");
         Assert.Equal(HttpStatusCode.NotFound, hidden.StatusCode);
-        await AssertCodeAsync(other, Path(secondOrder.Quote), Receipt(secondOrder.Quote, now) with { Reference = command.Reference.ToUpperInvariant() },
+        await AssertCodeAsync(
+            other,
+            Path(secondOrder.Quote),
+            Receipt(secondOrder.Quote, now) with { Reference = command.Reference.ToUpperInvariant() },
             "ManualPayment.ReferenceConflict");
     }
 
@@ -143,7 +148,11 @@ public sealed partial class ManualPaymentTests
         Assert.Equal(code, await CatalogueAdminFixture.CodeAsync(response));
     }
 
-    private static async Task<JsonElement> ConfirmAsync(SessionRefreshCookieBrowser billing, string path, object command, string disposition)
+    private static async Task<JsonElement> ConfirmAsync(
+        SessionRefreshCookieBrowser billing,
+        string path,
+        object command,
+        string disposition)
     {
         using var response = await ComplimentaryGrantFixture.PostAsync(billing, path, command);
         var body = await CatalogueAdminFixture.BodyAsync(response);
@@ -168,17 +177,22 @@ public sealed partial class ManualPaymentTests
 
         await using var fence = await SimulatorPurchaseTests.FenceAsync(fixture, "payment_fulfilments");
         Task<HttpResponseMessage> Manual() => ComplimentaryGrantFixture.PostAsync(billing, Path(quote), command);
-        Task<HttpResponseMessage> Online() => payer.Client.PostAsJsonAsync(VerifyPath(quote, attempt), new { launcherOutcome = (string?)null });
+        Task<HttpResponseMessage> Online() => payer.Client.PostAsJsonAsync(
+            VerifyPath(quote, attempt),
+            new { launcherOutcome = (string?)null });
         var first = manualWins ? Manual() : Online();
         var firstBlocked = await SimulatorPurchaseTests.WaitForBlockedChainAsync(fixture, fence.Pid, 1);
         var second = manualWins ? Online() : Manual();
         var bothBlocked = await SimulatorPurchaseTests.WaitForBlockedChainAsync(fixture, fence.Pid, 2);
-        output.WriteLine($"Manual first={manualWins}, fence PID {fence.Pid}, first blocked PID {Assert.Single(firstBlocked)}, chain PIDs {string.Join(", ", bothBlocked)}.");
+        output.WriteLine(
+            $"Manual first={manualWins}, fence PID {fence.Pid}, first blocked PID {Assert.Single(firstBlocked)}, chain PIDs {string.Join(", ", bothBlocked)}.");
         await fence.ReleaseAsync();
         using var manual = await (manualWins ? first : second);
         using var online = await (manualWins ? second : first);
         Assert.Equal(HttpStatusCode.Created, manual.StatusCode);
-        Assert.Equal(manualWins ? "Fulfilled" : "NeedsReview", (await CatalogueAdminFixture.BodyAsync(manual)).GetProperty("fulfilment").GetString());
+        Assert.Equal(
+            manualWins ? "Fulfilled" : "NeedsReview",
+            (await CatalogueAdminFixture.BodyAsync(manual)).GetProperty("fulfilment").GetString());
         Assert.Equal(HttpStatusCode.OK, online.StatusCode);
         var status = await StatusAsync(payer.Client, quote);
         AssertStatus(status, "Verified", "Fulfilled", "Applying");
@@ -187,6 +201,8 @@ public sealed partial class ManualPaymentTests
         await SimulatorPurchaseTests.AssertSingleFulfilmentAsync(fixture, quote, 1);
         Assert.Equal(1L, await fixture.CountAsync("manual_payment_receipts"));
         Assert.Equal(manualWins ? 1L : 0L, await fixture.CountAsync("payment_events", "kind = 'PaidNeedsReview'"));
-        Assert.Equal(manualWins ? 1L : 0L, await fixture.CountAsync("payment_fulfilments", "manual_receipt_id IS NOT NULL AND attempt_id IS NULL"));
+        Assert.Equal(
+            manualWins ? 1L : 0L,
+            await fixture.CountAsync("payment_fulfilments", "manual_receipt_id IS NOT NULL AND attempt_id IS NULL"));
     }
 }

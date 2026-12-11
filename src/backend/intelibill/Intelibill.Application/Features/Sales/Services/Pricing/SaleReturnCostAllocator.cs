@@ -23,7 +23,8 @@ internal static class SaleReturnCostAllocator
                 events.Add(new(voidedAt, item, true));
             }
         }
-        foreach (var posting in events.OrderBy(e => e.At).ThenBy(e => e.Return.ReturnNumber, StringComparer.Ordinal).ThenBy(e => e.IsVoid).ThenBy(e => e.Return.Id))
+        foreach (var posting in events.OrderBy(
+            e => e.At).ThenBy(e => e.Return.ReturnNumber, StringComparer.Ordinal).ThenBy(e => e.IsVoid).ThenBy(e => e.Return.Id))
         {
             foreach (var line in posting.Return.Items)
             {

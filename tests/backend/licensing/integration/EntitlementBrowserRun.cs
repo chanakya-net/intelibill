@@ -20,7 +20,15 @@ internal sealed record EntitlementBrowserRun(string Suite, ITestOutputHelper Out
         {
             var proof = await CataloguePublicationBrowserTests.WriteBootstrapProofAsync(fixture.Hosts.Licensing.Services, secrets.FullName,
                 adminWeb.Origin, timeout.Token);
-            var run = new EntitlementBrowserRun(suite, output, adminRoot, evidence, adminWeb.Origin, merchantWeb.Origin, owner.Email, staff.Email,
+            var run = new EntitlementBrowserRun(
+                suite,
+                output,
+                adminRoot,
+                evidence,
+                adminWeb.Origin,
+                merchantWeb.Origin,
+                owner.Email,
+                staff.Email,
                 account, proof, Path.Combine(secrets.FullName, "browser-state.json"));
             await exercise(run, timeout.Token);
         }
@@ -34,7 +42,12 @@ internal sealed record EntitlementBrowserRun(string Suite, ITestOutputHelper Out
     {
         var before = (fixture.MerchantTraffic.Count, fixture.LicensingTraffic.Count);
         var start = new ProcessStartInfo("bun") { WorkingDirectory = Root, RedirectStandardOutput = true, RedirectStandardError = true };
-        foreach (var arg in new[] { "x", "playwright", "test", "--config", $"../../../tests/backend/licensing/browser/playwright.{Suite}.config.ts",
+        foreach (var arg in new[] {
+            "x",
+            "playwright",
+            "test",
+            "--config",
+            $"../../../tests/backend/licensing/browser/playwright.{Suite}.config.ts",
             "--grep", "@" + phase })
         {
             start.ArgumentList.Add(arg);

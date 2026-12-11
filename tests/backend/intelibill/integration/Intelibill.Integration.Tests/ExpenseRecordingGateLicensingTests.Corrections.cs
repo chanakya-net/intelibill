@@ -96,7 +96,10 @@ public sealed partial class ExpenseRecordingGateLicensingTests
             before = await SupplierFactsAsync(db, shop, expenseId, receiptId);
         }
         _clock.Now = _clock.Now.AddMinutes(1);
-        await AssertProblemAsync(await CorrectAsync(owner, expenseId, 60m, date), HttpStatusCode.BadRequest, "Expense.SupplierSettlementCorrectionRefused");
+        await AssertProblemAsync(
+            await CorrectAsync(owner, expenseId, 60m, date),
+            HttpStatusCode.BadRequest,
+            "Expense.SupplierSettlementCorrectionRefused");
         await AssertProblemAsync(await CorrectAsync(foreign, expenseId, 60m, date), HttpStatusCode.NotFound, "Expense.NotFound");
         await using var after = Open(Migrator);
         Assert.False((await after.Expenses.SingleAsync(x => x.Id == expenseId, Ct)).IsVoided);
@@ -107,10 +110,26 @@ public sealed partial class ExpenseRecordingGateLicensingTests
         Assert.Equal(before, await SupplierFactsAsync(after, shop, expenseId, receiptId));
     }
 
-    private static async Task<string> SupplierFactsAsync(Intelibill.Infrastructure.Data.ApplicationDbContext db, Guid shop, Guid expenseId, Guid receiptId)
+    private static async Task<string> SupplierFactsAsync(
+        Intelibill.Infrastructure.Data.ApplicationDbContext db,
+        Guid shop,
+        Guid expenseId,
+        Guid receiptId)
     {
         var expense = await db.Expenses.AsNoTracking().Where(x => x.Id == expenseId)
-            .Select(x => new { x.Id, x.Amount, x.PaidTo, x.Description, x.ExpenseDate, x.IsVoided, x.Treatment, x.SupplierLedgerEntryId }).SingleAsync(Ct);
+            .Select(
+                x => new
+                {
+                    x.Id,
+                    x.Amount,
+                    x.PaidTo,
+                    x.Description,
+                    x.ExpenseDate,
+                    x.IsVoided,
+                    x.Treatment,
+                    x.SupplierLedgerEntryId
+                }).SingleAsync(
+                    Ct);
         var receipt = await db.PaymentReceipts.AsNoTracking().Where(x => x.Id == receiptId)
             .Select(x => new { x.Id, x.Amount, x.LedgerEntryId, x.ExpenseId, x.Method, x.BusinessDate }).SingleAsync(Ct);
         var ledger = await db.SupplierLedgerEntries.AsNoTracking().Where(x => x.ShopId == shop)

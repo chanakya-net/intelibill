@@ -100,6 +100,8 @@ public sealed partial class RateLimitKeyHasher
 
     // Error, not Warning: deployed environments log Error and above, and this is a protection
     // running below its intended strength rather than a passing condition.
-    [LoggerMessage(Level = LogLevel.Error, Message = "RateLimiting:BucketKey is not configured; rate-limit buckets are hashed without a key. Limits still hold across replicas, but supply a base64 32-byte key from the secret store.")]
+    [LoggerMessage(Level = LogLevel
+        .Error, Message =
+            "RateLimiting:BucketKey is not configured; rate-limit buckets are hashed without a key. Limits still hold across replicas, but supply a base64 32-byte key from the secret store.")]
     private static partial void LogUnkeyed(ILogger logger);
 }

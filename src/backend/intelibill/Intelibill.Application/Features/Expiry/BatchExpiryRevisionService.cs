@@ -7,9 +7,18 @@ using Intelibill.Domain.Interfaces.Repositories;
 namespace Intelibill.Application.Features.Expiry;
 
 /// <summary>The caller owns an exclusive expiry fence, version check, transaction and save.</summary>
-public sealed class BatchExpiryRevisionService(IExpiryPolicyRepository policies, IBatchExpiryRevisionRepository revisions, IShopRepository shops, IBusinessClock clock)
+public sealed class BatchExpiryRevisionService(
+    IExpiryPolicyRepository policies,
+    IBatchExpiryRevisionRepository revisions,
+    IShopRepository shops,
+    IBusinessClock clock)
 {
-    public async Task<ErrorOr<Success>> ValidateReceiptAsync(Guid shopId, Guid itemId, DateOnly? expiry, DateOnly? manufacturing, CancellationToken ct)
+    public async Task<ErrorOr<Success>> ValidateReceiptAsync(
+        Guid shopId,
+        Guid itemId,
+        DateOnly? expiry,
+        DateOnly? manufacturing,
+        CancellationToken ct)
     {
         if (expiry.HasValue && manufacturing > expiry)
         {
@@ -29,7 +38,13 @@ public sealed class BatchExpiryRevisionService(IExpiryPolicyRepository policies,
 
         return Result.Success;
     }
-    public async Task<ErrorOr<Success>> ReviseAsync(InventoryBatch batch, DateOnly? expiryDate, DateOnly? manufacturingDate, Guid actor, string reason, CancellationToken ct)
+    public async Task<ErrorOr<Success>> ReviseAsync(
+        InventoryBatch batch,
+        DateOnly? expiryDate,
+        DateOnly? manufacturingDate,
+        Guid actor,
+        string reason,
+        CancellationToken ct)
     {
         if (batch.ExpiryDate == expiryDate && batch.ManufacturingDate == manufacturingDate)
         {
@@ -64,7 +79,17 @@ public sealed class BatchExpiryRevisionService(IExpiryPolicyRepository policies,
         }
 
         var version = state.Advance();
-        await revisions.AddAsync(BatchExpiryRevision.Create(batch, expiryDate, manufacturingDate, actor, reason, clock.UtcNow, version), ct);
-        return batch.ReviseRetailTerms(batch.BatchNumber, batch.Mrp, batch.SalesPrice, batch.TaxRatePercent, batch.TaxIncluded, expiryDate, manufacturingDate, actor);
+        await revisions.AddAsync(
+            BatchExpiryRevision.Create(batch, expiryDate, manufacturingDate, actor, reason, clock.UtcNow, version),
+            ct);
+        return batch.ReviseRetailTerms(
+            batch.BatchNumber,
+            batch.Mrp,
+            batch.SalesPrice,
+            batch.TaxRatePercent,
+            batch.TaxIncluded,
+            expiryDate,
+            manufacturingDate,
+            actor);
     }
 }

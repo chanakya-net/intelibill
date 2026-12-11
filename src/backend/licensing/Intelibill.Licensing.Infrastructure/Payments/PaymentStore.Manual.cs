@@ -228,7 +228,14 @@ internal sealed partial class PaymentStore
                 "manual_payment_receipts",
                 async () =>
         {
-            var statementRow = CreateManualPaymentReceiptRecordForSaveManual(receipt, account, order, caller, protectedPayload, digest, command);
+            var statementRow = CreateManualPaymentReceiptRecordForSaveManual(
+                receipt,
+                account,
+                order,
+                caller,
+                protectedPayload,
+                digest,
+                command);
             await using var statementWrite = await db.CreateStatementWriteAsync(ct);
             statementWrite.Add(statementRow);
             return await statementWrite.SaveChangesAsync(ct);

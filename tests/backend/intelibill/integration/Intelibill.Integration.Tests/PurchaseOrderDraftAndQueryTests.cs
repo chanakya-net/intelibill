@@ -226,7 +226,12 @@ public sealed class PurchaseOrderDraftAndQueryTests(PostgreSqlTestFixture fixtur
         var placedForReceive = await CreatePlacedSingleLinePoAsync(client, ownerTokenA, supplierIdA, "IsoReceive");
         var partialForClose = await CreatePlacedSingleLinePoAsync(client, ownerTokenA, supplierIdA, "IsoClose", expectedQuantity: 2);
 
-        using (var receiveRequest = CreateReceiveRequest(ownerTokenA, partialForClose.PurchaseOrderId, partialForClose.LineId, $"B-{Guid.NewGuid():N}", quantity: 1))
+        using (var receiveRequest = CreateReceiveRequest(
+            ownerTokenA,
+            partialForClose.PurchaseOrderId,
+            partialForClose.LineId,
+            $"B-{Guid.NewGuid():N}",
+            quantity: 1))
         {
             (await client.SendAsync(receiveRequest)).EnsureSuccessStatusCode();
         }
@@ -242,10 +247,14 @@ public sealed class PurchaseOrderDraftAndQueryTests(PostgreSqlTestFixture fixtur
             lines = new[] { new { itemId = otherShopItemId, description = "Other shop item", expectedQuantity = 1, unitCost = 1m } },
         });
 
-        using var placeRequest = new HttpRequestMessage(HttpMethod.Post, $"/api/purchase-orders/{draftForUpdate.GetProperty("purchaseOrderId").GetGuid()}/place");
+        using var placeRequest = new HttpRequestMessage(
+            HttpMethod.Post,
+            $"/api/purchase-orders/{draftForUpdate.GetProperty("purchaseOrderId").GetGuid()}/place");
         placeRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", ownerTokenB);
 
-        using var deleteRequest = new HttpRequestMessage(HttpMethod.Delete, $"/api/purchase-orders/{draftForDelete.GetProperty("purchaseOrderId").GetGuid()}");
+        using var deleteRequest = new HttpRequestMessage(
+            HttpMethod.Delete,
+            $"/api/purchase-orders/{draftForDelete.GetProperty("purchaseOrderId").GetGuid()}");
         deleteRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", ownerTokenB);
 
         using var cancelRequest = new HttpRequestMessage(HttpMethod.Post, $"/api/purchase-orders/{placedForCancel.PurchaseOrderId}/cancel");
@@ -256,7 +265,11 @@ public sealed class PurchaseOrderDraftAndQueryTests(PostgreSqlTestFixture fixtur
         closeRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", ownerTokenB);
         closeRequest.Content = JsonContent.Create(new { reason = "Other shop close" });
 
-        using var receiveRequestB = CreateReceiveRequest(ownerTokenB, placedForReceive.PurchaseOrderId, placedForReceive.LineId, $"B-{Guid.NewGuid():N}");
+        using var receiveRequestB = CreateReceiveRequest(
+            ownerTokenB,
+            placedForReceive.PurchaseOrderId,
+            placedForReceive.LineId,
+            $"B-{Guid.NewGuid():N}");
 
         Assert.Equal(HttpStatusCode.NotFound, (await client.SendAsync(updateRequest)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await client.SendAsync(placeRequest)).StatusCode);
@@ -268,10 +281,18 @@ public sealed class PurchaseOrderDraftAndQueryTests(PostgreSqlTestFixture fixtur
         await using var scope = _factory.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         Assert.Equal(PurchaseOrderStatus.Draft, (await db.PurchaseOrders.SingleAsync(p => p.Id == updatePoId)).Status);
-        Assert.Equal(PurchaseOrderStatus.Draft, (await db.PurchaseOrders.SingleAsync(p => p.Id == draftForDelete.GetProperty("purchaseOrderId").GetGuid())).Status);
-        Assert.Equal(PurchaseOrderStatus.Placed, (await db.PurchaseOrders.SingleAsync(p => p.Id == placedForCancel.PurchaseOrderId)).Status);
-        Assert.Equal(PurchaseOrderStatus.Placed, (await db.PurchaseOrders.SingleAsync(p => p.Id == placedForReceive.PurchaseOrderId)).Status);
-        Assert.Equal(PurchaseOrderStatus.PartiallyReceived, (await db.PurchaseOrders.SingleAsync(p => p.Id == partialForClose.PurchaseOrderId)).Status);
+        Assert.Equal(
+            PurchaseOrderStatus.Draft,
+            (await db.PurchaseOrders.SingleAsync(p => p.Id == draftForDelete.GetProperty("purchaseOrderId").GetGuid())).Status);
+        Assert.Equal(
+            PurchaseOrderStatus.Placed,
+            (await db.PurchaseOrders.SingleAsync(p => p.Id == placedForCancel.PurchaseOrderId)).Status);
+        Assert.Equal(
+            PurchaseOrderStatus.Placed,
+            (await db.PurchaseOrders.SingleAsync(p => p.Id == placedForReceive.PurchaseOrderId)).Status);
+        Assert.Equal(
+            PurchaseOrderStatus.PartiallyReceived,
+            (await db.PurchaseOrders.SingleAsync(p => p.Id == partialForClose.PurchaseOrderId)).Status);
         Assert.Equal(1, await db.PurchaseOrderReceipts.CountAsync(r => r.PurchaseOrderId == partialForClose.PurchaseOrderId));
     }
 

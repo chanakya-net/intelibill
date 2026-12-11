@@ -40,7 +40,11 @@ public class PreviewSaleReturnQueryHandlerTests
             _paymentReceiptRepository,
             _calculator,
             _itemRepository,
-            new Intelibill.Infrastructure.Services.Time.BusinessClock(TimeProvider.System), ExpiryDispositionTestServices.Create(_inventoryBatchRepository, new Intelibill.Infrastructure.Services.Time.BusinessClock(TimeProvider.System))),
+            new Intelibill.Infrastructure.Services.Time.BusinessClock(
+                TimeProvider.System),
+                ExpiryDispositionTestServices.Create(
+                    _inventoryBatchRepository,
+                    new Intelibill.Infrastructure.Services.Time.BusinessClock(TimeProvider.System))),
             _accountingPolicy,
             _shopRepository,
             new PaymentTransactionRunner(Substitute.For<IFinancialOperationExecutor>(), Substitute.For<IUnitOfWork>()),
@@ -430,7 +434,13 @@ public class PreviewSaleReturnQueryHandlerTests
                 sale.Id,
                 DueReductionOverrideAmount: null,
                 DueOverrideReason: null,
-                [new PreviewSaleReturnItemQuery(serviceItem.Id, 1m, SaleLineType.Service, SaleReturnCondition.Restockable, ApprovedRefundAmount: null, Notes: null)]),
+                [new PreviewSaleReturnItemQuery(
+                    serviceItem.Id,
+                    1m,
+                    SaleLineType.Service,
+                    SaleReturnCondition.Restockable,
+                    ApprovedRefundAmount: null,
+                    Notes: null)]),
             CancellationToken.None);
 
         Assert.True(result.IsError);
@@ -443,9 +453,16 @@ public class PreviewSaleReturnQueryHandlerTests
     [InlineData("kg", "1", "0.125", null)]
     [InlineData("PCS", "5", "0.5", "SaleReturn.QuantityPrecisionExceeded")]
     [InlineData("PCS", "0.5", "0.5", null)]
-    public async Task Handle_ReturnQuantity_FollowsItemScaleOrLegacySoldScale(string uom, string sold, string returned, string? expectedError)
+    public async Task Handle_ReturnQuantity_FollowsItemScaleOrLegacySoldScale(
+        string uom,
+        string sold,
+        string returned,
+        string? expectedError)
     {
-        var fixture = ArrangeSale(ShopRole.Owner, soldQuantity: decimal.Parse(sold, System.Globalization.CultureInfo.InvariantCulture), itemUom: uom);
+        var fixture = ArrangeSale(
+            ShopRole.Owner,
+            soldQuantity: decimal.Parse(sold, System.Globalization.CultureInfo.InvariantCulture),
+            itemUom: uom);
         var query = Query(fixture.User.Id, fixture.Shop.Id, fixture.Sale.Id, fixture.SaleItem.Id,
             decimal.Parse(returned, System.Globalization.CultureInfo.InvariantCulture));
 
@@ -617,7 +634,11 @@ public class PreviewSaleReturnQueryHandlerTests
 
         if (voided)
         {
-            saleReturn.Void(DateTimeOffset.UtcNow, global::Intelibill.Domain.Common.BusinessCalendar.DateOf(DateTimeOffset.UtcNow), Guid.NewGuid(), "Mistake");
+            saleReturn.Void(
+                DateTimeOffset.UtcNow,
+                global::Intelibill.Domain.Common.BusinessCalendar.DateOf(DateTimeOffset.UtcNow),
+                Guid.NewGuid(),
+                "Mistake");
         }
 
         return saleReturn;

@@ -33,7 +33,8 @@ public sealed partial class PaymentConfirmationTests
             "TRUNCATE public.payment_confirmations, public.plan_switch_credit_allocations",
         })
         {
-            var refused = await Assert.ThrowsAsync<PostgresException>(() => LicensingPostgreSqlFixture.ExecuteAsync(fixture.Hosts.LicensingOwner, sql));
+            var refused = await Assert.ThrowsAsync<PostgresException>(
+                () => LicensingPostgreSqlFixture.ExecuteAsync(fixture.Hosts.LicensingOwner, sql));
             Assert.Equal("55000", refused.SqlState);
         }
     }
@@ -50,11 +51,14 @@ public sealed partial class PaymentConfirmationTests
         using var foreign = await outsider.Client.GetAsync(path + $"/{id}/document");
         Assert.Equal(HttpStatusCode.Forbidden, foreign.StatusCode);
         var other = await AccessStatusFixture.CreateAccountAsync(purchase.Payer.Client);
-        using var wrong = await purchase.Payer.Client.GetAsync(path.Replace(purchase.Account.ToString("D"), other.ToString("D"), StringComparison.Ordinal) + $"/{id}/document");
+        using var wrong = await purchase.Payer.Client.GetAsync(
+            path.Replace(purchase.Account.ToString("D"), other.ToString("D"), StringComparison.Ordinal) + $"/{id}/document");
         Assert.Equal(HttpStatusCode.NotFound, wrong.StatusCode);
         using var unknown = await purchase.Payer.Client.GetAsync(path + $"/{Guid.NewGuid()}/document");
         Assert.Equal(HttpStatusCode.NotFound, unknown.StatusCode);
-        Assert.Equal("Billing.PaymentConfirmationNotFound", (await unknown.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("code").GetString());
+        Assert.Equal(
+            "Billing.PaymentConfirmationNotFound",
+            (await unknown.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("code").GetString());
     }
 
     internal static async Task<Purchase> VerifiedAsync(SimulatorPurchaseFixture fixture)
@@ -93,7 +97,13 @@ public sealed partial class PaymentConfirmationTests
         var inbox = await named.Client.GetFromJsonAsync<JsonElement>("/api/billing/ownership-transfers");
         var transfer = Assert.Single(inbox.GetProperty("transfers").EnumerateArray()).GetProperty("transferId").GetGuid();
         using var accepted = await named.Client.PostAsJsonAsync($"/api/billing/ownership-transfers/{transfer}/accept",
-            new { operationKey = Guid.NewGuid(), expectedVersion = 1, responsibilityPolicyVersion = "prospective-billing-owner/1", acceptResponsibility = true });
+            new
+            {
+                operationKey = Guid.NewGuid(),
+                expectedVersion = 1,
+                responsibilityPolicyVersion = "prospective-billing-owner/1",
+                acceptResponsibility = true
+            });
         Assert.Equal(HttpStatusCode.OK, accepted.StatusCode);
     }
 

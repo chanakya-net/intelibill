@@ -76,7 +76,9 @@ public sealed partial class RestrictionPropagationTests
             .Select(row => row.AuthorityVersion).SingleAsync();
         var path = $"/api/shops/{shop.ShopId:D}/members/{member.UserId:D}";
 
-        using var expansion = await shop.Client.PatchAsJsonAsync(path, new { role = "Manager", status = "Active", expectedVersion = version });
+        using var expansion = await shop.Client.PatchAsJsonAsync(
+            path,
+            new { role = "Manager", status = "Active", expectedVersion = version });
         Assert.Equal(HttpStatusCode.Forbidden, expansion.StatusCode);
         Assert.Equal("Licence.TradingRestricted", await CatalogueAdminFixture.CodeAsync(expansion));
         using var removal = await shop.Client.PatchAsJsonAsync(path, new { role = "Staff", status = "Removed", expectedVersion = version });
@@ -132,7 +134,10 @@ public sealed partial class RestrictionPropagationTests
         }
     }
 
-    private static async Task<(Guid Id, string Token)> SeedInvitationAsync(EntitlementDeliveryFixture fixture, Merchant shop, Merchant actor)
+    private static async Task<(Guid Id, string Token)> SeedInvitationAsync(
+        EntitlementDeliveryFixture fixture,
+        Merchant shop,
+        Merchant actor)
     {
         await using var db = MerchantDb(fixture.Hosts);
         var membership = await db.ShopMemberships.SingleAsync(row => row.ShopId == shop.ShopId && row.UserId == shop.UserId);

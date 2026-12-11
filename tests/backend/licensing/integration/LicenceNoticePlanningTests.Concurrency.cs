@@ -40,9 +40,27 @@ public sealed partial class LicenceNoticePlanningTests
 
         var baselineRows = await ReadAllJobIdsAndCreatedAtAsync(paid.Hosts.LicensingOwner, package.Account);
         Assert.Equal(25, baselineRows.Count);
-        Assert.Equal(5, (await ReadJobsForRecipientAsync(paid.Hosts.LicensingOwner, package.Account, LicenseNoticesV1.ScopeAccount, $"user:{package.Payer.UserId:D}")).Count);
-        Assert.Equal(5, (await ReadJobsForRecipientAsync(paid.Hosts.LicensingOwner, package.Account, LicenseNoticesV1.ScopeShop, $"user:{staff1.UserId:D}")).Count);
-        Assert.Equal(5, (await ReadJobsForRecipientAsync(paid.Hosts.LicensingOwner, package.Account, LicenseNoticesV1.ScopeShop, $"user:{staff2.UserId:D}")).Count);
+        Assert.Equal(
+            5,
+            (await ReadJobsForRecipientAsync(
+                paid.Hosts.LicensingOwner,
+                package.Account,
+                LicenseNoticesV1.ScopeAccount,
+                $"user:{package.Payer.UserId:D}")).Count);
+        Assert.Equal(
+            5,
+            (await ReadJobsForRecipientAsync(
+                paid.Hosts.LicensingOwner,
+                package.Account,
+                LicenseNoticesV1.ScopeShop,
+                $"user:{staff1.UserId:D}")).Count);
+        Assert.Equal(
+            5,
+            (await ReadJobsForRecipientAsync(
+                paid.Hosts.LicensingOwner,
+                package.Account,
+                LicenseNoticesV1.ScopeShop,
+                $"user:{staff2.UserId:D}")).Count);
 
         await AssertReplayHeartbeatAndFreshScopeInvarianceAsync(paid, package, baselineRows);
     }
@@ -70,7 +88,11 @@ public sealed partial class LicenceNoticePlanningTests
 
         // Control: hold FOR NO KEY UPDATE, observe planner FOR SHARE wait, rollback -> scheduled.
         var controlManager = await SignInAsync(paid.Hosts);
-        var controlMembership = await InviteBillingManagerAsync(paid.Hosts.LicensingOwner, package.Payer.Client, package.Account, controlManager);
+        var controlMembership = await InviteBillingManagerAsync(
+            paid.Hosts.LicensingOwner,
+            package.Payer.Client,
+            package.Account,
+            controlManager);
         await using (var barrier = await gate.BeginTransactionAsync())
         {
             await HoldMemberRowAsync(barrier, controlMembership);
@@ -80,11 +102,21 @@ public sealed partial class LicenceNoticePlanningTests
             Assert.True((await planTask).Inserted >= 5);
         }
 
-        Assert.Equal(5, (await ReadJobsForRecipientAsync(paid.Hosts.LicensingOwner, package.Account, LicenseNoticesV1.ScopeAccount, $"user:{controlManager.UserId:D}")).Count);
+        Assert.Equal(
+            5,
+            (await ReadJobsForRecipientAsync(
+                paid.Hosts.LicensingOwner,
+                package.Account,
+                LicenseNoticesV1.ScopeAccount,
+                $"user:{controlManager.UserId:D}")).Count);
 
         // Race: hold FOR NO KEY UPDATE, observe FOR SHARE wait, commit removal -> 0 rows.
         var revokedManager = await SignInAsync(paid.Hosts);
-        var revokedMembership = await InviteBillingManagerAsync(paid.Hosts.LicensingOwner, package.Payer.Client, package.Account, revokedManager);
+        var revokedMembership = await InviteBillingManagerAsync(
+            paid.Hosts.LicensingOwner,
+            package.Payer.Client,
+            package.Account,
+            revokedManager);
         await using (var barrier = await gate.BeginTransactionAsync())
         {
             await HoldMemberRowAsync(barrier, revokedMembership);
@@ -94,7 +126,12 @@ public sealed partial class LicenceNoticePlanningTests
             Assert.True((await planTask).SkippedAuthorityChanged >= 5);
         }
 
-        Assert.Empty(await ReadJobsForRecipientAsync(paid.Hosts.LicensingOwner, package.Account, LicenseNoticesV1.ScopeAccount, $"user:{revokedManager.UserId:D}"));
+        Assert.Empty(
+            await ReadJobsForRecipientAsync(
+                paid.Hosts.LicensingOwner,
+                package.Account,
+                LicenseNoticesV1.ScopeAccount,
+                $"user:{revokedManager.UserId:D}"));
     }
 
     [Fact]
@@ -167,11 +204,23 @@ public sealed partial class LicenceNoticePlanningTests
         var planner = scope.ServiceProvider.GetRequiredService<NotificationPlanner>();
 
         // Tick 1: maxAccounts=1 handles first eligible account; Tick 2 progresses via cursor to second eligible account.
-        var tick1 = await planner.PlanBatchAsync(null, maxAccounts: 1, accountPageSize: 1, termPageSize: 50, memberPageSize: 50, CancellationToken.None);
+        var tick1 = await planner.PlanBatchAsync(
+            null,
+            maxAccounts: 1,
+            accountPageSize: 1,
+            termPageSize: 50,
+            memberPageSize: 50,
+            CancellationToken.None);
         Assert.Equal(1, tick1.Pass.AccountsScanned);
         Assert.NotNull(tick1.NextAfterAccount);
 
-        var tick2 = await planner.PlanBatchAsync(tick1.NextAfterAccount, maxAccounts: 1, accountPageSize: 1, termPageSize: 50, memberPageSize: 50, CancellationToken.None);
+        var tick2 = await planner.PlanBatchAsync(
+            tick1.NextAfterAccount,
+            maxAccounts: 1,
+            accountPageSize: 1,
+            termPageSize: 50,
+            memberPageSize: 50,
+            CancellationToken.None);
         Assert.Equal(1, tick2.Pass.AccountsScanned);
 
         // Zero merchant recipient HTTP calls were ever issued for the expired-only account!
@@ -191,7 +240,9 @@ public sealed partial class LicenceNoticePlanningTests
         Assert.False(callCounts.ContainsKey(expiredPkg.Account));
     }
 
-    private static async Task<int[]> RunTwoPlannerRaceWithRollbackAsync(SubscriptionRenewalFixture paid, SubscriptionRenewalFixture.Package package)
+    private static async Task<int[]> RunTwoPlannerRaceWithRollbackAsync(
+        SubscriptionRenewalFixture paid,
+        SubscriptionRenewalFixture.Package package)
     {
         var payerMembershipId = (Guid)(await LicensingPostgreSqlFixture.ReadScalarAsync(
             paid.Hosts.LicensingOwner,
@@ -371,7 +422,9 @@ public sealed partial class LicenceNoticePlanningTests
     {
         await using var conn = new NpgsqlConnection(settings.ConnectionString);
         await conn.OpenAsync();
-        await using var cmd = new NpgsqlCommand("SELECT id, created_at FROM public.notification_jobs WHERE account_id = $1 ORDER BY id", conn);
+        await using var cmd = new NpgsqlCommand(
+            "SELECT id, created_at FROM public.notification_jobs WHERE account_id = $1 ORDER BY id",
+            conn);
         cmd.Parameters.AddWithValue(accountId);
         var map = new Dictionary<Guid, DateTimeOffset>();
         await using var reader = await cmd.ExecuteReaderAsync();

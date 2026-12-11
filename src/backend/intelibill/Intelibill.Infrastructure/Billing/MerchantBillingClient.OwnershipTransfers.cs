@@ -58,9 +58,13 @@ internal sealed partial class MerchantBillingClient
             BillingOwnershipTransfersV1.InboxPath(after), null, []),
             page => page.Transfers is { Length: <= BillingOwnershipTransfersV1.PageSize } rows && rows.All(ValidProposal), ct);
 
-    public Task<ErrorOr<BillingOwnershipProposalV1>> TransferPreviewAsync(MerchantBillingCaller caller, Guid transfer, CancellationToken ct) =>
+    public Task<ErrorOr<BillingOwnershipProposalV1>> TransferPreviewAsync(
+        MerchantBillingCaller caller,
+        Guid transfer,
+        CancellationToken ct) =>
         ReadInvitationAsync<BillingOwnershipProposalV1>(caller, new(BillingOwnershipTransfersV1.Preview, HttpMethod.Get,
-            BillingOwnershipTransfersV1.PreviewPath(transfer), null, []), result => result.TransferId == transfer && ValidProposal(result), ct);
+            BillingOwnershipTransfersV1.PreviewPath(
+                transfer), null, []), result => result.TransferId == transfer && ValidProposal(result), ct);
 
     public Task<ErrorOr<BillingOwnershipOutcomeV1>> AcceptTransferAsync(MerchantBillingCaller caller, Guid transfer,
         AcceptBillingOwnershipTransferV1 request, CancellationToken ct) =>

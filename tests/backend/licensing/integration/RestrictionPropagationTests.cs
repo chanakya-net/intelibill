@@ -118,7 +118,11 @@ public sealed partial class RestrictionPropagationTests(LicensingPostgreSqlFixtu
         Assert.Equal(scope == "Shop" ? "ConflictingShopScope" : "Applied", ack?.Disposition);
     }
 
-    private static async Task<Guid> SaveAsync(EntitlementDeliveryFixture fixture, SessionRefreshCookieBrowser security, string path, string scope,
+    private static async Task<Guid> SaveAsync(
+        EntitlementDeliveryFixture fixture,
+        SessionRefreshCookieBrowser security,
+        string path,
+        string scope,
         Guid? shopId, string mode, JsonElement impact, DateTimeOffset effectiveAt)
     {
         var command = JsonNode.Parse(impact.GetProperty("selection").GetRawText())!.AsObject();
@@ -154,7 +158,9 @@ public sealed partial class RestrictionPropagationTests(LicensingPostgreSqlFixtu
         using var staleVersion = await ComplimentaryGrantFixture.PostAsync(security, path, staleCommand);
         Assert.Equal(HttpStatusCode.Conflict, staleVersion.StatusCode);
         Assert.Equal(1L, await fixture.Trial.CountAsync("operational_restrictions"));
-        Assert.Equal(internalReason, await fixture.SourceScalarAsync($"SELECT internal_reason FROM operational_restrictions WHERE id = '{id:D}'"));
+        Assert.Equal(
+            internalReason,
+            await fixture.SourceScalarAsync($"SELECT internal_reason FROM operational_restrictions WHERE id = '{id:D}'"));
         fixture.Trial.Catalogue.Clock.Advance(TimeSpan.FromMinutes(5));
         using var staleMfa = await ComplimentaryGrantFixture.PostAsync(security, path, command);
         Assert.Equal("Suspension.RecentMfaRequired", await CatalogueAdminFixture.CodeAsync(staleMfa));
@@ -288,7 +294,11 @@ public sealed partial class RestrictionPropagationTests(LicensingPostgreSqlFixtu
         Assert.Equal(snapshot.Account!.Revision, ack?.AppliedAccountRevision);
     }
 
-    internal static async Task<JsonElement> AssertPropagationAsync(SessionRefreshCookieBrowser security, string path, Guid id, string expected)
+    internal static async Task<JsonElement> AssertPropagationAsync(
+        SessionRefreshCookieBrowser security,
+        string path,
+        Guid id,
+        string expected)
     {
         using var response = await security.SendAsync(HttpMethod.Get, $"{path}/{id:D}");
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
@@ -318,7 +328,9 @@ public sealed partial class RestrictionPropagationTests(LicensingPostgreSqlFixtu
         await EntitlementDeliveryFixture.LinkAsync(account, payer, shop, term);
     }
 
-    internal static async Task<SessionRefreshCookieBrowser> SignInSecurityAsync(EntitlementDeliveryFixture fixture, params string[] alsoGranted)
+    internal static async Task<SessionRefreshCookieBrowser> SignInSecurityAsync(
+        EntitlementDeliveryFixture fixture,
+        params string[] alsoGranted)
     {
         const string email = "suspension.security@example.test";
         var catalogue = fixture.Trial.Catalogue;

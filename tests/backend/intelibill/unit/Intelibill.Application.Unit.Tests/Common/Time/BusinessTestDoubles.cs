@@ -26,7 +26,11 @@ internal static class BusinessTestDoubles
         tills.LockSettingsReadAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(RowLockOutcome.Acquired);
         return new(tills, AnyShop(), Substitute.For<IBankAccountRepository>(), DisabledTillPolicy(), RealClock());
     }
-    public static TillSourceSettlementService DisabledTillSettlement() => new(DisabledTillPolicy(), DisabledTillPosting(), AnyShop(), RealClock());
+    public static TillSourceSettlementService DisabledTillSettlement() => new(
+        DisabledTillPolicy(),
+        DisabledTillPosting(),
+        AnyShop(),
+        RealClock());
 
     public static BusinessClock ClockAt(MutableTimeProvider time) => new(time);
 

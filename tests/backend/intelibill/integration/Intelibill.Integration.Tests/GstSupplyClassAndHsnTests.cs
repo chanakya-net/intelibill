@@ -138,17 +138,49 @@ public sealed class GstSupplyClassAndHsnTests(PostgreSqlTestFixture fixture)
         var tokenA = await RegisterAsync(client);
         var shopAToken = await CreateShopAsync(client, tokenA);
 
-        await AddInventoryAsync(client, shopAToken, UniqueBarcode(), "B-NOHSN", 5m, hsnCode: null, taxRatePercent: 18m, itemName: "Item No Hsn");
-        await AddInventoryAsync(client, shopAToken, UniqueBarcode(), "B-ZERO", 5m, hsnCode: "1006", taxRatePercent: 0m, itemName: "Item Zero Rate");
+        await AddInventoryAsync(
+            client,
+            shopAToken,
+            UniqueBarcode(),
+            "B-NOHSN",
+            5m,
+            hsnCode: null,
+            taxRatePercent: 18m,
+            itemName: "Item No Hsn");
+        await AddInventoryAsync(
+            client,
+            shopAToken,
+            UniqueBarcode(),
+            "B-ZERO",
+            5m,
+            hsnCode: "1006",
+            taxRatePercent: 0m,
+            itemName: "Item Zero Rate");
         var exemptBar = UniqueBarcode();
         var exemptInbound = await AddInventoryAsync(
             client, shopAToken, exemptBar, "B-EXEMPT", 5m, hsnCode: "1006", taxRatePercent: 0m, itemName: "Item Exempt");
         var exemptId = exemptInbound.GetProperty("itemId").GetGuid();
-        await PatchItemAsync(client, shopAToken, exemptId, exemptBar, hsnCode: "1006", supplyClass: "Exempt", taxRate: 0m, name: "Item Exempt");
+        await PatchItemAsync(
+            client,
+            shopAToken,
+            exemptId,
+            exemptBar,
+            hsnCode: "1006",
+            supplyClass: "Exempt",
+            taxRate: 0m,
+            name: "Item Exempt");
 
         var tokenB = await RegisterAsync(client);
         var shopBToken = await CreateShopAsync(client, tokenB);
-        await AddInventoryAsync(client, shopBToken, UniqueBarcode(), "B-OTHER", 5m, hsnCode: null, taxRatePercent: 0m, itemName: "Shop B Item");
+        await AddInventoryAsync(
+            client,
+            shopBToken,
+            UniqueBarcode(),
+            "B-OTHER",
+            5m,
+            hsnCode: null,
+            taxRatePercent: 0m,
+            itemName: "Shop B Item");
 
         var classRequired = await GetItemsAsync(client, shopAToken, "ClassRequired");
         var gaps = classRequired.GetProperty("gstGaps");

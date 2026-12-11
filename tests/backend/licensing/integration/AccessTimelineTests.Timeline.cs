@@ -19,7 +19,11 @@ public sealed partial class AccessTimelineTests
         using var platform = await SignInPlatformAsync(fixture);
         using var support = await SignInRoleAsync(fixture, platform, "support", "access-timeline-history-support@example.test");
         using var billing = await SignInRoleAsync(fixture, platform, "billing", "access-timeline-history-billing@example.test");
-        using var security = await SignInRoleAsync(fixture, platform, "security-administrator", "access-timeline-history-security@example.test");
+        using var security = await SignInRoleAsync(
+            fixture,
+            platform,
+            "security-administrator",
+            "access-timeline-history-security@example.test");
         var restrictions = $"/api/admin/accounts/{account:D}/restrictions";
         var accountWide = await RestrictionReleaseTests.SuspendAsync(security, restrictions, "Account", null);
         var shopOnly = await RestrictionReleaseTests.SuspendAsync(security, restrictions, "Shop", second.ShopId, "Trading");
@@ -53,7 +57,10 @@ public sealed partial class AccessTimelineTests
     }
 
     /// <summary>Tied timestamps page without holes or repeats; later facts wait, a backdated one forces a restart.</summary>
-    private static async Task AssertFencedTraversalAsync(EntitlementDeliveryFixture fixture, SessionRefreshCookieBrowser admin, Guid account,
+    private static async Task AssertFencedTraversalAsync(
+        EntitlementDeliveryFixture fixture,
+        SessionRefreshCookieBrowser admin,
+        Guid account,
         DateTimeOffset now, int existing)
     {
         var tied = now.AddDays(-1).AddTicks(1230);
@@ -86,7 +93,10 @@ public sealed partial class AccessTimelineTests
     }
 
     /// <summary>The overview binds its traversal to the bound roster; a new affiliation restarts it.</summary>
-    private static async Task AssertRosterRestartAsync(EntitlementDeliveryFixture fixture, SessionRefreshCookieBrowser admin, AccessStatusFixture.Merchant payer,
+    private static async Task AssertRosterRestartAsync(
+        EntitlementDeliveryFixture fixture,
+        SessionRefreshCookieBrowser admin,
+        AccessStatusFixture.Merchant payer,
         Guid account)
     {
         var (page, cursor) = await PageAsync(admin, OverviewPath(account, query: "limit=1"));
@@ -126,7 +136,9 @@ public sealed partial class AccessTimelineTests
         return ([.. body.GetProperty("items").EnumerateArray()], next.ValueKind == JsonValueKind.String ? next.GetString() : null);
     }
 
-    private static async Task<JsonElement[]> ItemsAsync(SessionRefreshCookieBrowser admin, string path) => (await PageAsync(admin, path)).Items;
+    private static async Task<JsonElement[]> ItemsAsync(
+        SessionRefreshCookieBrowser admin,
+        string path) => (await PageAsync(admin, path)).Items;
 
     private static JsonElement Single(JsonElement[] rows, string kind, Guid id) =>
         Assert.Single(rows, row => Kind(row) == kind && Id(row) == id);

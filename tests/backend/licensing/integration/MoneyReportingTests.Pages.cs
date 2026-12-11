@@ -84,7 +84,10 @@ public sealed partial class MoneyReportingTests
     }
 
     /// <summary>Another selection, account, tampered token or another session of the same operator is refused.</summary>
-    private static async Task AssertForeignCursorsAsync(SubscriptionRenewalFixture fixture, SessionRefreshCookieBrowser billing, string cursor,
+    private static async Task AssertForeignCursorsAsync(
+        SubscriptionRenewalFixture fixture,
+        SessionRefreshCookieBrowser billing,
+        string cursor,
         Guid account)
     {
         await AssertRefusedAsync(billing, Window(Instant.AddDays(-1), Instant.AddDays(2)) + "&after=" + cursor,
@@ -99,7 +102,10 @@ public sealed partial class MoneyReportingTests
     }
 
     /// <summary>Each account's totals reconcile with its own complete drill-down and never include the other account.</summary>
-    private static async Task AssertAccountScopesAsync(SubscriptionRenewalFixture fixture, SessionRefreshCookieBrowser billing, Guid refunded,
+    private static async Task AssertAccountScopesAsync(
+        SubscriptionRenewalFixture fixture,
+        SessionRefreshCookieBrowser billing,
+        Guid refunded,
         Guid other)
     {
         foreach (var account in new[] { refunded, other })

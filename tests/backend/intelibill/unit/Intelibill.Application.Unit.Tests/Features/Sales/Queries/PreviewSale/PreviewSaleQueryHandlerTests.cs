@@ -20,7 +20,15 @@ public class PreviewSaleQueryHandlerTests
     private readonly IUserRepository _userRepository = Substitute.For<IUserRepository>();
     private readonly IShopRepository _shopRepository = Substitute.For<IShopRepository>();
 
-    private PreviewSaleQueryHandler CreateHandler() => new(_userRepository, _shopRepository, _saleLineValidator, _pricingCalculator, ExpiryTestDoubles.Guard(), BusinessTestDoubles.RealClock(), ExpiryTestDoubles.Fence(), ExpiryTestDoubles.UnitOfWork());
+    private PreviewSaleQueryHandler CreateHandler() => new(
+        _userRepository,
+        _shopRepository,
+        _saleLineValidator,
+        _pricingCalculator,
+        ExpiryTestDoubles.Guard(),
+        BusinessTestDoubles.RealClock(),
+        ExpiryTestDoubles.Fence(),
+        ExpiryTestDoubles.UnitOfWork());
 
     private static Item MakeItem(Guid shopId, string barcode, string name = "Rice") =>
         Item.Create(shopId, name, "desc", "kg", barcode, true, Guid.NewGuid());
@@ -93,7 +101,9 @@ public class PreviewSaleQueryHandlerTests
     public async Task Handle_WhenNoItems_ReturnsItemsRequired()
     {
         var handler = CreateHandler();
-        var result = await handler.Handle(new PreviewSaleQuery(Guid.NewGuid(), Guid.NewGuid(), new InstantDiscount(InstantDiscountType.None, 0m), []), CancellationToken.None);
+        var result = await handler.Handle(
+            new PreviewSaleQuery(Guid.NewGuid(), Guid.NewGuid(), new InstantDiscount(InstantDiscountType.None, 0m), []),
+            CancellationToken.None);
         Assert.True(result.IsError);
         Assert.Equal(Errors.Sale.ItemsRequired.Code, result.FirstError.Code);
     }
@@ -162,7 +172,18 @@ public class PreviewSaleQueryHandlerTests
             .Returns(MakeShop());
         _shopRepository.GetMembershipAsync(userId, shopId, Arg.Any<CancellationToken>())
             .Returns(ShopMembership.Create(shopId, userId, ShopRole.Owner, true));
-        var cmdItem = new RecordSaleItemCommand("BC-001", "B-01", "Rice", 1m, 80m, 100m, 120m, 18m, false, batch.Id, ClientLineKey: "line-1");
+        var cmdItem = new RecordSaleItemCommand(
+            "BC-001",
+            "B-01",
+            "Rice",
+            1m,
+            80m,
+            100m,
+            120m,
+            18m,
+            false,
+            batch.Id,
+            ClientLineKey: "line-1");
         var validated = new ValidatedSaleLine(cmdItem, item, batch, inventory, HasPriceMismatch: false);
         _saleLineValidator.ValidateLinesAsync(
             shopId,
@@ -276,7 +297,18 @@ public class PreviewSaleQueryHandlerTests
             .Returns(MakeShop());
         _shopRepository.GetMembershipAsync(userId, shopId, Arg.Any<CancellationToken>())
             .Returns(ShopMembership.Create(shopId, userId, ShopRole.Owner, true));
-        var cmdItem = new RecordSaleItemCommand("BC-001", "B-01", "Rice", 1m, 70m, 100m, 120m, 18m, false, batch.Id, ClientLineKey: "line-1");
+        var cmdItem = new RecordSaleItemCommand(
+            "BC-001",
+            "B-01",
+            "Rice",
+            1m,
+            70m,
+            100m,
+            120m,
+            18m,
+            false,
+            batch.Id,
+            ClientLineKey: "line-1");
         var validated = new ValidatedSaleLine(cmdItem, item, batch, inventory, HasPriceMismatch: true);
 
         _saleLineValidator.ValidateLinesAsync(
@@ -342,7 +374,18 @@ public class PreviewSaleQueryHandlerTests
         _shopRepository.GetMembershipAsync(userId, shopId, Arg.Any<CancellationToken>())
             .Returns(ShopMembership.Create(shopId, userId, ShopRole.Owner, true));
 
-        var cmdItem = new RecordSaleItemCommand("BC-001", "B-01", "Rice", 1m, 80m, 100m, 120m, 5m, false, batch.Id, ClientLineKey: "line-1");
+        var cmdItem = new RecordSaleItemCommand(
+            "BC-001",
+            "B-01",
+            "Rice",
+            1m,
+            80m,
+            100m,
+            120m,
+            5m,
+            false,
+            batch.Id,
+            ClientLineKey: "line-1");
         var validated = new ValidatedSaleLine(cmdItem, item, batch, inventory, HasPriceMismatch: false);
         _saleLineValidator.ValidateLinesAsync(
             shopId,
@@ -496,13 +539,36 @@ public class PreviewSaleQueryHandlerTests
         var validatedLines = new List<ValidatedSaleLine>
         {
             new(
-                new RecordSaleItemCommand("BC-001", "B-01", "Rice", 1m, 80m, 100m, 120m, 18m, false, batch.Id, new InstantDiscount(InstantDiscountType.Flat, 5m)),
+                new RecordSaleItemCommand(
+                    "BC-001",
+                    "B-01",
+                    "Rice",
+                    1m,
+                    80m,
+                    100m,
+                    120m,
+                    18m,
+                    false,
+                    batch.Id,
+                    new InstantDiscount(InstantDiscountType.Flat, 5m)),
                 item,
                 batch,
                 inventory,
                 HasPriceMismatch: false),
             new(
-                new RecordSaleItemCommand("BC-001", "B-01", "Rice", 2m, 80m, 100m, 120m, 18m, false, batch.Id, new InstantDiscount(InstantDiscountType.Percentage, 10m), ClientLineKey: "line-2"),
+                new RecordSaleItemCommand(
+                    "BC-001",
+                    "B-01",
+                    "Rice",
+                    2m,
+                    80m,
+                    100m,
+                    120m,
+                    18m,
+                    false,
+                    batch.Id,
+                    new InstantDiscount(InstantDiscountType.Percentage, 10m),
+                    ClientLineKey: "line-2"),
                 item,
                 batch,
                 inventory,
@@ -527,8 +593,40 @@ public class PreviewSaleQueryHandlerTests
                 return Task.FromResult<ErrorOr<SalePricingCalculationResult>>(
                     new SalePricingCalculationResult(
                         [
-                            new SalePricingLineCalculation(batch.Id, 1m, 80m, 100m, 18m, false, 100m, 5m, 0m, 95m, 17.1m, 112.1m, 20m, 20m, null, null),
-                            new SalePricingLineCalculation(batch.Id, 2m, 80m, 100m, 18m, false, 200m, 20m, 0m, 180m, 32.4m, 212.4m, 40m, 20m, null, null),
+                            new SalePricingLineCalculation(
+                                batch.Id,
+                                1m,
+                                80m,
+                                100m,
+                                18m,
+                                false,
+                                100m,
+                                5m,
+                                0m,
+                                95m,
+                                17.1m,
+                                112.1m,
+                                20m,
+                                20m,
+                                null,
+                                null),
+                            new SalePricingLineCalculation(
+                                batch.Id,
+                                2m,
+                                80m,
+                                100m,
+                                18m,
+                                false,
+                                200m,
+                                20m,
+                                0m,
+                                180m,
+                                32.4m,
+                                212.4m,
+                                40m,
+                                20m,
+                                null,
+                                null),
                         ],
                         SaleLevelEligibleSubtotal: 275m,
                         TotalTaxableAmount: 275m,
@@ -566,7 +664,12 @@ public class PreviewSaleQueryHandlerTests
             [
                 new PreviewSaleLineQuery(
                     Guid.Empty, service.Code, string.Empty, service.Name, 1m, 0m, service.Price, service.Price, service.TaxRatePercent,
-                    service.TaxIncluded, new InstantDiscount(InstantDiscountType.None, 0m), "line-svc", service.HsnCode, SaleLineType.Service, service.Id),
+                    service.TaxIncluded,
+                    new InstantDiscount(InstantDiscountType.None, 0m),
+                    "line-svc",
+                    service.HsnCode,
+                    SaleLineType.Service,
+                    service.Id),
             ]);
         _userRepository.GetByIdAsync(userId, Arg.Any<CancellationToken>()).Returns(MakeUser());
         _shopRepository.GetByIdAsync(shopId, Arg.Any<CancellationToken>()).Returns(MakeShop());
@@ -578,8 +681,21 @@ public class PreviewSaleQueryHandlerTests
         {
             new(
                 new RecordSaleItemCommand(
-                    service.Code, string.Empty, service.Name, 1m, 0m, service.Price, service.Price, service.TaxRatePercent, service.TaxIncluded,
-                    Guid.Empty, new InstantDiscount(InstantDiscountType.None, 0m), "line-svc", service.HsnCode, SaleLineType.Service, service.Id),
+                    service.Code,
+                    string.Empty,
+                    service.Name,
+                    1m,
+                    0m,
+                    service.Price,
+                    service.Price,
+                    service.TaxRatePercent,
+                    service.TaxIncluded,
+                    Guid.Empty,
+                    new InstantDiscount(InstantDiscountType.None, 0m),
+                    "line-svc",
+                    service.HsnCode,
+                    SaleLineType.Service,
+                    service.Id),
                 SaleLineType.Service, null, null, null, service, HasPriceMismatch: false),
         };
         _saleLineValidator.ValidateLinesAsync(
@@ -589,11 +705,31 @@ public class PreviewSaleQueryHandlerTests
             Arg.Any<CancellationToken>(),
             false,
             Arg.Any<SalesGstMode>())
-            .Returns(Task.FromResult<ErrorOr<SaleLineValidationResult>>(new SaleLineValidationResult(validatedLines, new Dictionary<Guid, string>())));
+            .Returns(
+                Task.FromResult<ErrorOr<SaleLineValidationResult>>(
+                    new SaleLineValidationResult(validatedLines, new Dictionary<Guid, string>())));
         _pricingCalculator.CalculateAsync(Arg.Any<SalePricingCalculationRequest>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<ErrorOr<SalePricingCalculationResult>>(
                 new SalePricingCalculationResult(
-                    [new SalePricingLineCalculation(SaleLineType.Service, Guid.Empty, service.Id, 1m, 0m, service.Price, service.TaxRatePercent, service.TaxIncluded, service.Price, 0m, 0m, service.Price, 0m, service.Price, 0m, 0m, null, null)],
+                    [new SalePricingLineCalculation(
+                        SaleLineType.Service,
+                        Guid.Empty,
+                        service.Id,
+                        1m,
+                        0m,
+                        service.Price,
+                        service.TaxRatePercent,
+                        service.TaxIncluded,
+                        service.Price,
+                        0m,
+                        0m,
+                        service.Price,
+                        0m,
+                        service.Price,
+                        0m,
+                        0m,
+                        null,
+                        null)],
                     service.Price, service.Price, 0m, 0m, service.Price, null, [])));
 
         var result = await CreateHandler().Handle(query, CancellationToken.None);
@@ -621,7 +757,12 @@ public class PreviewSaleQueryHandlerTests
             [
                 new PreviewSaleLineQuery(
                     Guid.Empty, service.Code, string.Empty, service.Name, 1m, 0m, service.Price, service.Price, service.TaxRatePercent,
-                    service.TaxIncluded, new InstantDiscount(InstantDiscountType.None, 0m), "line-service", service.HsnCode, SaleLineType.Service, service.Id),
+                    service.TaxIncluded,
+                    new InstantDiscount(InstantDiscountType.None, 0m),
+                    "line-service",
+                    service.HsnCode,
+                    SaleLineType.Service,
+                    service.Id),
                 new PreviewSaleLineQuery(
                     batch.Id, item.Barcode, batch.BatchNumber, item.Name, 1m, 80m, 100m, 120m, 18m, false,
                     new InstantDiscount(InstantDiscountType.Flat, 5m), "line-goods"),
@@ -635,13 +776,40 @@ public class PreviewSaleQueryHandlerTests
         var validatedLines = new List<ValidatedSaleLine>
         {
             new(
-                new RecordSaleItemCommand(item.Barcode, batch.BatchNumber, item.Name, 1m, 80m, 100m, 120m, 18m, false, batch.Id, new InstantDiscount(InstantDiscountType.Flat, 5m), "line-goods"),
+                new RecordSaleItemCommand(
+                    item.Barcode,
+                    batch.BatchNumber,
+                    item.Name,
+                    1m,
+                    80m,
+                    100m,
+                    120m,
+                    18m,
+                    false,
+                    batch.Id,
+                    new InstantDiscount(InstantDiscountType.Flat, 5m),
+                    "line-goods"),
                 item,
                 batch,
                 inventory,
                 HasPriceMismatch: false),
             new(
-                new RecordSaleItemCommand(service.Code, string.Empty, service.Name, 1m, 0m, service.Price, service.Price, service.TaxRatePercent, service.TaxIncluded, Guid.Empty, new InstantDiscount(InstantDiscountType.None, 0m), "line-service", service.HsnCode, SaleLineType.Service, service.Id),
+                new RecordSaleItemCommand(
+                    service.Code,
+                    string.Empty,
+                    service.Name,
+                    1m,
+                    0m,
+                    service.Price,
+                    service.Price,
+                    service.TaxRatePercent,
+                    service.TaxIncluded,
+                    Guid.Empty,
+                    new InstantDiscount(InstantDiscountType.None, 0m),
+                    "line-service",
+                    service.HsnCode,
+                    SaleLineType.Service,
+                    service.Id),
                 SaleLineType.Service, null, null, null, service, HasPriceMismatch: false),
         };
         _saleLineValidator.ValidateLinesAsync(
@@ -651,7 +819,9 @@ public class PreviewSaleQueryHandlerTests
             Arg.Any<CancellationToken>(),
             false,
             Arg.Any<SalesGstMode>())
-            .Returns(Task.FromResult<ErrorOr<SaleLineValidationResult>>(new SaleLineValidationResult(validatedLines, new Dictionary<Guid, string> { { item.Id, item.Name } })));
+            .Returns(
+                Task.FromResult<ErrorOr<SaleLineValidationResult>>(
+                    new SaleLineValidationResult(validatedLines, new Dictionary<Guid, string> { { item.Id, item.Name } })));
 
         SalePricingCalculationRequest? capturedRequest = null;
         _pricingCalculator.CalculateAsync(Arg.Any<SalePricingCalculationRequest>(), Arg.Any<CancellationToken>())
@@ -661,8 +831,42 @@ public class PreviewSaleQueryHandlerTests
                 return Task.FromResult<ErrorOr<SalePricingCalculationResult>>(
                     new SalePricingCalculationResult(
                         [
-                            new SalePricingLineCalculation(batch.Id, 1m, 80m, 100m, 18m, false, 100m, 5m, 0m, 95m, 17.1m, 112.1m, 20m, 20m, null, null),
-                            new SalePricingLineCalculation(SaleLineType.Service, Guid.Empty, service.Id, 1m, 0m, service.Price, service.TaxRatePercent, service.TaxIncluded, service.Price, 0m, 0m, service.Price, 0m, service.Price, 0m, 0m, null, null),
+                            new SalePricingLineCalculation(
+                                batch.Id,
+                                1m,
+                                80m,
+                                100m,
+                                18m,
+                                false,
+                                100m,
+                                5m,
+                                0m,
+                                95m,
+                                17.1m,
+                                112.1m,
+                                20m,
+                                20m,
+                                null,
+                                null),
+                            new SalePricingLineCalculation(
+                                SaleLineType.Service,
+                                Guid.Empty,
+                                service.Id,
+                                1m,
+                                0m,
+                                service.Price,
+                                service.TaxRatePercent,
+                                service.TaxIncluded,
+                                service.Price,
+                                0m,
+                                0m,
+                                service.Price,
+                                0m,
+                                service.Price,
+                                0m,
+                                0m,
+                                null,
+                                null),
                         ],
                         195m, 195m, 17.1m, 5m, 212.1m, null, []));
             });

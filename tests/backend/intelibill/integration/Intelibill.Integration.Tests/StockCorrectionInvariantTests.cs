@@ -53,7 +53,13 @@ public sealed class StockCorrectionInvariantTests : IAsyncLifetime, IDisposable
         var shop = await CreateShopAsync(client);
         var receipt = await ReceiveAsync(client, shop.OwnerToken, 10m, 80m);
 
-        var response = await CountAsync(client, shop.OwnerToken, receipt.BatchId, await VersionOfAsync(client, shop.OwnerToken, receipt.BatchId), 8m, "Shelf count found two short");
+        var response = await CountAsync(
+            client,
+            shop.OwnerToken,
+            receipt.BatchId,
+            await VersionOfAsync(client, shop.OwnerToken, receipt.BatchId),
+            8m,
+            "Shelf count found two short");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var body = await response.Content.ReadFromJsonAsync<JsonElement>();
@@ -63,7 +69,8 @@ public sealed class StockCorrectionInvariantTests : IAsyncLifetime, IDisposable
 
         await using var scope = _factory.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        var movement = await db.StockTransactions.SingleAsync(t => t.InventoryBatchId == receipt.BatchId && t.TransactionType != StockTransactionType.In);
+        var movement = await db.StockTransactions.SingleAsync(
+            t => t.InventoryBatchId == receipt.BatchId && t.TransactionType != StockTransactionType.In);
         Assert.Equal(StockTransactionType.Out, movement.TransactionType);
         Assert.Equal(-2m, movement.Quantity);
         Assert.Equal(shop.OwnerId, movement.PerformedBy);
@@ -96,12 +103,19 @@ public sealed class StockCorrectionInvariantTests : IAsyncLifetime, IDisposable
         var shop = await CreateShopAsync(client);
         var receipt = await ReceiveAsync(client, shop.OwnerToken, 8m, 80m);
 
-        var response = await CountAsync(client, shop.OwnerToken, receipt.BatchId, await VersionOfAsync(client, shop.OwnerToken, receipt.BatchId), 10m, "Found two in the back room");
+        var response = await CountAsync(
+            client,
+            shop.OwnerToken,
+            receipt.BatchId,
+            await VersionOfAsync(client, shop.OwnerToken, receipt.BatchId),
+            10m,
+            "Found two in the back room");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         await using var scope = _factory.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        var movements = await db.StockTransactions.Where(t => t.InventoryBatchId == receipt.BatchId).OrderBy(t => t.CreatedAt).ToListAsync();
+        var movements = await db.StockTransactions.Where(
+            t => t.InventoryBatchId == receipt.BatchId).OrderBy(t => t.CreatedAt).ToListAsync();
         Assert.Equal(2, movements.Count);
         Assert.Equal(StockTransactionType.In, movements[1].TransactionType);
         Assert.Equal(2m, movements[1].Quantity);
@@ -195,12 +209,19 @@ public sealed class StockCorrectionInvariantTests : IAsyncLifetime, IDisposable
         await AssertPayableAsync(receipt.BatchId, 800m);
 
         // Disposing of the remaining six is a count to zero: one OUT(-6), the purchase still owed.
-        var countResponse = await CountAsync(client, shop.OwnerToken, receipt.BatchId, await VersionOfAsync(client, shop.OwnerToken, receipt.BatchId), 0m, "Remaining stock spoiled");
+        var countResponse = await CountAsync(
+            client,
+            shop.OwnerToken,
+            receipt.BatchId,
+            await VersionOfAsync(client, shop.OwnerToken, receipt.BatchId),
+            0m,
+            "Remaining stock spoiled");
         Assert.Equal(HttpStatusCode.OK, countResponse.StatusCode);
 
         await using var scope = _factory.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        var removal = await db.StockTransactions.SingleAsync(t => t.InventoryBatchId == receipt.BatchId && t.ReferenceNumber != null && t.ReferenceNumber.StartsWith("ADJ"));
+        var removal = await db.StockTransactions.SingleAsync(
+            t => t.InventoryBatchId == receipt.BatchId && t.ReferenceNumber != null && t.ReferenceNumber.StartsWith("ADJ"));
         Assert.Equal(StockTransactionType.Out, removal.TransactionType);
         Assert.Equal(-6m, removal.Quantity);
         Assert.False((await db.InventoryBatches.SingleAsync(b => b.Id == receipt.BatchId)).IsVoided);
@@ -221,7 +242,8 @@ public sealed class StockCorrectionInvariantTests : IAsyncLifetime, IDisposable
         Assert.Equal(HttpStatusCode.OK, voidResponse.StatusCode);
         await using var scope = _factory.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        var reversal = await db.StockTransactions.SingleAsync(t => t.InventoryBatchId == receipt.BatchId && t.TransactionType == StockTransactionType.Reversal);
+        var reversal = await db.StockTransactions.SingleAsync(
+            t => t.InventoryBatchId == receipt.BatchId && t.TransactionType == StockTransactionType.Reversal);
         Assert.Equal(-10m, reversal.Quantity);
         Assert.Equal(shop.OwnerId, reversal.PerformedBy);
         await AssertReconciledAsync(shop.ShopId, receipt.ItemId, expectedQuantity: 0m);
@@ -312,7 +334,13 @@ public sealed class StockCorrectionInvariantTests : IAsyncLifetime, IDisposable
         var shop = await CreateShopAsync(client);
         var receipt = await ReceiveAsync(client, shop.OwnerToken, 10m, 80m);
 
-        var response = await CountAsync(client, shop.OwnerToken, receipt.BatchId, await VersionOfAsync(client, shop.OwnerToken, receipt.BatchId), 8m, "   ");
+        var response = await CountAsync(
+            client,
+            shop.OwnerToken,
+            receipt.BatchId,
+            await VersionOfAsync(client, shop.OwnerToken, receipt.BatchId),
+            8m,
+            "   ");
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         await AssertReconciledAsync(shop.ShopId, receipt.ItemId, expectedQuantity: 10m);
@@ -355,16 +383,29 @@ public sealed class StockCorrectionInvariantTests : IAsyncLifetime, IDisposable
         var shop = await CreateShopAsync(client);
         var receipt = await ReceiveAsync(client, shop.OwnerToken, 2.375m, 80m);
 
-        var response = await CountAsync(client, shop.OwnerToken, receipt.BatchId, await VersionOfAsync(client, shop.OwnerToken, receipt.BatchId), 1.25m, "Weighed on the scale");
+        var response = await CountAsync(
+            client,
+            shop.OwnerToken,
+            receipt.BatchId,
+            await VersionOfAsync(client, shop.OwnerToken, receipt.BatchId),
+            1.25m,
+            "Weighed on the scale");
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal(-1.125m, (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("delta").GetDecimal());
 
-        var removal = await CountAsync(client, shop.OwnerToken, receipt.BatchId, await VersionOfAsync(client, shop.OwnerToken, receipt.BatchId), 0m, "Spoiled");
+        var removal = await CountAsync(
+            client,
+            shop.OwnerToken,
+            receipt.BatchId,
+            await VersionOfAsync(client, shop.OwnerToken, receipt.BatchId),
+            0m,
+            "Spoiled");
         Assert.Equal(HttpStatusCode.OK, removal.StatusCode);
 
         await using var scope = _factory.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        var adjustments = await db.InventoryAdjustments.Where(a => a.InventoryBatchId == receipt.BatchId).OrderBy(a => a.PerformedAt).ToListAsync();
+        var adjustments = await db.InventoryAdjustments.Where(
+            a => a.InventoryBatchId == receipt.BatchId).OrderBy(a => a.PerformedAt).ToListAsync();
         Assert.Equal(1.125m, adjustments[0].Quantity);
         Assert.Equal(1.25m, adjustments[1].Quantity);
         Assert.Equal(2.375m, adjustments[0].BatchQuantityBefore);
@@ -378,7 +419,8 @@ public sealed class StockCorrectionInvariantTests : IAsyncLifetime, IDisposable
 
         var movements = await db.StockTransactions.Where(t => t.ShopId == shopId && t.ItemId == itemId).SumAsync(t => t.Quantity);
         var aggregate = (await db.Inventory.SingleAsync(i => i.ShopId == shopId && i.ItemId == itemId)).Quantity;
-        var batches = await db.InventoryBatches.Where(b => b.ShopId == shopId && b.ItemId == itemId && !b.IsVoided).SumAsync(b => b.Quantity);
+        var batches = await db.InventoryBatches.Where(
+            b => b.ShopId == shopId && b.ItemId == itemId && !b.IsVoided).SumAsync(b => b.Quantity);
 
         Assert.Equal(expectedQuantity, aggregate);
         Assert.Equal(aggregate, movements);
@@ -407,7 +449,13 @@ public sealed class StockCorrectionInvariantTests : IAsyncLifetime, IDisposable
     }
 
     private static async Task<HttpResponseMessage> CountAsync(
-        HttpClient client, string token, Guid batchId, uint expectedVersion, decimal countedQuantity, string reason, string? operationKey = null)
+        HttpClient client,
+        string token,
+        Guid batchId,
+        uint expectedVersion,
+        decimal countedQuantity,
+        string reason,
+        string? operationKey = null)
     {
         using var request = Authorized(HttpMethod.Post, $"/api/inventory/batches/{batchId}/count", token);
         request.Content = JsonContent.Create(new { expectedVersion, countedQuantity, reason, operationKey });

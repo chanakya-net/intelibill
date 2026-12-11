@@ -18,7 +18,11 @@ internal sealed class CatalogueHistoryStore(LicensingDbContext db) : ICatalogueH
 
         var page = await (from publication in publications
                           join preparation in db.Set<CataloguePreparation>().AsNoTracking()
-                              on new { publication.AdminId, publication.OperationKey } equals new { preparation.AdminId, preparation.OperationKey }
+                              on new { publication.AdminId, publication.OperationKey } equals new
+                              {
+                                  preparation.AdminId,
+                                  preparation.OperationKey
+                              }
                           orderby publication.VersionId descending
                           select new { preparation, publication }).Take(take).ToListAsync(token);
         return page.Select(row => (row.preparation, row.publication)).ToArray();
@@ -40,7 +44,8 @@ internal sealed class CatalogueHistoryStore(LicensingDbContext db) : ICatalogueH
                         RetiredAt = (DateTimeOffset?)retirement.RetiredAt
                     };
         var trials = db.Set<TrialPolicyVersion>().Where(version => trialVersions.Contains(version.Id))
-            .Select(version => new { version.Id, version.Revision, version.Status, Reason = (string?)null, RetiredAt = (DateTimeOffset?)null });
+            .Select(
+                version => new { version.Id, version.Revision, version.Status, Reason = (string?)null, RetiredAt = (DateTimeOffset?)null });
         return await plans.Concat(trials).ToDictionaryAsync(version => version.Id,
             version => new CatalogueHistoryState(version.Revision, version.Status,
                 version.RetiredAt is { } retiredAt ? new PlanRetirementSummary(version.Reason!, retiredAt) : null), token);

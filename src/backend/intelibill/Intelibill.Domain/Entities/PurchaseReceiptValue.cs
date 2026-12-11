@@ -67,7 +67,9 @@ public sealed class PurchaseReceiptValue : BaseEntity
 
         if (totalCost < 0 || totalCost > MaxTotalCost || decimal.Round(totalCost, 2) != totalCost)
         {
-            return Error.Validation("PurchaseReceipt.TotalCostInvalid", "Receipt total must be between 0 and 99,999,999.99 with at most two decimals.");
+            return Error.Validation(
+                "PurchaseReceipt.TotalCostInvalid",
+                "Receipt total must be between 0 and 99,999,999.99 with at most two decimals.");
         }
 
         return new PurchaseReceiptValue
@@ -122,7 +124,9 @@ public sealed class PurchaseReceiptValue : BaseEntity
 
         if (revisedTotalCost < 0 || revisedTotalCost > MaxTotalCost || decimal.Round(revisedTotalCost, 2) != revisedTotalCost)
         {
-            return Error.Validation("PurchaseReceipt.TotalCostInvalid", "Receipt total must be between 0 and 99,999,999.99 with at most two decimals.");
+            return Error.Validation(
+                "PurchaseReceipt.TotalCostInvalid",
+                "Receipt total must be between 0 and 99,999,999.99 with at most two decimals.");
         }
 
         var delta = revisedTotalCost - current;

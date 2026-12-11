@@ -186,7 +186,10 @@ public sealed class RecordCustomerPaymentCommandHandler(
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
-        var balance = await customerLedgerEntryRepository.GetCustomerBalanceAsync(command.ActiveShopId, command.CustomerId, cancellationToken);
+        var balance = await customerLedgerEntryRepository.GetCustomerBalanceAsync(
+            command.ActiveShopId,
+            command.CustomerId,
+            cancellationToken);
 
         return new CustomerLedgerEntryDto(
             paymentEntry.Id,

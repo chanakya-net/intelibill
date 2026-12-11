@@ -57,7 +57,9 @@ public sealed partial class HistoricalOfflineSyncLicensingTests(PostgreSqlTestFi
         Assert.Equal(_clock.Now, envelope.ReceivedAt);
         var expected = sale.Deserialize<OfflineSaleSyncCommand>(JsonSerializerOptions.Web);
         var expectedPayload = JsonSerializer.SerializeToNode(expected, JsonSerializerOptions.Web);
-        Assert.True(JsonNode.DeepEquals(expectedPayload, JsonNode.Parse(envelope.PayloadJson)), "Persisted invoice differs from the frozen request.");
+        Assert.True(
+            JsonNode.DeepEquals(expectedPayload, JsonNode.Parse(envelope.PayloadJson)),
+            "Persisted invoice differs from the frozen request.");
 
         _output.WriteLine("scenario={0} issued={1:O} invoice={2} hash={3} status={4}", scenario,
             envelope.ClaimedSoldAt, envelope.InvoiceNumber, envelope.PayloadHash, result.GetProperty("status"));
@@ -82,7 +84,9 @@ public sealed partial class HistoricalOfflineSyncLicensingTests(PostgreSqlTestFi
             Assert.Equal("NeedsReview", result.GetProperty("status").GetString());
             Assert.Equal(code, result.GetProperty("errors")[0].GetProperty("code").GetString());
             Assert.False(await db.Sales.AnyAsync(x => x.ShopId == actor.Shop, Ct));
-            Assert.Equal(result.GetProperty("reviewCaseId").GetGuid(), (await SyncAsync(client, sale)).GetProperty("reviewCaseId").GetGuid());
+            Assert.Equal(
+                result.GetProperty("reviewCaseId").GetGuid(),
+                (await SyncAsync(client, sale)).GetProperty("reviewCaseId").GetGuid());
         }
     }
 
@@ -115,7 +119,13 @@ public sealed partial class HistoricalOfflineSyncLicensingTests(PostgreSqlTestFi
         await AssertProblemAsync(denied, System.Net.HttpStatusCode.Forbidden, "Licence.SecuritySuspended");
     }
 
-    private static async Task<JsonNode> IssuedInvoiceAsync(HttpClient client, Actor actor, DateTimeOffset start, DateTimeOffset end, string scenario, DateTimeOffset? soldAtOverride = null)
+    private static async Task<JsonNode> IssuedInvoiceAsync(
+        HttpClient client,
+        Actor actor,
+        DateTimeOffset start,
+        DateTimeOffset end,
+        string scenario,
+        DateTimeOffset? soldAtOverride = null)
     {
         var lease = await ReserveHttpAsync(client);
         var grant = RequireLicenceEvidence(lease);
@@ -134,8 +144,16 @@ public sealed partial class HistoricalOfflineSyncLicensingTests(PostgreSqlTestFi
             keyId = delivery.GetProperty("keyId"),
             signedPermit = delivery.GetProperty("signedPermit"),
         })!;
-        var soldAt = soldAtOverride ?? scenario switch { "start" => start, "before" => start.AddMicroseconds(-1), "deadline" => end, _ => end.AddMicroseconds(-1) };
-        var number = lease.GetProperty("prefix").GetString() + lease.GetProperty("rangeStart").GetInt32().ToString("D6", CultureInfo.InvariantCulture);
+        var soldAt = soldAtOverride ?? scenario switch
+        {
+            "start" => start,
+            "before" => start.AddMicroseconds(
+            -1),
+            "deadline" => end,
+            _ => end.AddMicroseconds(-1)
+        };
+        var number = lease.GetProperty(
+            "prefix").GetString() + lease.GetProperty("rangeStart").GetInt32().ToString("D6", CultureInfo.InvariantCulture);
         var sale = Invoice(number, actor.User, soldAt, stream);
         switch (scenario)
         {
@@ -195,7 +213,8 @@ public sealed partial class HistoricalOfflineSyncLicensingTests(PostgreSqlTestFi
                 expiryEvidence = new { evidenceId = batch.GetProperty("expiryEvidenceId"),
                     catalogVersion = stream.Metadata.GetProperty("catalogVersion"),
                     policyVersion = batch.GetProperty("effectivePolicy").GetProperty("version"),
-                    businessDate = soldAt.ToOffset(TimeSpan.FromMinutes(330)).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), decisionCode = "Allowed" },
+                    businessDate = soldAt.ToOffset(
+                        TimeSpan.FromMinutes(330)).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), decisionCode = "Allowed" },
             } },
         })!;
     }

@@ -72,7 +72,13 @@ public sealed class PhoneOwnershipService(
             _ => false,
         };
 
-        if (!eligible || !await repository.HasSendBudgetAsync(destination, clock.GetUtcNow(), policy.DestinationSendsPerHour, policy.ResendSpacing, ct))
+        if (!eligible
+            || !await repository.HasSendBudgetAsync(
+                destination,
+                clock.GetUtcNow(),
+                policy.DestinationSendsPerHour,
+                policy.ResendSpacing,
+                ct))
         {
             return Unissued(destination);
         }
@@ -418,7 +424,11 @@ public sealed class PhoneOwnershipService(
     private PhoneChallengeReceipt Unissued(string destination)
     {
         var now = clock.GetUtcNow();
-        return new PhoneChallengeReceipt(Guid.Empty, PhoneNumberFormat.Mask(destination), now + policy.ResendSpacing, now + policy.CodeLifetime);
+        return new PhoneChallengeReceipt(
+            Guid.Empty,
+            PhoneNumberFormat.Mask(destination),
+            now + policy.ResendSpacing,
+            now + policy.CodeLifetime);
     }
 
     private string NewCode()

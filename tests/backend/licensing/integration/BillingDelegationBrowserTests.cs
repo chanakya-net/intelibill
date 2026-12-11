@@ -51,8 +51,15 @@ public sealed class BillingDelegationBrowserTests(LicensingPostgreSqlFixture dat
     private async Task RunPlaywrightAsync(string adminRoot, string merchantWeb, string adminWeb,
         Uri licensingOrigin, Guid account, string evidence, CancellationToken cancellationToken)
     {
-        var playwright = new ProcessStartInfo("bun") { WorkingDirectory = adminRoot, RedirectStandardOutput = true, RedirectStandardError = true };
-        foreach (var argument in new[] { "x", "playwright", "test", "--config", "../../../tests/backend/licensing/browser/playwright.billing-delegation.config.ts" })
+        var playwright = new ProcessStartInfo(
+            "bun")
+        { WorkingDirectory = adminRoot, RedirectStandardOutput = true, RedirectStandardError = true };
+        foreach (var argument in new[] {
+            "x",
+            "playwright",
+            "test",
+            "--config",
+            "../../../tests/backend/licensing/browser/playwright.billing-delegation.config.ts" })
         {
             playwright.ArgumentList.Add(argument);
         }

@@ -82,7 +82,11 @@ public sealed class ProfitLossExcelExportRenderer : IProfitLossExcelExportRender
         worksheet.Cell(startRow++, 1).Style.Font.Bold = true;
 
         worksheet.Cell(startRow, 1).Value = "Generated:";
-        worksheet.Cell(startRow, 2).Value = TimeZoneInfo.ConvertTime(metadata.GeneratedAt, TimeZoneInfo.FindSystemTimeZoneById(metadata.BusinessTimeZoneId)).DateTime;
+        worksheet.Cell(
+            startRow,
+            2).Value = TimeZoneInfo.ConvertTime(
+                metadata.GeneratedAt,
+                TimeZoneInfo.FindSystemTimeZoneById(metadata.BusinessTimeZoneId)).DateTime;
         worksheet.Cell(startRow, 2).Style.DateFormat.Format = "yyyy-MM-dd HH:mm";
         worksheet.Cell(startRow++, 1).Style.Font.Bold = true;
 
@@ -108,7 +112,12 @@ public sealed class ProfitLossExcelExportRenderer : IProfitLossExcelExportRender
         WriteSummaryRow(worksheet, startRow++, "Net sales excluding tax", e.NetSalesExcludingTax, true);
         WriteSummaryRow(worksheet, startRow++, "COGS", e.Cogs, true);
         WriteSummaryRow(worksheet, startRow++, "Stock loss", e.StockLoss, true);
-        WriteSummaryRow(worksheet, startRow++, "Returned goods wastage (already included in COGS)", e.ReturnedGoodsWastageIncludedInCogs, true);
+        WriteSummaryRow(
+            worksheet,
+            startRow++,
+            "Returned goods wastage (already included in COGS)",
+            e.ReturnedGoodsWastageIncludedInCogs,
+            true);
         WriteSummaryRow(worksheet, startRow++, "Gross trading profit", e.GrossTradingProfit, true);
         WriteSummaryRow(worksheet, startRow++, "Operating expenses", e.OperatingExpenses, true);
         WriteSummaryRow(worksheet, startRow++, "Operating profit", e.OperatingProfit, true);
@@ -189,7 +198,9 @@ public sealed class ProfitLossExcelExportRenderer : IProfitLossExcelExportRender
     private static void RenderRow(IXLWorksheet worksheet, ProfitLossExportRowDto row, int rowNumber, string timeZoneId)
     {
         worksheet.Cell(rowNumber, 1).Value = row.ReferenceNumber;
-        worksheet.Cell(rowNumber, 2).Value = TimeZoneInfo.ConvertTime(row.OccurredAt, TimeZoneInfo.FindSystemTimeZoneById(timeZoneId)).DateTime;
+        worksheet.Cell(
+            rowNumber,
+            2).Value = TimeZoneInfo.ConvertTime(row.OccurredAt, TimeZoneInfo.FindSystemTimeZoneById(timeZoneId)).DateTime;
         worksheet.Cell(rowNumber, 2).Style.DateFormat.Format = "yyyy-MM-dd HH:mm";
         worksheet.Cell(rowNumber, 3).Value = row.RowType;
         worksheet.Cell(rowNumber, 4).Value = row.CustomerName ?? string.Empty;

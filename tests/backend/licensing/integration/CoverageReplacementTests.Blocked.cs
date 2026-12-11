@@ -38,9 +38,17 @@ public sealed partial class CoverageReplacementTests
         await f.Checkout.Delivery.DrainAsync(true);
         await f.Checkout.Delivery.DrainAsync(false);
         var preview = await p.Payer.Client.GetFromJsonAsync<System.Text.Json.JsonElement>(PathFor(p, term));
-        Assert.Equal("NeedsReview", Assert.Single(preview.GetProperty("replacements").EnumerateArray()).GetProperty("activation").GetString());
-        Assert.Equal(0L, await f.Checkout.Delivery.MerchantScalarAsync($"SELECT count(*) FROM coverage_replacement_activations WHERE replacement_id='{id}'"));
-        Assert.Equal(0L, await f.Checkout.Delivery.MerchantScalarAsync($"SELECT count(*) FROM shop_license_states WHERE shop_id='{shop.ShopId}' AND term_id='{successor}'"));
+        Assert.Equal(
+            "NeedsReview",
+            Assert.Single(preview.GetProperty("replacements").EnumerateArray()).GetProperty("activation").GetString());
+        Assert.Equal(
+            0L,
+            await f.Checkout.Delivery.MerchantScalarAsync(
+                $"SELECT count(*) FROM coverage_replacement_activations WHERE replacement_id='{id}'"));
+        Assert.Equal(
+            0L,
+            await f.Checkout.Delivery.MerchantScalarAsync(
+                $"SELECT count(*) FROM shop_license_states WHERE shop_id='{shop.ShopId}' AND term_id='{successor}'"));
         var payment = await SimulatorPurchaseFixture.StatusAsync(p.Payer.Client, quote);
         Assert.Equal("NeedsReview", payment.GetProperty("access").GetString());
     }

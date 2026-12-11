@@ -12,7 +12,13 @@ namespace Intelibill.Licensing.Integration.Tests;
 /// </summary>
 public sealed partial class RazorpayCheckoutTests
 {
-    private sealed record RenewalRun(SubscriptionRenewalFixture Fixture, Package Package, FakeRazorpay Fake, Guid FirstTerm, CheckoutQuoteV1 Quote, Guid Attempt);
+    private sealed record RenewalRun(
+        SubscriptionRenewalFixture Fixture,
+        Package Package,
+        FakeRazorpay Fake,
+        Guid FirstTerm,
+        CheckoutQuoteV1 Quote,
+        Guid Attempt);
 
     private async Task<RenewalRun> StartRenewalAsync(DateTimeOffset createdAt)
     {
@@ -53,7 +59,11 @@ public sealed partial class RazorpayCheckoutTests
         Assert.Equal("NeedsReview", status.GetProperty("fulfilment").GetString());
         Assert.Equal(1L, await run.Fixture.CountAsync("payment_fulfilments"));
         Assert.Equal(2L, await run.Fixture.CountAsync("verified_payments"));
-        Assert.Equal(2L, await run.Fixture.CountAsync("verified_payments", "capture_time_basis = 'ObservedAtVerification' AND captured_at = verified_at"));
+        Assert.Equal(
+            2L,
+            await run.Fixture.CountAsync(
+                "verified_payments",
+                "capture_time_basis = 'ObservedAtVerification' AND captured_at = verified_at"));
     }
 
     [Fact]

@@ -9,7 +9,11 @@ namespace Intelibill.Infrastructure.Services.SupplierReturns;
 
 internal sealed class SupplierReturnMutationLock(ApplicationDbContext context) : ISupplierReturnMutationLock
 {
-    public Task<RowLockOutcome> LockAsync(Guid shopId, Guid supplierId, IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken) =>
+    public Task<RowLockOutcome> LockAsync(
+        Guid shopId,
+        Guid supplierId,
+        IReadOnlyCollection<Guid> ids,
+        CancellationToken cancellationToken) =>
         WithTimeoutAsync(() => LockSourceAsync(shopId, supplierId, ids, cancellationToken), cancellationToken);
 
     public Task<RowLockOutcome> LockReturnAsync(Guid shopId, Guid id, CancellationToken cancellationToken) =>
@@ -88,7 +92,8 @@ internal sealed class SupplierReturnMutationLock(ApplicationDbContext context) :
             await context.SetLocalConfigAsync("lock_timeout", prior, ct);
             return result;
         }
-        catch (Exception ex) when ((ex as PostgresException ?? ex.InnerException as PostgresException)?.SqlState == PostgresErrorCodes.LockNotAvailable)
+        catch (Exception ex) when ((ex as PostgresException ?? ex.InnerException as PostgresException)?.SqlState == PostgresErrorCodes
+            .LockNotAvailable)
         {
             return RowLockOutcome.TimedOut;
         }

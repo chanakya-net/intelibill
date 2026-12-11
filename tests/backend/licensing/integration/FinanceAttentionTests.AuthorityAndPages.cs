@@ -61,8 +61,16 @@ public sealed partial class FinanceAttentionTests
                 HttpStatusCode.Forbidden, "Reporting.FinanceDenied");
         }
 
-        using var billing = await AccessTimelineTests.SignInRoleAsync(delivery, platform, "billing", "finance-attention-billing@example.test");
-        using var otherBilling = await AccessTimelineTests.SignInRoleAsync(delivery, platform, "billing", "finance-attention-billing2@example.test");
+        using var billing = await AccessTimelineTests.SignInRoleAsync(
+            delivery,
+            platform,
+            "billing",
+            "finance-attention-billing@example.test");
+        using var otherBilling = await AccessTimelineTests.SignInRoleAsync(
+            delivery,
+            platform,
+            "billing",
+            "finance-attention-billing2@example.test");
 
         await AssertInvalidFiltersAsync(billing);
         await AssertPagingAndFencesAsync(fixture, billing, otherBilling, paidOne, paidOneQuote, paidTwo, paidTwoQuote,

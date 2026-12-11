@@ -227,7 +227,9 @@ public sealed partial class VerifiedTradingAuthorityLicensingTests
         await using var db = CreateDb();
         await using var tx = await BeginScopedAsync(db, shop);
         Assert.Single(await db.Sales.Where(x => x.ShopId == shop).ToListAsync(Ct));
-        Assert.Equal(-1m, await db.StockTransactions.Where(x => x.InventoryBatchId == batch && x.TransactionType == StockTransactionType.Out)
+        Assert.Equal(
+            -1m,
+            await db.StockTransactions.Where(x => x.InventoryBatchId == batch && x.TransactionType == StockTransactionType.Out)
             .Select(x => x.Quantity).SingleAsync(Ct));
     }
 
@@ -250,12 +252,18 @@ public sealed partial class VerifiedTradingAuthorityLicensingTests
     private async Task<byte[]> PostSnapshotAsync(HttpClient client, RSA signer, byte[] body, string expectedOutcome = "Applied")
     {
         var path = EntitlementSnapshotsV1.SnapshotPath;
-        var token = await SignedServiceAssertion.SignAsync(SignedServiceAssertion.LicensingDelivery, "verified-trading-authority-source", path, body,
+        var token = await SignedServiceAssertion.SignAsync(
+            SignedServiceAssertion.LicensingDelivery,
+            "verified-trading-authority-source",
+            path,
+            body,
             _clock, (input, _) => ValueTask.FromResult(signer.SignData(input, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1)), Ct);
         using var response = await LeasedHttpDeliveryPump.PostAsync(client, client.BaseAddress!, path, body, token, Ct);
         Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync(Ct));
         var receipt = await response.Content.ReadAsByteArrayAsync(Ct);
-        Assert.Equal(expectedOutcome, JsonSerializer.Deserialize<EntitlementAcknowledgementV1>(receipt, EntitlementSnapshotsV1.Json)?.Outcome);
+        Assert.Equal(
+            expectedOutcome,
+            JsonSerializer.Deserialize<EntitlementAcknowledgementV1>(receipt, EntitlementSnapshotsV1.Json)?.Outcome);
         return receipt;
     }
 

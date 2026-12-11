@@ -51,7 +51,9 @@ public sealed partial class FreshPaidStartTests(LicensingPostgreSqlFixture datab
         Assert.Equal(Utc("2027-05-10T04:30:01Z"), paid.GetProperty("termStartsAt").GetDateTimeOffset());
         Assert.Equal(Utc("2027-06-10T04:30:01Z"), paid.GetProperty("termEndsAt").GetDateTimeOffset());
         fixture.At(ready.AddSeconds(1));
-        Assert.Equal(Utc("2027-05-10T04:30:01Z"), (await ShopTermAsync(package, package.Payer)).GetProperty("startsAt").GetDateTimeOffset());
+        Assert.Equal(
+            Utc("2027-05-10T04:30:01Z"),
+            (await ShopTermAsync(package, package.Payer)).GetProperty("startsAt").GetDateTimeOffset());
         Assert.Equal(original, await TermRowAsync(fixture, predecessor));
         Assert.Equal(1L, await fixture.CountAsync("payment_fulfilments", $"order_id = '{quote.OrderId:D}'"));
     }

@@ -29,7 +29,11 @@ public sealed partial class LicenceNoticePlanningBrowserTests
         }
 
         var billingManager = await SignInAsync(paid.Hosts);
-        await LicenceNoticePlanningTests.InviteBillingManagerAsync(paid.Hosts.LicensingOwner, packageA.Payer.Client, packageA.Account, billingManager);
+        await LicenceNoticePlanningTests.InviteBillingManagerAsync(
+            paid.Hosts.LicensingOwner,
+            packageA.Payer.Client,
+            packageA.Account,
+            billingManager);
         var contact = await SeedOptedInContactAsync(paid, packageA, ct);
 
         var packageB = await SeedShortTermAsync(paid);
@@ -84,7 +88,10 @@ public sealed partial class LicenceNoticePlanningBrowserTests
         return packageB;
     }
 
-    private static async Task<Merchant> SeedOptedInContactAsync(SubscriptionRenewalFixture paid, SubscriptionRenewalFixture.Package packageA, CancellationToken ct)
+    private static async Task<Merchant> SeedOptedInContactAsync(
+        SubscriptionRenewalFixture paid,
+        SubscriptionRenewalFixture.Package packageA,
+        CancellationToken ct)
     {
         var contact = await SignInAsync(paid.Hosts);
         using var approved = await packageA.Payer.Client.PostAsJsonAsync(
@@ -107,7 +114,11 @@ public sealed partial class LicenceNoticePlanningBrowserTests
         using var platformOwner = await catalogue.SignInOwnerAsync();
         var billingSeed = await InvoiceAttachmentTests.EnrollAsync(paid.Checkout, platformOwner, BillingAdminEmail, "billing");
         var supportSeed = await InvoiceAttachmentTests.EnrollAsync(paid.Checkout, platformOwner, SupportAdminEmail, "support");
-        var securitySeed = await InvoiceAttachmentTests.EnrollAsync(paid.Checkout, platformOwner, SecurityAdminEmail, "security-administrator");
+        var securitySeed = await InvoiceAttachmentTests.EnrollAsync(
+            paid.Checkout,
+            platformOwner,
+            SecurityAdminEmail,
+            "security-administrator");
         catalogue.Clock.Advance(TimeSpan.FromSeconds(30));
         return new BrowserAdmins(billingSeed, supportSeed, securitySeed);
     }

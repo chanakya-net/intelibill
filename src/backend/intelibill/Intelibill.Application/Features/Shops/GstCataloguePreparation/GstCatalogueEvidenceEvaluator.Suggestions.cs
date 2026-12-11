@@ -109,7 +109,15 @@ public static partial class GstCatalogueEvidenceEvaluator
                 hsnSuggestions);
         }
 
-        return BuildSingleCandidateOutcome(item, validCandidates[0], source, target, evaluatedAt, barcodeInfo, supplierEvidence, hsnSuggestions);
+        return BuildSingleCandidateOutcome(
+            item,
+            validCandidates[0],
+            source,
+            target,
+            evaluatedAt,
+            barcodeInfo,
+            supplierEvidence,
+            hsnSuggestions);
     }
 
     private static List<(string Hsn, decimal Rate)> ExtractValidCandidates(IReadOnlyList<ExternalHsnSuggestion>? hsnSuggestions)

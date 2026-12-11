@@ -23,7 +23,11 @@ internal sealed class MailKitSmtpClientFactory(IHostEnvironment environment) : I
 
         internal bool ChecksCertificateRevocation => _client.CheckCertificateRevocation;
 
-        public Task ConnectAsync(string host, int port, MailKit.Security.SecureSocketOptions socketOptions, CancellationToken cancellationToken = default) =>
+        public Task ConnectAsync(
+            string host,
+            int port,
+            MailKit.Security.SecureSocketOptions socketOptions,
+            CancellationToken cancellationToken = default) =>
             _client.ConnectAsync(host, port, socketOptions, cancellationToken);
 
         public Task AuthenticateAsync(string userName, string password, CancellationToken cancellationToken = default) =>

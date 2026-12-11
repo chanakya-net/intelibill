@@ -53,7 +53,10 @@ public sealed partial class SaleReturnGateLicensingTests
         // The transaction commits first. The queued projection takes the fence before
         // the response can acquire it again to deliver the protected sale detail.
         await AssertProblemAsync(await request, HttpStatusCode.Forbidden, "Licence.SecuritySuspended");
-        await AssertProblemAsync(await ReturnAsync(client, sale, ReturnInput(sale.Line)), HttpStatusCode.Forbidden, "Licence.SecuritySuspended");
+        await AssertProblemAsync(
+            await ReturnAsync(client, sale, ReturnInput(sale.Line)),
+            HttpStatusCode.Forbidden,
+            "Licence.SecuritySuspended");
 
         var saved = await holder.SaleReturns.Include(x => x.Items).SingleAsync(x => x.SaleId == sale.Id, Ct);
         Assert.Equal(sale.Line, Assert.Single(saved.Items).SaleItemId);
@@ -169,7 +172,10 @@ public sealed partial class SaleReturnGateLicensingTests
                 HttpStatusCode.NotFound, "Sale.NotFound");
         }
 
-        await AssertProblemAsync(await ReturnAsync(owner, sale, ReturnInput(unrelated.Line)), HttpStatusCode.BadRequest, "SaleReturn.SaleItemNotFound");
+        await AssertProblemAsync(
+            await ReturnAsync(owner, sale, ReturnInput(unrelated.Line)),
+            HttpStatusCode.BadRequest,
+            "SaleReturn.SaleItemNotFound");
         await AssertProblemAsync(await ReturnAsync(owner, sale, new
         {
             payoutDestination = (int)ReturnPayoutDestination.Refund,
@@ -193,11 +199,20 @@ public sealed partial class SaleReturnGateLicensingTests
             ReturnAsync(owner, sale, ReturnInput(sale.Line, Guid.NewGuid().ToString())),
             ReturnAsync(manager, sale, ReturnInput(sale.Line, Guid.NewGuid().ToString())));
         using var winner = Assert.Single(responses, x => x.IsSuccessStatusCode);
-        await AssertProblemAsync(Assert.Single(responses, x => !x.IsSuccessStatusCode), HttpStatusCode.BadRequest, "SaleReturn.QuantityExceedsRemaining");
+        await AssertProblemAsync(
+            Assert.Single(responses, x => !x.IsSuccessStatusCode),
+            HttpStatusCode.BadRequest,
+            "SaleReturn.QuantityExceedsRemaining");
         Assert.Equal(2, await db.SaleReturns.CountAsync(x => x.ShopId == shop, Ct));
-        Assert.Equal(1, await db.OperationReceipts.CountAsync(x => x.ShopId == shop && x.OperationType == FinancialOperationType.SaleReturn, Ct));
+        Assert.Equal(
+            1,
+            await db.OperationReceipts.CountAsync(x => x.ShopId == shop && x.OperationType == FinancialOperationType.SaleReturn, Ct));
         Assert.Equal(10m, await db.InventoryBatches.Where(x => x.Id == sale.Batch).Select(x => x.Quantity).SingleAsync(Ct));
-        Assert.Equal(2, await db.StockTransactions.CountAsync(x => x.InventoryBatchId == sale.Batch && x.TransactionType == StockTransactionType.Ret, Ct));
+        Assert.Equal(
+            2,
+            await db.StockTransactions.CountAsync(
+                x => x.InventoryBatchId == sale.Batch && x.TransactionType == StockTransactionType.Ret,
+                Ct));
     }
 
     [Fact]
@@ -252,7 +267,10 @@ public sealed partial class SaleReturnGateLicensingTests
         await AssertOutcomesAsync(owner, recordKey, voidKey, postedReturn);
         await ApplyAsync(binding, end.AddHours(1), revision: 2, restriction: "Security");
         await AssertProblemAsync(await ReturnAsync(owner, sale, record), HttpStatusCode.Forbidden, "Licence.SecuritySuspended");
-        await AssertProblemAsync(await owner.PostAsJsonAsync(voidRoute, reversal, Ct), HttpStatusCode.Forbidden, "Licence.SecuritySuspended");
+        await AssertProblemAsync(
+            await owner.PostAsJsonAsync(voidRoute, reversal, Ct),
+            HttpStatusCode.Forbidden,
+            "Licence.SecuritySuspended");
         var protectedLookup = await DispatchAsync<ErrorOr<FinancialOperationDto>>(host, owner,
             new GetFinancialOperationQuery(actor, shop, "sale-return", recordKey));
         Assert.True(protectedLookup.IsError, "A committed return must not be disclosed during security suspension.");
@@ -335,7 +353,9 @@ public sealed partial class SaleReturnGateLicensingTests
             items = new[] { line },
         }), HttpStatusCode.Conflict, "Till.Disabled");
 
-        await db.Database.ExecuteSqlAsync($"UPDATE posting_periods SET state = {(int)PostingPeriodState.Closed} WHERE shop_id = {shop}", Ct);
+        await db.Database.ExecuteSqlAsync(
+            $"UPDATE posting_periods SET state = {(int)PostingPeriodState.Closed} WHERE shop_id = {shop}",
+            Ct);
         using var preview = await ReturnAsync(client, source, input, preview: true);
         Assert.Equal(HttpStatusCode.OK, preview.StatusCode);
         await AssertProblemAsync(await ReturnAsync(client, source, input), HttpStatusCode.Conflict, "PostingPeriod.Closed");

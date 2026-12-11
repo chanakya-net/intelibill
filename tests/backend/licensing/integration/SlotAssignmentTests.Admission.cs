@@ -120,7 +120,13 @@ public sealed partial class SlotAssignmentTests
         }
 
         using var security = await RestrictionPropagationTests.SignInSecurityAsync(delivery);
-        var restrictionId = await RestrictionPropagationTests.ApplySuspensionAsync(security, p.Account, "Shop", shop.ShopId, "Trading", February14);
+        var restrictionId = await RestrictionPropagationTests.ApplySuspensionAsync(
+            security,
+            p.Account,
+            "Shop",
+            shop.ShopId,
+            "Trading",
+            February14);
         var targetEventId = (Guid)(await fixture.ScalarAsync($"""
             SELECT event_id FROM entitlement_snapshots WHERE shop_id='{shop.ShopId}' ORDER BY shop_revision DESC LIMIT 1
             """))!;
@@ -153,7 +159,11 @@ public sealed partial class SlotAssignmentTests
         Assert.Equal(expectOutcome, ack!.Outcome);
     }
 
-    private static async Task AssertNoUsablePermissionAsync(SubscriptionRenewalFixture fixture, Package p, AccessStatusFixture.Merchant shop, Guid term)
+    private static async Task AssertNoUsablePermissionAsync(
+        SubscriptionRenewalFixture fixture,
+        Package p,
+        AccessStatusFixture.Merchant shop,
+        Guid term)
     {
         var savedTerm = await fixture.Checkout.Delivery.MerchantScalarAsync(
             $"SELECT term_id FROM shop_license_states WHERE shop_id='{shop.ShopId}'");

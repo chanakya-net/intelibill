@@ -32,7 +32,10 @@ public sealed partial class SupplierReturnGateLicensingTests
         _clock.Now = end;
         if (operation == "shipment")
         {
-            await PostAsync(client, $"/api/supplier-returns/{original.GetProperty("returnId").GetGuid()}/credit", Credit(original, NewKey()));
+            await PostAsync(
+                client,
+                $"/api/supplier-returns/{original.GetProperty("returnId").GetGuid()}/credit",
+                Credit(original, NewKey()));
         }
 
         var target = operation == "credit" ? original.GetProperty("returnId").GetGuid()
@@ -95,7 +98,9 @@ public sealed partial class SupplierReturnGateLicensingTests
 
         await AssertProblemAsync(await client.PostAsJsonAsync(route, body, Ct), HttpStatusCode.Forbidden, "SupplierReturn.Forbidden");
         var payload = JsonSerializer.SerializeToElement(body);
-        using var lookup = await client.GetAsync($"/api/financial-operations/purchase-receipt-reversal/{payload.GetProperty("operationKey").GetString()}", Ct);
+        using var lookup = await client.GetAsync(
+            $"/api/financial-operations/purchase-receipt-reversal/{payload.GetProperty("operationKey").GetString()}",
+            Ct);
         Assert.Equal(HttpStatusCode.Forbidden, lookup.StatusCode);
         Assert.Equal(before, await FactsAsync(source.Shop));
     }

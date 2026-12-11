@@ -131,7 +131,9 @@ public sealed partial class SlotAssignmentTests
                 break;
         }
         await f.Checkout.Delivery.DrainAsync(false);
-        Assert.Equal("ShopCovered", await f.ScalarAsync($"SELECT reason FROM coverage_slot_assignments WHERE assignment_id='{assignment}'"));
+        Assert.Equal(
+            "ShopCovered",
+            await f.ScalarAsync($"SELECT reason FROM coverage_slot_assignments WHERE assignment_id='{assignment}'"));
         Assert.Equal(2L, await f.CountAsync("payment_fulfilment_shops", $"term_id='{term}'"));
         Assert.Equal(0L, await f.CountAsync("coverage_slot_assignment_deliveries"));
     }

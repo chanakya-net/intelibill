@@ -37,24 +37,47 @@ public class SalesExportDatasetBuilderTests
 
     private sealed class FixtureBuilder(SalesExportDatasetBuilderTests fixture)
     {
-        public async Task<SalesExportDatasetDto> BuildAsync(Shop shop, User user, DateOnly from, DateOnly to, string level, CancellationToken ct)
+        public async Task<SalesExportDatasetDto> BuildAsync(
+            Shop shop,
+            User user,
+            DateOnly from,
+            DateOnly to,
+            string level,
+            CancellationToken ct)
         {
             var sales = await fixture._saleRepository.GetByShopAndDateRangeAsync(shop.Id, from, to, ct);
-            var returns = await new ReturnAdjustmentReader(fixture._saleReturnRepository, fixture._saleRepository, fixture._creditNoteRepository).ReadAsync(shop.Id, from, to, sales, ct);
+            var returns = await new ReturnAdjustmentReader(
+                fixture._saleReturnRepository,
+                fixture._saleRepository,
+                fixture._creditNoteRepository).ReadAsync(shop.Id, from, to, sales, ct);
             var cancellations = await new SaleCancellationAdjustmentReader(fixture._cancellations).ReadAsync(shop.Id, from, to, ct);
             var summary = sales.Select(s => SalesExportRowProjector.BuildSummaryRow(s, [])).ToList();
             List<SalesExportLineItemRowDto> lines = [];
             if (level == SalesExportLevel.LineItems)
             {
-                var items = await fixture._itemRepository.GetByIdsAsync(shop.Id, sales.SelectMany(s => s.Items).Where(i => i.ItemId.HasValue).Select(i => i.ItemId!.Value).Distinct().ToList(), ct);
+                var items = await fixture._itemRepository.GetByIdsAsync(
+                    shop.Id,
+                    sales.SelectMany(s => s.Items).Where(i => i.ItemId.HasValue).Select(i => i.ItemId!.Value).Distinct().ToList(),
+                    ct);
                 foreach (var sale in sales)
                 {
                     var history = await fixture._saleReturnRepository.GetBySaleAsync(shop.Id, sale.Id, ct);
-                    lines.AddRange(sale.Items.Select(i => SalesExportRowProjector.BuildLineItemRow(sale, i, history.Where(r => !r.IsVoided).ToList(), items.ToDictionary(i => i.Id, i => i.Name))));
+                    lines.AddRange(
+                        sale.Items.Select(
+                            i => SalesExportRowProjector.BuildLineItemRow(
+                                sale,
+                                i,
+                                history.Where(r => !r.IsVoided).ToList(),
+                                items.ToDictionary(i => i.Id, i => i.Name))));
                 }
             }
-            var taxes = sales.SelectMany(s => s.Items).GroupBy(i => i.TaxRatePercent).Select(g => new SalesExportTaxBreakupDto(g.Key, g.Sum(i => i.TaxableAmount), g.Sum(i => i.TaxAmount), 0, 0)).ToList();
-            taxes.AddRange(returns.SelectMany(r => r.TaxComponents).Select(c => new SalesExportTaxBreakupDto(c.TaxRatePercent, 0, 0, c.TaxableAmount, c.TaxAmount)));
+            var taxes = sales.SelectMany(
+                s => s.Items).GroupBy(
+                    i => i.TaxRatePercent).Select(
+                        g => new SalesExportTaxBreakupDto(g.Key, g.Sum(i => i.TaxableAmount), g.Sum(i => i.TaxAmount), 0, 0)).ToList();
+            taxes.AddRange(
+                returns.SelectMany(
+                    r => r.TaxComponents).Select(c => new SalesExportTaxBreakupDto(c.TaxRatePercent, 0, 0, c.TaxableAmount, c.TaxAmount)));
             if (cancellations.Count > 0)
             {
                 taxes.Add(new(0, 0, 0, 0, 0) { CancellationTaxableAmount = cancellations.Sum(c => c.RevenueAmount) });
@@ -62,8 +85,20 @@ public class SalesExportDatasetBuilderTests
 
             var snapshot = Substitute.For<IExportReadSnapshot>();
             // Deliberately put adjustments in a later page: summary attachment must await all streams.
-            snapshot.ReadPageAsync(shop.Id, Arg.Any<ExportWindow>(), level, null, 1000, ct).Returns(new ExportPage(summary, lines, taxes, [], [], new(ExportSource.Returns), false));
-            snapshot.ReadPageAsync(shop.Id, Arg.Any<ExportWindow>(), level, Arg.Is<ExportCursor>(c => c.Stream == ExportSource.Returns), 1000, ct).Returns(new ExportPage([], [], [], returns, cancellations, null, true));
+            snapshot.ReadPageAsync(
+                shop.Id,
+                Arg.Any<ExportWindow>(),
+                level,
+                null,
+                1000,
+                ct).Returns(new ExportPage(summary, lines, taxes, [], [], new(ExportSource.Returns), false));
+            snapshot.ReadPageAsync(
+                shop.Id,
+                Arg.Any<ExportWindow>(),
+                level,
+                Arg.Is<ExportCursor>(c => c.Stream == ExportSource.Returns),
+                1000,
+                ct).Returns(new ExportPage([], [], [], returns, cancellations, null, true));
             return await new SalesExportDatasetBuilder().BuildAsync(snapshot, shop, user, from, to, level, ct);
         }
     }
@@ -84,11 +119,53 @@ public class SalesExportDatasetBuilderTests
     {
         var shop = MakeShop();
         var saleId = Guid.NewGuid();
-        var fact = SaleCancellation.Record(new(shop.Id, saleId, Guid.NewGuid(), "key", "Wrong sale", new(2026, 5, 9, 10, 0, 0, TimeSpan.Zero), new(2026, 5, 9), "Asia/Kolkata", "ORIGINAL", new(2026, 5, 8),
-            200m, 200m, 0m, 120m, 80m, Guid.NewGuid(), new("Frozen seller", "Frozen shop", "Address", "29", "Karnataka", null, TaxRegime.Unregistered), new("Frozen buyer", null, null, null, null, null), true, true,
-            [new(shop.Id, saleId, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 2m, "Frozen sugar", "KGS", 60m, 200m, 120m)])).Value;
-        _cancellations.GetPostedInRangeAsync(shop.Id, Arg.Any<DateOnly>(), Arg.Any<DateOnly>(), Arg.Any<CancellationToken>()).Returns([fact]);
-        var data = await CreateBuilder().BuildAsync(shop, MakeUser(), new(2026, 5, 9), new(2026, 5, 9), SalesExportLevel.Summary, CancellationToken.None);
+        var fact = SaleCancellation.Record(
+            new(
+                shop.Id,
+                saleId,
+                Guid.NewGuid(),
+                "key",
+                "Wrong sale",
+                new(2026, 5, 9, 10, 0, 0, TimeSpan.Zero),
+                new(2026, 5, 9),
+                "Asia/Kolkata",
+                "ORIGINAL",
+                new(2026, 5, 8),
+            200m,
+            200m,
+            0m,
+            120m,
+            80m,
+            Guid.NewGuid(),
+            new("Frozen seller", "Frozen shop", "Address", "29", "Karnataka", null, TaxRegime.Unregistered),
+            new("Frozen buyer", null, null, null, null, null),
+            true,
+            true,
+            [new(
+                shop.Id,
+                saleId,
+                Guid.NewGuid(),
+                Guid.NewGuid(),
+                Guid.NewGuid(),
+                Guid.NewGuid(),
+                2m,
+                "Frozen sugar",
+                "KGS",
+                60m,
+                200m,
+                120m)])).Value;
+        _cancellations.GetPostedInRangeAsync(
+            shop.Id,
+            Arg.Any<DateOnly>(),
+            Arg.Any<DateOnly>(),
+            Arg.Any<CancellationToken>()).Returns([fact]);
+        var data = await CreateBuilder().BuildAsync(
+            shop,
+            MakeUser(),
+            new(2026, 5, 9),
+            new(2026, 5, 9),
+            SalesExportLevel.Summary,
+            CancellationToken.None);
         Assert.Empty(data.SummaryRows);
         Assert.Empty(data.ReturnAdjustments);
         Assert.Equal(-200m, data.TaxBreakup.Sum(t => t.NetTaxableAmount));
@@ -340,10 +417,19 @@ public class SalesExportDatasetBuilderTests
         var saleReturn = PostedReturn(sale, "RET-1", new DateTimeOffset(2026, 5, 4, 9, 0, 0, TimeSpan.Zero),
             approved: 50m, taxable: 42.37m, tax: 7.63m, dueReduction: 40m, creditNoteId: creditNote.Id);
         Arrange(shop, [sale], [saleReturn]);
-        _creditNoteRepository.GetByReturnIdsAsync(shop.Id, Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Contains(saleReturn.Id)), Arg.Any<CancellationToken>())
+        _creditNoteRepository.GetByReturnIdsAsync(
+            shop.Id,
+            Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Contains(saleReturn.Id)),
+            Arg.Any<CancellationToken>())
             .Returns(new List<CreditNote> { creditNote });
 
-        var result = await CreateBuilder().BuildAsync(shop, MakeUser(), MayFirst, MayLast, SalesExportLevel.Summary, CancellationToken.None);
+        var result = await CreateBuilder().BuildAsync(
+            shop,
+            MakeUser(),
+            MayFirst,
+            MayLast,
+            SalesExportLevel.Summary,
+            CancellationToken.None);
 
         var row = Assert.Single(result.SummaryRows);
         Assert.Equal("RET-1", row.ReturnNumbers);
@@ -361,7 +447,9 @@ public class SalesExportDatasetBuilderTests
         Assert.Equal(10m, adjustment.SettledBy(ReturnSettlementKind.StoreCreditIssued));
 
         var breakup = Assert.Single(result.TaxBreakup);
-        Assert.Equal((100m, 18m, 42.37m, 7.63m), (breakup.SaleTaxableAmount, breakup.SaleTaxAmount, breakup.ReturnTaxableAmount, breakup.ReturnTaxAmount));
+        Assert.Equal(
+            (100m, 18m, 42.37m, 7.63m),
+            (breakup.SaleTaxableAmount, breakup.SaleTaxAmount, breakup.ReturnTaxableAmount, breakup.ReturnTaxAmount));
     }
 
     [Fact]
@@ -373,10 +461,19 @@ public class SalesExportDatasetBuilderTests
         var mayReturnOfAprilSale = PostedReturn(aprilSale, "RET-APR", new DateTimeOffset(2026, 5, 3, 9, 0, 0, TimeSpan.Zero),
             approved: 118m, taxable: 100m, tax: 18m);
         Arrange(shop, [maySale], [mayReturnOfAprilSale]);
-        _saleRepository.GetByIdsAsync(shop.Id, Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Contains(aprilSale.Id)), Arg.Any<CancellationToken>())
+        _saleRepository.GetByIdsAsync(
+            shop.Id,
+            Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Contains(aprilSale.Id)),
+            Arg.Any<CancellationToken>())
             .Returns(new List<Sale> { aprilSale });
 
-        var result = await CreateBuilder().BuildAsync(shop, MakeUser(), MayFirst, MayLast, SalesExportLevel.Summary, CancellationToken.None);
+        var result = await CreateBuilder().BuildAsync(
+            shop,
+            MakeUser(),
+            MayFirst,
+            MayLast,
+            SalesExportLevel.Summary,
+            CancellationToken.None);
 
         var row = Assert.Single(result.SummaryRows);
         Assert.Equal("INV-MAY", row.InvoiceNumber);
@@ -396,10 +493,20 @@ public class SalesExportDatasetBuilderTests
         var sale = AccountingSale(shop.Id, "INV-001", new DateTimeOffset(2026, 5, 2, 9, 0, 0, TimeSpan.Zero));
         var saleReturn = PostedReturn(sale, "RET-1", new DateTimeOffset(2026, 5, 4, 9, 0, 0, TimeSpan.Zero),
             approved: 118m, taxable: 100m, tax: 18m);
-        saleReturn.Void(new DateTimeOffset(2026, 5, 6, 9, 0, 0, TimeSpan.Zero), global::Intelibill.Domain.Common.BusinessCalendar.DateOf(new DateTimeOffset(2026, 5, 6, 9, 0, 0, TimeSpan.Zero)), Guid.NewGuid(), "Entered twice");
+        saleReturn.Void(
+            new DateTimeOffset(2026, 5, 6, 9, 0, 0, TimeSpan.Zero),
+            global::Intelibill.Domain.Common.BusinessCalendar.DateOf(new DateTimeOffset(2026, 5, 6, 9, 0, 0, TimeSpan.Zero)),
+            Guid.NewGuid(),
+            "Entered twice");
         Arrange(shop, [sale], [saleReturn]);
 
-        var result = await CreateBuilder().BuildAsync(shop, MakeUser(), MayFirst, MayLast, SalesExportLevel.Summary, CancellationToken.None);
+        var result = await CreateBuilder().BuildAsync(
+            shop,
+            MakeUser(),
+            MayFirst,
+            MayLast,
+            SalesExportLevel.Summary,
+            CancellationToken.None);
 
         Assert.Equal(
             [ReturnAdjustmentEntryKind.Return, ReturnAdjustmentEntryKind.VoidReversal],
@@ -424,7 +531,13 @@ public class SalesExportDatasetBuilderTests
         _itemRepository.GetByIdsAsync(shop.Id, Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
             .Returns(new List<Item>());
 
-        var result = await CreateBuilder().BuildAsync(shop, MakeUser(), MayFirst, MayLast, SalesExportLevel.LineItems, CancellationToken.None);
+        var result = await CreateBuilder().BuildAsync(
+            shop,
+            MakeUser(),
+            MayFirst,
+            MayLast,
+            SalesExportLevel.LineItems,
+            CancellationToken.None);
 
         var line = Assert.Single(result.LineItemRows);
         Assert.Equal(1m, line.ReturnedQuantity);
@@ -447,7 +560,11 @@ public class SalesExportDatasetBuilderTests
     }
 
     private static Sale AccountingSale(Guid shopId, string invoiceNumber, DateTimeOffset soldAt, Guid? customerId = null) =>
-        Intelibill.Application.Unit.Tests.Features.Exports.Accounting.ReturnAccountingFixtures.Sale(shopId, invoiceNumber, customerId, soldAt);
+        Intelibill.Application.Unit.Tests.Features.Exports.Accounting.ReturnAccountingFixtures.Sale(
+            shopId,
+            invoiceNumber,
+            customerId,
+            soldAt);
 
     private static SaleReturn PostedReturn(
         Sale sale,

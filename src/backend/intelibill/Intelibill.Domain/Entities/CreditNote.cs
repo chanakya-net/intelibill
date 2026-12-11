@@ -95,7 +95,9 @@ public sealed class CreditNote : BaseEntity
 
         if (amount > AvailableBalance)
         {
-            return Error.Conflict("CreditNote.InsufficientBalance", $"Redemption amount {amount} exceeds available balance {AvailableBalance}.");
+            return Error.Conflict(
+                "CreditNote.InsufficientBalance",
+                $"Redemption amount {amount} exceeds available balance {AvailableBalance}.");
         }
 
         var result = CreditNoteRedemption.Create(Id, shopId, saleId, amount);

@@ -55,7 +55,12 @@ public sealed class RequestPasswordResetCommandHandler(
 
             var (rawToken, tokenHash) = GenerateToken();
 
-            var resetToken = PasswordResetToken.Create(user.Id, tokenHash, expiryMinutes: 15, securityVersion: user.SecurityVersion, destination: user.Email!);
+            var resetToken = PasswordResetToken.Create(
+                user.Id,
+                tokenHash,
+                expiryMinutes: 15,
+                securityVersion: user.SecurityVersion,
+                destination: user.Email!);
             await passwordResetTokenRepository.AddAsync(resetToken, cancellationToken);
             mail.QueuePasswordReset(resetToken.Id, resetToken.Destination, rawToken, resetToken.ExpiresAt);
             identityAudit?.Stage(new StagedIdentityAuditEvent(

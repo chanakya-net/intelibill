@@ -165,7 +165,8 @@ public sealed partial class ShopSetupGateLicensingTests
         Assert.Equal("7s", await LockTimeoutAsync(db));
     }
 
-    private async Task<(ApiWebApplicationFactory Host, HttpClient Client, Guid Shop, Binding Binding, DateTimeOffset End)> OpenStockedShopAsync(string? email = null)
+    private async Task<(ApiWebApplicationFactory Host, HttpClient Client, Guid Shop, Binding Binding, DateTimeOffset End)> OpenStockedShopAsync(
+        string? email = null)
     {
         var host = CreateHost();
         await host.InitializeAsync();

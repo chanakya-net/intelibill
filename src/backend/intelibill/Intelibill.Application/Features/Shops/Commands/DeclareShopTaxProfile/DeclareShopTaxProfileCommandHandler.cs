@@ -125,7 +125,12 @@ public sealed class DeclareShopTaxProfileCommandHandler(
         return Result.Success;
     }
 
-    internal static ErrorOr<Success> Declare(Shop shop, ShopTaxProfileInput profile, string? gstNumber, Guid actorUserId, DateTimeOffset now) =>
+    internal static ErrorOr<Success> Declare(
+        Shop shop,
+        ShopTaxProfileInput profile,
+        string? gstNumber,
+        Guid actorUserId,
+        DateTimeOffset now) =>
         shop.DeclareTaxProfile(
             profile.LegalName,
             profile.StateCode,

@@ -63,7 +63,10 @@ public sealed partial class InventoryController
     [HttpPost("batches/{batchId:guid}/adjust")]
     [Authorize(Policy = "OwnerOrManager")]
     [LicenceAction(LicenceAction.GeneralStock)]
-    public async Task<IActionResult> CreateAdjustment(Guid batchId, [FromBody] CreateAdjustmentRequest request, CancellationToken cancellationToken)
+    public async Task<IActionResult> CreateAdjustment(
+        Guid batchId,
+        [FromBody] CreateAdjustmentRequest request,
+        CancellationToken cancellationToken)
     {
         var auth = CheckAuthAndShop();
         if (auth is not null)
@@ -117,7 +120,10 @@ public sealed partial class InventoryController
     [HttpPut("batches/{batchId:guid}/prices")]
     [Authorize(Policy = "OwnerOrManager")]
     [LicenceAction(LicenceAction.OperationalCapacity)]
-    public async Task<IActionResult> UpdateBatchPrices(Guid batchId, [FromBody] UpdateBatchPricesRequest request, CancellationToken cancellationToken)
+    public async Task<IActionResult> UpdateBatchPrices(
+        Guid batchId,
+        [FromBody] UpdateBatchPricesRequest request,
+        CancellationToken cancellationToken)
     {
         var auth = CheckAuthAndShop();
         if (auth is not null)
@@ -153,7 +159,10 @@ public sealed partial class InventoryController
     [HttpPost("receipts/{receiptValueId:guid}/cost-corrections")]
     [Authorize(Policy = "OwnerOnly")]
     [LicenceAction(LicenceAction.SourceCorrection)]
-    public async Task<IActionResult> CorrectReceiptCost(Guid receiptValueId, [FromBody] CorrectReceiptCostRequest request, CancellationToken cancellationToken)
+    public async Task<IActionResult> CorrectReceiptCost(
+        Guid receiptValueId,
+        [FromBody] CorrectReceiptCostRequest request,
+        CancellationToken cancellationToken)
     {
         var auth = CheckAuthAndShop();
         if (auth is not null)
@@ -184,7 +193,10 @@ public sealed partial class InventoryController
     [HttpPost("batches/{batchId:guid}/reassign-supplier")]
     [Authorize(Policy = "OwnerOnly")]
     [LicenceAction(LicenceAction.SourceCorrection)]
-    public async Task<IActionResult> ReassignBatchSupplier(Guid batchId, [FromBody] ReassignBatchSupplierRequest request, CancellationToken cancellationToken)
+    public async Task<IActionResult> ReassignBatchSupplier(
+        Guid batchId,
+        [FromBody] ReassignBatchSupplierRequest request,
+        CancellationToken cancellationToken)
     {
         var auth = CheckAuthAndShop();
         if (auth is not null)
@@ -193,7 +205,12 @@ public sealed partial class InventoryController
         }
 
         var result = await Bus.InvokeAsync<ErrorOr<Success>>(
-            new ReassignBatchSupplierCommand(UserId!.Value, ActiveShopId!.Value, batchId, request.NewSupplierId, SessionClaims.TryRead(User)),
+            new ReassignBatchSupplierCommand(
+                UserId!.Value,
+                ActiveShopId!.Value,
+                batchId,
+                request.NewSupplierId,
+                SessionClaims.TryRead(User)),
             cancellationToken);
 
         if (result.IsError)
@@ -206,7 +223,11 @@ public sealed partial class InventoryController
 
     [HttpGet("batches/available")]
     [LicenceAction(LicenceAction.History)]
-    public async Task<IActionResult> GetAvailableBatches([FromQuery] string? searchTerm, [FromQuery] string? barcode, CancellationToken cancellationToken, [FromQuery] bool includeUnavailable = false)
+    public async Task<IActionResult> GetAvailableBatches(
+        [FromQuery] string? searchTerm,
+        [FromQuery] string? barcode,
+        CancellationToken cancellationToken,
+        [FromQuery] bool includeUnavailable = false)
     {
         var auth = CheckAuthAndShop();
         if (auth is not null)

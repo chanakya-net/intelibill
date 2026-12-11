@@ -33,7 +33,11 @@ public sealed class ReminderSuppressionBrowserTests(LicensingPostgreSqlFixture d
     {
         Directory.CreateDirectory(evidence);
         var root = Path.Combine(ProjectPaths.Root, "src/frontend/licensing");
-        await using var paid = await SubscriptionRenewalFixture.StartAsync(database, ReminderSuppressionTests.Start, ReminderSuppressionTests.Settings(mailpit), browser: true);
+        await using var paid = await SubscriptionRenewalFixture.StartAsync(
+            database,
+            ReminderSuppressionTests.Start,
+            ReminderSuppressionTests.Settings(mailpit),
+            browser: true);
         var queued = await SeedAsync(paid);
         await WriteCredentialsAsync(paid, queued, scratch, ct);
         await using var relay = await ProviderSwitchApiRelay.StartAsync(paid.Checkout.Delivery.LicensingApi.BaseAddress!, ct);
@@ -166,6 +170,9 @@ public sealed class ReminderSuppressionBrowserTests(LicensingPostgreSqlFixture d
             viewport = 390,
             transport = "Local Mailpit and simulator",
         };
-        await File.WriteAllTextAsync(Path.Combine(evidence, "reminder-suppression-browser.json"), JsonSerializer.Serialize(observation), ct);
+        await File.WriteAllTextAsync(
+            Path.Combine(evidence, "reminder-suppression-browser.json"),
+            JsonSerializer.Serialize(observation),
+            ct);
     }
 }

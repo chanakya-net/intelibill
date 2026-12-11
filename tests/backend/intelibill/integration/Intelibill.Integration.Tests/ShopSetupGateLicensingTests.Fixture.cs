@@ -162,19 +162,30 @@ public sealed partial class ShopSetupGateLicensingTests(PostgreSqlTestFixture fi
         {
             Caller = caller;
             return Task.FromResult<ErrorOr<MerchantCreatedBillingAccount>>(
-                new MerchantCreatedBillingAccount(new BillingAccountV1(Guid.NewGuid(), request.Name, "Owner", DateTimeOffset.UtcNow), true));
+                new MerchantCreatedBillingAccount(
+                    new BillingAccountV1(Guid.NewGuid(), request.Name, "Owner", DateTimeOffset.UtcNow),
+                    true));
         }
 
         public Task<ErrorOr<BillingAccountAccessV1>> GetAsync(MerchantBillingAccessRequest access, CancellationToken cancellationToken) =>
             throw new NotSupportedException();
 
-        public Task<ErrorOr<BillingAccountListV1>> ListAccountsAsync(MerchantBillingCaller caller, Guid? after, CancellationToken cancellationToken) =>
+        public Task<ErrorOr<BillingAccountListV1>> ListAccountsAsync(
+            MerchantBillingCaller caller,
+            Guid? after,
+            CancellationToken cancellationToken) =>
             throw new NotSupportedException();
 
-        public Task<ErrorOr<PublishedCatalogueV1>> ListPlansAsync(MerchantBillingCaller caller, Guid? after, CancellationToken cancellationToken) =>
+        public Task<ErrorOr<PublishedCatalogueV1>> ListPlansAsync(
+            MerchantBillingCaller caller,
+            Guid? after,
+            CancellationToken cancellationToken) =>
             throw new NotSupportedException();
 
-        public Task<ErrorOr<PublishedPlanVersionV1>> ReadPlanVersionAsync(MerchantBillingCaller caller, Guid versionId, CancellationToken cancellationToken) =>
+        public Task<ErrorOr<PublishedPlanVersionV1>> ReadPlanVersionAsync(
+            MerchantBillingCaller caller,
+            Guid versionId,
+            CancellationToken cancellationToken) =>
             throw new NotSupportedException();
     }
 
