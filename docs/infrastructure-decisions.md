@@ -79,8 +79,8 @@ synthetic data.
 ### Connection pools of 12 per API replica, no pooler
 
 - Rejected: the Npgsql default of 100 per replica; PgBouncer (nothing at this size needs it).
-- Why: both services share one server's connection limit, so excess load must queue in the app.
-- Revisit: with scale-out. A pooler must leave the Licensing API's `LISTEN` on a direct session connection.
+- Why: both services share one server's connection limit, so excess load must queue in the app. Direct connections also allow server-side prepared statements (`MaxAutoPrepare = 64` per connection, bounded for the shared `B_Standard_B2s` memory budget).
+- Revisit: with scale-out. A transaction-mode pooler must leave the Licensing API's `LISTEN` on a direct session connection and either enable prepared-statement support or set `MaxAutoPrepare = 0`.
 
 ## Storage
 

@@ -1,3 +1,4 @@
+using Intelibill.Infrastructure.Options;
 using Npgsql;
 
 namespace Intelibill.Integration.Tests;
@@ -27,6 +28,7 @@ internal static class RestrictedRuntimeRole
         {
             Username = Name,
             Password = Password,
+            MaxAutoPrepare = DatabaseOptions.DefaultMaxAutoPrepare,
         };
 
         if (maxPoolSize is not null)
