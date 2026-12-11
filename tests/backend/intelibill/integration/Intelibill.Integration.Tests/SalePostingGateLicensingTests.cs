@@ -158,24 +158,27 @@ public sealed partial class SalePostingGateLicensingTests(PostgreSqlTestFixture 
         Assert.True(acknowledgement?.Outcome == "Applied", acknowledgement?.Disposition);
     }
 
-    private static async Task<Line> SeedGoodsAsync(HttpClient client)
+    private static async Task<Line> SeedGoodsAsync(HttpClient client, decimal price = 2m, decimal tax = 0m, bool included = false)
     {
         var barcode = Guid.NewGuid().ToString("N");
         using var response = await client.PostAsJsonAsync("/api/inventory/inbound", new
         {
             itemName = "Fixture stock", barcode, uom = "pcs", batchNumber = "LOT", quantity = 10m,
-            totalPurchaseCost = 10m, mrp = 2m, salesPrice = 2m, taxRatePercent = 0m, taxIncluded = false, purchaseTaxIncluded = false,
+            totalPurchaseCost = 10m, mrp = price, salesPrice = price,
+            taxRatePercent = tax, taxIncluded = included, purchaseTaxIncluded = false,
         }, Ct);
-        return new(barcode, "LOT", "Fixture stock", 1m, 2m, 2m,
-            (await ReadSuccessAsync(response)).GetProperty("inventoryBatchId").GetGuid(), "Goods", null);
+        var batchId = (await ReadSuccessAsync(response)).GetProperty("inventoryBatchId").GetGuid();
+        return new(barcode, "LOT", "Fixture stock", 1m, price, price, batchId, "Goods", null,
+            TaxRatePercent: tax, IsPriceIncludingTax: included);
     }
 
-    private static async Task<Line> SeedServiceAsync(HttpClient client)
+    private static async Task<Line> SeedServiceAsync(
+        HttpClient client, decimal price = 3m, decimal tax = 0m, bool included = false, string? hsn = null)
     {
         using var response = await client.PostAsJsonAsync("/api/services",
-            new { name = "Repair", price = 3m, taxRatePercent = 0m, taxIncluded = false, isActive = true }, Ct);
-        return new("SERVICE", "", "Repair", 0m, 3m, 0m, Guid.Empty, "Service",
-            (await ReadSuccessAsync(response)).GetProperty("serviceId").GetGuid());
+            new { name = "Repair", price, taxRatePercent = tax, taxIncluded = included, isActive = true, hsnCode = hsn }, Ct);
+        return new("SERVICE", "", "Repair", 0m, price, 0m, Guid.Empty, "Service",
+            (await ReadSuccessAsync(response)).GetProperty("serviceId").GetGuid(), TaxRatePercent: tax, IsPriceIncludingTax: included);
     }
 
     private async Task AssertNoPostingAsync(Guid shop, Guid? batch = null)
@@ -226,7 +229,7 @@ public sealed partial class SalePostingGateLicensingTests(PostgreSqlTestFixture 
     private sealed record Binding(Guid Shop, Guid Account, Guid Request, Guid Term);
     private sealed record Line(string Barcode, string BatchNumber, string ItemName, decimal CostPrice, decimal SalesPrice,
         decimal Mrp, Guid InventoryBatchId, string LineType, Guid? ServiceId, decimal Quantity = 1m,
-        decimal TaxRatePercent = 0m, bool IsPriceIncludingTax = false);
+        decimal TaxRatePercent = 0m, bool IsPriceIncludingTax = false, string? HsnCode = null);
 
     private sealed class TestClock(DateTimeOffset now) : TimeProvider
     {

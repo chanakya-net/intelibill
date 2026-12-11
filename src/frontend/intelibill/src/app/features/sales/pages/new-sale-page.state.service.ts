@@ -1,4 +1,5 @@
 import { of } from 'rxjs';
+import { ShopGstCatalogueContextService } from '../../../shared/gst/shop-gst-catalogue-context.service';
 import { ShopContextService } from '../../../core/context/shop-context.service';
 import { Customer, CustomerService } from '../../customers/services/customer.service';
 import { RemotePartySearch } from '../../../shared/models/remote-party-search';
@@ -97,6 +98,7 @@ export abstract class NewSalePageStateService {
   protected readonly authService = inject(AuthService);
   protected readonly catalogSync = inject(ProductCatalogSyncService);
   protected readonly inventoryService = inject(InventoryService);
+  private readonly gstContext = inject(ShopGstCatalogueContextService);
   protected readonly partyContext = inject(ShopContextService);
   readonly saleLicence = inject(SaleLicenceGateService);
   protected readonly salesFacade = inject(SalesFacade);
@@ -341,12 +343,13 @@ export abstract class NewSalePageStateService {
     }
     const goodsSubtotal = this.cart().reduce((sum, item) => sum + this.getLineSubtotal(item), 0);
     const serviceSubtotal = this.serviceCart().reduce(
-      (sum, svc) => sum + this.cartState.getServiceLineSubtotal(svc),
+      (sum, svc) => sum + (this.noGstOnline() ? svc.unitPrice * svc.quantity : this.cartState.getServiceLineSubtotal(svc)),
       0,
     );
     return goodsSubtotal + serviceSubtotal;
   });
   readonly totalTaxAmount = computed(() => {
+    if (this.noGstOnline()) return 0;
     const preview = this.checkoutPreview();
     if (preview !== null) {
       return preview.totalTaxAmount;
@@ -365,7 +368,7 @@ export abstract class NewSalePageStateService {
     }
     const goodsTotal = this.cart().reduce((sum, item) => sum + this.getLineTotal(item), 0);
     const serviceTotal = this.serviceCart().reduce(
-      (sum, svc) => sum + this.cartState.getServiceLineTotal(svc),
+      (sum, svc) => sum + this.getServiceLineTotalFn(svc),
       0,
     );
     return goodsTotal + serviceTotal;
@@ -450,13 +453,16 @@ export abstract class NewSalePageStateService {
   readonly getUnitTaxAmountFn = (item: CartItem): number => this.getUnitTaxAmount(item);
   readonly getUnitFinalPriceFn = (item: CartItem): number => this.getUnitFinalPrice(item);
   readonly getServiceLineTotalFn = (item: ServiceCartLine): number =>
-    this.cartState.getServiceLineTotal(item);
+    this.noGstOnline()
+      ? (this.getPreviewLine(item.clientLineKey)?.lineTotalAmount ?? item.unitPrice * item.quantity)
+      : this.cartState.getServiceLineTotal(item);
   readonly getPreviewLineFn = (itemId: string) => this.getPreviewLine(itemId);
   readonly getCartItemHsnErrorFn = (itemId: string) => this.getCartItemHsnError(itemId);
   readonly getCartItemTaxErrorFn = (itemId: string) => this.getCartItemTaxError(itemId);
   readonly getCartItemDiscountErrorFn = (itemId: string) => this.getCartItemDiscountError(itemId);
 
   readonly isOfflineMode = computed(() => !this.networkStatus.canReachApi());
+  readonly noGstOnline = computed(() => !this.isOfflineMode() && this.gstContext.salesGstMode() === 'NoGst');
   readonly saleLicenceMessage = computed(() => this.isOfflineMode() ? null : this.saleLicence.blockingMessage());
 
   readonly isOfflineEligible = computed(() => {

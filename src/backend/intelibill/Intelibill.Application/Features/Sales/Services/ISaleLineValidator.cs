@@ -70,5 +70,6 @@ public interface ISaleLineValidator
         IReadOnlyList<RecordSaleItemCommand> items,
         List<string> warnings,
         CancellationToken cancellationToken,
-        bool allowInsufficientStock = false);
+        bool allowInsufficientStock = false,
+        SalesGstMode mode = SalesGstMode.Undeclared);
 }

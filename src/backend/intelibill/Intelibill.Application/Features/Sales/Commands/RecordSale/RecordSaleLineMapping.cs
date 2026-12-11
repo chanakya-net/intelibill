@@ -9,31 +9,33 @@ namespace Intelibill.Application.Features.Sales.Commands.RecordSale;
 internal static class RecordSaleLineMapping
 {
     public static SalePricingCalculationRequest BuildPricingRequest(
-        RecordSaleCommand command,
+        Guid shopId,
         DateTimeOffset soldAt,
         IReadOnlyList<ValidatedSaleLine> validatedLines,
-        InstantDiscount effectiveSaleDiscount) =>
+        InstantDiscount effectiveSaleDiscount,
+        SalesGstMode mode) =>
         new(
-            command.ShopId,
+            shopId,
             soldAt,
-            validatedLines.Select(line => new SalePricingLineCalculationRequest(
+            validatedLines.Select(line => SalesGstPolicy.Apply(mode, new SalePricingLineCalculationRequest(
                 line.LineType,
                 line.Batch?.Id ?? Guid.Empty,
                 line.Service?.Id,
                 line.Command.Quantity,
                 line.LineType == SaleLineType.Goods ? line.Batch!.GetProfitCostPrice() : 0m,
-                line.LineType == SaleLineType.Goods ? line.Batch!.SalesPrice : line.Command.SalesPrice,
+                line.Batch?.SalesPrice ?? (mode == SalesGstMode.NoGst ? line.Service!.Price : line.Command.SalesPrice),
                 line.LineType == SaleLineType.Goods ? line.Batch!.Mrp : line.Command.Mrp,
                 line.Command.TaxRatePercent,
                 line.LineType == SaleLineType.Goods ? line.Batch!.TaxIncluded : line.Command.IsPriceIncludingTax,
                 line.Command.ItemDiscount ?? new InstantDiscount(InstantDiscountType.None, 0m),
-                line.LineType == SaleLineType.Goods)).ToList(),
+                line.LineType == SaleLineType.Goods))).ToList(),
             effectiveSaleDiscount);
 
     public static List<SaleLineInput> BuildSaleLineInputs(
         RecordSaleCommand command,
         IReadOnlyList<ValidatedSaleLine> validatedLines,
-        SalePricingCalculationResult pricing) =>
+        SalePricingCalculationResult pricing,
+        SalesGstMode mode) =>
         validatedLines.Select((line, index) =>
         {
             var calculation = pricing.Lines[index];
@@ -62,6 +64,6 @@ internal static class RecordSaleLineMapping
                 calculation.ConfiguredBatchRulePercentage,
                 (line.Command.ItemDiscount ?? new InstantDiscount(InstantDiscountType.None, 0m)).Type,
                 (line.Command.ItemDiscount ?? new InstantDiscount(InstantDiscountType.None, 0m)).Value,
-                SaleLineHsn.MasterOf(line));
+                mode == SalesGstMode.NoGst ? null : SaleLineHsn.MasterOf(line));
         }).ToList();
 }

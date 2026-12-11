@@ -13,8 +13,13 @@ public static class SaleLineHsn
     public static string? MasterOf(ValidatedSaleLine line) =>
         HsnCode.Normalize(line.Item?.HsnCode ?? line.Service?.HsnCode);
 
-    public static ErrorOr<Success> CheckClientAgrees(IReadOnlyList<ValidatedSaleLine> lines)
+    public static ErrorOr<Success> CheckClientAgrees(
+        IReadOnlyList<ValidatedSaleLine> lines,
+        SalesGstMode mode = SalesGstMode.Undeclared)
     {
+        if (mode == SalesGstMode.NoGst)
+            return Result.Success;
+
         var mismatched = new List<AffectedSaleLine>();
         for (var i = 0; i < lines.Count; i++)
         {

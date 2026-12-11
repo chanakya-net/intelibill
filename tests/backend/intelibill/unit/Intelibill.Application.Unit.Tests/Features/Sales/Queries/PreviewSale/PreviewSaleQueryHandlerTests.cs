@@ -161,7 +161,13 @@ public class PreviewSaleQueryHandlerTests
             .Returns(ShopMembership.Create(shopId, userId, ShopRole.Owner, true));
         var cmdItem = new RecordSaleItemCommand("BC-001", "B-01", "Rice", 1m, 80m, 100m, 120m, 18m, false, batch.Id, ClientLineKey: "line-1");
         var validated = new ValidatedSaleLine(cmdItem, item, batch, inventory, HasPriceMismatch: false);
-        _saleLineValidator.ValidateLinesAsync(shopId, Arg.Any<IReadOnlyList<RecordSaleItemCommand>>(), Arg.Any<List<string>>(), Arg.Any<CancellationToken>())
+        _saleLineValidator.ValidateLinesAsync(
+            shopId,
+            Arg.Any<IReadOnlyList<RecordSaleItemCommand>>(),
+            Arg.Any<List<string>>(),
+            Arg.Any<CancellationToken>(),
+            false,
+            Arg.Any<SalesGstMode>())
             .Returns(Task.FromResult<ErrorOr<SaleLineValidationResult>>(
                 new SaleLineValidationResult([validated], new Dictionary<Guid, string> { { item.Id, item.Name } })));
 
@@ -204,8 +210,13 @@ public class PreviewSaleQueryHandlerTests
     [Fact]
     public async Task Handle_WhenInsufficientStock_ReturnsError()
     {
-        _saleLineValidator.ValidateLinesAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<RecordSaleItemCommand>>(),
-                Arg.Any<List<string>>(), Arg.Any<CancellationToken>())
+        _saleLineValidator.ValidateLinesAsync(
+            Arg.Any<Guid>(),
+            Arg.Any<IReadOnlyList<RecordSaleItemCommand>>(),
+            Arg.Any<List<string>>(),
+            Arg.Any<CancellationToken>(),
+            false,
+            Arg.Any<SalesGstMode>())
             .Returns(Task.FromResult<ErrorOr<SaleLineValidationResult>>(Errors.Sale.InsufficientStock("BC-001", "B-01")));
         _userRepository.GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(MakeUser());
@@ -224,8 +235,13 @@ public class PreviewSaleQueryHandlerTests
     [Fact]
     public async Task Handle_WhenBatchVoided_ReturnsError()
     {
-        _saleLineValidator.ValidateLinesAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<RecordSaleItemCommand>>(),
-                Arg.Any<List<string>>(), Arg.Any<CancellationToken>())
+        _saleLineValidator.ValidateLinesAsync(
+            Arg.Any<Guid>(),
+            Arg.Any<IReadOnlyList<RecordSaleItemCommand>>(),
+            Arg.Any<List<string>>(),
+            Arg.Any<CancellationToken>(),
+            false,
+            Arg.Any<SalesGstMode>())
             .Returns(Task.FromResult<ErrorOr<SaleLineValidationResult>>(Errors.Sale.BatchVoided("BC-001", "B-01")));
         _userRepository.GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(MakeUser());
@@ -260,7 +276,13 @@ public class PreviewSaleQueryHandlerTests
         var cmdItem = new RecordSaleItemCommand("BC-001", "B-01", "Rice", 1m, 70m, 100m, 120m, 18m, false, batch.Id, ClientLineKey: "line-1");
         var validated = new ValidatedSaleLine(cmdItem, item, batch, inventory, HasPriceMismatch: true);
 
-        _saleLineValidator.ValidateLinesAsync(shopId, Arg.Any<IReadOnlyList<RecordSaleItemCommand>>(), Arg.Any<List<string>>(), Arg.Any<CancellationToken>())
+        _saleLineValidator.ValidateLinesAsync(
+            shopId,
+            Arg.Any<IReadOnlyList<RecordSaleItemCommand>>(),
+            Arg.Any<List<string>>(),
+            Arg.Any<CancellationToken>(),
+            false,
+            Arg.Any<SalesGstMode>())
             .Returns(Task.FromResult<ErrorOr<SaleLineValidationResult>>(
                 new SaleLineValidationResult([validated], new Dictionary<Guid, string> { { item.Id, item.Name } })));
 
@@ -319,7 +341,13 @@ public class PreviewSaleQueryHandlerTests
 
         var cmdItem = new RecordSaleItemCommand("BC-001", "B-01", "Rice", 1m, 80m, 100m, 120m, 5m, false, batch.Id, ClientLineKey: "line-1");
         var validated = new ValidatedSaleLine(cmdItem, item, batch, inventory, HasPriceMismatch: false);
-        _saleLineValidator.ValidateLinesAsync(shopId, Arg.Any<IReadOnlyList<RecordSaleItemCommand>>(), Arg.Any<List<string>>(), Arg.Any<CancellationToken>())
+        _saleLineValidator.ValidateLinesAsync(
+            shopId,
+            Arg.Any<IReadOnlyList<RecordSaleItemCommand>>(),
+            Arg.Any<List<string>>(),
+            Arg.Any<CancellationToken>(),
+            false,
+            Arg.Any<SalesGstMode>())
             .Returns(Task.FromResult<ErrorOr<SaleLineValidationResult>>(
                 new SaleLineValidationResult([validated], new Dictionary<Guid, string> { { item.Id, item.Name } })));
 
@@ -361,7 +389,13 @@ public class PreviewSaleQueryHandlerTests
         _shopRepository.GetMembershipAsync(userId, shopId, Arg.Any<CancellationToken>())
             .Returns(ShopMembership.Create(shopId, userId, ShopRole.Owner, true));
 
-        _saleLineValidator.ValidateLinesAsync(shopId, Arg.Any<IReadOnlyList<RecordSaleItemCommand>>(), Arg.Any<List<string>>(), Arg.Any<CancellationToken>())
+        _saleLineValidator.ValidateLinesAsync(
+            shopId,
+            Arg.Any<IReadOnlyList<RecordSaleItemCommand>>(),
+            Arg.Any<List<string>>(),
+            Arg.Any<CancellationToken>(),
+            false,
+            Arg.Any<SalesGstMode>())
             .Returns(Task.FromResult<ErrorOr<SaleLineValidationResult>>(
                 new SaleLineValidationResult([], new Dictionary<Guid, string>())));
 
@@ -393,7 +427,13 @@ public class PreviewSaleQueryHandlerTests
 
         var cmdItem = new RecordSaleItemCommand("BC-001", "B-01", "Rice", 1m, 80m, 50m, 120m, 0m, false, batch.Id, ClientLineKey: "line-1");
         var validated = new ValidatedSaleLine(cmdItem, item, batch, inventory, HasPriceMismatch: false);
-        _saleLineValidator.ValidateLinesAsync(shopId, Arg.Any<IReadOnlyList<RecordSaleItemCommand>>(), Arg.Any<List<string>>(), Arg.Any<CancellationToken>())
+        _saleLineValidator.ValidateLinesAsync(
+            shopId,
+            Arg.Any<IReadOnlyList<RecordSaleItemCommand>>(),
+            Arg.Any<List<string>>(),
+            Arg.Any<CancellationToken>(),
+            false,
+            Arg.Any<SalesGstMode>())
             .Returns(Task.FromResult<ErrorOr<SaleLineValidationResult>>(
                 new SaleLineValidationResult([validated], new Dictionary<Guid, string> { { item.Id, item.Name } })));
 
@@ -466,7 +506,13 @@ public class PreviewSaleQueryHandlerTests
                 HasPriceMismatch: false),
         };
 
-        _saleLineValidator.ValidateLinesAsync(shopId, Arg.Any<IReadOnlyList<RecordSaleItemCommand>>(), Arg.Any<List<string>>(), Arg.Any<CancellationToken>())
+        _saleLineValidator.ValidateLinesAsync(
+            shopId,
+            Arg.Any<IReadOnlyList<RecordSaleItemCommand>>(),
+            Arg.Any<List<string>>(),
+            Arg.Any<CancellationToken>(),
+            false,
+            Arg.Any<SalesGstMode>())
             .Returns(Task.FromResult<ErrorOr<SaleLineValidationResult>>(
                 new SaleLineValidationResult(validatedLines, new Dictionary<Guid, string> { { item.Id, item.Name } })));
 
@@ -533,7 +579,13 @@ public class PreviewSaleQueryHandlerTests
                     Guid.Empty, new InstantDiscount(InstantDiscountType.None, 0m), "line-svc", service.HsnCode, SaleLineType.Service, service.Id),
                 SaleLineType.Service, null, null, null, service, HasPriceMismatch: false),
         };
-        _saleLineValidator.ValidateLinesAsync(shopId, Arg.Do<IReadOnlyList<RecordSaleItemCommand>>(x => capturedItems = x), Arg.Any<List<string>>(), Arg.Any<CancellationToken>())
+        _saleLineValidator.ValidateLinesAsync(
+            shopId,
+            Arg.Do<IReadOnlyList<RecordSaleItemCommand>>(x => capturedItems = x),
+            Arg.Any<List<string>>(),
+            Arg.Any<CancellationToken>(),
+            false,
+            Arg.Any<SalesGstMode>())
             .Returns(Task.FromResult<ErrorOr<SaleLineValidationResult>>(new SaleLineValidationResult(validatedLines, new Dictionary<Guid, string>())));
         _pricingCalculator.CalculateAsync(Arg.Any<SalePricingCalculationRequest>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<ErrorOr<SalePricingCalculationResult>>(
@@ -589,7 +641,13 @@ public class PreviewSaleQueryHandlerTests
                 new RecordSaleItemCommand(service.Code, string.Empty, service.Name, 1m, 0m, service.Price, service.Price, service.TaxRatePercent, service.TaxIncluded, Guid.Empty, new InstantDiscount(InstantDiscountType.None, 0m), "line-service", service.HsnCode, SaleLineType.Service, service.Id),
                 SaleLineType.Service, null, null, null, service, HasPriceMismatch: false),
         };
-        _saleLineValidator.ValidateLinesAsync(shopId, Arg.Any<IReadOnlyList<RecordSaleItemCommand>>(), Arg.Any<List<string>>(), Arg.Any<CancellationToken>())
+        _saleLineValidator.ValidateLinesAsync(
+            shopId,
+            Arg.Any<IReadOnlyList<RecordSaleItemCommand>>(),
+            Arg.Any<List<string>>(),
+            Arg.Any<CancellationToken>(),
+            false,
+            Arg.Any<SalesGstMode>())
             .Returns(Task.FromResult<ErrorOr<SaleLineValidationResult>>(new SaleLineValidationResult(validatedLines, new Dictionary<Guid, string> { { item.Id, item.Name } })));
 
         SalePricingCalculationRequest? capturedRequest = null;

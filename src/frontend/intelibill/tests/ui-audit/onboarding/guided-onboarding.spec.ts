@@ -35,6 +35,8 @@ async function postAndRead<T>(page: Page, path: string, submit: () => Promise<vo
 }
 
 async function createShop(page: Page, name: string): Promise<string> {
+  await page.getByTestId('create-gst-unregistered').check();
+  await page.getByTestId('create-gst-continue').click();
   await expect(page.locator('form:not([inert])').filter({ has: page.locator('#shop-name') })).toBeVisible();
   await page.locator('#shop-name').fill(name);
   await page.locator('#shop-address').fill('42 MG Road');
@@ -66,8 +68,10 @@ async function receiveOpeningStock(page: Page): Promise<void> {
   await page.locator('button.optional-details-toggle').click();
   await page.locator('input[formcontrolname="batchNumber"]').fill('onboarding-lot');
   await page.locator('#batch-purchase-cost').fill('25');
-  await page.locator('#batch-mrp').fill('20');
-  await page.locator('#batch-sales-price').fill('20');
+  await page.locator('#batch-mrp').fill('150');
+  await page.locator('#batch-sales-price').fill('100');
+  await page.locator('#batch-tax-rate').fill('18');
+  await page.locator('select[formcontrolname="taxIncluded"]').selectOption({ label: 'Without Tax' });
   await page.getByTestId('purchase-tax-mode').selectOption({ label: 'Without Tax' });
   await lookup;
   await expect(page.locator('.barcode-loading-overlay')).toHaveCount(0);
@@ -97,9 +101,6 @@ test('verified owner previews a nonfiscal receipt and issues the first real cash
     await page.locator('#confirm-password').fill(password);
     await page.getByRole('button', { name: 'Complete account setup' }).click();
     await expect(page.getByRole('heading', { name: 'Does your shop have a GST number?' })).toBeVisible();
-    await page.getByTestId('create-gst-unregistered').check();
-    await page.getByTestId('create-gst-continue').click();
-    await expect(page.locator('#shop-name')).toBeVisible();
   });
 
   const shop = await test.step('Create the shop and receive opening stock', async () => {
@@ -142,7 +143,9 @@ test('verified owner previews a nonfiscal receipt and issues the first real cash
         await expect(receipt).toContainText('Onboarding Market');
         await expect(receipt).toContainText(product);
         await expect(receipt).toContainText('1 KGS');
-        await expect(receipt).toContainText('20.00');
+        await expect(receipt).toContainText('100.00');
+        await expect(receipt).toContainText('not registered under GST');
+        await expect(receipt).not.toContainText('Total Tax');
         await expect(receipt).toContainText('SAMPLE — NOT A VALID INVOICE');
         await expect(receipt).not.toContainText(/Invoice Number|R\/\d+\/\d+/i);
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -160,29 +163,53 @@ test('verified owner previews a nonfiscal receipt and issues the first real cash
     await page.getByRole('button', { name: 'Start billing', exact: true }).click();
     await expect(page).toHaveURL(/\/sales\/new$/);
     await page.getByRole('combobox', { name: 'Search products' }).fill(product);
-    await page.locator('app-batch-search-bar').getByRole('button', { name: /Search$/ }).click();
+    const previewRequest = page.waitForRequest((request) =>
+      new URL(request.url()).pathname === '/api/sales/preview' && request.method() === 'POST',
+    );
+    const preview = await postAndRead<{ totalAmount: number; totalTaxAmount: number }>(
+      page,
+      '/api/sales/preview',
+      () => page.locator('app-batch-search-bar').getByRole('button', { name: /Search$/ }).click(),
+    );
     await expect(page.getByRole('heading', { name: 'Cart (1)' })).toBeVisible();
-    await page.getByRole('spinbutton', { name: 'Paid Amount' }).fill('20');
+    expect((await previewRequest).postDataJSON().items[0].taxRatePercent).toBe(18);
+    expect(preview).toMatchObject({ totalAmount: 100, totalTaxAmount: 0 });
+    await page.getByRole('button', { name: /advanced editing/i }).click();
+    await expect(page.getByRole('spinbutton', { name: /tax rate/i })).toHaveCount(0);
+    await page.getByRole('spinbutton', { name: 'Paid Amount' }).fill('100');
     await expect(page.getByText('Gross trading profit', { exact: true })).toBeVisible();
-    const sale = await postAndRead<{ invoiceNumber: string; document: { version: number } }>(
+    const sale = await postAndRead<{
+      invoiceNumber: string;
+      totalAmount: number;
+      totalTaxAmount: number;
+      document: { version: number; documentType: string; declarations: string[] };
+    }>(
       page,
       '/api/sales',
       () => page.getByRole('button', { name: /Record Sale$/ }).click(),
     );
     expect(sale.invoiceNumber).toMatch(/^R\/\d{4}\/000001$/);
-    expect(sale.document.version).toBe(issuedInvoiceVersion);
+    expect(sale.totalAmount).toBe(100);
+    expect(sale.totalTaxAmount).toBe(0);
+    expect(sale.document).toMatchObject({
+      version: issuedInvoiceVersion, documentType: 'Receipt', declarations: ['NotRegisteredUnderGst'],
+    });
     const confirmation = page.getByRole('dialog');
     await expect(confirmation).toContainText(sale.invoiceNumber);
-    const printed = page.waitForEvent('popup');
-    await confirmation.getByRole('button', { name: /Print A4$/ }).click();
-    const receipt = await printed;
-    const issuedDocument = receipt.locator('app-sale-invoice-a4').getByRole('article');
-    await expect(issuedDocument).toContainText(sale.invoiceNumber);
-    await expect(issuedDocument).toContainText('Onboarding Market');
-    await expect(issuedDocument).toContainText(product);
-    await expect(issuedDocument).toContainText('1 KGS');
-    await expect(issuedDocument).not.toContainText('SAMPLE');
-    await receipt.close();
+    for (const format of ['A4', 'Thermal']) {
+      const printed = page.waitForEvent('popup');
+      await confirmation.getByRole('button', { name: 'Print ' + format }).click();
+      const receipt = await printed;
+      const issuedDocument = receipt.locator('app-sale-invoice-' + format.toLowerCase()).getByRole('article');
+      await expect(issuedDocument).toContainText(sale.invoiceNumber);
+      await expect(issuedDocument).toContainText('Onboarding Market');
+      await expect(issuedDocument).toContainText(product);
+      await expect(issuedDocument).toContainText('1 KGS');
+      await expect(issuedDocument).toContainText('100.00');
+      await expect(issuedDocument).toContainText('not registered under GST');
+      await expect(issuedDocument).not.toContainText(/SAMPLE|Total Tax/);
+      await receipt.close();
+    }
     const after = await onboarding.snapshot(shop);
     expect(after.sales).toBe(1);
     expect(after.saleItems).toBe(1);

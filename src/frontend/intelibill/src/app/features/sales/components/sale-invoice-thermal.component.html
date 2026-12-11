@@ -97,13 +97,13 @@
       </div>
       <div class="thermal-invoice__item-row thermal-invoice__item-row--detail">
         <span>{{ line.quantity }} {{ line.uom }} × {{ line.unitPrice | localeMoney }}</span>
-        <span>{{ 'sales.invoice.tax' | transloco }} {{ line.taxRatePercent }}%</span>
+        <span *ngIf="showGstDetails">{{ 'sales.invoice.tax' | transloco }} {{ line.taxRatePercent }}%</span>
       </div>
-      <p class="thermal-invoice__line">
+      <p *ngIf="showGstDetails" class="thermal-invoice__line">
         {{ 'sales.invoice.taxableValue' | transloco }}:
         {{ line.taxableValue | localeMoney }}
       </p>
-      <p *ngIf="line.hsnOrSac" class="thermal-invoice__line thermal-invoice__item-hsn">
+      <p *ngIf="showGstDetails && line.hsnOrSac" class="thermal-invoice__line thermal-invoice__item-hsn">
         {{ 'services.hsnSac' | transloco }}: {{ line.hsnOrSac }}
       </p>
       <p *ngIf="line.discountAmount > 0" class="thermal-invoice__line">
@@ -207,30 +207,32 @@
     *ngIf="document as doc; else legacyTotals"
     class="thermal-invoice__section thermal-invoice__totals"
   >
-    <div class="thermal-invoice__summary-row">
-      <span>{{ 'sales.invoice.taxableValue' | transloco }}</span>
-      <span>{{ doc.totals.taxableValue | localeMoney }}</span>
-    </div>
-    <div *ngIf="doc.totals.exemptValue > 0" class="thermal-invoice__summary-row">
-      <span>{{ 'sales.invoice.exemptValue' | transloco }}</span>
-      <span>{{ doc.totals.exemptValue | localeMoney }}</span>
-    </div>
-    <div
-      *ngFor="let row of taxSummary(doc)"
-      class="thermal-invoice__summary-row thermal-invoice__tax-row"
-    >
-      <span
-        >{{ row.abbreviation }} {{ row.ratePercent }}%
-        {{
-          'sales.invoice.taxOnBase' | transloco: { amount: (row.taxableBase | localeMoney) }
-        }}</span
+    @if (showGstDetails) {
+      <div class="thermal-invoice__summary-row">
+        <span>{{ 'sales.invoice.taxableValue' | transloco }}</span>
+        <span>{{ doc.totals.taxableValue | localeMoney }}</span>
+      </div>
+      <div *ngIf="doc.totals.exemptValue > 0" class="thermal-invoice__summary-row">
+        <span>{{ 'sales.invoice.exemptValue' | transloco }}</span>
+        <span>{{ doc.totals.exemptValue | localeMoney }}</span>
+      </div>
+      <div
+        *ngFor="let row of taxSummary(doc)"
+        class="thermal-invoice__summary-row thermal-invoice__tax-row"
       >
-      <span>{{ row.amount | localeMoney }}</span>
-    </div>
-    <div class="thermal-invoice__summary-row">
-      <span>{{ 'sales.invoice.totalTax' | transloco }}</span>
-      <span>{{ doc.totals.totalTax | localeMoney }}</span>
-    </div>
+        <span
+          >{{ row.abbreviation }} {{ row.ratePercent }}%
+          {{
+            'sales.invoice.taxOnBase' | transloco: { amount: (row.taxableBase | localeMoney) }
+          }}</span
+        >
+        <span>{{ row.amount | localeMoney }}</span>
+      </div>
+      <div class="thermal-invoice__summary-row">
+        <span>{{ 'sales.invoice.totalTax' | transloco }}</span>
+        <span>{{ doc.totals.totalTax | localeMoney }}</span>
+      </div>
+    }
     <div class="thermal-invoice__summary-row">
       <span>{{ 'sales.invoice.roundingAdjustment' | transloco }}</span>
       <span>{{ doc.totals.roundingAdjustment | localeMoney }}</span>

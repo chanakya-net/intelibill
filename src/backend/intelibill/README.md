@@ -252,3 +252,9 @@ GSTR-2B reconciliation case locks apply their caller-supplied cap after determin
 Shop details and successful tax-profile updates expose `canUseGstReturns`, derived from the saved Regular regime
 and a normalized, checksum-valid GSTIN. The GST Returns overview uses the same rule. This flag does not grant
 access: membership, role and licence checks remain authoritative. Deploy the API field before the web gate.
+
+### Online receipts for unregistered sellers
+
+A shop with a saved **Unregistered** seller profile uses its final selling price for online sales.
+Checkout ignores legacy GST defaults on sale lines and issues a numbered receipt with the
+unregistered declaration. The setup sample uses the same pricing and does not allocate a number.

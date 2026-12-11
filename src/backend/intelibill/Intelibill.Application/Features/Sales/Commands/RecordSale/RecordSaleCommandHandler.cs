@@ -130,7 +130,8 @@ public sealed class RecordSaleCommandHandler
             if (tillOrError.IsError) return tillOrError.Errors;
             var tillSession = tillOrError.Value;
 
-            var linesOrError = await saleLinePricer.ValidateLinesAndExpiryAsync(command, context.BusinessDay.Date, warnings, cancellationToken);
+            var linesOrError = await saleLinePricer.ValidateLinesAndExpiryAsync(
+                command, context.BusinessDay.Date, context.SalesGstMode, warnings, cancellationToken);
             if (linesOrError.IsError)
                 return linesOrError.Errors;
             var lines = linesOrError.Value;
@@ -141,6 +142,7 @@ public sealed class RecordSaleCommandHandler
                 context.SoldAt,
                 lines.ValidatedLines,
                 effectiveSaleDiscount,
+                context.SalesGstMode,
                 cancellationToken);
             if (pricingOrError.IsError)
                 return pricingOrError.Errors;
@@ -152,7 +154,8 @@ public sealed class RecordSaleCommandHandler
             var buyer = buyerOrError.Value;
             var resolvedCustomer = buyer.Customer;
 
-            var saleLineInputs = RecordSaleLineMapping.BuildSaleLineInputs(command, lines.ValidatedLines, pricing);
+            var saleLineInputs = RecordSaleLineMapping.BuildSaleLineInputs(
+                command, lines.ValidatedLines, pricing, context.SalesGstMode);
 
             // After the period and till locks, the customer is the first business lock: the credit decision is
             // made on the balance and settings committed now, and a second due sale for the same
@@ -378,7 +381,7 @@ public sealed class RecordSaleCommandHandler
             context.FiscalYear,
             ValidatedSaleLines.DocumentUnitsOf(lines.ValidatedLines),
             context.BusinessDay.Date,
-            ValidatedSaleLines.SupplyClassesOf(lines.ValidatedLines));
+            context.SalesGstMode == SalesGstMode.NoGst ? null : ValidatedSaleLines.SupplyClassesOf(lines.ValidatedLines));
         var documentOrError = InvoiceDocumentBuilder.Build(issueContext, sale);
         if (documentOrError.IsError)
             return documentOrError.Errors;

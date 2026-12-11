@@ -4,6 +4,7 @@ import {
   Component,
   EventEmitter,
   Input,
+  input,
   Output,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -81,6 +82,8 @@ export class CartTableComponent {
   readonly cartInstance = ++cartTableSequence;
   readonly controlPrefix = `cart-${this.cartInstance}`;
   readonly expiryStatusKey = expiryStatusKey;
+
+  readonly noGstOnline = input(false);
 
   @Input() cartItems: CartItem[] = [];
   @Input() serviceCartItems: ServiceCartLine[] = [];

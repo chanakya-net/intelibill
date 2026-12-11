@@ -21,15 +21,17 @@ public sealed class SaleLinePricer(
     internal async Task<ErrorOr<ValidatedSaleItems>> ValidateLinesAndExpiryAsync(
         RecordSaleCommand command,
         DateOnly businessDate,
+        SalesGstMode mode,
         List<string> warnings,
         CancellationToken cancellationToken)
     {
-        var validationResultOrError = await saleLineValidator.ValidateLinesAsync(command.ShopId, command.Items, warnings, cancellationToken);
+        var validationResultOrError = await saleLineValidator.ValidateLinesAsync(
+            command.ShopId, command.Items, warnings, cancellationToken, mode: mode);
         if (validationResultOrError.IsError)
             return validationResultOrError.Errors;
 
         var validatedLines = validationResultOrError.Value.Lines;
-        var hsnCheck = SaleLineHsn.CheckClientAgrees(validatedLines);
+        var hsnCheck = SaleLineHsn.CheckClientAgrees(validatedLines, mode);
         if (hsnCheck.IsError)
             return hsnCheck.Errors;
 
@@ -54,13 +56,15 @@ public sealed class SaleLinePricer(
         DateTimeOffset soldAt,
         IReadOnlyList<ValidatedSaleLine> validatedLines,
         InstantDiscount effectiveSaleDiscount,
+        SalesGstMode mode,
         CancellationToken cancellationToken)
     {
         var pricingRequest = RecordSaleLineMapping.BuildPricingRequest(
-            command,
+            command.ShopId,
             soldAt,
             validatedLines,
-            effectiveSaleDiscount);
+            effectiveSaleDiscount,
+            mode);
         return await salePricingCalculator.CalculateAsync(pricingRequest, cancellationToken);
     }
 }

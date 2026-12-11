@@ -236,6 +236,7 @@
         }
 
         <app-cart-table
+          [noGstOnline]="vm.noGstOnline()"
           [cartItems]="vm.cart()"
           [serviceCartItems]="vm.serviceCart()"
           [showGroupedSections]="vm.isMixedCart()"
@@ -389,6 +390,7 @@
         }
 
         <app-cart-checkout-summary
+          [noGstOnline]="vm.noGstOnline()"
           [preview]="vm.checkoutPreview()"
           [loading]="vm.isPreviewLoading()"
           [totalAmount]="vm.totalAmount()"

@@ -126,7 +126,10 @@ function buildService(saleServiceOverrides: Partial<{ verifyCreditNote: ReturnTy
       { provide: CheckoutIntentService, useValue: { changes$: EMPTY, loadUnresolved: vi.fn(async () => []) } },
       { provide: NetworkStatusService, useValue: { canReachApi: vi.fn(() => true) } },
       { provide: ProductCatalogSyncService, useValue: { filterByName: vi.fn(() => []), filterByBarcode: vi.fn(() => []) } },
-      { provide: ShopUpdatesSignalRService, useValue: { updates$: EMPTY, startConnection: vi.fn(), stopConnection: vi.fn() } },
+      {
+        provide: ShopUpdatesSignalRService,
+        useValue: { updates$: EMPTY, reconnected$: EMPTY, startConnection: vi.fn(), stopConnection: vi.fn() },
+      },
       { provide: CustomersFacade, useValue: { allCustomers: signal([]), loadingCustomers: signal(false), loadCustomers: vi.fn() } },
       { provide: InventoryService, useValue: {} },
       { provide: TranslocoService, useValue: { getActiveLang: () => 'en' } },

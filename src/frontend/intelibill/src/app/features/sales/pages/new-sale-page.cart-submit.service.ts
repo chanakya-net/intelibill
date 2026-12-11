@@ -101,7 +101,7 @@ export abstract class NewSalePageCartSubmitService extends NewSalePageCartSelect
   }
 
   getLineSubtotal(item: CartItem): number {
-    return this.cartState.getLineSubtotal(item);
+    return this.noGstOnline() ? this.getLineTotal(item) : this.cartState.getLineSubtotal(item);
   }
 
   getLineTaxAmount(item: CartItem): number {
@@ -109,7 +109,9 @@ export abstract class NewSalePageCartSubmitService extends NewSalePageCartSelect
   }
 
   getLineTotal(item: CartItem): number {
-    return this.cartState.getLineTotal(item);
+    return this.noGstOnline()
+      ? (this.getPreviewLine(item.clientLineKey)?.preTaxAmountBeforeDiscount ?? item.salesPrice * item.quantity)
+      : this.cartState.getLineTotal(item);
   }
 
   getUnitSubtotal(item: CartItem): number {
@@ -121,7 +123,9 @@ export abstract class NewSalePageCartSubmitService extends NewSalePageCartSelect
   }
 
   getUnitFinalPrice(item: CartItem): number {
-    return this.cartState.getUnitFinalPrice(item);
+    return this.noGstOnline()
+      ? (this.getPreviewLine(item.clientLineKey)?.salesPrice ?? item.salesPrice)
+      : this.cartState.getUnitFinalPrice(item);
   }
 
   async onSubmit(): Promise<void> {

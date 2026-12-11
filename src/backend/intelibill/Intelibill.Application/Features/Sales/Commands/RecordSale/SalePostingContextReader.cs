@@ -21,7 +21,10 @@ public sealed class SalePostingContextReader(
         DateTimeOffset SoldAt,
         BusinessDay BusinessDay,
         FiscalYear FiscalYear,
-        InvoiceSeriesKey Series);
+        InvoiceSeriesKey Series)
+    {
+        public SalesGstMode SalesGstMode => SalesGstPolicy.From(SellerProfile.Seller.TaxRegime);
+    }
 
     internal async Task<ErrorOr<SalePostingContext>> CapturePostingContextAsync(
         RecordSaleCommand command,

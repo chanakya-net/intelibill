@@ -73,6 +73,28 @@ describe('ShopGstCatalogueContextService', () => {
     expect(service.capability()).toEqual({ status: 'ready', allowed: false });
   });
 
+  it('only exposes the sales mode from the current resolved shop', async () => {
+    http.expectOne(SHOP_ENDPOINTS.details('a')).flush({ ...details('a', false), salesGstMode: 'NoGst' });
+    http.expectOne(SHOP_ENDPOINTS.gstFilingProfile('a')).flush(null);
+    await Promise.resolve();
+    expect(service.salesGstMode()).toBe('NoGst');
+
+    scope.set({ userId: 'user', shopId: 'b', epoch: 2 });
+    session.set({ activeShopId: 'b' });
+    expect(service.salesGstMode()).toBeUndefined();
+    TestBed.tick();
+    http.expectOne(SHOP_ENDPOINTS.details('b')).flush(null, { status: 500, statusText: 'Error' });
+    http.expectOne(SHOP_ENDPOINTS.gstFilingProfile('b')).flush(null);
+    await Promise.resolve();
+    expect(service.salesGstMode()).toBeUndefined();
+
+    reconnect.next();
+    http.expectOne(SHOP_ENDPOINTS.details('b')).flush({ ...details('b', false), salesGstMode: 'Composition' });
+    http.expectOne(SHOP_ENDPOINTS.gstFilingProfile('b')).flush(null);
+    await Promise.resolve();
+    expect(service.salesGstMode()).toBe('Composition');
+  });
+
   it('drops a read started before a same-shop save', async () => {
     const old = http.expectOne(SHOP_ENDPOINTS.details('a'));
     http.expectOne(SHOP_ENDPOINTS.gstFilingProfile('a')).flush(null);

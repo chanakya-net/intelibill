@@ -17,6 +17,7 @@ import type {
 import { ShopDetails } from '../../shops/services/shop.service';
 import {
   declarationKey,
+  isUnregisteredReceipt,
   discountIncludingTax,
   documentTitleKey,
   lineTaxAmount,
@@ -54,6 +55,11 @@ export class SaleInvoiceA4Component {
 
   get document(): InvoiceDocument | null {
     return this.sampleDocument ?? this.sale?.document ?? null;
+  }
+
+  get showGstDetails(): boolean {
+    const document = this.document;
+    return document !== null && !isUnregisteredReceipt(document);
   }
 
   get legacyDiscountIncludingTax(): number {

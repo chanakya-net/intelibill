@@ -160,3 +160,10 @@ Type in the Person, Action or Record type filter to find a choice, then select i
 The active-shop details response supplies `canUseGstReturns`. The Finance navigation and GST report routes require
 this capability in addition to the owner/manager permission. Loading, failed and older responses without the field
 keep the entry unavailable; a failed capability read can be retried. The API must be deployed before this web gate.
+
+### Online receipts for unregistered sellers
+
+When the active shop is saved as **Unregistered**, online checkout displays final selling prices
+and hides GST and HSN/SAC controls. A4 and thermal copies print the declaration on the issued
+receipt. The onboarding audit covers a real checkout with a legacy GST rate and checks the receipt
+and stock movement against the API and database.

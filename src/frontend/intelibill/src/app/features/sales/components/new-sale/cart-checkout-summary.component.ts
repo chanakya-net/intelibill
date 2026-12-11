@@ -7,6 +7,7 @@ import {
   OnChanges,
   Output,
   inject,
+  input,
 } from '@angular/core';
 import { AbstractControl, FormsModule } from '@angular/forms';
 import {
@@ -50,6 +51,8 @@ export class CartCheckoutSummaryComponent implements OnChanges {
     this.shortcuts?.formatCombo('Mod+Enter') ?? ['Ctrl', '↵'];
 
   settledTotalAmount: number | null = null;
+
+  readonly noGstOnline = input(false);
 
   @Input() preview: SalePreviewDto | null = null;
   @Input() loading = false;

@@ -514,3 +514,12 @@ GSTR-2B case locking is a bounded, ID-ordered query: the requested limit is part
 Shop details and successful tax-profile updates expose `canUseGstReturns`, derived from the saved Regular regime
 and a normalized, checksum-valid GSTIN. The GST Returns overview uses the same rule. This flag does not grant
 access: membership, role and licence checks remain authoritative. Deploy the API field before the web gate.
+
+### Online sales GST mode
+
+Scoped shop details expose `salesGstMode` independently of GST Returns eligibility.
+Online preview and posting share one pricing mapping. A saved unregistered seller sets the
+effective sales rate to zero before discounts and rounding. Sale lines omit HSN/SAC and GST
+classification for those receipts. Catalogue data, purchase costs and offline issuance retain
+their own rules. Posting still captures the seller profile and checks issuance eligibility before
+allocating a document number. Setup uses the same pricing rule to evaluate the sample without writes.

@@ -78,6 +78,7 @@ export interface ShopMemberDto {
 
 export interface ShopDetails {
   readonly canUseGstReturns?: boolean;
+  readonly salesGstMode?: 'Undeclared' | 'NoGst' | 'Composition' | 'Regular';
   readonly shopId: string;
   readonly name: string;
   readonly address: string;

@@ -257,6 +257,7 @@ export abstract class NewSalePageLifecycleService extends NewSalePageStateServic
         this.isOfflineMode();
         this.isOfflineEligible();
         this.snapshotCompletedAt();
+        this.noGstOnline();
         this.saleDiscountType();
         this.saleDiscountValue();
         if (!this.cartBootstrapped()) {

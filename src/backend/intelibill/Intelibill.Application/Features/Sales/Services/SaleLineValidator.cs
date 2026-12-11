@@ -20,7 +20,8 @@ internal sealed class SaleLineValidator(
         IReadOnlyList<RecordSaleItemCommand> items,
         List<string> warnings,
         CancellationToken cancellationToken,
-        bool allowInsufficientStock = false)
+        bool allowInsufficientStock = false,
+        SalesGstMode mode = SalesGstMode.Undeclared)
     {
         var itemNameById = new Dictionary<Guid, string>();
         var validatedByIndex = new Dictionary<int, ValidatedSaleLine>(items.Count);
@@ -44,6 +45,7 @@ internal sealed class SaleLineValidator(
                 goodsLines.Select(x => x.Command).ToList(),
                 warnings,
                 allowInsufficientStock,
+                mode,
                 cancellationToken);
             if (goodsOrError.IsError)
             {
@@ -63,7 +65,7 @@ internal sealed class SaleLineValidator(
 
         foreach (var (index, cmd) in serviceLines)
         {
-            var serviceLineOrError = await ValidateServiceLineAsync(shopId, cmd, warnings, cancellationToken);
+            var serviceLineOrError = await ValidateServiceLineAsync(shopId, cmd, warnings, mode, cancellationToken);
             if (serviceLineOrError.IsError)
             {
                 return serviceLineOrError.Errors;
@@ -85,18 +87,20 @@ internal sealed class SaleLineValidator(
         Guid shopId,
         RecordSaleItemCommand cmd,
         List<string> warnings,
+        SalesGstMode mode,
         CancellationToken cancellationToken)
     {
         if (serviceRepository is null)
         {
             return Errors.Sale.ServiceNotFound;
         }
-        if (!IsValidTaxRatePercent(cmd.TaxRatePercent))
+        if (mode != SalesGstMode.NoGst && !IsValidTaxRatePercent(cmd.TaxRatePercent))
         {
             return Errors.Sale.InvalidTaxRatePercent;
         }
 
-        if (!string.IsNullOrWhiteSpace(cmd.HsnCode) && !Domain.Common.HsnCode.IsWellFormed(cmd.HsnCode))
+        if (mode != SalesGstMode.NoGst && !string.IsNullOrWhiteSpace(cmd.HsnCode)
+            && !Domain.Common.HsnCode.IsWellFormed(cmd.HsnCode))
         {
             return Errors.Sale.InvalidHsnCode;
         }
@@ -128,8 +132,8 @@ internal sealed class SaleLineValidator(
         }
 
         var hasMismatch = cmd.SalesPrice != service.Price
-            || cmd.TaxRatePercent != service.TaxRatePercent
-            || cmd.IsPriceIncludingTax != service.TaxIncluded;
+            || (mode != SalesGstMode.NoGst
+                && (cmd.TaxRatePercent != service.TaxRatePercent || cmd.IsPriceIncludingTax != service.TaxIncluded));
 
         if (hasMismatch)
         {
@@ -149,6 +153,7 @@ internal sealed class SaleLineValidator(
         IReadOnlyList<RecordSaleItemCommand> items,
         List<string> warnings,
         bool allowInsufficientStock,
+        SalesGstMode mode,
         CancellationToken cancellationToken)
     {
         var lineContexts = new List<(RecordSaleItemCommand Cmd, InventoryBatch Batch)>();
@@ -195,7 +200,8 @@ internal sealed class SaleLineValidator(
                 inventoryByItemId,
                 requestedQuantityByBatchId,
                 warnings,
-                allowInsufficientStock);
+                allowInsufficientStock,
+                mode);
             if (lineOrError.IsError)
                 return lineOrError.Errors;
 
@@ -212,12 +218,14 @@ internal sealed class SaleLineValidator(
         Dictionary<Guid, Domain.Entities.Inventory> inventoryByItemId,
         Dictionary<Guid, decimal> requestedQuantityByBatchId,
         List<string> warnings,
-        bool allowInsufficientStock)
+        bool allowInsufficientStock,
+        SalesGstMode mode)
     {
-        if (!IsValidTaxRatePercent(cmdItem.TaxRatePercent))
+        if (mode != SalesGstMode.NoGst && !IsValidTaxRatePercent(cmdItem.TaxRatePercent))
             return Errors.Sale.InvalidTaxRatePercent;
 
-        if (!string.IsNullOrWhiteSpace(cmdItem.HsnCode) && !Domain.Common.HsnCode.IsWellFormed(cmdItem.HsnCode))
+        if (mode != SalesGstMode.NoGst && !string.IsNullOrWhiteSpace(cmdItem.HsnCode)
+            && !Domain.Common.HsnCode.IsWellFormed(cmdItem.HsnCode))
             return Errors.Sale.InvalidHsnCode;
 
         if (!item.IsActive)
@@ -243,8 +251,8 @@ internal sealed class SaleLineValidator(
         var hasMismatch = cmdItem.CostPrice != batch.CostPrice
             || cmdItem.SalesPrice != batch.SalesPrice
             || cmdItem.Mrp != batch.Mrp
-            || cmdItem.TaxRatePercent != batch.TaxRatePercent
-            || cmdItem.IsPriceIncludingTax != batch.TaxIncluded;
+            || (mode != SalesGstMode.NoGst
+                && (cmdItem.TaxRatePercent != batch.TaxRatePercent || cmdItem.IsPriceIncludingTax != batch.TaxIncluded));
 
         if (hasMismatch)
             warnings.Add($"Price mismatch for item '{item.Name}' (barcode: {item.Barcode}, batch: {batch.BatchNumber}).");

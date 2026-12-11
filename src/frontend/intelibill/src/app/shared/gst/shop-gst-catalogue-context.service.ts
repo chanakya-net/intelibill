@@ -29,18 +29,28 @@ export class ShopGstCatalogueContextService {
 
   readonly isRegularShop = signal(false);
   readonly minHsnDigits = signal(4);
-  private readonly capabilityState = signal<GstReturnsCapability>({ status: 'loading' });
+  private readonly details = signal<ShopDetails | null | undefined>(undefined);
   private readonly readScope = signal<{ userId: string; shopId: string; epoch: number } | null>(null);
-  readonly capability = computed<GstReturnsCapability>(() => {
+  private readonly scopedDetails = computed(() => {
     const scope = this.shopContext?.scope();
     const readScope = this.readScope();
     if (!scope || !readScope || this.shopContext?.dataRestricted()
       || this.auth?.session()?.activeShopId !== scope.shopId
       || scope.userId !== readScope.userId || scope.shopId !== readScope.shopId || scope.epoch !== readScope.epoch) {
+      return undefined;
+    }
+    return this.details();
+  });
+  readonly capability = computed<GstReturnsCapability>(() => {
+    const details = this.scopedDetails();
+    if (details === undefined) {
       return { status: 'loading' };
     }
-    return this.capabilityState();
+    return typeof details?.canUseGstReturns === 'boolean'
+      ? { status: 'ready', allowed: details.canUseGstReturns }
+      : { status: 'error' };
   });
+  readonly salesGstMode = computed(() => this.scopedDetails()?.salesGstMode);
   private loadedScopeKey = '';
   private generation = 0;
 
@@ -61,7 +71,7 @@ export class ShopGstCatalogueContextService {
         this.loadedScopeKey = '';
         this.readScope.set(null);
         this.generation++;
-        this.capabilityState.set({ status: 'loading' });
+        this.details.set(undefined);
         this.isRegularShop.set(false);
         this.minHsnDigits.set(4);
         return;
@@ -91,7 +101,7 @@ export class ShopGstCatalogueContextService {
       return;
     }
     const generation = ++this.generation;
-    this.capabilityState.set({ status: 'loading' });
+    this.details.set(undefined);
     const options = { context: scopedRequestContext(owner) };
     const shop = firstValueFrom(this.http.get<ShopDetails>(SHOP_ENDPOINTS.details(shopId), options)
       .pipe(catchError(() => of(null))));
@@ -101,9 +111,7 @@ export class ShopGstCatalogueContextService {
       if (!this.isCurrent(key, generation)) {
         return;
       }
-      this.capabilityState.set(typeof details?.canUseGstReturns === 'boolean'
-        ? { status: 'ready', allowed: details.canUseGstReturns }
-        : { status: 'error' });
+      this.details.set(details?.shopId === shopId ? details : null);
     });
     void Promise.all([shop, filing]).then(([details, profile]) => {
       if (!this.isCurrent(key, generation)) {

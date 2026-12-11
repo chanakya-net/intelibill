@@ -266,3 +266,10 @@ The Person, Action and Record type comboboxes match display labels locally. Sear
 The active-shop details response supplies `canUseGstReturns`. The Finance navigation and GST report routes require
 this capability in addition to the owner/manager permission. Loading, failed and older responses without the field
 keep the entry unavailable; a failed capability read can be retried. The API must be deployed before this web gate.
+
+### Online checkout GST mode
+
+Checkout uses the resolved `salesGstMode` from active-shop details to hide GST controls only in
+online `NoGst` mode. A pending, failed or stale shop read cannot enable that mode. The cart keeps
+stored line inputs for checkout and offline pricing. A4 and thermal views use the receipt type and
+seller regime in the document snapshot so reprints keep the original treatment after a profile change.
