@@ -10,7 +10,7 @@ import { TranslocoPipe } from '@jsverse/transloco';
 import { LucidePencil, LucidePlus, LucideUsers } from '@lucide/angular';
 
 import { LocaleMoneyPipe } from '../../../shared/pipes/locale-money.pipe';
-import { Customer } from '../services/customer.service';
+import type { Customer } from '../services/customer.service';
 import { creditPolicyLabelKey } from '../utils/credit-policy.util';
 import {
   customerStatus as deriveCustomerStatus,
@@ -44,10 +44,10 @@ export class CustomersTableComponent {
   @Input() pageNumber = 1;
   @Input() pageSize = 20;
 
-  @Output() pageChange = new EventEmitter<{ page: number; rows: number }>();
-  @Output() openCustomerAccount = new EventEmitter<Customer>();
-  @Output() openEditCustomer = new EventEmitter<Customer>();
-  @Output() newTransaction = new EventEmitter<Customer>();
+  @Output() readonly pageChange = new EventEmitter<{ page: number; rows: number }>();
+  @Output() readonly openCustomerAccount = new EventEmitter<Customer>();
+  @Output() readonly openEditCustomer = new EventEmitter<Customer>();
+  @Output() readonly newTransaction = new EventEmitter<Customer>();
 
   readonly emptyIcon = LucideUsers.icon;
 

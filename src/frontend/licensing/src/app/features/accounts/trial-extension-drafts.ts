@@ -42,7 +42,9 @@ export class TrialExtensionDrafts {
         const key = scopeKey(adminId, accountId);
         const read = store.get(key);
         let result: T;
-        read.onsuccess = () => { result = visit(read.result ?? null, store, key); };
+        read.onsuccess = () => {
+          result = visit(read.result ?? null, store, key);
+        };
         tx.oncomplete = () => resolve(result);
         tx.onabort = () => reject(tx.error);
       });

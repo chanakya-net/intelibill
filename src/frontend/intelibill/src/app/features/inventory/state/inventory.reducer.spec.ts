@@ -1,6 +1,7 @@
 import type { Item } from '../services/inventory.models';
 import { InventoryActions } from './inventory.actions';
-import { InventoryState, inventoryReducer } from './inventory.reducer';
+import type { InventoryState } from './inventory.reducer';
+import { inventoryReducer } from './inventory.reducer';
 
 const milkItem: Item = {
   id: 'item-1',
@@ -21,6 +22,7 @@ const milkItem: Item = {
   quantityScale: 0,
 };
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('inventoryReducer', () => {
   const initialState = inventoryReducer(undefined, { type: '@@INIT' } as never);
 

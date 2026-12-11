@@ -1,7 +1,7 @@
 import {
+  type ElementRef,
   ChangeDetectionStrategy,
   Component,
-  ElementRef,
   EventEmitter,
   Input,
   Output,
@@ -14,7 +14,7 @@ import { IbKbdComponent } from '@intelibill/ui';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { LucideSearch, LucideX } from '@lucide/angular';
 
-import { DiscountRuleType } from '../services/discount.service';
+import type { DiscountRuleType } from '../services/discount.service';
 
 export type DiscountStatusFilter = 'active' | 'disabled' | 'expired' | 'all';
 export type DiscountSortOption = 'created_desc' | 'created_asc' | 'name_asc' | 'name_desc';
@@ -44,10 +44,10 @@ export class DiscountsFilterBarComponent {
   @Input({ required: true }) ruleTypeFilter: DiscountRuleType | '' = '';
   @Input({ required: true }) sortValue: DiscountSortOption = 'created_desc';
 
-  @Output() searchValueChange = new EventEmitter<string>();
-  @Output() statusFilterChange = new EventEmitter<DiscountStatusFilter>();
-  @Output() ruleTypeFilterChange = new EventEmitter<DiscountRuleType | ''>();
-  @Output() sortValueChange = new EventEmitter<DiscountSortOption>();
+  @Output() readonly searchValueChange = new EventEmitter<string>();
+  @Output() readonly statusFilterChange = new EventEmitter<DiscountStatusFilter>();
+  @Output() readonly ruleTypeFilterChange = new EventEmitter<DiscountRuleType | ''>();
+  @Output() readonly sortValueChange = new EventEmitter<DiscountSortOption>();
 
   private readonly statusOptionKeys: SelectOption<DiscountStatusFilter>[] = [
     { label: 'discounts.filters.status.active', value: 'active' },

@@ -1,3 +1,4 @@
+import { requiredValue } from '../../helpers/required-value';
 import { batchPage, isBatchPageUrl } from '../fixtures/batch-directory.fixture';
 import { expect, type Page, type Route } from '@playwright/test';
 import { session, SHOP_A, shops } from './purchase-receiving-server';
@@ -80,8 +81,14 @@ export function receiptDrafts(page: Page): Promise<ReceiptDraftEvidence[]> {
       const db = opening.result;
       const tx = db.transaction('drafts', 'readonly');
       const records = tx.objectStore('drafts').getAll();
-      tx.oncomplete = () => { db.close(); resolve(records.result); };
-      tx.onerror = () => { db.close(); reject(tx.error); };
+      tx.oncomplete = () => {
+        db.close();
+        resolve(records.result);
+      };
+      tx.onerror = () => {
+        db.close();
+        reject(tx.error);
+      };
     };
   }));
 }
@@ -116,7 +123,7 @@ export async function installReceiptFixture(page: Page, role = 'Owner') {
   await page.route(correctionPath, (route) => {
     const body = route.request().postDataJSON() as WireCorrection;
     state.posts.push(body);
-    state.postBodies.push(route.request().postData()!);
+    state.postBodies.push(requiredValue(route.request().postData()));
     state.sequence.push('POST');
     if (state.dropNext) {
       state.dropNext = false;

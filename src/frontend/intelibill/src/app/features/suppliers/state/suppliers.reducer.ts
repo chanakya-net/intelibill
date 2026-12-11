@@ -1,16 +1,16 @@
 import { ShopContextActions } from '../../../core/context/shop-context.actions';
 import {
-  PartyDirectoryQuery,
-  SupplierDirectorySummary,
+  type PartyDirectoryQuery,
+  type SupplierDirectorySummary,
   EMPTY_SUPPLIER_SUMMARY,
   DEFAULT_DIRECTORY_QUERY,
 } from '../../../shared/models/party-directory.models';
-import { createEntityAdapter, EntityState } from '@ngrx/entity';
+import { type EntityState, createEntityAdapter } from '@ngrx/entity';
 import { createFeature, createReducer, on } from '@ngrx/store';
 
-import { SupplierLedgerEntry } from '../services/supplier-ledger.service';
-import { Supplier } from '../services/supplier.service';
-import { SupplierMutationType, SuppliersActions } from './suppliers.actions';
+import type { SupplierLedgerEntry } from '../services/supplier-ledger.service';
+import type { Supplier } from '../services/supplier.service';
+import { type SupplierMutationType, SuppliersActions } from './suppliers.actions';
 
 export const suppliersFeatureKey = 'suppliers';
 

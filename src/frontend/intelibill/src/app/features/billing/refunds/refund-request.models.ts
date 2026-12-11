@@ -124,14 +124,24 @@ export function isValidRefundRequest(value: unknown, account: string): value is 
     typeof r['refundRequestId'] === 'string' && isUuid(r['refundRequestId']) &&
     r['accountId'] === account && isBillingReference(r['reference'], 'REF') &&
     isBillingReference(r['confirmationReference'], 'RCT') &&
-    typeof r['orderId'] === 'string' && isUuid(r['orderId']) &&
+    validRefundPayment(r) && validRefundAmounts(r) && validRefundMetadata(r);
+}
+
+function validRefundPayment(r: Record<string, unknown>): boolean {
+  return typeof r['orderId'] === 'string' && isUuid(r['orderId']) &&
     typeof r['confirmationId'] === 'string' && isUuid(r['confirmationId']) &&
-    typeof r['status'] === 'string' && (REFUND_STATUSES as readonly string[]).includes(r['status']) &&
-    typeof r['paymentAmountPaise'] === 'number' && Number.isSafeInteger(r['paymentAmountPaise']) &&
+    typeof r['status'] === 'string' && (REFUND_STATUSES as readonly string[]).includes(r['status']);
+}
+
+function validRefundAmounts(r: Record<string, unknown>): boolean {
+  return typeof r['paymentAmountPaise'] === 'number' && Number.isSafeInteger(r['paymentAmountPaise']) &&
     r['paymentAmountPaise'] > 0 && r['paymentAmountPaise'] <= REFUND_MAX_PAISE &&
     typeof r['amountPaise'] === 'number' && Number.isSafeInteger(r['amountPaise']) &&
-    r['amountPaise'] > 0 && r['amountPaise'] <= (r['paymentAmountPaise'] as number) &&
-    validRefundOutcome(r) && r['currency'] === 'INR' &&
+    r['amountPaise'] > 0 && r['amountPaise'] <= r['paymentAmountPaise'];
+}
+
+function validRefundMetadata(r: Record<string, unknown>): boolean {
+  return validRefundOutcome(r) && r['currency'] === 'INR' &&
     typeof r['reason'] === 'string' && normalizeRefundReason(r['reason']) === r['reason'] &&
     typeof r['requestedAt'] === 'string' && Number.isFinite(Date.parse(r['requestedAt']));
 }
@@ -148,8 +158,8 @@ export function validateRefundPage(value: unknown, account: string): RefundReque
   return {
     schemaVersion: 1,
     accountId: account,
-    items: items as RefundRequestItem[],
-    nextCursor: cursor as string | null,
+    items: items,
+    nextCursor: cursor,
   };
 }
 

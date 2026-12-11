@@ -6,6 +6,7 @@ import { TranslocoTestingModule } from '@jsverse/transloco';
 import { InventoryService } from '../../../inventory/services/inventory.service';
 import { DiscountTargetItemsComponent } from './discount-target-items.component';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('DiscountTargetItemsComponent', () => {
   const makeBatch = (
     overrides: Partial<{

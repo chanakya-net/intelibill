@@ -1,7 +1,15 @@
 import { chooseRecord } from './record-picker';
 import { join } from 'node:path';
 import { expect, type Page } from '@playwright/test';
-import { adminWeb, cfg, createDelayedRouteGate, evidence, inspectProvider, settleFrames, signalHost } from './licence-notice-planning-fixture';
+import {
+  adminWeb,
+  cfg,
+  createDelayedRouteGate,
+  evidence,
+  inspectProvider,
+  settleFrames,
+  signalHost
+} from './licence-notice-planning-fixture';
 
 export async function verifyBillingOperatorWithStaleCommercialRace(page: Page) {
   await page.goto(`${adminWeb}/accounts`);

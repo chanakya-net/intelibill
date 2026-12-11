@@ -1,3 +1,4 @@
+import { requiredValue } from '../../helpers/required-value';
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 
 import {
@@ -14,7 +15,6 @@ import {
   createFixtureSigner,
   durableState,
   installOfflineSaleFixture,
-  permitFieldsFor,
   readClockRow,
   readLeaseRow,
   readQueueRows,
@@ -71,7 +71,7 @@ const queuedDialog = (page: Page) => page.getByRole('dialog', { name: 'Sale Queu
 /** Enables offline billing through the normal online UI, waits for the signed permit and its clock checkpoint. */
 async function enableOnline(page: Page): Promise<OfflineSaleFixture> {
   const fixture = await installOfflineSaleFixture(page, signer);
-  await page.goto(`${server!.origin}/sales/new`);
+  await page.goto(`${requiredValue(server).origin}/sales/new`);
   await page.locator('.shell-main').waitFor({ timeout: 30_000 });
 
   const toggle = page.locator('.offline-sales-toggle');
@@ -106,13 +106,13 @@ async function addToCart(page: Page): Promise<void> {
 async function startNextSale(page: Page): Promise<void> {
   await queuedDialog(page).getByRole('button').last().click();
   await expect(queuedDialog(page)).toBeHidden();
-  await page.goto(`${server!.origin}/sales/new`);
+  await page.goto(`${requiredValue(server).origin}/sales/new`);
   await page.locator('.shell-main').waitFor({ timeout: 30_000 });
 }
 
 /** Replaces the stored permit on the real lease row with another one, leaving everything else as found. */
 async function storePermit(page: Page, permit: Record<string, unknown> | null): Promise<LeaseRow> {
-  const row = (await readLeaseRow(page))!;
+  const row = requiredValue((await readLeaseRow(page)));
   await writeLeaseRow(page, { ...row, lease: { ...row.lease, offlinePermit: permit } });
   return row;
 }
@@ -128,7 +128,7 @@ async function expectRefused(page: Page, message: string, before: Awaited<Return
 
 test('a valid signed permit issues one invoice; an expired one then issues nothing and names the deadline', async ({ page, context }) => {
   const fixture = await enableOnline(page);
-  const delivered = fixture.delivered.at(-1)!;
+  const delivered = requiredValue(fixture.delivered.at(-1));
   await goOffline(context, page);
 
   await addToCart(page);
@@ -136,7 +136,7 @@ test('a valid signed permit issues one invoice; an expired one then issues nothi
   await expect(queuedDialog(page)).toBeVisible();
   await expect(queuedDialog(page)).toContainText('A/2627/000001');
 
-  const lease = (await readLeaseRow(page))!;
+  const lease = requiredValue((await readLeaseRow(page)));
   expect(lease.lease.nextNumber).toBe(2);
   expect(lease.lease.remainingCount).toBe(99);
   expect(lease.claim ?? null).toBeNull();
@@ -168,7 +168,7 @@ test('a valid signed permit issues one invoice; an expired one then issues nothi
 
   // The issued invoice prints from the device, owner-bound.
   const print = await context.newPage();
-  await print.goto(`${server!.origin}/sales/${row.payload['clientSaleId']}/print?template=a4&offline=1`);
+  await print.goto(`${requiredValue(server).origin}/sales/${row.payload['clientSaleId']}/print?template=a4&offline=1`);
   await expect(print.getByText('A/2627/000001').first()).toBeVisible({ timeout: 30_000 });
   await print.close();
 
@@ -190,7 +190,7 @@ test('a valid signed permit issues one invoice; an expired one then issues nothi
 
 test('forged, untrusted, out-of-scope, edited and missing permits take no number and queue nothing', async ({ page, context }) => {
   const fixture = await enableOnline(page);
-  const genuine = fixture.delivered.at(-1)!;
+  const genuine = requiredValue(fixture.delivered.at(-1));
   await goOffline(context, page);
   await addToCart(page);
 
@@ -239,11 +239,14 @@ test('forged, untrusted, out-of-scope, edited and missing permits take no number
   await storePermit(page, original);
   await submit(page).click();
   await expect(queuedDialog(page)).toContainText('A/2627/000001');
-  expect((await readLeaseRow(page))!.lease.nextNumber).toBe(2);
+  expect(requiredValue((await readLeaseRow(page))).lease.nextNumber).toBe(2);
   expect(await readQueueRows(page)).toHaveLength(2);
 });
 
-test('a clock set back latches a refusal that survives restoring the clock and an offline reload, until verified online again', async ({ page, context }) => {
+test('a clock set back latches a refusal that survives restoring the clock and an offline reload, until verified online again', async ({
+  page,
+  context
+}) => {
   await page.clock.install();
   const fixture = await enableOnline(page);
   expect(fixture.delivered).toHaveLength(1);
@@ -270,7 +273,7 @@ test('a clock set back latches a refusal that survives restoring the clock and a
   await submit(page).click();
   await expect(page.getByText(MSG_CLOCK, { exact: false }).first()).toBeVisible();
   await expect(queuedDialog(page)).toHaveCount(0);
-  const latched = (await readClockRow(page))!.checkpoint;
+  const latched = requiredValue((await readClockRow(page))).checkpoint;
   expect(latched['blocked']).toMatchObject({ reason: 'WallClockMovedBack' });
   expect(await durableState(page)).toEqual(before);
 
@@ -281,7 +284,7 @@ test('a clock set back latches a refusal that survives restoring the clock and a
   // Nor does an offline reload: the latch is stored, not remembered.
   await page.reload();
   await page.locator('.shell-main').waitFor({ timeout: 30_000 });
-  expect((await readClockRow(page))!.checkpoint['blocked']).toMatchObject({ reason: 'WallClockMovedBack' });
+  expect(requiredValue((await readClockRow(page))).checkpoint['blocked']).toMatchObject({ reason: 'WallClockMovedBack' });
   await addToCart(page);
   await expectRefused(page, MSG_CLOCK, await durableState(page));
 
@@ -305,18 +308,23 @@ test('a clock set back latches a refusal that survives restoring the clock and a
     await page.waitForTimeout(2000);
     expect(fixture.delivered.length).toBe(2);
   }).toPass({ timeout: 90_000 });
-  await expect.poll(async () => (await readClockRow(page))?.checkpoint['permitId'], { timeout: 30_000 }).toBe(fixture.delivered[1].fields.permitId);
-  expect((await readClockRow(page))!.checkpoint['blocked']).toBeNull();
+  await expect.poll(async () => (await readClockRow(page))?.checkpoint['permitId'], { timeout: 30_000 }).toBe(
+    fixture.delivered[1].fields.permitId
+  );
+  expect(requiredValue((await readClockRow(page))).checkpoint['blocked']).toBeNull();
 
   await context.setOffline(true);
   await submit(page).click();
   await expect(queuedDialog(page)).toContainText('A/2627/000002');
-  const second = (await readQueueRows(page)).find((row) => row.invoiceNumber === 'A/2627/000002')!;
+  const second = requiredValue((await readQueueRows(page)).find((row) => row.invoiceNumber === 'A/2627/000002'));
   expect(second.payload['licenceEvidence']['permitId']).toBe(fixture.delivered[1].fields.permitId);
-  expect((await readLeaseRow(page))!.lease.nextNumber).toBe(3);
+  expect(requiredValue((await readLeaseRow(page))).lease.nextNumber).toBe(3);
 });
 
-test('two tabs never share or skip a number, and a permit that ends while a sale is held gives its number back', async ({ page, context }) => {
+test('two tabs never share or skip a number, and a permit that ends while a sale is held gives its number back', async ({
+  page,
+  context
+}) => {
   // A test-side barrier in front of the real WebCrypto verify: it only waits, then delegates to the native call.
   await context.addInitScript(() => {
     const native = SubtleCrypto.prototype.verify;
@@ -324,16 +332,18 @@ test('two tabs never share or skip a number, and a permit that ends while a sale
     (window as unknown as { __permitBarrier: typeof state }).__permitBarrier = state;
     SubtleCrypto.prototype.verify = async function (this: SubtleCrypto, ...args: Parameters<SubtleCrypto['verify']>) {
       state.calls += 1;
-      if (state.holdAt === state.calls) await new Promise<void>((resume) => { state.release = resume; });
+      if (state.holdAt === state.calls) await new Promise<void>((resume) => {
+        state.release = resume;
+      });
       return native.apply(this, args);
     };
   });
   await page.clock.install();
   const fixture = await enableOnline(page);
-  const genuine = fixture.delivered.at(-1)!;
+  const genuine = requiredValue(fixture.delivered.at(-1));
   await goOffline(context, page);
   const sibling = await context.newPage();
-  await sibling.goto(`${server!.origin}/sales/new`);
+  await sibling.goto(`${requiredValue(server).origin}/sales/new`);
   await sibling.locator('.shell-main').waitFor({ timeout: 30_000 });
   await addToCart(page);
   await addToCart(sibling);
@@ -353,7 +363,7 @@ test('two tabs never share or skip a number, and a permit that ends while a sale
   await expect.poll(claimed, { timeout: 30_000 }).toMatchObject({ leaseId: LEASE_ID, number: 1 });
   await submit(sibling).click();
   await sibling.waitForTimeout(1500);
-  expect((await readLeaseRow(page))!.lease.nextNumber).toBe(2);
+  expect(requiredValue((await readLeaseRow(page))).lease.nextNumber).toBe(2);
   expect(await readQueueRows(page)).toHaveLength(0);
   await expect(queuedDialog(sibling)).toHaveCount(0);
 
@@ -362,7 +372,7 @@ test('two tabs never share or skip a number, and a permit that ends while a sale
   await expect(queuedDialog(sibling)).toContainText('A/2627/000002');
   const issued = (await readQueueRows(page)).map((row) => row.invoiceNumber).sort();
   expect(issued).toEqual(['A/2627/000001', 'A/2627/000002']);
-  expect((await readLeaseRow(page))!).toMatchObject({ lease: { nextNumber: 3 } });
+  expect(requiredValue((await readLeaseRow(page)))).toMatchObject({ lease: { nextNumber: 3 } });
   expect(await claimed()).toBeNull();
 
   // 2. Held again with number 3 taken; the signed deadline passes before the second guard finishes.
@@ -379,7 +389,7 @@ test('two tabs never share or skip a number, and a permit that ends while a sale
   await expect(page.getByTestId('offline-permit-ended')).toContainText('IST');
   await expect(queuedDialog(page)).toHaveCount(0);
   // Number 3 was given back: no gap, no new row, and the two issued rows are untouched.
-  expect((await readLeaseRow(page))!.lease.nextNumber).toBe(3);
+  expect(requiredValue((await readLeaseRow(page))).lease.nextNumber).toBe(3);
   expect(await claimed()).toBeNull();
   expect(await readQueueRows(page)).toEqual(rowsBefore);
 });
@@ -408,8 +418,10 @@ test('reconnect sends the permit frozen in IndexedDB byte for byte', async ({ pa
   await page.route('**/api/sales/offline-sync', route => route.fulfill({ json: { results: [] } }));
   const sent = page.waitForRequest(request => request.url().endsWith('/api/sales/offline-sync'), { timeout: 30_000 });
   await context.setOffline(false);
-  const invoices = (await sent).postDataJSON().sales as Record<string, any>[];
-  const invoice = invoices.find(sale => sale['invoiceNumber'] === queued.invoiceNumber)!;
+  const invoices = (await sent).postDataJSON().sales as {
+    invoiceNumber: string; clientSaleId: string; soldAt: string; licenceEvidence?: { signedPermit: string };
+  }[];
+  const invoice = requiredValue(invoices.find(sale => sale['invoiceNumber'] === queued.invoiceNumber));
   const legacy = invoices.find(sale => sale['clientSaleId'] === clientSaleId);
   expect(legacy).toBeDefined();
   expect(legacy).not.toHaveProperty('licenceEvidence');

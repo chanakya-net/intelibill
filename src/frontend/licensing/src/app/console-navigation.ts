@@ -1,3 +1,5 @@
+import { consoleIcon } from './console-icon';
+import type { LucideIconData } from '@lucide/angular';
 import {
   LucideAlertTriangle,
   LucideArrowLeftRight,
@@ -19,8 +21,7 @@ import {
   LucideUndo2,
   LucideUsers,
   LucideWallet,
-  type LucideIconData,
-} from '@lucide/angular';
+} from '@lucide/icons';
 
 import { devicePermitReaders } from './features/accounts/device-permit-api.service';
 import { accessAttentionReaders } from './features/attention/access-attention-api.service';
@@ -58,7 +59,7 @@ export function consoleNavGroups(capabilities: readonly string[]): readonly Cons
         {
           labelKey: 'console.nav.overview',
           route: '/',
-          icon: LucideHouse.icon,
+          icon: consoleIcon(LucideHouse),
           exact: true,
           shortcut: ['Alt', 'Shift', 'H'],
         },
@@ -67,7 +68,7 @@ export function consoleNavGroups(capabilities: readonly string[]): readonly Cons
           landingLabelKey: 'console.landing.deviceSessions',
           descriptionKey: 'console.landing.deviceSessionsDesc',
           route: '/security/sessions',
-          icon: LucideMonitor.icon,
+          icon: consoleIcon(LucideMonitor),
         },
       ],
     },
@@ -92,7 +93,7 @@ function operationsItems(has: (grant: string) => boolean): ConsoleNavItem[] {
       labelKey: 'registeredShops.heading',
       descriptionKey: 'console.landing.registeredShopsDesc',
       route: '/registered-shops',
-      icon: LucideStore.icon,
+      icon: consoleIcon(LucideStore),
     });
   }
   if (accessAttentionReaders.some(has)) {
@@ -100,7 +101,7 @@ function operationsItems(has: (grant: string) => boolean): ConsoleNavItem[] {
       labelKey: 'accessAttention.navLabel',
       descriptionKey: 'console.landing.accessAttentionDesc',
       route: '/attention/access',
-      icon: LucideBell.icon,
+      icon: consoleIcon(LucideBell),
       shortcut: ['Alt', 'Shift', 'X'],
     });
   }
@@ -110,7 +111,7 @@ function operationsItems(has: (grant: string) => boolean): ConsoleNavItem[] {
       landingLabelKey: 'console.landing.accountStatus',
       descriptionKey: 'console.landing.accountStatusDesc',
       route: '/accounts',
-      icon: LucideBuilding.icon,
+      icon: consoleIcon(LucideBuilding),
       shortcut: ['Alt', 'Shift', 'A'],
     });
   } else if (devicePermitReaders.some(has)) {
@@ -118,7 +119,7 @@ function operationsItems(has: (grant: string) => boolean): ConsoleNavItem[] {
       labelKey: 'console.nav.devicePermissions',
       descriptionKey: 'console.landing.devicePermitsDesc',
       route: '/accounts',
-      icon: LucideSmartphone.icon,
+      icon: consoleIcon(LucideSmartphone),
       shortcut: ['Alt', 'Shift', 'A'],
     });
   }
@@ -128,7 +129,7 @@ function operationsItems(has: (grant: string) => boolean): ConsoleNavItem[] {
       landingLabelKey: 'console.landing.earlyReplacement',
       descriptionKey: 'console.landing.earlyReplacementDesc',
       route: '/coverage-exceptions',
-      icon: LucideArrowLeftRight.icon,
+      icon: consoleIcon(LucideArrowLeftRight),
     });
   }
   if (has('security-administrator') || has('support')) {
@@ -137,7 +138,7 @@ function operationsItems(has: (grant: string) => boolean): ConsoleNavItem[] {
       landingLabelKey: 'console.landing.restrictions',
       descriptionKey: 'console.landing.restrictionsDesc',
       route: '/restrictions',
-      icon: LucideBan.icon,
+      icon: consoleIcon(LucideBan),
       exact: true,
       warnTone: true,
     });
@@ -148,7 +149,7 @@ function operationsItems(has: (grant: string) => boolean): ConsoleNavItem[] {
       landingLabelKey: 'console.landing.reopening',
       descriptionKey: 'console.landing.reopeningDesc',
       route: '/restrictions/reopening',
-      icon: LucideRefreshCw.icon,
+      icon: consoleIcon(LucideRefreshCw),
     });
   }
   return items;
@@ -162,7 +163,7 @@ function commercialItems(has: (grant: string) => boolean): ConsoleNavItem[] {
         labelKey: 'financeAttention.navLabel',
         descriptionKey: 'console.landing.financeAttentionDesc',
         route: '/attention/finance',
-        icon: LucideAlertTriangle.icon,
+        icon: consoleIcon(LucideAlertTriangle),
         shortcut: ['Alt', 'Shift', 'F'],
       },
       {
@@ -170,7 +171,7 @@ function commercialItems(has: (grant: string) => boolean): ConsoleNavItem[] {
         landingLabelKey: 'console.landing.manualPayments',
         descriptionKey: 'console.landing.manualPaymentsDesc',
         route: '/payments',
-        icon: LucideWallet.icon,
+        icon: consoleIcon(LucideWallet),
         exact: true,
         shortcut: ['Alt', 'Shift', 'P'],
       },
@@ -179,27 +180,27 @@ function commercialItems(has: (grant: string) => boolean): ConsoleNavItem[] {
         landingLabelKey: 'console.landing.reviewFunds',
         descriptionKey: 'console.landing.reviewFundsDesc',
         route: '/payments/review',
-        icon: LucideCircleCheck.icon,
+        icon: consoleIcon(LucideCircleCheck),
       },
       {
         labelKey: 'console.nav.documents',
         landingLabelKey: 'console.landing.accountingInvoices',
         descriptionKey: 'console.landing.accountingInvoicesDesc',
         route: '/payments/documents',
-        icon: LucideFileText.icon,
+        icon: consoleIcon(LucideFileText),
       },
       {
         labelKey: 'console.nav.refunds',
         landingLabelKey: 'console.landing.refundRequests',
         descriptionKey: 'console.landing.refundRequestsDesc',
         route: '/payments/refunds',
-        icon: LucideUndo2.icon,
+        icon: consoleIcon(LucideUndo2),
       },
       {
         labelKey: 'moneyReport.navLabel',
         descriptionKey: 'console.landing.moneyReportDesc',
         route: '/reports/money',
-        icon: LucideChartBar.icon,
+        icon: consoleIcon(LucideChartBar),
         shortcut: ['Alt', 'Shift', 'R'],
       },
     );
@@ -210,7 +211,7 @@ function commercialItems(has: (grant: string) => boolean): ConsoleNavItem[] {
       landingLabelKey: 'console.landing.catalogueDrafts',
       descriptionKey: 'console.landing.catalogueDraftsDesc',
       route: '/catalogue',
-      icon: LucideTag.icon,
+      icon: consoleIcon(LucideTag),
       shortcut: ['Alt', 'Shift', 'C'],
     });
   }
@@ -226,7 +227,7 @@ function governanceItems(has: (grant: string) => boolean): ConsoleNavItem[] {
         landingLabelKey: 'console.landing.manageAccess',
         descriptionKey: 'console.landing.manageAccessDesc',
         route: '/admin-users',
-        icon: LucideUsers.icon,
+        icon: consoleIcon(LucideUsers),
         exact: true,
       },
     ],
@@ -237,7 +238,7 @@ function governanceItems(has: (grant: string) => boolean): ConsoleNavItem[] {
         landingLabelKey: 'console.landing.manageInvitations',
         descriptionKey: 'console.landing.manageInvitationsDesc',
         route: '/admin-users/invite',
-        icon: LucideMail.icon,
+        icon: consoleIcon(LucideMail),
       },
     ],
     [
@@ -247,7 +248,7 @@ function governanceItems(has: (grant: string) => boolean): ConsoleNavItem[] {
         landingLabelKey: 'console.landing.reviewRecovery',
         descriptionKey: 'console.landing.reviewRecoveryDesc',
         route: '/security/recovery',
-        icon: LucideKeyRound.icon,
+        icon: consoleIcon(LucideKeyRound),
       },
     ],
     [
@@ -257,7 +258,7 @@ function governanceItems(has: (grant: string) => boolean): ConsoleNavItem[] {
         landingLabelKey: 'console.landing.auditHistory',
         descriptionKey: 'console.landing.auditHistoryDesc',
         route: '/audit',
-        icon: LucideClock.icon,
+        icon: consoleIcon(LucideClock),
         shortcut: ['Alt', 'Shift', 'L'],
       },
     ],

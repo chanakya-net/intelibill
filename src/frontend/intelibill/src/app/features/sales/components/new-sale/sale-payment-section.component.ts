@@ -10,7 +10,7 @@ import {
 } from '@lucide/angular';
 
 import type { LocalizedError } from '../../../../core/i18n/api-error-message.service';
-import {
+import type {
   AppliedCreditNote,
   CreditNoteVerifyResponseDto,
   PaymentMethod,
@@ -73,21 +73,21 @@ export class SalePaymentSectionComponent {
   @Input() creditNoteCustomerMismatchWarning = false;
   @Input() creditNoteCustomerMismatchConfirmed = false;
 
-  @Output() methodChanged = new EventEmitter<PaymentMethod>();
-  @Output() paidAmountChanged = new EventEmitter<number | null>();
-  @Output() dueAmountChanged = new EventEmitter<number | null>();
+  @Output() readonly methodChanged = new EventEmitter<PaymentMethod>();
+  @Output() readonly paidAmountChanged = new EventEmitter<number | null>();
+  @Output() readonly dueAmountChanged = new EventEmitter<number | null>();
 
   // Credit note verification outputs
-  @Output() creditNoteCodeChanged = new EventEmitter<string>();
-  @Output() creditNoteVerifyRequested = new EventEmitter<void>();
-  @Output() creditNoteApplyRequested = new EventEmitter<void>();
-  @Output() appliedCreditNoteAmountChanged = new EventEmitter<{
+  @Output() readonly creditNoteCodeChanged = new EventEmitter<string>();
+  @Output() readonly creditNoteVerifyRequested = new EventEmitter<void>();
+  @Output() readonly creditNoteApplyRequested = new EventEmitter<void>();
+  @Output() readonly appliedCreditNoteAmountChanged = new EventEmitter<{
     creditNoteId: string;
     amount: number | null;
   }>();
-  @Output() appliedCreditNoteRemoved = new EventEmitter<string>();
-  @Output() creditNoteCustomerMismatchConfirmedChanged = new EventEmitter<boolean>();
-  @Output() creditNoteCustomerMismatchCancelled = new EventEmitter<void>();
+  @Output() readonly appliedCreditNoteRemoved = new EventEmitter<string>();
+  @Output() readonly creditNoteCustomerMismatchConfirmedChanged = new EventEmitter<boolean>();
+  @Output() readonly creditNoteCustomerMismatchCancelled = new EventEmitter<void>();
 
   fieldError(field: string) {
     return this.localizedError?.fieldErrors.find((error) => error.field === field);

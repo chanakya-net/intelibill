@@ -1,4 +1,4 @@
-import { HttpClient, HttpParams, HttpResponse } from '@angular/common/http';
+import { type HttpResponse, HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { defer, finalize, map, type Observable } from 'rxjs';
 
@@ -7,7 +7,11 @@ import { scopedRequestContext } from '../../../core/context/scoped-request';
 import { ShopContextService } from '../../../core/context/shop-context.service';
 import type { ScopeOwner } from '../../../core/context/shop-scope';
 import type {
-  TallyBatchRequest, TallyDownload, TallyExportRange, TallyGeneratedDownload, TallyHistoryPage,
+  TallyBatchRequest,
+  TallyDownload,
+  TallyExportRange,
+  TallyGeneratedDownload,
+  TallyHistoryPage,
 } from '../models/tally.models';
 
 @Injectable({ providedIn: 'root' })

@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Splitting the suite changes Vitest module isolation and test execution order. */
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
@@ -11,6 +12,7 @@ import {
 import { REQUEST_SCOPE } from '../../../core/context/scoped-request';
 import { InventoryService } from './inventory.service';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('InventoryService', () => {
   function setup(): { service: InventoryService; http: HttpTestingController } {
     TestBed.configureTestingModule({

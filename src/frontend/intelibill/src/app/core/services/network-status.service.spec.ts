@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { NetworkStatusService } from './network-status.service';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('NetworkStatusService', () => {
   let fetchSpy: ReturnType<typeof vi.spyOn>;
   const serverTime = '2026-05-21T12:34:56.789Z';

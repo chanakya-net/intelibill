@@ -1,6 +1,6 @@
-import { UserShop } from '../../../core/auth/auth.models';
-import { ShopDetails } from '../services/shop.service';
-import { ShopsState } from './shops.reducer';
+import type { UserShop } from '../../../core/auth/auth.models';
+import type { ShopDetails } from '../services/shop.service';
+import type { ShopsState } from './shops.reducer';
 import {
   selectSelectedShopDetails,
   selectSelectedShopId,

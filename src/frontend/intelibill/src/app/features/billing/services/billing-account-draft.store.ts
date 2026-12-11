@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
 
-import { BillingAccountDraft } from './billing-account.models';
+import type { BillingAccountDraft } from './billing-account.models';
 
 export const BILLING_ACCOUNT_DRAFT_PREFIX = 'intelibill.billing.accountDraft.v2:';
 

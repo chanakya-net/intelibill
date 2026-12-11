@@ -75,6 +75,8 @@ export class BillingOwnershipTransfers {
   }
 
   recover(draft: OwnershipDraft) {
-    return this.http.get<Acknowledgement | OwnershipOutcome>(`${billing}/ownership-transfer-operations/${draft.action}/${encodeURIComponent(draft.body.operationKey)}`);
+    return this.http.get<Acknowledgement | OwnershipOutcome>(
+      `${billing}/ownership-transfer-operations/${draft.action}/${encodeURIComponent(draft.body.operationKey)}`,
+    );
   }
 }

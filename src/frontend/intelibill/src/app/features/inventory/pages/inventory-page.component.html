@@ -119,9 +119,9 @@
     <app-add-product-overlay (closeRequested)="onCloseAddProduct()" />
   }
 
-  @if (showEditItemOverlay() && selectedItemForEdit()) {
+  @if (showEditItemOverlay() && selectedItemForEdit(); as itemForEdit) {
     <app-edit-item-overlay
-      [item]="selectedItemForEdit()!"
+      [item]="itemForEdit"
       (closeRequested)="onCloseEditItem()"
     />
   }

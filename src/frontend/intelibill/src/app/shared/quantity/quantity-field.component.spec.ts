@@ -3,6 +3,7 @@ import { TranslocoTestingModule } from '@jsverse/transloco';
 import { describe, expect, it, vi } from 'vitest';
 
 import { QuantityFieldComponent } from './quantity-field.component';
+import { requiredValue } from '../../../../tests/helpers/required-value';
 
 interface FieldSetup {
   readonly value?: number;
@@ -71,6 +72,7 @@ function setup(options: FieldSetup = {}) {
   return { fixture, input, committed, type, blur, enter, errorText };
 }
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('QuantityFieldComponent', () => {
   it('keeps a persistent description and disables the native input without committing', () => {
     const { fixture, input, committed, type, blur } = setup({ value: 0.25, scale: 3 });
@@ -149,7 +151,7 @@ describe('QuantityFieldComponent', () => {
     expect(input.getAttribute('aria-invalid')).toBe('true');
     const errorId = input.getAttribute('aria-describedby');
     expect(errorId).toBeTruthy();
-    expect((input.ownerDocument.getElementById(errorId!) as HTMLElement).textContent?.trim()).toBe(errorText());
+    expect((input.ownerDocument.getElementById(requiredValue(errorId)) as HTMLElement).textContent?.trim()).toBe(errorText());
   });
 
   it('names the allowed decimals for a fractional unit', () => {

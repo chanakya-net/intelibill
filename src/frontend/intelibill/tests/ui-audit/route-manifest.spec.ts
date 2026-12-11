@@ -10,6 +10,7 @@ import {
   hasValidRouteStateProfile,
 } from './route-manifest';
 
+// eslint-disable-next-line max-lines-per-function -- Keep the suite title, hooks and project filters scoped to these tests.
 describe('UI audit route manifest', () => {
   it('catalogs every routed destination exactly once', () => {
     expect(ROUTE_MANIFEST).toHaveLength(79);

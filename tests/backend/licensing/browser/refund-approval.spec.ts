@@ -1,3 +1,4 @@
+import { requiredValue } from './required-value';
 import { chooseRecord } from './record-picker';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -128,7 +129,8 @@ async function recoverInSecondTab(context: BrowserContext, key: string, saved: R
 
 async function dropCommittedResponse(operator: Page) {
   // The real API commits the approval; only its answer is lost on the way back to Chromium.
-  let committed: { status: number; cacheControl: string; body: Record<string, unknown> } | null = null;
+  type CommittedResponse = { status: number; cacheControl: string; body: Record<string, unknown> };
+  let committed: CommittedResponse | null = null;
   await operator.route('**' + approvals, async route => {
     if (route.request().method() !== 'POST' || committed) return route.continue();
     const response = await route.fetch();
@@ -139,12 +141,13 @@ async function dropCommittedResponse(operator: Page) {
   // The unknown-outcome message is the settled state; the pending panel alone also shows while the request is in flight.
   await expect(operator.getByTestId('refund-approval-error')).toContainText('outcome is unknown');
   await expect(operator.getByTestId('refund-approval-pending')).toBeVisible();
-  expect(committed!.status).toBe(201);
-  expect(committed!.cacheControl).toContain('no-store');
-  const key = (await operator.getByTestId('refund-approval-operation').textContent())!.trim();
-  expect(committed!.body['operationKey']).toBe(key);
+  const result = requiredValue<CommittedResponse | null>(committed);
+  expect(result.status).toBe(201);
+  expect(result.cacheControl).toContain('no-store');
+  const key = requiredValue((await operator.getByTestId('refund-approval-operation').textContent())).trim();
+  expect(result.body['operationKey']).toBe(key);
   await checkViewports(operator, 'admin-approval-unknown');
-  return { key, committed: committed! };
+  return { key, committed: result };
 }
 
 test('@approve finance previews, approves, loses the response and recovers the approval', async ({ browser }) => {

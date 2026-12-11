@@ -9,6 +9,7 @@ import { ShopContextService } from '../../../core/context/shop-context.service';
 import { AppReloadService } from '../../../core/services/app-reload.service';
 import { SupplierLedgerService } from '../../suppliers/services/supplier-ledger.service';
 import { TillDraftService } from './till-draft.service';
+import { requiredValue } from '../../../../../tests/helpers/required-value';
 
 const owner = { userId: 'user', shopId: 'shop-a' };
 const payload = {
@@ -27,6 +28,7 @@ function deferred() {
   return { promise, resolve };
 }
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('Till dispatch remains owned by its invocation epoch', () => {
   let context: ShopContextService, drafts: TillDraftService, http: HttpTestingController;
   beforeEach(() => {
@@ -43,7 +45,7 @@ describe('Till dispatch remains owned by its invocation epoch', () => {
             hasRefreshToken: () => false,
             session: () =>
               context.scope()
-                ? { user: { id: 'user' }, activeShopId: context.scope()!.shopId }
+                ? { user: { id: 'user' }, activeShopId: requiredValue(context.scope()).shopId }
                 : null,
           },
         },
@@ -68,6 +70,7 @@ describe('Till dispatch remains owned by its invocation epoch', () => {
       `${boundary}: zero HTTP after %s; explicit recovery keeps original key/payload`,
       async (change) => {
         const identity = 'supplier-payment:party:original-k1';
+        // eslint-disable-next-line @typescript-eslint/no-unused-vars -- Omit these fields from the test payload.
         const { tillOwner, ...body } = payload;
         if (boundary === 'claimRecovery')
           await drafts.prepare(
@@ -202,6 +205,7 @@ describe('Till dispatch remains owned by its invocation epoch', () => {
         context.transition(owner, 'sign-in', () => {});
         const recovered = firstValueFrom(api.makePayment('party', payload));
         const post = await vi.waitFor(() => http.expectOne((r) => r.method === 'POST'));
+        // eslint-disable-next-line @typescript-eslint/no-unused-vars -- Omit these fields from the test payload.
         const { tillOwner, ...body } = payload;
         expect(post.request.body).toEqual(body);
         post.flush({ id: 'confirmed' });
@@ -213,6 +217,7 @@ describe('Till dispatch remains owned by its invocation epoch', () => {
     'recovery lookup404: no POST after %s before its continuation',
     async (change) => {
       const identity = 'supplier-payment:party:original-k1';
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars -- Omit these fields from the test payload.
       const { tillOwner, ...body } = payload;
       await drafts.prepare(
         owner,

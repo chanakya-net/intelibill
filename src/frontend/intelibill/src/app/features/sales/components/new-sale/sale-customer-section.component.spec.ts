@@ -3,8 +3,11 @@ import { TranslocoTestingModule } from '@jsverse/transloco';
 import { describe, expect, it, vi } from 'vitest';
 
 import { FormControl } from '@angular/forms';
-import { CustomerDto, SaleCustomerSectionComponent } from './sale-customer-section.component';
+import type { CustomerDto } from './sale-customer-section.component';
+import { SaleCustomerSectionComponent } from './sale-customer-section.component';
+import { requiredValue } from '../../../../../../tests/helpers/required-value';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('SaleCustomerSectionComponent', () => {
   const customer: CustomerDto = {
     customerId: 'cust-1',
@@ -141,8 +144,8 @@ describe('SaleCustomerSectionComponent', () => {
 
     expect(fixture.nativeElement.textContent).toContain('sales.newSale.invalidPhone');
     const root = fixture.nativeElement as HTMLElement;
-    const phone = root.querySelector<HTMLInputElement>('input[type="tel"]')!;
-    const name = root.querySelector<HTMLInputElement>('input[role="combobox"]')!;
+    const phone = requiredValue(root.querySelector<HTMLInputElement>('input[type="tel"]'));
+    const name = requiredValue(root.querySelector<HTMLInputElement>('input[role="combobox"]'));
     expect(root.querySelector(`label[for="${name.id}"]`)).toBeTruthy();
     expect(root.querySelector(`label[for="${phone.id}"]`)).toBeTruthy();
     expect(phone.getAttribute('aria-invalid')).toBe('true');

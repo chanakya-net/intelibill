@@ -1,9 +1,9 @@
 import { CommonModule, DOCUMENT } from '@angular/common';
 import {
+  type ElementRef,
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
-  ElementRef,
   computed,
   inject,
   input,

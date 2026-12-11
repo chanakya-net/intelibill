@@ -82,7 +82,8 @@ function setup(options: {
   const router = TestBed.inject(Router);
   const navigate = vi.spyOn(router, 'navigate').mockImplementation(async (_commands, extras) => {
     const next = (extras?.queryParams as Record<string, string> | undefined)?.['account'];
-    if (next) queryParamMap.next(convertToParamMap({ account: next }));
+    if (next)
+      queryParamMap.next(convertToParamMap({ account: next }));
     return true;
   });
 
@@ -92,11 +93,25 @@ function setup(options: {
     await new Promise(resolve => setTimeout(resolve, 0));
     fixture.detectChanges();
   };
-  return { changed: () => changed(), ended: () => ended(), stop, connect, fixture, page: fixture.nativeElement as HTMLElement, queryParamMap, adminId, sessionId, list, navigate, settle };
+  return {
+    changed: () => changed(),
+    ended: () => ended(),
+    stop,
+    connect,
+    fixture,
+    page: fixture.nativeElement as HTMLElement,
+    queryParamMap,
+    adminId,
+    sessionId,
+    list,
+    navigate,
+    settle
+  };
 }
 
 afterEach(() => TestBed.resetTestingModule());
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('admin refund intake page', () => {
   it('requires billing capability before loading any account intake', async () => {
     const { page, list, settle } = setup({ billing: false });
@@ -151,7 +166,10 @@ describe('admin refund intake page', () => {
     const { page, queryParamMap, settle } = setup({
       list: (acc) => {
         calls++;
-        if (calls === 1) return new Promise<RefundIntakePage>(resolve => { resolveFirst = resolve; });
+        if (calls === 1)
+          return new Promise<RefundIntakePage>(resolve => {
+          resolveFirst = resolve;
+        });
         return Promise.resolve({ schemaVersion: 1, accountId: acc, items: [], nextCursor: null });
       },
     });
@@ -167,15 +185,7 @@ describe('admin refund intake page', () => {
   });
 
   it('renders separate requested and confirmed amounts and outcome labels for reserved, manual, historical and legacy rows', async () => {
-    const items: RefundIntakeItem[] = [
-      { ...makeItem('Confirmed', 0), amountPaise: 6000, approvedAmountPaise: 4500, providerState: 'Confirmed', accessDisposition: 'Applied' },
-      { ...makeItem('Pending', 1), amountPaise: 6000, approvedAmountPaise: 4500, providerState: 'Reserved', accessDisposition: 'AwaitingConfirmation' },
-      { ...makeItem('Pending', 2), amountPaise: 6000, approvedAmountPaise: 99, providerState: 'Reserved', accessDisposition: 'AwaitingConfirmation', observationReason: 'BelowProviderMinimum' },
-      { ...makeItem('Pending', 3), amountPaise: 6000, approvedAmountPaise: 4500, providerState: 'Pending', accessDisposition: 'AwaitingConfirmation' },
-      { ...makeItem('Pending', 4), paymentSource: 'Manual', amountPaise: 6000, approvedAmountPaise: 4500, providerState: 'Manual', accessDisposition: 'Applied' },
-      { ...makeItem('Pending', 5), amountPaise: 6000, approvedAmountPaise: 4500, providerState: 'Historical', accessDisposition: 'Applied' },
-      { ...makeItem('Pending', 6), amountPaise: 6000 }, // Older DTO without outcome fields
-    ];
+    const items: RefundIntakeItem[] = refundIntakeRows();
     const { page, settle } = setup({ items });
     await settle();
 
@@ -212,6 +222,56 @@ describe('admin refund intake page', () => {
     expect(statusOf(rows[6])).toBe('Pending provider');
     expect(rows[6].querySelector('[data-testid="refund-intake-approved-amount"]')).toBeNull();
   });
+
+  function refundIntakeRows(): RefundIntakeItem[] {
+    return [
+      {
+        ...makeItem('Confirmed', 0),
+        amountPaise: 6000,
+        approvedAmountPaise: 4500,
+        providerState: 'Confirmed',
+        accessDisposition: 'Applied'
+      },
+      {
+        ...makeItem('Pending', 1),
+        amountPaise: 6000,
+        approvedAmountPaise: 4500,
+        providerState: 'Reserved',
+        accessDisposition: 'AwaitingConfirmation'
+      },
+      {
+        ...makeItem('Pending', 2),
+        amountPaise: 6000,
+        approvedAmountPaise: 99,
+        providerState: 'Reserved',
+        accessDisposition: 'AwaitingConfirmation',
+        observationReason: 'BelowProviderMinimum'
+      },
+      {
+        ...makeItem('Pending', 3),
+        amountPaise: 6000,
+        approvedAmountPaise: 4500,
+        providerState: 'Pending',
+        accessDisposition: 'AwaitingConfirmation'
+      },
+      {
+        ...makeItem('Pending', 4),
+        paymentSource: 'Manual',
+        amountPaise: 6000,
+        approvedAmountPaise: 4500,
+        providerState: 'Manual',
+        accessDisposition: 'Applied'
+      },
+      {
+        ...makeItem('Pending', 5),
+        amountPaise: 6000,
+        approvedAmountPaise: 4500,
+        providerState: 'Historical',
+        accessDisposition: 'Applied'
+      },
+      { ...makeItem('Pending', 6), amountPaise: 6000 }, // Older DTO without outcome fields
+    ];
+  }
 });
 
 describe('RefundIntakeApi canonical GUID validation', () => {

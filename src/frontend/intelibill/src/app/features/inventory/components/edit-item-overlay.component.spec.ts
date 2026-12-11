@@ -1,6 +1,7 @@
 import { ShopGstCatalogueContextService } from '../../../shared/gst/shop-gst-catalogue-context.service';
 import { knownExpiryPolicyProviders } from '../../../../tests/expiry/expiry-policy.providers';
-import { signal, Signal } from '@angular/core';
+import type { Signal } from '@angular/core';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Store } from '@ngrx/store';
 import { TranslocoTestingModule } from '@jsverse/transloco';
@@ -18,6 +19,7 @@ import { EditItemOverlayComponent } from './edit-item-overlay.component';
 import { InventoryService } from '../services/inventory.service';
 import type { Item } from '../services/inventory.models';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('EditItemOverlayComponent', () => {
   const noGst = signal(false);
   const lookupProfile = signal<object | null>({});
@@ -327,7 +329,7 @@ describe('EditItemOverlayComponent', () => {
     component.onSubmit();
 
     const callCount = dispatch.mock.calls.filter(
-      (call: any[]) => call[0]?.type === InventoryActions.updateItemRequested.type,
+      (call: unknown[]) => (call[0] as { type?: string } | undefined)?.type === InventoryActions.updateItemRequested.type,
     ).length;
 
     expect(callCount).toBe(0);

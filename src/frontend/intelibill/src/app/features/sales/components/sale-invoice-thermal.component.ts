@@ -4,14 +4,14 @@ import { LocaleMoneyPipe } from '../../../shared/pipes/locale-money.pipe';
 import { SaleCancellationRecordComponent } from './sale-cancellation-record.component';
 import { CommonModule } from '@angular/common';
 import {
-  AfterViewInit,
+  type AfterViewInit,
+  type OnDestroy,
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
   ElementRef,
   Injector,
   Input,
-  OnDestroy,
   Renderer2,
   afterNextRender,
   inject,
@@ -23,7 +23,7 @@ import type {
   SaleDto,
   SaleItemDto,
 } from '../services/sale.models';
-import { ShopDetails } from '../../shops/services/shop.service';
+import type { ShopDetails } from '../../shops/services/shop.service';
 import {
   type TaxSummaryRow,
   declarationKey,

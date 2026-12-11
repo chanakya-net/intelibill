@@ -1,7 +1,7 @@
 import { createFeatureSelector, createSelector } from '@ngrx/store';
 
 import { appShellFeatureKey } from './app-shell.reducer';
-import { AppShellState } from './app.state';
+import type { AppShellState } from './app.state';
 
 export const selectAppShellState = createFeatureSelector<AppShellState>(appShellFeatureKey);
 

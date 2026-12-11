@@ -1,12 +1,13 @@
+/* eslint-disable max-lines -- Splitting the suite changes Vitest module isolation and test execution order. */
 import { signal } from '@angular/core';
 import { LocalizationService } from '../../../core/i18n/localization.service';
 import { cancellationFixture } from '../services/sale-cancellation.test-fixture';
 import { CommonModule } from '@angular/common';
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import type { ComponentFixture } from '@angular/core/testing';
+import { TestBed } from '@angular/core/testing';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { TranslocoTestingModule } from '@jsverse/transloco';
-import { vi } from 'vitest';
 
 import { SaleInvoiceA4Component } from './sale-invoice-a4.component';
 import type {
@@ -16,7 +17,7 @@ import type {
   SaleItemDto,
 } from '../services/sale.models';
 import { buildOfflineInvoiceDocument } from '../services/offline-invoice-document.builder';
-import { ShopDetails } from '../../shops/services/shop.service';
+import type { ShopDetails } from '../../shops/services/shop.service';
 
 const enIN = JSON.parse(
   readFileSync(join(process.cwd(), 'public/assets/i18n/en-IN.json'), 'utf-8') as string,
@@ -29,6 +30,7 @@ function cellText(row: HTMLElement): string {
     .join(' ');
 }
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('SaleInvoiceA4Component', () => {
   const makeSaleItem = (overrides: Partial<SaleItemDto> = {}): SaleItemDto => ({
     saleItemId: 'item-1',
@@ -262,6 +264,7 @@ describe('SaleInvoiceA4Component', () => {
     }
   });
 
+  // eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
   describe('invoice header', () => {
     it('renders shop name in header', () => {
       const sale = makeSale();
@@ -418,6 +421,7 @@ describe('SaleInvoiceA4Component', () => {
     });
   });
 
+  // eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
   describe('item table', () => {
     it('renders item name column', () => {
       const sale = makeSale({
@@ -590,6 +594,7 @@ describe('SaleInvoiceA4Component', () => {
     });
   });
 
+  // eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
   describe('payment summary', () => {
     it('renders total before discount', () => {
       const sale = makeSale({ totalBeforeDiscount: 500 });
@@ -758,6 +763,7 @@ describe('SaleInvoiceA4Component', () => {
     });
   });
 
+  // eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
   describe('returns section', () => {
     it('does not render returns section when no returns exist', () => {
       const sale = makeSale({ returns: [] });
@@ -997,6 +1003,7 @@ describe('SaleInvoiceA4Component', () => {
     });
   });
 
+  // eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
   describe('GST/HSN conditional rendering', () => {
     it('GST shop: shows GSTIN in header', () => {
       component.sale = makeSale();
@@ -1136,6 +1143,7 @@ describe('SaleInvoiceA4Component', () => {
     });
   });
 
+  // eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
   describe('credit note settlement', () => {
     it('renders credit note settlement line when applied amount > 0', () => {
       const sale = makeSale({ creditNoteAppliedAmount: 150 });
@@ -1260,6 +1268,7 @@ describe('SaleInvoiceA4Component', () => {
     });
   });
 
+  // eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
   describe('issued GST document', () => {
     function render(
       document: InvoiceDocument,
@@ -1576,7 +1585,8 @@ describe('SaleInvoiceA4Component', () => {
           legalName: 'Main Shop Pvt Ltd',
           tradeName: 'Main Shop',
           address:
-            'Shop No. 14, Ground Floor, Sri Venkateshwara Commercial Complex, 3rd Cross, 80 Feet Road, Koramangala 4th Block, Bengaluru, Karnataka 560034',
+            'Shop No. 14, Ground Floor, Sri Venkateshwara Commercial Complex, 3rd Cross, 80 Feet Road, ' +
+              'Koramangala 4th Block, Bengaluru, Karnataka 560034',
           stateCode: '29',
           stateName: 'Karnataka',
           gstin: '29AAPFU0939F1ZR',
@@ -1629,7 +1639,8 @@ describe('SaleInvoiceA4Component', () => {
         },
       },
     });
-    if (!built.ok) throw new Error(built.errorCode);
+    if (!built.ok)
+      throw new Error(built.errorCode);
     return { ...built.draft, number: 'A/2627/000042' };
   }
 

@@ -6,12 +6,27 @@ import { OfflineSalesSnapshotIndexedDbService } from '../../../core/storage/offl
 import { OfflinePermitClockIndexedDbService } from '../../../core/storage/offline-permit-clock-indexeddb.service';
 import { readRestriction } from '../../../core/context/shop-context.service';
 import { AuthService } from '../../../core/auth/auth.service';
-import { InvoiceLeaseIndexedDbService, INVOICE_LEASE_RENEWAL_THRESHOLD, type InvoiceLeaseSnapshot } from '../../../core/storage/invoice-lease-indexeddb.service';
-import { OfflineSalesDeviceSettingsStorage, type OfflineSalesDeviceSettings, type PermitRefreshNotice } from '../../../core/storage/offline-sales-device-settings.storage';
+import {
+  InvoiceLeaseIndexedDbService,
+  INVOICE_LEASE_RENEWAL_THRESHOLD,
+  type InvoiceLeaseSnapshot,
+} from '../../../core/storage/invoice-lease-indexeddb.service';
+import {
+  OfflineSalesDeviceSettingsStorage,
+  type OfflineSalesDeviceSettings,
+  type PermitRefreshNotice,
+} from '../../../core/storage/offline-sales-device-settings.storage';
 import type { ShopTradingAuthority } from '../../billing/status/subscription-status.models';
 import { SubscriptionStatusService, TradingAuthorityReadError } from '../../billing/status/subscription-status.service';
 import { TillContextService } from '../../tills/services/till-context.service';
-import { isValidLeaseLicenceEvidence, parseInstantNanos, toOfflinePermitDisplaySummary, verifyDeliveredOfflineLicencePermit, type OfflineLicencePermitBinding, type StoredOfflineLicencePermit } from '../utils/offline-licence-permit';
+import {
+  isValidLeaseLicenceEvidence,
+  parseInstantNanos, verifiedInstantNanos,
+  toOfflinePermitDisplaySummary,
+  verifyDeliveredOfflineLicencePermit,
+  type OfflineLicencePermitBinding,
+  type StoredOfflineLicencePermit,
+} from '../utils/offline-licence-permit';
 import { decidePermitRefresh, isFreshCandidate, isNewReservation } from '../utils/offline-permit-refresh';
 import { OFFLINE_PERMIT_PUBLIC_KEYS, verifyOfflinePermitSignature, type VerifiedOfflinePermit } from '../utils/offline-permit-signature';
 import { OfflineIssuanceAuthorityService, storedMatchesSigned, type OfflineIssuanceInvocation } from './offline-issuance-authority.service';
@@ -41,6 +56,7 @@ export class OfflinePermitRefreshService {
   private readonly till = inject(TillContextService);
 
   /** True when this cycle handled the snapshot or must preserve the previous usable one. */
+  // eslint-disable-next-line complexity -- Do not reorder the lease and permit refresh checks.
   async refresh(shopId: string): Promise<boolean> {
     const attempt = await underOfflineAuthorityLock(shopId, () => this.capture(shopId));
     if (!attempt || !this.current(attempt)) return false;
@@ -57,7 +73,7 @@ export class OfflinePermitRefreshService {
     const instant = BigInt(now) * 1_000_000n;
     const tillSessionId = this.till.enabled() ? this.till.selected()?.id ?? null : null;
     const needsLease = attempt.previous.remainingCount <= 0 || payload.sessionId !== attempt.invocation.sessionId ||
-      instant >= parseInstantNanos(payload.validUntil)! || instant >= (parseInstantNanos(attempt.previous.expiresAt) ?? 0n);
+      instant >= verifiedInstantNanos(payload.validUntil) || instant >= (parseInstantNanos(attempt.previous.expiresAt) ?? 0n);
     const decision = decidePermitRefresh(payload, preview, shopId, now, {
       needsLease, tillSessionId, authDeadline: this.auth.session()?.refreshTokenExpiresAt,
     });
@@ -86,12 +102,18 @@ export class OfflinePermitRefreshService {
     return !await this.clock.hasCheckpoint(held.payload, held.payload.permitId);
   }
 
+  // eslint-disable-next-line complexity -- Capture the full lease and session under the issuance lock.
   private async capture(shopId: string): Promise<RefreshAttempt | null> {
     const invocation = this.authority.capture(shopId);
     const settings = this.settings.loadSettings(shopId);
     if (!invocation || !settings?.enabled || settings.enabledByUserId !== invocation.userId ||
         !settings.lastReservedLease || !this.canReserve(shopId) || !globalThis.navigator?.locks?.request) return null;
-    const previous = await this.leases.loadLease(shopId, settings.deviceId, settings.lastReservedLease.fiscalYear, settings.lastReservedLease.leaseId);
+    const previous = await this.leases.loadLease(
+      shopId,
+      settings.deviceId,
+      settings.lastReservedLease.fiscalYear,
+      settings.lastReservedLease.leaseId,
+    );
     const stored = previous?.offlinePermit;
     if (!previous || !stored || previous.shopId !== shopId || previous.deviceId !== settings.deviceId ||
         !isValidLeaseLicenceEvidence(previous.licenceEvidence) ||
@@ -157,20 +179,21 @@ export class OfflinePermitRefreshService {
     verifiedAt: string, needsLease: boolean): PromotePermitCandidate {
     const { previous, invocation } = attempt;
     const sameTill = () => (this.till.enabled() ? this.till.selected()?.id : null) === (binding.tillSessionId ?? null);
+    // eslint-disable-next-line complexity -- Keep lease replacement and snapshot promotion in one lock.
     return async (record, snapshotId, completedAt, complete) => {
       const stored = verifyDeliveredOfflineLicencePermit(record, { binding, snapshotId, snapshotCompletedAt: completedAt,
         sessionId: invocation.sessionId });
       const verified = stored && await verifyOfflinePermitSignature(stored.signedPermit, this.pins);
       if (!verified || !stored || !isFreshCandidate(attempt.held.payload, verified.payload, verifiedAt) ||
-          (!needsLease && parseInstantNanos(stored.validUntil)! <= parseInstantNanos(attempt.held.payload.validUntil)!) ||
-          parseInstantNanos(next.reservedAt)! > parseInstantNanos(stored.issuedAt)!) {
+          (!needsLease && verifiedInstantNanos(stored.validUntil) <= verifiedInstantNanos(attempt.held.payload.validUntil)) ||
+          verifiedInstantNanos(next.reservedAt) > verifiedInstantNanos(stored.issuedAt)) {
         if (record?.status === 'refused') this.notice(attempt, refusalNotice(record.refusalCode));
         throw new Error('Candidate permit was not freshly verified.');
       }
       const current = () => {
         const now = BigInt(Date.now()) * 1_000_000n;
-        return this.current(attempt) && sameTill() && parseInstantNanos(stored.notBefore)! <= now &&
-          now < parseInstantNanos(stored.validUntil)!;
+        return this.current(attempt) && sameTill() && verifiedInstantNanos(stored.notBefore) <= now &&
+          now < verifiedInstantNanos(stored.validUntil);
       };
       const lease = await this.leases.loadLease(previous.shopId, previous.deviceId, previous.fiscalYear);
       const claim = await this.leases.loadPendingClaim(previous.shopId, previous.deviceId, previous.fiscalYear);
@@ -199,7 +222,9 @@ export class OfflinePermitRefreshService {
 
 function laterContact(settings: OfflineSalesDeviceSettings, signedContact: string): string {
   const earlier = parseInstantNanos(settings.lastApiVerifiedAt);
-  return earlier !== null && earlier >= parseInstantNanos(signedContact)! ? settings.lastApiVerifiedAt! : signedContact;
+  return settings.lastApiVerifiedAt != null && earlier !== null && earlier >= verifiedInstantNanos(signedContact)
+    ? settings.lastApiVerifiedAt
+    : signedContact;
 }
 
 function refusalNotice(code?: string): PermitRefreshNotice {

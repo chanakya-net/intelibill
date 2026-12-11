@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
-import { Observable, map, throwError } from 'rxjs';
+import { type Observable, map, throwError } from 'rxjs';
 import { AuthService } from './auth.service';
-import { ReauthenticationProof } from './auth.models';
+import type { ReauthenticationProof } from './auth.models';
 import { takeCoverageShare } from './pending-coverage-share';
 import { ACCEPT_INVITATION_ROUTE, readPendingInvitation } from './pending-invitation';
 

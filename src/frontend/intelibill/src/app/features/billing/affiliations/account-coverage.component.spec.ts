@@ -13,6 +13,7 @@ import { LocalizationService } from '../../../core/i18n/localization.service';
 import { ShopContextService } from '../../../core/context/shop-context.service';
 import { stubMemoryStorage } from '../billing.test-utils';
 import { AccountCoverageComponent } from './account-coverage.component';
+import { requiredValue } from '../../../../../tests/helpers/required-value';
 
 const accountId = '33333333-3333-4333-8333-333333333333';
 const firstShop = '11111111-1111-4111-8111-111111111111';
@@ -53,7 +54,7 @@ describe('Account coverage shop selection', () => {
     ]);
     fixture.detectChanges();
     const root = fixture.nativeElement as HTMLElement;
-    const shop = root.querySelector<HTMLSelectElement>('select#affiliation-shop')!;
+    const shop = requiredValue(root.querySelector<HTMLSelectElement>('select#affiliation-shop'));
     expect(shop.options[1].textContent).toContain('SHP-8M7P-K9V2');
     expect(shop.options[2].textContent).toContain('SHP-7K3M-P9X2');
     expect([...shop.options].some(option => option.value === accountId)).toBe(false);
@@ -61,11 +62,11 @@ describe('Account coverage shop selection', () => {
     shop.value = secondShop;
     shop.dispatchEvent(new Event('change'));
     fixture.detectChanges();
-    const term = root.querySelector<HTMLSelectElement>('select#affiliation-term')!;
+    const term = requiredValue(root.querySelector<HTMLSelectElement>('select#affiliation-term'));
     term.value = 'none';
     term.dispatchEvent(new Event('change'));
     fixture.detectChanges();
-    root.querySelector('form')!.dispatchEvent(new Event('submit'));
+    requiredValue(root.querySelector('form')).dispatchEvent(new Event('submit'));
     const request = http.expectOne({ method: 'POST', url: affiliations });
     expect(request.request.body.shopId).toBe(secondShop);
     expect(request.request.body.withoutCoverage).toBe(true);

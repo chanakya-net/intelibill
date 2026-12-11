@@ -1,9 +1,9 @@
 import type {
   OfflineQueueSyncResult,
   OfflineSaleQueueStatus,
+  OfflineQueuedSaleRecord,
 } from '../services/offline-sale-core.types';
 import type { OfflineSaleSyncRequest, OfflineSaleSyncResultDto } from '../services/sale.models';
-import type { OfflineQueuedSaleRecord } from '../services/offline-sale-core.types';
 
 export const OFFLINE_SALES_SYNC_BATCH_SIZE = 50;
 

@@ -1,21 +1,22 @@
+import type { TillPostingContext, TenderLine, TillSettlementEvidence } from './till.models';
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable, throwError, defer, firstValueFrom } from 'rxjs';
+import { type Observable, throwError, defer, firstValueFrom } from 'rxjs';
 import { ShopContextService } from '../../../core/context/shop-context.service';
 import { scopedRequestContext, assertCurrentScope } from '../../../core/context/scoped-request';
 import { TillDraftService } from './till-draft.service';
 import { API_BASE_URL } from '../../../core/auth/auth.constants';
-import { ScopeOwner } from '../../../core/context/shop-scope';
+import type { ScopeOwner } from '../../../core/context/shop-scope';
 import { TillService } from './till.service';
 export interface TillSourceFields {
   tillOwner?: ScopeOwner;
   tillParentSaleId?: string;
-  till?: import('./till.models').TillPostingContext;
-  tenderLine?: import('./till.models').TenderLine;
-  tenderLines?: import('./till.models').TenderLine[];
-  settlementEvidence?: import('./till.models').TillSettlementEvidence;
+  till?: TillPostingContext;
+  tenderLine?: TenderLine;
+  tenderLines?: TenderLine[];
+  settlementEvidence?: TillSettlementEvidence;
   operationKey?: string;
-  refundTender?: import('./till.models').TenderLine;
+  refundTender?: TenderLine;
   refundConfirmed?: boolean;
 }
 @Injectable({ providedIn: 'root' })

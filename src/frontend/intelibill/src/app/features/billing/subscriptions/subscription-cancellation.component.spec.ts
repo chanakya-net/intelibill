@@ -11,6 +11,7 @@ import type { SubscriptionTermStatus } from '../status/subscription-status.model
 import { SubscriptionCancellationComponent } from './subscription-cancellation.component';
 import { SubscriptionCancellationDrafts } from './subscription-cancellation-drafts';
 import { type CancellationCommand, type CancellationDetail, SubscriptionCancellationService } from './subscription-cancellation.service';
+import { requiredValue } from '../../../../../tests/helpers/required-value';
 
 const scope = { actor: 'owner', account: 'account', term: 'term' };
 const preview: CancellationDetail = {
@@ -35,7 +36,10 @@ function render() {
   const session = signal({ user: { id: scope.actor } });
   const api = {
     detail: vi.fn(() => Promise.resolve(preview)),
-    schedule: vi.fn((_account: string, _term: string, _command: CancellationCommand) => Promise.reject(new HttpErrorResponse({ status: 503 }))),
+    schedule: vi.fn(
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars -- Keep the mock call signature and arity.
+      (_account: string, _term: string, _command: CancellationCommand) => Promise.reject(new HttpErrorResponse({ status: 503 }))
+    ),
     recover: vi.fn(() => Promise.reject(new HttpErrorResponse({ status: 404 }))),
   };
   TestBed.configureTestingModule({
@@ -69,13 +73,13 @@ afterEach(() => {
 describe('scheduled cancellation', () => {
   it('keeps unconfirmed acceptance after lookup 404 and retries the exact command', async () => {
     const { element, update, api } = render();
-    const button = (id: string) => element<HTMLButtonElement>('cancellation-' + id)!;
+    const button = (id: string) => requiredValue(element<HTMLButtonElement>('cancellation-' + id));
     button('review').click();
     await update();
     expect(element('cancellation-detail')?.textContent).toContain('North');
     expect(element('cancellation-detail')?.textContent).toContain('South');
     expect(button('confirm').disabled).toBe(true);
-    element<HTMLInputElement>('cancellation-accept')!.click();
+    requiredValue(element<HTMLInputElement>('cancellation-accept')).click();
     await update();
     button('confirm').click();
     await update();
@@ -91,7 +95,7 @@ describe('scheduled cancellation', () => {
 
   it('drops the previous view on account or actor change and retains the previous operation', async () => {
     const { element, update, fixture, session } = render();
-    const draft = { operationKey: 'key', expectedVersion: 0, sourceHash: preview.sourceHash!,
+    const draft = { operationKey: 'key', expectedVersion: 0, sourceHash: requiredValue(preview.sourceHash),
       acceptedEffectiveAt: preview.effectiveAt, affectedShopSetHash: preview.affectedShopSetHash,
       affectedShopCount: 2, policyVersion: preview.policyVersion, confirmed: true as const };
     const store = new SubscriptionCancellationDrafts();
@@ -113,17 +117,19 @@ describe('scheduled cancellation', () => {
   it('offers scheduling again after a settled acceptance was withdrawn', async () => {
     const { element, update, api } = render();
     await new SubscriptionCancellationDrafts().prepare(scope, { operationKey: 'old', expectedVersion: 0,
-      sourceHash: preview.sourceHash!, acceptedEffectiveAt: preview.effectiveAt, affectedShopSetHash: preview.affectedShopSetHash,
+      sourceHash: requiredValue(
+        preview.sourceHash
+      ), acceptedEffectiveAt: preview.effectiveAt, affectedShopSetHash: preview.affectedShopSetHash,
       affectedShopCount: 2, policyVersion: preview.policyVersion, confirmed: true });
     await new SubscriptionCancellationDrafts().settle(scope, 'old');
     api.detail.mockResolvedValue({ ...preview, version: 2 });
     window.dispatchEvent(new StorageEvent('storage'));
     await update();
-    element<HTMLButtonElement>('cancellation-review')!.click();
+    requiredValue(element<HTMLButtonElement>('cancellation-review')).click();
     await update();
-    element<HTMLInputElement>('cancellation-accept')!.click();
+    requiredValue(element<HTMLInputElement>('cancellation-accept')).click();
     await update();
-    element<HTMLButtonElement>('cancellation-confirm')!.click();
+    requiredValue(element<HTMLButtonElement>('cancellation-confirm')).click();
     await update();
     expect(api.schedule.mock.calls[0][2].expectedVersion).toBe(2);
     expect(api.schedule.mock.calls[0][2].operationKey).not.toBe('old');

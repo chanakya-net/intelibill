@@ -8,7 +8,8 @@ import { beforeEach, afterEach, describe, it, expect, vi } from 'vitest';
 import { AuthService } from '../../../core/auth/auth.service';
 import { TillContextService } from './till-context.service';
 import { TillSettingsEvents } from './till-settings-events.service';
-import { TillSession } from './till.models';
+import type { TillSession } from './till.models';
+import { requiredValue } from '../../../../../tests/helpers/required-value';
 const today = () =>
   new Intl.DateTimeFormat('en-CA', {
     timeZone: 'Asia/Kolkata',
@@ -16,7 +17,7 @@ const today = () =>
     month: '2-digit',
     day: '2-digit',
   }).format(new Date());
-const auth = signal<any>({
+const auth = signal({
   user: { id: 'u' },
   activeShopId: 's',
   shops: [{ shopId: 's', role: 'Owner' }],
@@ -58,6 +59,7 @@ async function verify(context: TillContextService, http: HttpTestingController) 
   });
   await tick();
 }
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('TillContextService verified owner selection', () => {
   beforeEach(() => {
     vi.stubGlobal('indexedDB', new IDBFactory());
@@ -155,7 +157,7 @@ describe('TillContextService verified owner selection', () => {
     const { context, http } = setup();
     await verify(context, http);
     context.select('drawer');
-    context.selected.update((s) => ({ ...s!, businessDate: '2026-01-01' }));
+    context.selected.update((s) => ({ ...requiredValue(s), businessDate: '2026-01-01' }));
     await expect(context.offlineEvidence(1, 10)).rejects.toThrow();
     context.selected.set({ ...session(), cashierId: 'other' });
     context.overrideReason.set('Manager override');

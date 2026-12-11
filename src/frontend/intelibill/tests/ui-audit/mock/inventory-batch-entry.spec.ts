@@ -1,3 +1,5 @@
+import type { AddInventoryBatchRowRequest } from '../../../src/app/features/inventory/services/inventory.models';
+import type { SupportedLanguage } from '../../../src/app/core/i18n/language.constants';
 import { expect, test, type Page } from '@playwright/test';
 import { INVENTORY_DRAFT_DB_VERSION } from '../../../src/app/core/storage/inventory-draft-indexeddb.service';
 import { createShellScenario, installShellFixture } from '../fixtures/shell.fixture';
@@ -19,6 +21,7 @@ import {
 const API_BASE = 'http://localhost:5277/api';
 const SAVE_URL = `${API_BASE}/inventory/inbound/batch`;
 const collectors = new WeakMap<Page, FailureCollector>();
+// eslint-disable-next-line max-lines-per-function -- Keep the suite title, hooks and project filters scoped to these tests.
 test.describe('inventory-batch-entry', () => {
   test.beforeEach(({ page }) => {
     collectors.set(page, collectBrowserFailures(page));
@@ -238,7 +241,7 @@ test.describe('inventory-batch-entry', () => {
 
 type BatchScenario = { readonly save: 'pending' | 'success' | 'partial' | 'error' };
 
-async function openBatchPage(page: Page, scenario: BatchScenario, locale = 'en-IN'): Promise<void> {
+async function openBatchPage(page: Page, scenario: BatchScenario, locale: SupportedLanguage = 'en-IN'): Promise<void> {
   await installShellFixture(page, createShellScenario({ locale }));
   await installBatchRoutes(page, scenario);
   await page.goto('/login');
@@ -247,6 +250,7 @@ async function openBatchPage(page: Page, scenario: BatchScenario, locale = 'en-I
   await waitForBatchPage(page);
 }
 
+// eslint-disable-next-line max-lines-per-function -- Keep route registration order and per-test closure state intact.
 async function installBatchRoutes(page: Page, scenario: BatchScenario): Promise<void> {
   await page.route(`${API_BASE}/expiry-policies**`, (route) => {
     const policy = {
@@ -348,7 +352,7 @@ async function installBatchRoutes(page: Page, scenario: BatchScenario): Promise<
   });
 }
 
-async function seedDraft(page: Page, rows: readonly ReturnType<typeof draftRow>[]): Promise<void> {
+async function seedDraft(page: Page, rows: readonly AddInventoryBatchRowRequest[]): Promise<void> {
   await page.evaluate(
     async ({ draftRows, dbVersion }) => {
       const database = await new Promise<IDBDatabase>((resolve, reject) => {
@@ -399,7 +403,7 @@ function editButtonFor(page: Page, projectName: string) {
   return pendingRowsFor(page, projectName).first().getByRole('button', { name: 'Edit' });
 }
 
-function draftRow(clientRowId: string, itemName: string) {
+function draftRow(clientRowId: string, itemName: string): AddInventoryBatchRowRequest {
   return {
     clientRowId,
     itemName,

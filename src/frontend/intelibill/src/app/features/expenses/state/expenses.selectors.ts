@@ -1,6 +1,6 @@
 import { createFeatureSelector, createSelector } from '@ngrx/store';
 
-import { expensesAdapter, ExpensesState, expensesFeatureKey } from './expenses.reducer';
+import { type ExpensesState, expensesAdapter, expensesFeatureKey } from './expenses.reducer';
 
 export const selectExpensesState = createFeatureSelector<ExpensesState>(expensesFeatureKey);
 

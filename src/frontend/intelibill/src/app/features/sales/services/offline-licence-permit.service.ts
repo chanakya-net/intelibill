@@ -93,14 +93,15 @@ export class OfflineLicencePermitService {
       return false;
     }
 
-    const scopeMatches =
-      signed.shopId === shopId &&
+    const matchesSignedAuthority = () => signed.shopId === shopId &&
       signed.userId === session.user?.id &&
       signed.sessionId === session.sessionId &&
       signed.deviceId === deviceId &&
       signed.leaseId === lease.leaseId &&
       signed.grantId === evidence.grantId &&
       signed.grantSha256 === evidence.grantSha256;
+    const scopeMatches =
+      matchesSignedAuthority();
     if (!scopeMatches) {
       return false;
     }

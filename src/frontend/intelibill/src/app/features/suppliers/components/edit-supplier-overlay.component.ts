@@ -1,11 +1,11 @@
 import {
+  type OnChanges,
+  type OnInit,
+  type SimpleChanges,
   ChangeDetectionStrategy,
   Component,
   EventEmitter,
-  OnChanges,
-  OnInit,
   Output,
-  SimpleChanges,
   computed,
   inject,
   input,
@@ -18,7 +18,7 @@ import { TranslocoPipe } from '@jsverse/transloco';
 import { InputValidators } from '../../../shared/forms/input-validation';
 import { DefinitionAccessNoticeComponent } from '../../billing/status/definition-access-notice.component';
 import { OperatingAccessHintService } from '../../billing/status/operating-access-hint.service';
-import { Supplier } from '../services/supplier.service';
+import type { Supplier } from '../services/supplier.service';
 import { SupplierGstFieldsComponent } from './supplier-gst-fields.component';
 import { createSupplierGstForm, supplierGstRequest, patchSupplierGstForm } from './supplier-gst-form';
 import { SuppliersFacade } from '../state/suppliers.facade';

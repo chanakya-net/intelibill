@@ -11,7 +11,9 @@ test('@hosted-failure a hosted payment failure is checked server-side and never 
   const started = page.waitForResponse(r => r.request().method() === 'POST' && r.url().endsWith('/payment/attempts'));
   await page.getByRole('button', { name: 'Continue to payment' }).click();
   expect((await started).status()).toBe(201);
-  await page.evaluate(() => { (window as unknown as FixtureWindow).__razorpayFail = true; });
+  await page.evaluate(() => {
+    (window as unknown as FixtureWindow).__razorpayFail = true;
+  });
   await page.getByTestId('payment-razorpay-pay').click();
   await expect.poll(() => page.evaluate(() => typeof (window as unknown as FixtureWindow).__razorpayFailNow)).toBe('function');
   const launched = await options(page);
@@ -20,7 +22,11 @@ test('@hosted-failure a hosted payment failure is checked server-side and never 
 
   // The provider recorded a failed payment on the order; the hosted window reports it.
   const check = verifyAnswer(page);
-  await page.evaluate(() => (window as unknown as FixtureWindow).__razorpayFailNow!());
+  await page.evaluate(() => {
+    const fixture = window as unknown as FixtureWindow;
+    if (!fixture.__razorpayFailNow) throw new Error('Missing checkout failure hook.');
+    fixture.__razorpayFailNow();
+  });
   const failed = await check;
   expect(failed.request().postDataJSON()).toEqual({ launcherOutcome: null });
   const answer = await failed.json();

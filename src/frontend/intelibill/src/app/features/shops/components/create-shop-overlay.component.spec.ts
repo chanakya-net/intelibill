@@ -1,4 +1,6 @@
-import { signal, Signal } from '@angular/core';
+/* eslint-disable max-lines -- Splitting the suite changes Vitest module isolation and test execution order. */
+import type { Signal } from '@angular/core';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Store } from '@ngrx/store';
 import { TranslocoTestingModule } from '@jsverse/transloco';
@@ -15,6 +17,7 @@ import {
   selectShopsSubmitting,
 } from '../state/shops.selectors';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('CreateShopOverlayComponent', () => {
   const dispatch = vi.fn();
   const lookupGstRegistration = vi.fn();

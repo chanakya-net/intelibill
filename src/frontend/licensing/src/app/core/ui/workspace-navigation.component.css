@@ -87,12 +87,14 @@
 }
 
 
+/* stylelint-disable-next-line selector-max-id -- Retain the account navigation specificity across themes and nested menu states. */
 #account-destinations {
   margin-inline-start: 1.1rem;
   border-inline-start: 1px solid var(--ib-border);
   padding-inline-start: 0.35rem;
 }
 
+/* stylelint-disable-next-line selector-max-id -- Retain the account navigation specificity across themes and nested menu states. */
 #account-destinations .is-current {
   color: var(--ib-primary-ink);
   background: var(--ib-primary-soft);

@@ -3,7 +3,18 @@ import { BillingDocumentLinksComponent } from '../documents/billing-document-lin
 import { PaymentConfirmationLinksComponent } from '../payments/payment-confirmation-links.component';
 import { HttpErrorResponse } from '@angular/common/http';
 import { isPlatformBrowser } from '@angular/common';
-import { ChangeDetectionStrategy, Component, DestroyRef, PLATFORM_ID, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  PLATFORM_ID,
+  computed,
+  effect,
+  inject,
+  input,
+  signal,
+  untracked,
+} from '@angular/core';
 import { IbButtonDirective } from '@intelibill/ui';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { LucideCreditCard, LucideRefreshCw } from '@lucide/angular';
@@ -120,7 +131,7 @@ export class CheckoutPaymentComponent {
     if (!isPlatformBrowser(inject(PLATFORM_ID))) return;
     effect(() => {
       this.scope();
-      this.quote().orderId;
+      void this.quote().orderId;
       untracked(() => this.restore());
     });
     watchBillingChanges(() => this.scope()?.account, update => {
@@ -134,12 +145,23 @@ export class CheckoutPaymentComponent {
       }, true);
     }, { blocked: () => this.busy() || this.windowOpen() });
     const timer = window.setInterval(() => this.refresh(), REFRESH_MS);
-    inject(DestroyRef).onDestroy(() => { this.generation++; window.clearInterval(timer); this.endWindowHold(); });
+    inject(DestroyRef).onDestroy(() => {
+      this.generation++;
+      window.clearInterval(timer);
+      this.endWindowHold();
+    });
   }
 
   blocksNewQuote(): boolean {
     const status = this.payment();
-    return this.busy() || this.pending() || !status || status.payment === 'AwaitingPayment' || status.fulfilment === 'Pending' || status.fulfilment === 'NeedsReview';
+    return (
+      this.busy() ||
+      this.pending() ||
+      !status ||
+      status.payment === 'AwaitingPayment' ||
+      status.fulfilment === 'Pending' ||
+      status.fulfilment === 'NeedsReview'
+    );
   }
 
   canReviewNewQuote(): boolean {
@@ -180,11 +202,12 @@ export class CheckoutPaymentComponent {
   }
 
   protected simulate(outcome: SimulatorOutcome) {
-    void this.run(async invocation => {
+    void this.run(async (invocation) => {
       const attempt = this.payment()?.attemptId;
-      if (!attempt || !await this.rememberPending(invocation, attempt)) return;
+      if (!attempt || !(await this.rememberPending(invocation, attempt))) return;
       await this.api.simulateCapture(invocation.scope, invocation.order, attempt, outcome);
-      if (invocation.current()) await this.verifyAttempt(invocation, attempt, outcome === 'Captured' ? 'Success' : null);
+      if (invocation.current())
+        await this.verifyAttempt(invocation, attempt, outcome === 'Captured' ? 'Success' : null);
     });
   }
 
@@ -197,7 +220,10 @@ export class CheckoutPaymentComponent {
     await this.run(async invocation => {
       this.windowOpen.set(true);
       const release = await this.drafts.holdWindow(invocation.scope, invocation.order);
-      if (!invocation.current() || this.ticket !== ticket || lifetime.aborted) { release?.(); return; }
+      if (!invocation.current() || this.ticket !== ticket || lifetime.aborted) {
+        release?.();
+        return;
+      }
       this.releaseWindow = release;
       lifetime.addEventListener('abort', () => {
         if (this.ticket !== ticket) return;
@@ -411,7 +437,11 @@ export class CheckoutPaymentComponent {
     } finally {
       if (current()) this.applyDeferredStorage(scope, order);
       if (current()) this.busy.set(false);
-      if (current()) queueMicrotask(() => { this.drainQueued(); this.catchUp(); });
+      if (current())
+        queueMicrotask(() => {
+          this.drainQueued();
+          this.catchUp();
+        });
     }
   }
 

@@ -1,8 +1,8 @@
 import {
+  type OnInit,
   ChangeDetectionStrategy,
   Component,
   EventEmitter,
-  OnInit,
   Output,
   computed,
   inject,

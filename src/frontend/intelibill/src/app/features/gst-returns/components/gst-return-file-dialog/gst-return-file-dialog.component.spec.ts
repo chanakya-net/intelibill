@@ -12,6 +12,7 @@ const enIN = JSON.parse(
 
 const SAMPLE_HASH = '1234567890abcdef'.repeat(4);
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('GstReturnFileDialogComponent', () => {
   beforeEach(() => {
     TestBed.resetTestingModule();

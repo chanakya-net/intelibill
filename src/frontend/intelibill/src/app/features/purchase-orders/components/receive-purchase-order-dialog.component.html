@@ -88,13 +88,13 @@
 
       <label class="ib-field ib-dialog-split__divider">
         <span class="ib-label">{{ 'purchaseOrders.receiveDialog.searchLines' | transloco }}</span>
-        <input
+        <input #lineSearchField
           type="text"
           class="ib-input"
           data-testid="receive-line-search"
           data-dialog-initial-focus
           [value]="lineSearch()"
-          (input)="lineSearch.set($any($event.target).value)"
+          (input)="lineSearch.set(lineSearchField.value)"
         />
       </label>
     </div>
@@ -408,15 +408,14 @@
       {{ 'purchaseOrders.actions.cancel' | transloco }}
     </button>
     @if (!(recoveryOnly() && status() === 'editing')) {
+      @let invalidLots = form.invalid || remainingError() || duplicateLotError();
       <button
         ibButton
         variant="primary"
         type="submit"
         form="receive-po-form"
         [disabled]="
-          form.invalid ||
-          remainingError() ||
-          duplicateLotError() ||
+          invalidLots ||
           frozen() ||
           lines.length === 0 ||
           submitting

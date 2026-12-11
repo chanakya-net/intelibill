@@ -9,6 +9,7 @@ import { appConfig } from '../../../app.config';
 import en from '../../../../assets/i18n/en-IN.json';
 import hi from '../../../../assets/i18n/hi-IN.json';
 import { restoreAdminBrowserCoordination, stubAdminBrowserCoordination } from '../../../core/auth/admin-browser-coordination.testing';
+import { requiredValue } from '../../../../../tests/helpers/required-value';
 
 const context = '/api/admin/auth/sign-in/context';
 const session = '/api/admin/auth/session';
@@ -22,13 +23,14 @@ function configure() {
 }
 
 function fill(page: HTMLElement, selector: string, value: string) {
-  page.querySelector<HTMLInputElement>(selector)!.value = value;
+  requiredValue(page.querySelector<HTMLInputElement>(selector)).value = value;
 }
 
 function submit(page: HTMLElement, selector = 'form') {
-  page.querySelector(selector)!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+  requiredValue(page.querySelector(selector)).dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
 }
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('administrator recovery', () => {
   beforeEach(stubAdminBrowserCoordination);
   afterEach(restoreAdminBrowserCoordination);
@@ -39,7 +41,7 @@ describe('administrator recovery', () => {
     await harness.navigateByUrl('/auth/recovery');
     http.expectOne(context).flush({ requestToken: 'recovery-csrf' });
     harness.detectChanges();
-    const page: HTMLElement = harness.routeNativeElement!;
+    const page: HTMLElement = requiredValue(harness.routeNativeElement);
     fill(page, '#recovery-email', 'owner@example.test');
     fill(page, '#recovery-password', 'Fixture-password-123');
     fill(page, '#recovery-proof', code);
@@ -48,8 +50,8 @@ describe('administrator recovery', () => {
     const request = http.expectOne('/api/admin/auth/recovery/code');
     expect(request.request.headers.get('X-Admin-CSRF')).toBe('recovery-csrf');
     expect(request.request.body).toEqual({ email: 'owner@example.test', password: 'Fixture-password-123', recoveryCode: code });
-    expect(page.querySelector<HTMLInputElement>('#recovery-password')!.value).toBe('');
-    expect(page.querySelector<HTMLInputElement>('#recovery-proof')!.value).toBe('');
+    expect(requiredValue(page.querySelector<HTMLInputElement>('#recovery-password')).value).toBe('');
+    expect(requiredValue(page.querySelector<HTMLInputElement>('#recovery-proof')).value).toBe('');
     request.flush({ state: 'enrollmentRequired', expiresAt: new Date(Date.now() + 900_000).toISOString() });
     await vi.waitFor(() => expect(TestBed.inject(Location).path()).toBe('/auth/mfa-enrollment'));
     http.expectOne('/api/admin/auth/bootstrap/enrollment/mfa').flush(null, { status: 401, statusText: 'Unauthorized' });
@@ -62,7 +64,7 @@ describe('administrator recovery', () => {
     await harness.navigateByUrl('/auth/recovery');
     http.expectOne(context).flush({ requestToken: 'recovery-csrf' });
     harness.detectChanges();
-    const page = harness.routeNativeElement!;
+    const page = requiredValue(harness.routeNativeElement);
     fill(page, '#recovery-email', 'owner@example.test');
     fill(page, '#recovery-password', 'Fixture-password-123');
     fill(page, '#recovery-proof', code);
@@ -71,9 +73,9 @@ describe('administrator recovery', () => {
     http.expectOne('/api/admin/auth/recovery/code').flush({ code: 'Admin.RecoveryContinuationRequired' },
       { status: 409, statusText: 'Conflict' });
     harness.detectChanges();
-    const key = page.querySelector('[data-testid="continuation-key"]')!.textContent!;
+    const key = requiredValue(page.querySelector('[data-testid="continuation-key"]')).textContent;
     expect(key).toMatch(/^[0-9A-F]{64}$/);
-    const saved = page.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+    const saved = requiredValue(page.querySelector<HTMLInputElement>('input[type="checkbox"]'));
     expect(saved.validity.valueMissing).toBe(true);
     saved.checked = true;
     fill(page, '#recovery-password', 'Fixture-password-123');
@@ -83,7 +85,7 @@ describe('administrator recovery', () => {
     expect(redemption.request.body.continuationKey).toBe(key);
     redemption.flush(null, { status: 503, statusText: 'Service Unavailable' });
 
-    page.querySelector<HTMLInputElement>('input[value="continue"]')!.dispatchEvent(new Event('change'));
+    requiredValue(page.querySelector<HTMLInputElement>('input[value="continue"]')).dispatchEvent(new Event('change'));
     harness.detectChanges();
     expect(page.querySelector('[data-testid="continuation-key"]')).toBeNull();
     fill(page, '#recovery-password', 'Fixture-password-123');
@@ -105,8 +107,8 @@ describe('administrator recovery', () => {
     await harness.navigateByUrl('/auth/recovery');
     http.expectOne(context).flush({ requestToken: 'recovery-csrf' });
     harness.detectChanges();
-    const page: HTMLElement = harness.routeNativeElement!;
-    page.querySelector<HTMLInputElement>('input[value="reset"]')!.dispatchEvent(new Event('change'));
+    const page: HTMLElement = requiredValue(harness.routeNativeElement);
+    requiredValue(page.querySelector<HTMLInputElement>('input[value="reset"]')).dispatchEvent(new Event('change'));
     harness.detectChanges();
     fill(page, '#recovery-email', 'admin@example.test');
     fill(page, '#recovery-password', 'Fixture-password-123');
@@ -133,10 +135,10 @@ describe('administrator recovery', () => {
     await vi.waitFor(() => http.expectOne('/assets/i18n/en-IN.json').flush(en));
     await harness.fixture.whenStable();
     harness.detectChanges();
-    const page: HTMLElement = harness.routeNativeElement!;
+    const page: HTMLElement = requiredValue(harness.routeNativeElement);
     fill(page, '#review-email', 'admin@example.test');
     fill(page, '#review-evidence', 'SEC-2026-0412');
-    page.querySelector<HTMLInputElement>('input[name="confirmed"]')!.checked = true;
+    requiredValue(page.querySelector<HTMLInputElement>('input[name="confirmed"]')).checked = true;
     submit(page);
     harness.detectChanges();
 
@@ -152,14 +154,14 @@ describe('administrator recovery', () => {
 
     fill(page, '#review-email', 'admin@example.test');
     fill(page, '#review-evidence', 'SEC-2026-0412');
-    page.querySelector<HTMLInputElement>('input[name="confirmed"]')!.checked = true;
+    requiredValue(page.querySelector<HTMLInputElement>('input[name="confirmed"]')).checked = true;
     submit(page);
     http.expectOne('/api/admin/recovery/resets').flush({
       recoveryId: 'fixture-recovery', resetToken: 'k1_fixture-reset-code', expiresAt: '2026-11-16T12:00:00Z',
     });
     harness.detectChanges();
     expect(page.querySelector('[data-testid="reset-code"]')?.textContent).toBe('k1_fixture-reset-code');
-    page.querySelector<HTMLButtonElement>('button[type="button"]')!.click();
+    requiredValue(page.querySelector<HTMLButtonElement>('button[type="button"]')).click();
     harness.detectChanges();
     expect(page.textContent).not.toContain('k1_fixture-reset-code');
     http.verify();
@@ -180,10 +182,10 @@ describe('administrator recovery', () => {
     await harness.fixture.whenStable();
     harness.detectChanges();
 
-    const page: HTMLElement = harness.routeNativeElement!;
+    const page: HTMLElement = requiredValue(harness.routeNativeElement);
     fill(page, '#review-email', 'admin@example.test');
     fill(page, '#review-evidence', 'SEC-2026-0412');
-    page.querySelector<HTMLInputElement>('input[name="confirmed"]')!.checked = true;
+    requiredValue(page.querySelector<HTMLInputElement>('input[name="confirmed"]')).checked = true;
     submit(page);
     http.expectOne('/api/admin/recovery/resets').flush({
       recoveryId: 'fixture-recovery', resetToken: 'k1_fixture-reset-code', expiresAt: '2028-02-29T18:30:59.123456Z',

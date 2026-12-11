@@ -3,10 +3,14 @@ import { TestBed } from '@angular/core/testing';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 
 import { AuthService } from '../../../core/auth/auth.service';
-import { PurchaseOrderDraftIndexedDbService, type PurchaseOrderDraftRecord } from '../../../core/storage/purchase-order-draft-indexeddb.service';
+import {
+  PurchaseOrderDraftIndexedDbService,
+  type PurchaseOrderDraftRecord
+} from '../../../core/storage/purchase-order-draft-indexeddb.service';
 import type { PurchaseOrderDetail } from './purchase-order.service';
 import { PurchaseOrderDraftStateService } from './purchase-order-draft-state.service';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('PurchaseOrderDraftStateService', () => {
   const session = signal<{ activeShopId: string } | null>({ activeShopId: 'shop-1' });
   const records = new Map<string, PurchaseOrderDraftRecord>();
@@ -40,7 +44,10 @@ describe('PurchaseOrderDraftStateService', () => {
 
   it('merges duplicate catalog item rows by item identity', async () => {
     await service.addOrMergeLine('shop-1', { itemId: 'item-1', description: 'Widget', expectedQuantity: 2, unitCost: 10 });
-    const result = await service.addOrMergeLine('shop-1', { itemId: 'item-1', description: 'Renamed Widget', expectedQuantity: 3, unitCost: 12 });
+    const result = await service.addOrMergeLine(
+      'shop-1',
+      { itemId: 'item-1', description: 'Renamed Widget', expectedQuantity: 3, unitCost: 12 }
+    );
 
     expect(result).toBe('merged');
     expect(service.lines()).toEqual([{ itemId: 'item-1', description: 'Widget', expectedQuantity: 5, unitCost: 12 }]);

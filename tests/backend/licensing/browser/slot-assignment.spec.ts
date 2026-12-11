@@ -1,3 +1,4 @@
+import { requiredValue } from './required-value';
 import { existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Browser } from '@playwright/test';
@@ -40,7 +41,7 @@ test('payer selects North and the shop owner accepts the remaining paid term', a
   await payer.reload();
   const link = await payer.getByTestId('slot-consent-link').getAttribute('href');
   const owner = await login(browser, 'OWNER');
-  await owner.goto(new URL(link!, env('WEB')).href);
+  await owner.goto(new URL(requiredValue(link), env('WEB')).href);
   await expect(owner.getByRole('heading', { name: 'North' })).toBeVisible();
   await owner.getByTestId('slot-grant').click();
   await owner.getByTestId('slot-accept').click();
@@ -71,7 +72,7 @@ test('payer selects North and the shop owner accepts the remaining paid term', a
   await expect(owner.getByRole('status')).toHaveText('Active, confirmed by the shop');
 
   const response = await payer.request.post(env('WEB') + '/api/shops/switch', { data: { shopId: env('SHOP') },
-    headers: { Authorization: (await payerRequest.headerValue('authorization'))! } });
+    headers: { Authorization: requiredValue((await payerRequest.headerValue('authorization'))) } });
   expect(response.status()).toBe(403);
   await payer.screenshot({ path: join(evidence, 'acknowledged.png'), fullPage: true });
 });

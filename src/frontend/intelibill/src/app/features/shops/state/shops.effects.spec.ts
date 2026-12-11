@@ -1,18 +1,21 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { Action } from '@ngrx/store';
+import type { Action } from '@ngrx/store';
 import { Actions } from '@ngrx/effects';
-import { Observable, Subject, firstValueFrom, of, throwError } from 'rxjs';
+import type { Observable } from 'rxjs';
+import { Subject, firstValueFrom, of, throwError } from 'rxjs';
 import { take } from 'rxjs/operators';
 import { vi } from 'vitest';
 
-import { AuthSession, UserShop } from '../../../core/auth/auth.models';
+import type { AuthSession, UserShop } from '../../../core/auth/auth.models';
 import { AuthService } from '../../../core/auth/auth.service';
-import { LeaveReadiness, ShopContextService } from '../../../core/context/shop-context.service';
+import type { LeaveReadiness } from '../../../core/context/shop-context.service';
+import { ShopContextService } from '../../../core/context/shop-context.service';
 import { ShopService } from '../services/shop.service';
 import { ShopsActions } from './shops.actions';
 import { ShopsEffects } from './shops.effects';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('ShopsEffects', () => {
   let actions$: Subject<Action>;
   let effects: ShopsEffects;
@@ -195,7 +198,14 @@ describe('ShopsEffects', () => {
     actions$.next(
       ShopsActions.updateShopTaxProfileRequested({
         shopId: 'sh1',
-        payload: { legalName: null, stateCode: '27', taxRegime: 'Unregistered', gstNumber: null, invoiceSeriesCode: null, eInvoiceStatus: null },
+        payload: {
+          legalName: null,
+          stateCode: '27',
+          taxRegime: 'Unregistered',
+          gstNumber: null,
+          invoiceSeriesCode: null,
+          eInvoiceStatus: null
+        },
       }),
     );
 

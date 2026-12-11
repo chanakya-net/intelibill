@@ -1,6 +1,7 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { ActivatedRouteSnapshot, Router, RouterStateSnapshot, UrlTree } from '@angular/router';
+import type { ActivatedRouteSnapshot, RouterStateSnapshot } from '@angular/router';
+import { Router, UrlTree } from '@angular/router';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { ShopPermissionsService } from '../layout/shop-permissions.service';

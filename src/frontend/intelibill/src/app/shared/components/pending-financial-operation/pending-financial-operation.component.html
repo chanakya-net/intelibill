@@ -9,8 +9,8 @@
     <span>{{ intent().createdAt | date: 'short' }}</span>
   </p>
   <p class="pending-operation__hint">{{ 'financialOperations.pending.hint' | transloco }}</p>
-  @if (notice()) {
-    <p class="pending-operation__notice">{{ notice()! | transloco }}</p>
+  @if (notice(); as currentNotice) {
+    <p class="pending-operation__notice">{{ currentNotice | transloco }}</p>
   }
   <div class="pending-operation__actions">
     <button

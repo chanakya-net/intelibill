@@ -1,9 +1,9 @@
-import {
-  type OfflineFrozenSaleLine,
-  type OfflineFrozenSalePricing,
-  type OfflineSalePricingInput,
-  type OfflineSalePricingLineInput,
-  type OfflineSalePricingRuleInput,
+import type {
+  OfflineFrozenSaleLine,
+  OfflineFrozenSalePricing,
+  OfflineSalePricingInput,
+  OfflineSalePricingLineInput,
+  OfflineSalePricingRuleInput,
 } from './offline-sale-core.types';
 import {
   MONEY_SCALE,
@@ -45,11 +45,16 @@ function isRuleActive(rule: OfflineSalePricingRuleInput, soldAt: string): boolea
   return true;
 }
 
-function pickBatchRule(rules: readonly OfflineSalePricingRuleInput[], line: OfflineSalePricingLineInput): OfflineSalePricingRuleInput | null {
+function pickBatchRule(
+  rules: readonly OfflineSalePricingRuleInput[],
+  line: OfflineSalePricingLineInput,
+): OfflineSalePricingRuleInput | null {
   const candidates = rules.filter((rule) => {
-    return rule.ruleType === 'BatchPercentage'
-      && rule.inventoryBatchId === line.inventoryBatchId
-      && rule.percentage > 0;
+    return (
+      rule.ruleType === 'BatchPercentage' &&
+      rule.inventoryBatchId === line.inventoryBatchId &&
+      rule.percentage > 0
+    );
   });
 
   if (candidates.length === 0) return null;
@@ -100,6 +105,7 @@ function calculateEffectiveSaleDiscount(type: number, value: number, eligibleSub
 // Prices a cart under calculation version 1. Inputs are normalised to the contract scales and frozen as normalised,
 // so the queued invoice carries exactly the numbers the server replays. A tax-inclusive line never totals more than
 // its shelf price.
+// eslint-disable-next-line max-lines-per-function -- Keep line allocations and rounding in the original calculation order.
 export function calculateOfflineFrozenSale(
   input: OfflineSalePricingInput,
   mode: OfflineSalesGstMode = 'CatalogueGst',
@@ -120,7 +126,12 @@ export function calculateOfflineFrozenSale(
     const rulePercentage = rule ? normalizeScale(rule.percentage, PERCENT_SCALE) : null;
     const discountType = isService ? 0 : line.itemDiscount.type;
     const discountValue = isService ? 0 : normalizeScale(line.itemDiscount.value, discountType === 2 ? MONEY_SCALE : PERCENT_SCALE);
-    const itemDiscount = isService ? 0n : clampBigInt(calculateEffectiveItemDiscount(discountType, discountValue, preTax, rulePercentage), preTax);
+    const itemDiscount = isService
+      ? 0n
+      : clampBigInt(
+          calculateEffectiveItemDiscount(discountType, discountValue, preTax, rulePercentage),
+          preTax,
+        );
 
     return {
       line,

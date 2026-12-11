@@ -1,12 +1,13 @@
+import type { GstSupplyClass } from '../../../shared/gst/gst-supply-class';
 import { DecimalPipe } from '@angular/common';
 import {
+  type OnInit,
   ChangeDetectionStrategy,
   ChangeDetectorRef,
   Component,
   DestroyRef,
   EventEmitter,
   Input,
-  OnInit,
   Output,
   inject,
   signal,
@@ -26,24 +27,18 @@ import { firstValueFrom } from 'rxjs';
 
 import { ExpiryPolicyFormComponent } from '../../expiry/components/expiry-policy-form.component';
 import { ExpiryPolicyService } from '../../expiry/services/expiry-policy.service';
-import { BarcodeFilterEvent, InventoryBarcodeFieldComponent } from './barcode-field.component';
+import { type BarcodeFilterEvent, InventoryBarcodeFieldComponent } from './barcode-field.component';
 import { BarcodeScannerDialogComponent } from '../../../shared/components/barcode-scanner-dialog.component';
-import { RootState } from '../../../core/state/app.state';
+import type { RootState } from '../../../core/state/app.state';
 import { InventoryActions } from '../state/inventory.actions';
-import {
-  selectInventoryErrorMessage,
-  selectInventorySubmitting,
-} from '../state/inventory.selectors';
+import { selectInventoryErrorMessage, selectInventorySubmitting } from '../state/inventory.selectors';
 import { InventoryService } from '../services/inventory.service';
 import type { Item } from '../services/inventory.models';
 import type { BarcodeDetection } from '../../../core/services/barcode-detector.service';
 import { InputValidators } from '../../../shared/forms/input-validation';
 import { GstClassificationFieldsComponent } from '../../../shared/gst/gst-classification-fields.component';
-import {
-  bindGstClassificationControls,
-  gstClassificationValidator,
-} from '../../../shared/gst/gst-classification-form';
-import { type GstSupplyClass, normalizeSupplyClass } from '../../../shared/gst/gst-supply-class';
+import { bindGstClassificationControls, gstClassificationValidator } from '../../../shared/gst/gst-classification-form';
+import { normalizeSupplyClass } from '../../../shared/gst/gst-supply-class';
 import { ShopGstCatalogueContextService } from '../../../shared/gst/shop-gst-catalogue-context.service';
 import {
   ITEM_QUANTITY_SCALE_OPTIONS,
@@ -102,7 +97,7 @@ export class EditItemOverlayComponent implements OnInit {
       description: ['', InputValidators.optionalText(1000)],
       uom: ['', InputValidators.requiredText(32)],
       quantityScale: [0],
-      supplyClass: ['Taxable' as GstSupplyClass],
+      supplyClass: this.formBuilder.nonNullable.control<GstSupplyClass>('Taxable'),
       hsnCode: ['', InputValidators.hsnSacCode()],
       defaultTaxRatePercent: [0, InputValidators.percentage()],
     },
@@ -148,6 +143,7 @@ export class EditItemOverlayComponent implements OnInit {
     this.form.controls.supplyClass.setValue(normalizeSupplyClass(this.item.supplyClass));
   }
 
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- Keep the shared callback signature for existing callers.
   onFilterBarcode(_event: BarcodeFilterEvent): void {
     // Edit form uses free-text barcode entry without catalog suggestions.
   }

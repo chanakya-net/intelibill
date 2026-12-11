@@ -1,16 +1,16 @@
 import { ShopContextActions } from '../../../core/context/shop-context.actions';
 import {
-  PartyDirectoryQuery,
-  CustomerDirectorySummary,
+  type PartyDirectoryQuery,
+  type CustomerDirectorySummary,
   EMPTY_CUSTOMER_SUMMARY,
   DEFAULT_DIRECTORY_QUERY,
 } from '../../../shared/models/party-directory.models';
 import type { LocalizedError } from '../../../core/i18n/api-error-message.service';
-import { createEntityAdapter, EntityState } from '@ngrx/entity';
+import { type EntityState, createEntityAdapter } from '@ngrx/entity';
 import { createFeature, createReducer, on } from '@ngrx/store';
 
-import { Customer } from '../services/customer.service';
-import { CustomerMutationType, CustomersActions } from './customers.actions';
+import type { Customer } from '../services/customer.service';
+import { type CustomerMutationType, CustomersActions } from './customers.actions';
 
 export const customersFeatureKey = 'customers';
 

@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, Input } from '@angular/core';
 import { IbTagComponent } from '@intelibill/ui';
 import { TranslocoPipe } from '@jsverse/transloco';
 
-import { Supplier } from '../../services/supplier.service';
+import type { Supplier } from '../../services/supplier.service';
 
 @Component({
   selector: 'app-supplier-info-card',

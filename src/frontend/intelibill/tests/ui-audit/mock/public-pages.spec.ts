@@ -49,12 +49,12 @@ function viewportFor(projectName: string) {
   return projectName.includes('mobile') ? AUDIT_VIEWPORTS[0] : AUDIT_VIEWPORTS[1];
 }
 
-async function fillLoginForm(page: import('@playwright/test').Page, password = 'correct-horse-battery'): Promise<void> {
+async function fillLoginForm(page: Page, password = 'correct-horse-battery'): Promise<void> {
   await page.locator('#identifier').fill('audit@example.com');
   await page.locator('#password').fill(password);
 }
 
-async function fillEmail(page: import('@playwright/test').Page): Promise<void> {
+async function fillEmail(page: Page): Promise<void> {
   await page.locator('#email').fill('audit@example.com');
 }
 
@@ -196,7 +196,12 @@ test.describe('public-pages: forgot password', () => {
 
 test.describe('public-pages: reset password', () => {
   test('renders form and invalid-link state', async ({ page }, info) => {
-    await auditPublicPage(page, `/reset-password${RESET_QUERY}`, undefined, (current) => assertAuthLayout(current, viewportFor(info.project.name)));
+    await auditPublicPage(
+      page,
+      `/reset-password${RESET_QUERY}`,
+      undefined,
+      (current) => assertAuthLayout(current, viewportFor(info.project.name))
+    );
     await auditPublicPage(page, '/reset-password', undefined, async (current) => {
       await expect(current.getByText('This password reset link is invalid or has expired.')).toBeVisible();
     });
@@ -242,6 +247,7 @@ test.describe('public-pages: reset password', () => {
   }
 });
 
+// eslint-disable-next-line max-lines-per-function -- Keep the suite title, hooks and project filters scoped to these tests.
 test.describe('public-pages: locales and wildcard', () => {
   test('uses isolated locale setup, selected language, and long translations', async ({ page }, info) => {
     const viewport = viewportFor(info.project.name);

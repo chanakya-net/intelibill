@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { defer, finalize, map, Observable, shareReplay, takeUntil } from 'rxjs';
+import { type Observable, defer, finalize, map, shareReplay, takeUntil } from 'rxjs';
 
 import { SHOP_ENDPOINTS } from '../../../core/auth/auth.constants';
 import { assertCurrentScope, scopedRequestContext } from '../../../core/context/scoped-request';

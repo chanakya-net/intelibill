@@ -3,11 +3,13 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
 
-import { AuthUser } from '../../../core/auth/auth.models';
+import type { AuthUser } from '../../../core/auth/auth.models';
 import { AuthService } from '../../../core/auth/auth.service';
 import { MEMBERSHIP_ENDPOINTS, USER_ENDPOINTS } from '../../../core/auth/auth.constants';
-import { ChangeMyPasswordRequest, UpdateMyProfileRequest, UserAccountService } from './user-account.service';
+import type { ChangeMyPasswordRequest, UpdateMyProfileRequest } from './user-account.service';
+import { UserAccountService } from './user-account.service';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('UserAccountService', () => {
   let service: UserAccountService;
   let httpMock: HttpTestingController;

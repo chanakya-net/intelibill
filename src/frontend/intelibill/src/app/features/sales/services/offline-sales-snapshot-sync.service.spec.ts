@@ -1,8 +1,12 @@
+/* eslint-disable max-lines -- Splitting the suite changes Vitest module isolation and test execution order. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { OfflineSalesSnapshotIndexedDbService } from '../../../core/storage/offline-sales-snapshot-indexeddb.service';
 import { OfflineSalesSnapshotSyncService } from './offline-sales-snapshot-sync.service';
 
+type SyncDependencies = ConstructorParameters<typeof OfflineSalesSnapshotSyncService>;
+
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('OfflineSalesSnapshotSyncService', () => {
   const shopId = 'shop-1';
 
@@ -12,9 +16,15 @@ describe('OfflineSalesSnapshotSyncService', () => {
   beforeEach(() => {
     snapshotDb = new OfflineSalesSnapshotIndexedDbService();
     service = new OfflineSalesSnapshotSyncService(
-      { getAccessToken: () => 'token' } as any,
+      { getAccessToken: () => 'token' } as SyncDependencies[0],
       snapshotDb,
-      { scope: () => ({ userId: 'user-1', shopId, epoch: 1 }), epoch: () => 1, isCurrent: () => true, dataRestricted: () => false, onDetach: () => () => undefined } as any
+      {
+        scope: () => ({ userId: 'user-1', shopId, epoch: 1 }),
+        epoch: () => 1,
+        isCurrent: () => true,
+        dataRestricted: () => false,
+        onDetach: () => () => undefined
+      } as unknown as SyncDependencies[2]
     );
 
     stubIndexedDb();
@@ -39,12 +49,26 @@ describe('OfflineSalesSnapshotSyncService', () => {
       [
         JSON.stringify({
           type: 'metadata',
-          metadata: { snapshotId: 'attempt-1', shopId, schemaVersion: 4, businessTimeZoneId: 'Asia/Kolkata', catalogVersion: 1, startedAt: new Date().toISOString() },
+          metadata: {
+            snapshotId: 'attempt-1',
+            shopId,
+            schemaVersion: 4,
+            businessTimeZoneId: 'Asia/Kolkata',
+            catalogVersion: 1,
+            startedAt: new Date().toISOString()
+          },
         }),
         JSON.stringify({
           type: 'batch',
           batch: {
-            expiryEvidenceId: 'proof-1', effectivePolicy: { version: 1, mode: 'Ignore', expiryRequired: false, sellThroughExpiryDate: true, warningDays: 7, overrideAllowed: false },
+            expiryEvidenceId: 'proof-1', effectivePolicy: {
+              version: 1,
+              mode: 'Ignore',
+              expiryRequired: false,
+              sellThroughExpiryDate: true,
+              warningDays: 7,
+              overrideAllowed: false
+            },
             physicalQuantity: 1, quarantinedQuantity: 0, availableQuantity: 1, batchVersion: 8,
             expiryCapturedAt: '2026-11-08T12:00:00Z', expiryEvidenceExpiresAt: '2026-11-15T12:00:00Z',
             batchId: 'b1',
@@ -81,8 +105,22 @@ describe('OfflineSalesSnapshotSyncService', () => {
         onDetach: () => () => undefined } as never, permits as never);
     const at = '2026-11-23T00:00:00.000000Z';
     stubFetch([
-      { type: 'metadata', metadata: { snapshotId: 'late', shopId, schemaVersion: 4, businessTimeZoneId: 'Asia/Kolkata', catalogVersion: 1, startedAt: at } },
-      { type: 'complete', complete: { snapshotId: 'late', completedAt: at, batchCount: 0, customerCount: 0, discountRuleCount: 0, activeLeaseCount: 0, serviceCount: 0 } },
+      {
+        type: 'metadata',
+        metadata: { snapshotId: 'late', shopId, schemaVersion: 4, businessTimeZoneId: 'Asia/Kolkata', catalogVersion: 1, startedAt: at }
+      },
+      {
+        type: 'complete',
+        complete: {
+          snapshotId: 'late',
+          completedAt: at,
+          batchCount: 0,
+          customerCount: 0,
+          discountRuleCount: 0,
+          activeLeaseCount: 0,
+          serviceCount: 0
+        }
+      },
     ].map(r => JSON.stringify(r)).join('\n') + '\n');
     await streamed.syncForShop(shopId, null);
     expect(complete).not.toHaveBeenCalled();
@@ -96,11 +134,26 @@ describe('OfflineSalesSnapshotSyncService', () => {
       [
         JSON.stringify({
           type: 'metadata',
-          metadata: { snapshotId: 'attempt-2', shopId, schemaVersion: 4, businessTimeZoneId: 'Asia/Kolkata', catalogVersion: 1, startedAt: new Date().toISOString() },
+          metadata: {
+            snapshotId: 'attempt-2',
+            shopId,
+            schemaVersion: 4,
+            businessTimeZoneId: 'Asia/Kolkata',
+            catalogVersion: 1,
+            startedAt: new Date().toISOString()
+          },
         }),
         JSON.stringify({
           type: 'complete',
-          complete: { snapshotId: 'attempt-2', completedAt, batchCount: 0, customerCount: 0, discountRuleCount: 0, activeLeaseCount: 0, serviceCount: 0 },
+          complete: {
+            snapshotId: 'attempt-2',
+            completedAt,
+            batchCount: 0,
+            customerCount: 0,
+            discountRuleCount: 0,
+            activeLeaseCount: 0,
+            serviceCount: 0
+          },
         }),
       ].join('\n') + '\n';
 
@@ -125,7 +178,14 @@ describe('OfflineSalesSnapshotSyncService', () => {
       [
         JSON.stringify({
           type: 'metadata',
-          metadata: { snapshotId: 'attempt-err', shopId, schemaVersion: 4, businessTimeZoneId: 'Asia/Kolkata', catalogVersion: 1, startedAt: new Date().toISOString() },
+          metadata: {
+            snapshotId: 'attempt-err',
+            shopId,
+            schemaVersion: 4,
+            businessTimeZoneId: 'Asia/Kolkata',
+            catalogVersion: 1,
+            startedAt: new Date().toISOString()
+          },
         }),
         JSON.stringify({
           type: 'error',
@@ -166,7 +226,14 @@ describe('OfflineSalesSnapshotSyncService', () => {
       [
         JSON.stringify({
           type: 'metadata',
-          metadata: { snapshotId: 'attempt-svc', shopId, schemaVersion: 4, businessTimeZoneId: 'Asia/Kolkata', catalogVersion: 1, startedAt: new Date().toISOString() },
+          metadata: {
+            snapshotId: 'attempt-svc',
+            shopId,
+            schemaVersion: 4,
+            businessTimeZoneId: 'Asia/Kolkata',
+            catalogVersion: 1,
+            startedAt: new Date().toISOString()
+          },
         }),
         JSON.stringify({
           type: 'service',
@@ -182,7 +249,15 @@ describe('OfflineSalesSnapshotSyncService', () => {
         }),
         JSON.stringify({
           type: 'complete',
-          complete: { snapshotId: 'attempt-svc', completedAt, batchCount: 0, customerCount: 0, discountRuleCount: 0, activeLeaseCount: 0, serviceCount: 1 },
+          complete: {
+            snapshotId: 'attempt-svc',
+            completedAt,
+            batchCount: 0,
+            customerCount: 0,
+            discountRuleCount: 0,
+            activeLeaseCount: 0,
+            serviceCount: 1
+          },
         }),
       ].join('\n') + '\n';
 
@@ -200,11 +275,26 @@ describe('OfflineSalesSnapshotSyncService', () => {
       [
         JSON.stringify({
           type: 'metadata',
-          metadata: { snapshotId: 'attempt-3', shopId, schemaVersion: 4, businessTimeZoneId: 'Asia/Kolkata', catalogVersion: 1, startedAt: new Date().toISOString() },
+          metadata: {
+            snapshotId: 'attempt-3',
+            shopId,
+            schemaVersion: 4,
+            businessTimeZoneId: 'Asia/Kolkata',
+            catalogVersion: 1,
+            startedAt: new Date().toISOString()
+          },
         }),
         JSON.stringify({
           type: 'complete',
-          complete: { snapshotId: 'attempt-3', completedAt, batchCount: 0, customerCount: 0, discountRuleCount: 0, activeLeaseCount: 0, serviceCount: 0 },
+          complete: {
+            snapshotId: 'attempt-3',
+            completedAt,
+            batchCount: 0,
+            customerCount: 0,
+            discountRuleCount: 0,
+            activeLeaseCount: 0,
+            serviceCount: 0
+          },
         }),
       ].join('\n') + '\n';
 
@@ -224,14 +314,39 @@ describe('OfflineSalesSnapshotSyncService', () => {
 
   it('refuses a complete marker whose advertised batch count exceeds received rows', async () => {
     stubFetch([
-      JSON.stringify({ type: 'metadata', metadata: { snapshotId: 'count-mismatch', shopId, schemaVersion: 4, businessTimeZoneId: 'Asia/Kolkata', catalogVersion: 1, startedAt: new Date().toISOString() } }),
-      JSON.stringify({ type: 'complete', complete: { snapshotId: 'count-mismatch', completedAt: new Date().toISOString(), batchCount: 1, customerCount: 0, discountRuleCount: 0, activeLeaseCount: 0, serviceCount: 0 } }),
+      JSON.stringify(
+        {
+          type: 'metadata',
+          metadata: {
+            snapshotId: 'count-mismatch',
+            shopId,
+            schemaVersion: 4,
+            businessTimeZoneId: 'Asia/Kolkata',
+            catalogVersion: 1,
+            startedAt: new Date().toISOString()
+          }
+        }
+      ),
+      JSON.stringify(
+        {
+          type: 'complete',
+          complete: {
+            snapshotId: 'count-mismatch',
+            completedAt: new Date().toISOString(),
+            batchCount: 1,
+            customerCount: 0,
+            discountRuleCount: 0,
+            activeLeaseCount: 0,
+            serviceCount: 0
+          }
+        }
+      ),
     ].join('\n') + '\n');
     await service.syncForShop(shopId);
     expect(await snapshotDb.getUsableSnapshotId(shopId)).toBeNull();
   });
 
-  it('sends lease binding query params and stores delivered permit only after snapshot promotion', async () => {
+  function createBoundSnapshotService() {
     const binding = {
       shopId,
       userId: 'user-1',
@@ -257,11 +372,22 @@ describe('OfflineSalesSnapshotSyncService', () => {
       }),
     };
     const boundService = new OfflineSalesSnapshotSyncService(
-      { getAccessToken: () => 'token' } as any,
+      { getAccessToken: () => 'token' } as SyncDependencies[0],
       snapshotDb,
-      { scope: () => ({ userId: 'user-1', shopId, epoch: 1 }), epoch: () => 1, isCurrent: () => true, dataRestricted: () => false, onDetach: () => () => undefined } as any,
-      permitService as any,
+      {
+        scope: () => ({ userId: 'user-1', shopId, epoch: 1 }),
+        epoch: () => 1,
+        isCurrent: () => true,
+        dataRestricted: () => false,
+        onDetach: () => () => undefined
+      } as unknown as SyncDependencies[2],
+      permitService as unknown as SyncDependencies[3],
     );
+    return { binding, events, markCompleteSpy, permitService, boundService };
+  }
+
+  it('sends lease binding query params and stores delivered permit only after snapshot promotion', async () => {
+    const { binding, events, markCompleteSpy, permitService, boundService } = createBoundSnapshotService();
     const completedAt = '2026-11-22T11:59:30.123456Z';
     const permitPayload = {
       version: 1,
@@ -278,9 +404,34 @@ describe('OfflineSalesSnapshotSyncService', () => {
     };
     const fetchSpy = stubFetch(
       [
-        JSON.stringify({ type: 'metadata', metadata: { snapshotId: 'attempt-permit', shopId, schemaVersion: 4, businessTimeZoneId: 'Asia/Kolkata', catalogVersion: 1, startedAt: completedAt } }),
+        JSON.stringify(
+          {
+            type: 'metadata',
+            metadata: {
+              snapshotId: 'attempt-permit',
+              shopId,
+              schemaVersion: 4,
+              businessTimeZoneId: 'Asia/Kolkata',
+              catalogVersion: 1,
+              startedAt: completedAt
+            }
+          }
+        ),
         JSON.stringify({ type: 'licencePermit', licencePermit: permitPayload }),
-        JSON.stringify({ type: 'complete', complete: { snapshotId: 'attempt-permit', completedAt, batchCount: 0, customerCount: 0, discountRuleCount: 0, activeLeaseCount: 0, serviceCount: 0 } }),
+        JSON.stringify(
+          {
+            type: 'complete',
+            complete: {
+              snapshotId: 'attempt-permit',
+              completedAt,
+              batchCount: 0,
+              customerCount: 0,
+              discountRuleCount: 0,
+              activeLeaseCount: 0,
+              serviceCount: 0
+            }
+          }
+        ),
       ].join('\n') + '\n',
     );
 
@@ -317,17 +468,60 @@ describe('OfflineSalesSnapshotSyncService', () => {
       }),
     };
     const boundService = new OfflineSalesSnapshotSyncService(
-      { getAccessToken: () => 'token' } as any,
+      { getAccessToken: () => 'token' } as SyncDependencies[0],
       snapshotDb,
-      { scope: () => ({ userId: 'user-1', shopId, epoch: 1 }), epoch: () => 1, isCurrent: () => true, dataRestricted: () => false, onDetach: () => () => undefined } as any,
-      permitService as any,
+      {
+        scope: () => ({ userId: 'user-1', shopId, epoch: 1 }),
+        epoch: () => 1,
+        isCurrent: () => true,
+        dataRestricted: () => false,
+        onDetach: () => () => undefined
+      } as unknown as SyncDependencies[2],
+      permitService as unknown as SyncDependencies[3],
     );
     const completedAt = '2026-11-22T11:59:30.123456Z';
     stubFetch(
       [
-        JSON.stringify({ type: 'metadata', metadata: { snapshotId: 'attempt-resilient', shopId, schemaVersion: 4, businessTimeZoneId: 'Asia/Kolkata', catalogVersion: 1, startedAt: completedAt } }),
-        JSON.stringify({ type: 'licencePermit', licencePermit: { version: 1, status: 'refused', leaseId: 'lease-1', grantId: 'grant-1', snapshotId: 'attempt-resilient', refusalCode: 'OfflinePermit.DeadlineReached' } }),
-        JSON.stringify({ type: 'complete', complete: { snapshotId: 'attempt-resilient', completedAt, batchCount: 0, customerCount: 0, discountRuleCount: 0, activeLeaseCount: 0, serviceCount: 0 } }),
+        JSON.stringify(
+          {
+            type: 'metadata',
+            metadata: {
+              snapshotId: 'attempt-resilient',
+              shopId,
+              schemaVersion: 4,
+              businessTimeZoneId: 'Asia/Kolkata',
+              catalogVersion: 1,
+              startedAt: completedAt
+            }
+          }
+        ),
+        JSON.stringify(
+          {
+            type: 'licencePermit',
+            licencePermit: {
+              version: 1,
+              status: 'refused',
+              leaseId: 'lease-1',
+              grantId: 'grant-1',
+              snapshotId: 'attempt-resilient',
+              refusalCode: 'OfflinePermit.DeadlineReached'
+            }
+          }
+        ),
+        JSON.stringify(
+          {
+            type: 'complete',
+            complete: {
+              snapshotId: 'attempt-resilient',
+              completedAt,
+              batchCount: 0,
+              customerCount: 0,
+              discountRuleCount: 0,
+              activeLeaseCount: 0,
+              serviceCount: 0
+            }
+          }
+        ),
       ].join('\n') + '\n',
     );
 
@@ -357,7 +551,8 @@ describe('OfflineSalesSnapshotSyncService', () => {
 
     function getStore(storeName: string): Map<string, unknown> {
       const existing = stores.get(storeName);
-      if (existing) return existing;
+      if (existing)
+        return existing;
       const created = new Map<string, unknown>();
       stores.set(storeName, created);
       return created;
@@ -392,6 +587,7 @@ describe('OfflineSalesSnapshotSyncService', () => {
         getStore(name);
         return undefined;
       }),
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars -- Keep the mock call signature and arity.
       transaction: vi.fn((storeNameOrNames: string | string[], _mode: IDBTransactionMode) => {
         const names = Array.isArray(storeNameOrNames) ? storeNameOrNames : [storeNameOrNames];
         const transaction = {
@@ -399,7 +595,8 @@ describe('OfflineSalesSnapshotSyncService', () => {
           oncomplete: null as null | (() => void),
           onerror: null as null | (() => void),
           objectStore: (storeName: string) => {
-            if (!names.includes(storeName)) throw new Error('Store not in transaction.');
+            if (!names.includes(storeName))
+              throw new Error('Store not in transaction.');
             const store = getStore(storeName);
             return {
               get: (key: string) => createRequest(() => store.get(key)),
@@ -407,7 +604,8 @@ describe('OfflineSalesSnapshotSyncService', () => {
               put: (value: { snapshotId?: string; shopId?: string; key?: string }) =>
                 createRequest(() => {
                   const keyValue = value.key ?? value.snapshotId ?? value.shopId;
-                  if (!keyValue) throw new Error('Missing key.');
+                  if (!keyValue)
+                    throw new Error('Missing key.');
                   store.set(keyValue, value);
                   return value;
                 }),
@@ -420,6 +618,10 @@ describe('OfflineSalesSnapshotSyncService', () => {
       }),
     };
 
+    installDatabase(database);
+  }
+
+  function installDatabase(database: unknown) {
     const openRequest = {
       result: database as unknown as IDBDatabase,
       error: null,

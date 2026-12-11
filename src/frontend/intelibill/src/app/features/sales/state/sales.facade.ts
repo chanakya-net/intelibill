@@ -1,6 +1,6 @@
 import type { LocalizedError } from '../../../core/i18n/api-error-message.service';
 import { selectLocalizedError } from './sales.selectors';
-import { inject, Injectable, Signal } from '@angular/core';
+import { type Signal, inject, Injectable } from '@angular/core';
 import { Store } from '@ngrx/store';
 
 import type {
@@ -30,21 +30,15 @@ export class SalesFacade {
   readonly allSales: Signal<readonly SaleListItemDto[]> = this.store.selectSignal(
     SalesSelectors.selectAllSales,
   );
-  readonly loadingSales: Signal<boolean> = this.store.selectSignal(
-    SalesSelectors.selectLoadingSales,
-  );
+  readonly loadingSales: Signal<boolean> = this.store.selectSignal(SalesSelectors.selectLoadingSales);
   readonly submitting: Signal<boolean> = this.store.selectSignal(SalesSelectors.selectSubmitting);
-  readonly errorMessage: Signal<string> = this.store.selectSignal(
-    SalesSelectors.selectErrorMessage,
-  );
+  readonly errorMessage: Signal<string> = this.store.selectSignal(SalesSelectors.selectErrorMessage);
   readonly lastMutationType: Signal<'record-sale' | 'record-return' | 'void-return' | null> =
     this.store.selectSignal(SalesSelectors.selectLastMutationType);
   readonly lastMutationSucceeded: Signal<boolean> = this.store.selectSignal(
     SalesSelectors.selectLastMutationSucceeded,
   );
-  readonly selectedSale: Signal<SaleDto | null> = this.store.selectSignal(
-    SalesSelectors.selectSelectedSale,
-  );
+  readonly selectedSale: Signal<SaleDto | null> = this.store.selectSignal(SalesSelectors.selectSelectedSale);
   readonly loadingSaleDetail: Signal<boolean> = this.store.selectSignal(
     SalesSelectors.selectLoadingSaleDetail,
   );
@@ -57,7 +51,9 @@ export class SalesFacade {
   readonly returnPreviewErrorMessage: Signal<string> = this.store.selectSignal(
     SalesSelectors.selectReturnPreviewErrorMessage,
   );
-  readonly returnPreviewLocalizedError: Signal<LocalizedError | undefined> = this.store.selectSignal(SalesSelectors.selectReturnPreviewLocalizedError);
+  readonly returnPreviewLocalizedError: Signal<LocalizedError | undefined> = this.store.selectSignal(
+    SalesSelectors.selectReturnPreviewLocalizedError,
+  );
   readonly profitLossItems: Signal<readonly ProfitLossReportItemDto[]> = this.store.selectSignal(
     SalesSelectors.selectProfitLossItems,
   );
@@ -68,8 +64,9 @@ export class SalesFacade {
   readonly profitLossSummary: Signal<ProfitLossSummaryDto | null> = this.store.selectSignal(
     SalesSelectors.selectProfitLossSummary,
   );
-  readonly profitLossAppliedFilters: Signal<ProfitLossAppliedFiltersDto | null> =
-    this.store.selectSignal(SalesSelectors.selectProfitLossAppliedFilters);
+  readonly profitLossAppliedFilters: Signal<ProfitLossAppliedFiltersDto | null> = this.store.selectSignal(
+    SalesSelectors.selectProfitLossAppliedFilters,
+  );
   readonly profitLossPagination: Signal<{
     totalCount: number;
     pageNumber: number;
@@ -95,9 +92,7 @@ export class SalesFacade {
   }
 
   loadProfitLossReport(params?: ProfitLossReportQueryParams): void {
-    this.store.dispatch(
-      SalesActions.loadProfitLossReportRequested(params ? { queryParams: params } : {}),
-    );
+    this.store.dispatch(SalesActions.loadProfitLossReportRequested(params ? { queryParams: params } : {}));
   }
 
   loadSaleDetail(saleId: string): void {

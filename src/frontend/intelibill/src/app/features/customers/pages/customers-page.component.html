@@ -162,14 +162,14 @@
       </div>
     }
 
-    @if (hasAccount()) {
+    @if (selectedAccount(); as chosenAccount) {
       <div class="account-statement">
         <header class="account-identity-band">
           <div class="statement-customer">
             <div class="statement-avatar" aria-hidden="true">{{ selectedAccountInitials() }}</div>
             <div class="statement-customer__copy">
               <div class="account-statement__title-row flex flex-wrap items-center gap-2">
-                <h2>{{ selectedAccount()!.name }}</h2>
+                <h2>{{ chosenAccount.name }}</h2>
                 @if (selectedAccountIsActive()) {
                   <ib-tag tone="success" [dot]="true">{{ 'customers.active' | transloco }}</ib-tag>
                 } @else {
@@ -178,7 +178,7 @@
                   </ib-tag>
                 }
               </div>
-              <p class="ib-num">{{ selectedAccount()!.phoneNumber }}</p>
+              <p class="ib-num">{{ chosenAccount.phoneNumber }}</p>
             </div>
           </div>
 
@@ -210,7 +210,7 @@
           <article class="statement-metric">
             <span>{{ 'customers.account.outstandingDue' | transloco }}</span>
             <strong class="ib-num statement-metric__due">
-              {{ selectedAccount()!.outstandingDue | localeMoney }}
+              {{ chosenAccount.outstandingDue | localeMoney }}
             </strong>
             <div class="statement-metric__meta">
               <small class="ib-num">
@@ -279,14 +279,14 @@
         >
           <div class="account-payment-strip__header flex flex-wrap items-center justify-between gap-2">
             <h3>{{ 'customers.account.recordPayment' | transloco }}</h3>
-            @if (selectedAccount()!.outstandingDue > 0) {
+            @if (chosenAccount.outstandingDue > 0) {
               <button
                 type="button"
                 class="statement-quick-fill ib-num"
                 (click)="onFillFullDue()"
               >
                 {{ 'customers.account.fillFullDue' | transloco }}
-                ({{ selectedAccount()!.outstandingDue | localeMoney }})
+                ({{ chosenAccount.outstandingDue | localeMoney }})
               </button>
             }
           </div>

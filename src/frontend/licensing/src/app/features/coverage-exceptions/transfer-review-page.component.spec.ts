@@ -1,6 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import type { ComponentFixture } from '@angular/core/testing';
+import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { TranslocoService } from '@jsverse/transloco';
 import { of } from 'rxjs';
@@ -11,6 +12,7 @@ import { AdminSessionService } from '../auth/admin-session.service';
 import { emptyAdminLookups } from '../lookups/admin-record-picker.testing';
 import { TransferDrafts, TransferReviewApi, type TransferCommand, type TransferReceipt, type TransferReview } from './transfer-review-api';
 import { TransferReviewPageComponent } from './transfer-review-page.component';
+import { requiredValue } from '../../../../tests/helpers/required-value';
 
 const source = '11111111-1111-4111-8111-111111111111';
 const transfer = '22222222-2222-4222-8222-222222222222';
@@ -23,7 +25,9 @@ function mount(capabilities = ['licensing-manager']) {
   const drafts = {
     read: vi.fn(async () => ({ revision: 0, pending: frozen })),
     claim: vi.fn(async (_scope, revision, cmd) => ({ revision, pending: frozen ??= cmd })),
-    settle: vi.fn(async () => { frozen = undefined; }),
+    settle: vi.fn(async () => {
+      frozen = undefined;
+    }),
   };
   const review: TransferReview = {
     transferId: transfer, shopId, sourceAccountId: source, destinationAccountId: destination,
@@ -36,7 +40,8 @@ function mount(capabilities = ['licensing-manager']) {
   const api = {
     list: vi.fn(async () => []), preview: vi.fn(async (): Promise<TransferReview> => review),
     decide: vi.fn(async (_account, _id, _session, cmd: TransferCommand, lookup: boolean): Promise<TransferReceipt> => {
-      if (!lookup) throw new Error('Lost approval response');
+      if (!lookup)
+        throw new Error('Lost approval response');
       return { transferId: transfer, operationKey: cmd.operationKey, state: 'Applied', outcomeReason: null };
     }),
   };
@@ -58,6 +63,7 @@ async function render(fixture: ComponentFixture<TransferReviewPageComponent>) {
   return fixture.nativeElement as HTMLElement;
 }
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('coverage transfer review', () => {
   it('requires Licensing Manager access before reading account data', async () => {
     const ui = mount(['support']);
@@ -68,21 +74,28 @@ describe('coverage transfer review', () => {
 
   it.each(['lost response', 'changed terms'])('recovers the saved decision after %s', async failure => {
     const ui = mount();
-    if (failure === 'changed terms') ui.api.decide.mockRejectedValueOnce(new HttpErrorResponse({
+    if (failure === 'changed terms')
+      ui.api.decide.mockRejectedValueOnce(new HttpErrorResponse({
       status: 409, error: { code: 'Coverage.TransferChanged' },
     }));
     const fixture = ui.create(), el = await render(fixture);
-    await vi.waitFor(() => { fixture.detectChanges(); expect(el.textContent).toContain('Carry one funded slot for North'); });
-    const reason = el.querySelector<HTMLTextAreaElement>('[data-testid="transfer-reason"]')!;
-    const checked = el.querySelector<HTMLInputElement>('[data-testid="transfer-confirm-check"]')!;
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(el.textContent).toContain('Carry one funded slot for North');
+    });
+    const reason = requiredValue(el.querySelector<HTMLTextAreaElement>('[data-testid="transfer-reason"]'));
+    const checked = requiredValue(el.querySelector<HTMLInputElement>('[data-testid="transfer-confirm-check"]'));
     reason.value = 'Owners confirmed the exact interval';
     reason.dispatchEvent(new Event('input'));
     checked.checked = true;
     checked.dispatchEvent(new Event('change'));
     fixture.detectChanges();
-    el.querySelector<HTMLButtonElement>('[data-testid="transfer-approve"]')!.click();
-    await vi.waitFor(() => { fixture.detectChanges(); expect(el.textContent).toContain(failure === 'lost response' ? 'Outcome unconfirmed' : 'Check the saved decision'); });
-    const frozen = ui.pending()!;
+    requiredValue(el.querySelector<HTMLButtonElement>('[data-testid="transfer-approve"]')).click();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(el.textContent).toContain(failure === 'lost response' ? 'Outcome unconfirmed' : 'Check the saved decision');
+    });
+    const frozen = requiredValue(ui.pending());
     expect(frozen.acknowledgedHistoricalBillsStay).toBe(true);
     expect(ui.drafts.claim).toHaveBeenCalledWith(ui.scope, 0, frozen);
     fixture.destroy();
@@ -96,8 +109,11 @@ describe('coverage transfer review', () => {
       expect(page.textContent).toContain(frozen.operationKey);
       expect(page.querySelector<HTMLButtonElement>('[data-testid="transfer-check"]')?.disabled).toBe(false);
     });
-    page.querySelector<HTMLButtonElement>('[data-testid="transfer-check"]')!.click();
-    await vi.waitFor(() => { reopened.detectChanges(); expect(page.textContent).toContain('Applied'); });
+    requiredValue(page.querySelector<HTMLButtonElement>('[data-testid="transfer-check"]')).click();
+    await vi.waitFor(() => {
+      reopened.detectChanges();
+      expect(page.textContent).toContain('Applied');
+    });
     expect(ui.api.decide).toHaveBeenLastCalledWith(source, transfer, 'session', frozen, true);
     expect(page.textContent).toContain('Applied');
     expect(ui.drafts.settle).toHaveBeenCalledWith(ui.scope, frozen.operationKey);
@@ -147,8 +163,8 @@ describe('coverage transfer review', () => {
       expect(text).not.toContain('Scheduled');
     });
 
-    const checkBtn = Array.from(el.querySelectorAll<HTMLButtonElement>('button'))
-      .find(btn => btn.textContent?.includes(hi.resolution.coverageTransfers.checkSaved))!;
+    const checkBtn = requiredValue(Array.from(el.querySelectorAll<HTMLButtonElement>('button'))
+      .find(btn => btn.textContent?.includes(hi.resolution.coverageTransfers.checkSaved)));
     checkBtn.click();
     await vi.waitFor(() => {
       fixture.detectChanges();
@@ -251,8 +267,8 @@ describe('coverage transfer review', () => {
       const btn = Array.from(el2.querySelectorAll<HTMLButtonElement>('button'))
         .find(b => b.textContent?.includes(hi.resolution.coverageTransfers.checkSaved));
       expect(btn).toBeTruthy();
-      expect(btn!.disabled).toBe(false);
-      return btn!;
+      expect(requiredValue(btn).disabled).toBe(false);
+      return requiredValue(btn);
     });
     checkBtn.click();
     await vi.waitFor(() => {
@@ -276,7 +292,7 @@ describe('coverage transfer review', () => {
 
     const refreshBtn = await vi.waitFor(() => {
       fixture.detectChanges();
-      const btn = el.querySelector<HTMLButtonElement>('[data-testid="transfer-refresh"]')!;
+      const btn = requiredValue(el.querySelector<HTMLButtonElement>('[data-testid="transfer-refresh"]'));
       expect(btn.disabled).toBe(false);
       return btn;
     });
@@ -290,14 +306,14 @@ describe('coverage transfer review', () => {
       expect(refreshBtn.disabled).toBe(false);
     });
 
-    const reason = el.querySelector<HTMLTextAreaElement>('[data-testid="transfer-reason"]')!;
-    const checked = el.querySelector<HTMLInputElement>('[data-testid="transfer-confirm-check"]')!;
+    const reason = requiredValue(el.querySelector<HTMLTextAreaElement>('[data-testid="transfer-reason"]'));
+    const checked = requiredValue(el.querySelector<HTMLInputElement>('[data-testid="transfer-confirm-check"]'));
     reason.value = 'Verified transfer';
     reason.dispatchEvent(new Event('input'));
     checked.checked = true;
     checked.dispatchEvent(new Event('change'));
     fixture.detectChanges();
-    el.querySelector<HTMLButtonElement>('[data-testid="transfer-approve"]')!.click();
+    requiredValue(el.querySelector<HTMLButtonElement>('[data-testid="transfer-approve"]')).click();
     await vi.waitFor(() => {
       fixture.detectChanges();
       expect(el.querySelector('[data-testid="transfer-sign-in"]')?.getAttribute('href'))

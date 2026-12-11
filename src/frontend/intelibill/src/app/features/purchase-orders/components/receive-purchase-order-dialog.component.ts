@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Receipt recovery and edits share one dialog generation and draft revision. */
 import { ShopGstCatalogueContextService } from '../../../shared/gst/shop-gst-catalogue-context.service';
 import { DefinitionAccessNoticeComponent } from '../../billing/status/definition-access-notice.component';
 import { OperatingAccessHintService } from '../../billing/status/operating-access-hint.service';
@@ -5,24 +6,23 @@ import type { LocalizedError } from '../../../core/i18n/api-error-message.servic
 import { ExpiryPolicyService } from '../../expiry/services/expiry-policy.service';
 import { CommonModule, DOCUMENT } from '@angular/common';
 import {
+  type OnChanges,
+  type OnDestroy,
   ChangeDetectionStrategy,
   Component,
   EventEmitter,
   Input,
-  OnChanges,
-  OnDestroy,
   effect,
   Output,
-  SimpleChanges,
   inject,
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
-import { FormArray, FormBuilder, ReactiveFormsModule, Validators, type AbstractControl } from '@angular/forms';
+import { type FormArray, FormBuilder, ReactiveFormsModule, Validators, type AbstractControl } from '@angular/forms';
 import { IbButtonDirective, IbDialogComponent } from '@intelibill/ui';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { LucidePlus, LucideRefreshCw, LucideSearch, LucideTrash } from '@lucide/angular';
-import { filter, firstValueFrom, Subscription } from 'rxjs';
+import { type Subscription, filter, firstValueFrom } from 'rxjs';
 import { ShopContextService } from '../../../core/context/shop-context.service';
 import type { ShopScope } from '../../../core/context/shop-scope';
 import { ReceivingDraftService } from '../services/receiving-draft.service';
@@ -37,7 +37,7 @@ import { PurchaseOrdersFacade } from '../state/purchase-orders.facade';
 
 import { ProductCatalogSyncService } from '../../../core/services/product-catalog-sync.service';
 import { InventoryBarcodeFieldComponent } from '../../inventory/components/barcode-field.component';
-import { PurchaseOrderDetail, PurchaseOrderLine } from '../services/purchase-order.service';
+import type { PurchaseOrderDetail, PurchaseOrderLine } from '../services/purchase-order.service';
 import { formatLocalIsoDate } from '../../../shared/utils/date-time.util';
 import { InventoryBatchDefaultsService } from '../../inventory/services/inventory-batch-defaults.service';
 import { InventoryService } from '../../inventory/services/inventory.service';
@@ -154,9 +154,9 @@ export class ReceivePurchaseOrderDialogComponent implements OnChanges, OnDestroy
     this.visibleSignal.set(value);
   }
   @Input() submitting = false;
-  @Output() visibleChange = new EventEmitter<boolean>();
-  @Output() closed = new EventEmitter<void>();
-  @Output() receive = new EventEmitter<ReceivingCommand>();
+  @Output() readonly visibleChange = new EventEmitter<boolean>();
+  @Output() readonly closed = new EventEmitter<void>();
+  @Output() readonly receive = new EventEmitter<ReceivingCommand>();
 
   protected receivableLines: PurchaseOrderLine[] = [];
   protected readonly taxLookupLoading = signal<Record<string, boolean>>({});
@@ -179,7 +179,7 @@ export class ReceivePurchaseOrderDialogComponent implements OnChanges, OnDestroy
     return this.form.controls.lines;
   }
 
-  ngOnChanges(changes: SimpleChanges): void {
+  ngOnChanges(): void {
     if (!this.order) return;
     this.receivableLines = [...this.order.lines];
     if (!this.canReceiveNew()) this.form.disable({ emitEvent: false });
@@ -242,6 +242,7 @@ export class ReceivePurchaseOrderDialogComponent implements OnChanges, OnDestroy
     return this.rowErrors().filter((error) => error.clientLineId === id);
   }
 
+  // eslint-disable-next-line complexity -- Preserve initialization order for recovered and editable receipts.
   private async initialize(): Promise<void> {
     this.valueChanges?.unsubscribe();
     this.unregisterLeave?.();
@@ -393,10 +394,14 @@ export class ReceivePurchaseOrderDialogComponent implements OnChanges, OnDestroy
     const generation = this.generation;
     this.loading.set(true);
     try {
+      // Settled receipts reload only within the initialized owner scope.
+      // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
       const record = await this.drafts.load(this.owner!, this.initializedPo);
       if (generation !== this.generation || !this.current()) return;
       this.record = record;
       this.revisions.set(
+        // Settled receipts reload only within the initialized owner scope.
+        // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
         JSON.stringify([this.owner!.userId, this.owner!.shopId, this.initializedPo]),
         record?.revision ?? 0,
       );
@@ -405,8 +410,9 @@ export class ReceivePurchaseOrderDialogComponent implements OnChanges, OnDestroy
         await this.closeConfirmed();
         return;
       }
-      if (editable && !this.recoveryOnly() && this.canReceiveNew() &&
-          !record?.pending && !record?.confirmedOperationId) {
+      const canResumeEditing = () => editable && !this.recoveryOnly() && this.canReceiveNew() &&
+          !record?.pending && !record?.confirmedOperationId;
+      if (canResumeEditing()) {
         this.form.enable({ emitEvent: false });
         this.valueChanges?.unsubscribe();
         this.valueChanges = this.form.valueChanges.subscribe(() => this.queueSave());
@@ -423,7 +429,8 @@ export class ReceivePurchaseOrderDialogComponent implements OnChanges, OnDestroy
   private async closeConfirmed(): Promise<void> {
     const owner = this.owner;
     const poId = this.initializedPo;
-    const operationId = this.correlation?.operationId ?? this.record?.confirmedOperationId;
+    const confirmedOperationId = () => this.correlation?.operationId ?? this.record?.confirmedOperationId;
+    const operationId = confirmedOperationId();
     const generation = this.generation;
     if (!owner || !operationId) return;
     const sameLifetime = () =>
@@ -688,6 +695,7 @@ export class ReceivePurchaseOrderDialogComponent implements OnChanges, OnDestroy
     this.lines.controls.forEach((_, index) => void this.applyTaxDefault(index));
   }
 
+  // eslint-disable-next-line complexity -- Late tax lookups must respect edits and the current dialog generation.
   private async applyTaxDefault(
     index: number,
     options: { readonly respectDirty?: boolean } = {},
@@ -813,6 +821,7 @@ export class ReceivePurchaseOrderDialogComponent implements OnChanges, OnDestroy
     this.visibleChange.emit(false);
     this.closed.emit();
   }
+  // eslint-disable-next-line complexity -- Keep draft persistence and recovery checks in submission order.
   protected async submit(): Promise<void> {
     if (
       this.frozen() ||

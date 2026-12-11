@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
@@ -28,7 +29,7 @@ test.describe('login page UI audit', () => {
 });
 
 async function runLoginBaselineAudit(
-  page: import('@playwright/test').Page,
+  page: Page,
   projectName: string,
   mode: 'light' | 'dark',
 ): Promise<void> {
@@ -57,16 +58,16 @@ async function runLoginBaselineAudit(
     if (requireBaseline) {
       expect(screenshot.status).toBe('matched');
     }
-    result.screenshot = { status: screenshot.status };
+    result['screenshot'] = { status: screenshot.status };
     await writeScreenshot(artifactName, screenshot.bytes);
     assertNoUnexpectedBrowserFailures(collector.failures);
-    result.status = 'passed';
+    result['status'] = 'passed';
   } catch (error) {
-    result.status = 'failed';
-    result.error = error instanceof Error ? error.message : String(error);
+    result['status'] = 'failed';
+    result['error'] = error instanceof Error ? error.message : String(error);
     throw error;
   } finally {
-    result.failures = collector.failures;
+    result['failures'] = collector.failures;
     await writeRedactedArtifacts({
       outputDir: join(process.cwd(), '.ui-audit', 'reports'),
       name: artifactName,
@@ -78,7 +79,7 @@ async function runLoginBaselineAudit(
 }
 
 async function loadAndAssertLoginSurface(
-  page: import('@playwright/test').Page,
+  page: Page,
   viewport: (typeof AUDIT_VIEWPORTS)[number],
   mode: 'light' | 'dark',
 ): Promise<void> {

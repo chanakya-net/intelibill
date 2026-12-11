@@ -1,53 +1,31 @@
 import { createHash } from 'node:crypto';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-
 import type { BrowserContext, Page, Route } from '@playwright/test';
-import {
-  CREDIT_NOTE_STATUSES,
-  createCreditNoteScenario,
-  installCreditNoteFixture,
-} from '../fixtures/credit-notes.fixture';
+import { CREDIT_NOTE_STATUSES, createCreditNoteScenario, installCreditNoteFixture } from '../fixtures/credit-notes.fixture';
 import {
   createPurchaseOrdersScenario,
   installPurchaseOrdersFixture,
   PURCHASE_ORDER_STATUSES,
+  toDetail as purchaseOrderDetail,
 } from '../fixtures/purchase-orders.fixture';
-import {
-  createSaleInvoiceScenario,
-  installSaleInvoiceFixture,
-  NORMAL_SALE,
-} from '../fixtures/sale-invoices.fixture';
+import { createSaleInvoiceScenario, installSaleInvoiceFixture, NORMAL_SALE } from '../fixtures/sale-invoices.fixture';
 import { createShellScenario, installShellFixture, type ShellRole } from '../fixtures/shell.fixture';
+import { customerDirectoryResponse } from './party-directory-mock';
+import { paletteRouteResponse } from '../fixtures/palette-route.fixture';
 import type { ApprovedPaletteSpec } from '../fixtures/palette-audit.helper';
 import { mockExternalRequests, waitForStablePage } from './audit-page';
 import { redactArtifact } from './artifact-redaction';
-import type {
-  AuditRole,
-  AuditViewport,
-  RouteManifestEntry,
-  RouteState,
-  RouteZone,
-} from '../route-manifest.types';
+import type { AuditRole, AuditViewport, RouteZone } from '../route-manifest.types';
+import { type CoverageScenario } from './coverage-scenarios';
+export {
+  type CoverageScenarioKind,
+  type CoverageInteraction,
+  type CoverageScenario,
+  scenarioId,
+  buildScenarioCatalog,
+} from './coverage-scenarios';
 
-export type CoverageScenarioKind = 'core' | 'locale' | 'role' | 'flag' | 'offline' | 'print';
-export type CoverageInteraction = 'submit' | null;
-export interface CoverageScenario {
-  readonly id: string;
-  readonly kind: CoverageScenarioKind;
-  readonly zone: RouteZone;
-  readonly route: string;
-  readonly url: string;
-  readonly state: RouteState;
-  readonly viewport: AuditViewport;
-  readonly locale: string;
-  readonly role: AuditRole | null;
-  readonly featureFlags: readonly string[];
-  readonly media: 'screen' | 'print';
-  readonly offline: boolean;
-  readonly interaction: CoverageInteraction;
-}
-type ScenarioInput = Omit<CoverageScenario, 'id'>;
 export interface CoverageRange {
   readonly start: number;
   readonly end: number;
@@ -74,98 +52,6 @@ const SENSITIVE_CSS_TEXT =
   /(password|passwd|token|secret|api[_-]?key|authorization|cookie|set-cookie)\s*([:=])\s*(['"]?)([^'"\s<;,}]+)\3/gi;
 const CSS_BEARER_TOKEN = /\bBearer\s+[A-Za-z0-9._~+/=-]+/gi;
 const CSS_JWT = /\b[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b/g;
-export function scenarioId(scenario: ScenarioInput | CoverageScenario): string {
-  const parts = [
-    scenario.kind,
-    scenario.zone,
-    scenario.route,
-    scenario.state,
-    scenario.viewport,
-    scenario.locale,
-    scenario.role ?? 'anonymous',
-    scenario.featureFlags.join('+') || 'no-flags',
-    scenario.media,
-    scenario.offline ? 'offline' : 'online',
-    scenario.interaction ?? 'passive',
-  ];
-  return parts.join('--').replaceAll(/[^a-zA-Z0-9_-]+/g, '-').replaceAll(/^-|-$/g, '');
-}
-export function buildScenarioCatalog(
-  manifest: readonly RouteManifestEntry[],
-): readonly CoverageScenario[] {
-  const scenarios = manifest.flatMap((entry) => [
-    ...coreScenarios(entry),
-    ...localeScenarios(entry),
-    ...roleScenarios(entry),
-    ...flagScenarios(entry),
-    ...offlineScenarios(entry),
-    ...printScenarios(entry),
-  ]);
-  const unique = new Map(scenarios.map((scenario) => [scenario.id, scenario]));
-  return [...unique.values()].sort((left, right) => left.id.localeCompare(right.id));
-}
-function coreScenarios(entry: RouteManifestEntry): CoverageScenario[] {
-  return entry.states.flatMap((state) =>
-    entry.viewports.map((viewport) => createScenario(entry, 'core', { state, viewport })),
-  );
-}
-function localeScenarios(entry: RouteManifestEntry): CoverageScenario[] {
-  if (!['login', 'dashboard'].includes(entry.path)) return [];
-  return entry.locales.map((locale) => createScenario(entry, 'locale', { locale }));
-}
-
-function roleScenarios(entry: RouteManifestEntry): CoverageScenario[] {
-  if (!['dashboard', 'sales'].includes(entry.path)) return [];
-  return entry.roles.map((role) => createScenario(entry, 'role', { role }));
-}
-
-function flagScenarios(entry: RouteManifestEntry): CoverageScenario[] {
-  return entry.featureFlags.map((featureFlag) =>
-    createScenario(entry, 'flag', { featureFlags: [featureFlag] }),
-  );
-}
-
-function offlineScenarios(entry: RouteManifestEntry): CoverageScenario[] {
-  if (!['login', 'sales/new'].includes(entry.path)) return [];
-  return [createScenario(entry, 'offline', { offline: true })];
-}
-
-function printScenarios(entry: RouteManifestEntry): CoverageScenario[] {
-  if (entry.printProfile === undefined) return [];
-  return [createScenario(entry, 'print', { media: 'print' })];
-}
-
-function createScenario(
-  entry: RouteManifestEntry,
-  kind: CoverageScenarioKind,
-  overrides: Partial<ScenarioInput> = {},
-): CoverageScenario {
-  const state = overrides.state ?? 'default';
-  const scenario: ScenarioInput = {
-    kind,
-    zone: entry.zone,
-    route: entry.path,
-    url: resolveRouteUrl(entry),
-    state,
-    viewport: overrides.viewport ?? 'desktop',
-    locale: overrides.locale ?? entry.locales[0] ?? 'en-IN',
-    role: overrides.role ?? entry.roles[0] ?? null,
-    featureFlags: overrides.featureFlags ?? entry.featureFlags,
-    media: overrides.media ?? 'screen',
-    offline: overrides.offline ?? false,
-    interaction:
-      overrides.interaction ?? (['submitting', 'validation-error'].includes(state) ? 'submit' : null),
-  };
-  return { id: scenarioId(scenario), ...scenario };
-}
-
-function resolveRouteUrl(entry: RouteManifestEntry): string {
-  if (entry.path === '**') return '/ui-audit-not-found';
-  const parameters = entry.parameterFactory?.() ?? {};
-  const path = entry.path.replaceAll(/:([^/]+)/g, (_match, name: string) => parameters[name] ?? name);
-  if (path === 'reset-password') return `/${path}?token=ui-audit-token&email=audit@example.com`;
-  return `/${path}`;
-}
 
 export async function writeCoverageArtifact(options: {
   readonly coverageDir: string;
@@ -186,7 +72,7 @@ export async function writeCoverageArtifact(options: {
     browser: options.browser,
     status: options.error === undefined ? 'success' : 'failed',
     ...(options.error === undefined ? {} : { error: String(options.error) }),
-    sheets: sheets.map(({ text: _text, ...sheet }) => sheet),
+    sheets: sheets.map(({ hash, url, ranges }) => ({ hash, url, ranges })),
   }) as CoverageArtifact;
   Object.assign(artifact, { browser: options.browser });
   await writeFile(
@@ -269,6 +155,9 @@ export async function runCoverageScenario(options: {
     await options.page.waitForTimeout(100);
     const entries = await options.page.coverage.stopCSSCoverage();
     coverageStarted = false;
+    if (!entries.every((entry): entry is typeof entry & { text: string } => entry.text !== undefined)) {
+      throw new TypeError('Chromium did not return stylesheet text for CSS coverage.');
+    }
     return writeCoverageArtifact({ coverageDir, scenario: options.scenario, browser, entries });
   } catch (error) {
     if (coverageStarted) await options.page.coverage.stopCSSCoverage().catch(() => []);
@@ -287,7 +176,7 @@ async function installCoverageFixture(page: Page, scenario: CoverageScenario): P
     role: shellRole(scenario.role),
     locale: scenario.locale as 'en-IN',
     apiState,
-  };
+  } as const;
   if (scenario.route === 'sales/:saleId/print') {
     await installSaleInvoiceFixture(page, createSaleInvoiceScenario({
       ...fixtureOptions,
@@ -441,6 +330,9 @@ function isHandledByShellFixture(method: string, path: string): boolean {
     /^\/api\/shops\/[^/]+$/.test(path) ||
     /^\/api\/shops\/[^/]+\/setup\/preferences$/.test(path) ||
     path === '/api/users' ||
+    path === '/api/bank-accounts' ||
+    path === '/api/suppliers' ||
+    path === '/api/suppliers/directory' ||
     path === '/api/ping' ||
     path === '/api/tills/capabilities' ||
     path === '/api/dashboard' ||
@@ -454,6 +346,7 @@ function isHandledByShellFixture(method: string, path: string): boolean {
 const PALETTE_PAGED_PATHS = new Set([
   '/api/inventory/batches/page',
   '/api/expenses',
+  '/api/discounts',
   '/api/inventory/adjustments',
   '/api/purchase-orders',
   '/api/supplier-returns/page',
@@ -463,14 +356,9 @@ const PALETTE_PAGED_PATHS = new Set([
 
 const PALETTE_ARRAY_PATHS = new Set([
   '/api/services',
-  '/api/discounts',
   '/api/inventory/batches',
   '/api/tills',
   '/api/tills/sessions',
-  '/api/billing/accounts',
-  '/api/billing/plans',
-  '/api/billing/invitations',
-  '/api/billing/ownership-transfers',
 ]);
 
 const MOCK_TILL_SESSION = {
@@ -493,16 +381,24 @@ async function fulfillPaletteRouteMock(route: Route, path: string): Promise<void
     await fulfillJson(route, { ...NORMAL_SALE, saleId: 'sale-001' });
     return;
   }
-  if (path === '/api/sales/credit-notes/credit-note-001') {
+  if (path === '/api/credit-notes/credit-note-001/print') {
     await fulfillJson(route, { ...CREDIT_NOTE_STATUSES[0], code: 'credit-note-001' });
     return;
   }
   if (path === '/api/purchase-orders/purchase-order-001') {
-    await fulfillJson(route, { ...PURCHASE_ORDER_STATUSES[0], purchaseOrderId: 'purchase-order-001' });
+    await fulfillJson(route, purchaseOrderDetail({ ...PURCHASE_ORDER_STATUSES[0], purchaseOrderId: 'purchase-order-001' }));
     return;
   }
   if (path === '/api/tills/sessions/session-001') {
     await fulfillJson(route, MOCK_TILL_SESSION);
+    return;
+  }
+  if (path === '/api/customers/directory') {
+    await fulfillJson(route, customerDirectoryResponse([], new URL(route.request().url())));
+    return;
+  }
+  if (path.endsWith('/gst-catalogue-preparation/scans/latest')) {
+    await fulfillJson(route, null);
     return;
   }
   if (path.endsWith('/directory') || PALETTE_PAGED_PATHS.has(path)) {
@@ -519,7 +415,7 @@ async function fulfillPaletteRouteMock(route: Route, path: string): Promise<void
     await fulfillJson(route, []);
     return;
   }
-  await fulfillJson(route, { items: [], totalCount: 0, notices: [] });
+  await fulfillJson(route, paletteRouteResponse(path) ?? { items: [], totalCount: 0, notices: [] });
 }
 
 export async function writePaletteRouteEvidence(

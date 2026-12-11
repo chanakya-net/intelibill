@@ -1,7 +1,9 @@
 import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
-import { HttpTestingController, TestRequest, provideHttpClientTesting } from '@angular/common/http/testing';
+import type { TestRequest } from '@angular/common/http/testing';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import type { ComponentFixture } from '@angular/core/testing';
+import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { TranslocoTestingModule } from '@jsverse/transloco';
 import { Subject } from 'rxjs';
@@ -10,11 +12,13 @@ import { AuthService } from '../../../core/auth/auth.service';
 import { stubMemoryStorage } from '../billing.test-utils';
 import { BillingAccountAuthority } from '../services/billing-account-authority.service';
 import { BillingAccountDraftStore } from '../services/billing-account-draft.store';
-import { BillingAccount } from '../services/billing-account.models';
+import type { BillingAccount } from '../services/billing-account.models';
 import { BILLING_ACCOUNT_ENDPOINTS } from '../services/billing-account.service';
 import { BillingRealtime, type BillingInvalidation } from '../services/billing-realtime.service';
 import { BillingAccountsPageComponent } from './billing-accounts-page.component';
+import { requiredValue } from '../../../../../tests/helpers/required-value';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('BillingAccountsPageComponent', () => {
   const url = BILLING_ACCOUNT_ENDPOINTS.accounts;
   const owner = 'user-a';
@@ -59,12 +63,12 @@ describe('BillingAccountsPageComponent', () => {
   }
 
   function submit(root: HTMLElement, name?: string): void {
-    const input = query<HTMLInputElement>(root, '[data-testid="billing-account-name"]')!;
+    const input = requiredValue(query<HTMLInputElement>(root, '[data-testid="billing-account-name"]'));
     if (name !== undefined) {
       input.value = name;
       input.dispatchEvent(new Event('input'));
     }
-    query<HTMLFormElement>(root, '[data-testid="billing-account-form"]')!.dispatchEvent(new Event('submit'));
+    requiredValue(query<HTMLFormElement>(root, '[data-testid="billing-account-form"]')).dispatchEvent(new Event('submit'));
     fixture.detectChanges();
   }
 
@@ -92,7 +96,7 @@ describe('BillingAccountsPageComponent', () => {
 
   function nameInput(instance: ComponentFixture<BillingAccountsPageComponent>): HTMLInputElement {
     instance.detectChanges();
-    return query<HTMLInputElement>(instance.nativeElement as HTMLElement, '[data-testid="billing-account-name"]')!;
+    return requiredValue(query<HTMLInputElement>(instance.nativeElement as HTMLElement, '[data-testid="billing-account-name"]'));
   }
 
   const second: BillingAccount = { ...account, accountId: '9c1d2e3f-4a5b-8c6d-9e7f-0a1b2c3d4e5f', name: 'Bravo' };
@@ -137,7 +141,7 @@ describe('BillingAccountsPageComponent', () => {
 
   it('refreshes actor memberships with no selected account and keeps an unsent creation name', () => {
     const root = render([account]);
-    const input = query<HTMLInputElement>(root, '[data-testid="billing-account-name"]')!;
+    const input = requiredValue(query<HTMLInputElement>(root, '[data-testid="billing-account-name"]'));
     input.value = 'Unsent account name';
     input.dispatchEvent(new Event('input'));
     updates.next({ catalogue: true, account: false });
@@ -213,7 +217,7 @@ describe('BillingAccountsPageComponent', () => {
     first.flush({ code: 'Billing.DelegationUnavailable' }, { status: 503, statusText: 'Unavailable' });
     fixture.detectChanges();
 
-    const input = query<HTMLInputElement>(root, '[data-testid="billing-account-name"]')!;
+    const input = requiredValue(query<HTMLInputElement>(root, '[data-testid="billing-account-name"]'));
     expect(input.readOnly).toBe(true);
     expect(query(root, '[data-testid="billing-account-pending"]')).not.toBeNull();
     submit(root, 'Changed name');
@@ -231,7 +235,7 @@ describe('BillingAccountsPageComponent', () => {
     drafts.save({ ownerUserId: owner, operationKey: 'frozen-key', name: 'Frozen name' });
     const root = render();
 
-    const input = query<HTMLInputElement>(root, '[data-testid="billing-account-name"]')!;
+    const input = requiredValue(query<HTMLInputElement>(root, '[data-testid="billing-account-name"]'));
     expect(input.value).toBe('Frozen name');
     expect(input.readOnly).toBe(true);
     submit(root);
@@ -255,7 +259,7 @@ describe('BillingAccountsPageComponent', () => {
 
     expect(query(root, '[role="alert"]')?.textContent).toContain(message);
     expect(drafts.load(owner)).toBeNull();
-    expect(query<HTMLInputElement>(root, '[data-testid="billing-account-name"]')!.readOnly).toBe(false);
+    expect(requiredValue(query<HTMLInputElement>(root, '[data-testid="billing-account-name"]')).readOnly).toBe(false);
   });
 
   it('does not send a blank name', () => {
@@ -273,7 +277,7 @@ describe('BillingAccountsPageComponent', () => {
     fixture.detectChanges();
     const root = fixture.nativeElement as HTMLElement;
 
-    query<HTMLButtonElement>(root, '[data-testid="billing-accounts-reload"]')!.click();
+    requiredValue(query<HTMLButtonElement>(root, '[data-testid="billing-accounts-reload"]')).click();
     http.expectOne({ method: 'GET', url }).flush({ accounts: [account] });
     fixture.detectChanges();
     expect(root.querySelectorAll('[data-testid="billing-account-row"]')).toHaveLength(1);
@@ -380,7 +384,7 @@ describe('BillingAccountsPageComponent', () => {
       http.expectOne({ method: 'GET', url }).flush({}, { status: 503, statusText: 'Unavailable' });
       expect(rows(instance)).toBe(1);
       const root = instance.nativeElement as HTMLElement;
-      query<HTMLButtonElement>(root, '[data-testid="billing-accounts-reload"]')!.click();
+      requiredValue(query<HTMLButtonElement>(root, '[data-testid="billing-accounts-reload"]')).click();
       http.expectOne({ method: 'GET', url }).flush({ accounts: [account] });
       expect(rows(instance)).toBe(1);
       expect(query(root, '[data-testid="billing-accounts-reload"]')).toBeNull();

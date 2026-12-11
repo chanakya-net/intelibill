@@ -1,3 +1,4 @@
+import { requiredValue } from '../helpers/required-value';
 import { serveChoices } from './record-picker-fixture';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -61,6 +62,7 @@ interface Ledger {
   readonly problems: string[];
 }
 
+// eslint-disable-next-line max-lines-per-function -- Keep route registration order and per-test closure state intact.
 async function serve(page: Page, width: number): Promise<Ledger> {
   const ledger: Ledger = { requests: [], mutations: [], problems: [] };
   page.on('console', message => {
@@ -72,12 +74,13 @@ async function serve(page: Page, width: number): Promise<Ledger> {
   let endingRevalidations = 0;
   let statusReads = 0;
   let recoveryRevalidations = 0;
-  const missingInvoice = finance.items.find(item => item.itemKind === 'MissingInvoice')!;
-  const recoveryItem = access.items.find(item => item.itemKind === 'ReviewedRecovery')!;
+  const missingInvoice = requiredValue(finance.items.find(item => item.itemKind === 'MissingInvoice'));
+  const recoveryItem = requiredValue(access.items.find(item => item.itemKind === 'ReviewedRecovery'));
   const orderSummary = {
     planName: 'Starter Monthly', period: 'Month', amountPaise: 12000, currency: 'INR',
     revision: 1, snapshotHash: 'b'.repeat(64), acceptedAt: missingInvoice.sourceAt,
   };
+  // eslint-disable-next-line complexity, max-lines-per-function -- Preserve request matching order and shared mock state.
   await page.route('**/api/admin/**', route => {
     const request = route.request();
     const url = new URL(request.url());
@@ -115,7 +118,7 @@ async function serve(page: Page, width: number): Promise<Ledger> {
         if (recoveryRevalidations++ === 0) return route.fulfill({ status: 503, json: { code: 'Service.Unavailable' } });
         return route.fulfill({ json: {
           ...access,
-          items: [{ ...recoveryItem, recovery: { ...recoveryItem.recovery!, expiresAt: paidDeadline } }],
+          items: [{ ...recoveryItem, recovery: { ...requiredValue(recoveryItem.recovery), expiresAt: paidDeadline } }],
           nextCursor: null,
         } });
       }
@@ -325,7 +328,11 @@ async function checkAccessAndDestinations(page: Page, dict: Dictionary, locale: 
   const recoveryExpires = page.getByTestId('linked-recovery-expires');
   await expect(recoveryExpires.locator('time').first()).toHaveAttribute('datetime', paidDeadline);
   await expect(page.locator('#linked-recovery-heading')).toBeFocused();
-  expect(await page.evaluate(() => !!document.querySelector('[data-testid="linked-recovery-card"]')?.closest('[role="status"],[aria-live]'))).toBe(true);
+  expect(
+    await page.evaluate(() => !!document.querySelector('[data-testid="linked-recovery-card"]')?.closest('[role="status"],[aria-live]'))
+  ).toBe(
+    true
+  );
   await expect(recoveryExpires).toContainText(paidExpected.day);
   await expect(recoveryExpires).toContainText(paidExpected.text);
   const paidUtcExpected = await exactClock(page, locale, paidDeadline, 'UTC', 'UTC', '123456');

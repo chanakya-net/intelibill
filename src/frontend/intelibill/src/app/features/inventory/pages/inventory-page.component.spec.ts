@@ -1,7 +1,8 @@
+/* eslint-disable max-lines -- Splitting the suite changes Vitest module isolation and test execution order. */
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { HttpResponse } from '@angular/common/http';
-import { Action } from '@ngrx/store';
+import type { Action } from '@ngrx/store';
 import { Store } from '@ngrx/store';
 import { TranslocoTestingModule } from '@jsverse/transloco';
 import { vi } from 'vitest';
@@ -29,6 +30,7 @@ import {
 import { InventoryPageComponent } from './inventory-page.component';
 import { ShopGstCatalogueContextService } from '../../../shared/gst/shop-gst-catalogue-context.service';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('InventoryPageComponent', () => {
   const ownerSession = {
     accessToken: 'access-token',

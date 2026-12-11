@@ -6,11 +6,14 @@ import { stubMemoryStorage } from '../../features/billing/billing.test-utils';
 import { AppReloadService } from '../services/app-reload.service';
 import { ShopContextActions, scopeResetMetaReducer } from './shop-context.actions';
 import { RESTART_SAVE_WAIT_MS, ShopContextService } from './shop-context.service';
-import { ScopeChange, shopRestrictionConfirmationKey, shopRestrictionKey } from './shop-scope';
+import type { ScopeChange } from './shop-scope';
+import { shopRestrictionConfirmationKey, shopRestrictionKey } from './shop-scope';
+import { requiredValue } from '../../../../tests/helpers/required-value';
 
 const A = { userId: 'user-1', shopId: 'shop-a' };
 const B = { userId: 'user-1', shopId: 'shop-b' };
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('ShopContextService', () => {
   const appReload = { restartAtAppRoot: vi.fn<AppReloadService['restartAtAppRoot']>() };
   const store = { dispatch: vi.fn() };
@@ -34,12 +37,12 @@ describe('ShopContextService', () => {
 
   it('invalidates the same owner once per observed access change and rejects stale decisions', () => {
     const service = create({ ...A, shopId: 'restricted-shop' });
-    const initial = service.scope()!;
+    const initial = requiredValue(service.scope());
     const detach = vi.fn();
     service.onDetach(detach);
 
     expect(service.setDataRestricted(initial, true)).toBe(true);
-    const restricted = service.scope()!;
+    const restricted = requiredValue(service.scope());
     expect(service.dataRestricted()).toBe(true);
     expect(service.isCurrent(initial)).toBe(true);
     expect(service.setDataRestricted(restricted, true)).toBe(false);
@@ -56,8 +59,8 @@ describe('ShopContextService', () => {
     const storage = stubMemoryStorage();
     try {
       const service = create(owner);
-      service.setDataRestricted(service.scope()!, true);
-      const oldRead = service.observeDataAuthority(service.scope()!);
+      service.setDataRestricted(requiredValue(service.scope()), true);
+      const oldRead = service.observeDataAuthority(requiredValue(service.scope()));
 
       // A sibling received a newer denial. Its storage event has not reached this tab yet.
       storage.set(marker, 'newer-denial');
@@ -65,13 +68,13 @@ describe('ShopContextService', () => {
       expect(service.dataRestricted()).toBe(true);
       expect(storage.get(marker)).toBe('newer-denial');
 
-      service.applyRestrictionNotice(service.scope()!);
-      const beforeRemoval = service.observeDataAuthority(service.scope()!);
+      service.applyRestrictionNotice(requiredValue(service.scope()));
+      const beforeRemoval = service.observeDataAuthority(requiredValue(service.scope()));
       storage.delete(marker);
       beforeRemoval(false);
       expect(service.dataRestricted()).toBe(true);
 
-      service.observeDataAuthority(service.scope()!)(false);
+      service.observeDataAuthority(requiredValue(service.scope()))(false);
       expect(service.dataRestricted()).toBe(false);
     } finally {
       vi.unstubAllGlobals();
@@ -86,7 +89,7 @@ describe('ShopContextService', () => {
     try {
       storage.set(marker, 'old-denial');
       const service = create(owner);
-      const decision = service.observeDataAuthority(service.scope()!);
+      const decision = service.observeDataAuthority(requiredValue(service.scope()));
       vi.spyOn(localStorage, 'setItem').mockImplementation((key, value) => {
         storage.set(marker, 'new-denial');
         storage.set(key, value);

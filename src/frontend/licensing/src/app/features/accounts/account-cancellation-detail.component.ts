@@ -48,9 +48,7 @@ export class AccountCancellationDetailComponent {
         if (!current()) return;
         if (
           !this.matches(page, account, term, change) ||
-          page.affectedShopSetHash !== first.affectedShopSetHash ||
-          page.affectedShopCount !== first.affectedShopCount ||
-          page.affectedShops.length === 0
+          !this.continuesScope(page, first)
         ) {
           throw new Error('Cancellation scope changed');
         }
@@ -71,6 +69,12 @@ export class AccountCancellationDetailComponent {
     } finally {
       if (current()) this.waiting.set(false);
     }
+  }
+
+  private continuesScope(page: ProviderCancellationDetail, first: ProviderCancellationDetail): boolean {
+    return page.affectedShopSetHash === first.affectedShopSetHash
+      && page.affectedShopCount === first.affectedShopCount
+      && page.affectedShops.length !== 0;
   }
 
   private matches(

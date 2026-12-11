@@ -3,7 +3,7 @@ export const MAX_REASON_LENGTH = 400;
 export const PDF_MEDIA_TYPE = 'application/pdf';
 export const ACCOUNTING_INVOICE = 'AccountingInvoice';
 const fileName = /^[A-Za-z0-9][A-Za-z0-9 ._()-]{0,114}\.[Pp][Dd][Ff](?![\s\S])/;
-const control = /[\u0000-\u001f\u007f-\u009f]/;
+const control = /\p{Cc}/u;
 
 export interface InvoiceMetadata {
   readonly kind: typeof ACCOUNTING_INVOICE;
@@ -40,14 +40,12 @@ export function buildSupersedeIntent(
   metadata: InvoiceMetadata,
   previewDigest: string,
   bytes: ArrayBuffer,
-  supersedesVersionId: string,
-  supersedesVersion: number,
-  supersedesReference: string,
+  predecessor: { id: string; version: number; reference: string },
   reason: string,
 ): InvoiceIntent {
   return {
     mode: 'supersede', operationKey: crypto.randomUUID(), metadata, previewDigest, bytes,
-    supersedesVersionId, supersedesVersion, supersedesReference, reason,
+    supersedesVersionId: predecessor.id, supersedesVersion: predecessor.version, supersedesReference: predecessor.reference, reason,
   };
 }
 

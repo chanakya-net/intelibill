@@ -9,6 +9,7 @@ import { restoreAdminBrowserCoordination, stubAdminBrowserCoordination } from '.
 import { adminTestI18n } from '../../../core/i18n/admin-i18n.testing';
 import { AdminSessionService } from '../../auth/admin-session.service';
 import { SessionsPageComponent } from './sessions-page.component';
+import { requiredValue } from '../../../../../tests/helpers/required-value';
 
 const base = '/api/admin/sessions';
 const own = '1a8afa0a-7143-4b6e-8098-2c972bda0841';
@@ -46,6 +47,7 @@ async function setup() {
   return { http, session, fixture, element: fixture.nativeElement as HTMLElement };
 }
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('provider device sessions', () => {
   beforeEach(stubAdminBrowserCoordination);
   afterEach(() => {
@@ -66,10 +68,10 @@ describe('provider device sessions', () => {
     button?.click();
     fixture.detectChanges();
 
-    const form = element.querySelector('form')!;
+    const form = requiredValue(element.querySelector('form'));
     form.dispatchEvent(new SubmitEvent('submit', { cancelable: true }));
     http.expectNone('/api/admin/auth/sign-in/context');
-    form.querySelector('select')!.value = 'device-unused';
+    requiredValue(form.querySelector('select')).value = 'device-unused';
     form.dispatchEvent(new SubmitEvent('submit', { cancelable: true }));
     http.expectOne('/api/admin/auth/sign-in/context').flush({ requestToken: 'fixture-csrf' });
     const revoke = http.expectOne(base + '/' + other + '/revoke');
@@ -90,8 +92,8 @@ describe('provider device sessions', () => {
     button?.click();
     fixture.detectChanges();
 
-    const form = element.querySelector('form')!;
-    form.querySelector('select')!.value = 'device-unrecognized';
+    const form = requiredValue(element.querySelector('form'));
+    requiredValue(form.querySelector('select')).value = 'device-unrecognized';
     form.dispatchEvent(new SubmitEvent('submit', { cancelable: true }));
     http.expectOne('/api/admin/auth/sign-in/context').flush({ requestToken: 'fixture-csrf' });
     http.expectOne(base + '/' + other + '/revoke').flush(
@@ -113,8 +115,8 @@ describe('provider device sessions', () => {
     button?.click();
     fixture.detectChanges();
 
-    const form = element.querySelector('form')!;
-    form.querySelector('select')!.value = 'device-unused';
+    const form = requiredValue(element.querySelector('form'));
+    requiredValue(form.querySelector('select')).value = 'device-unused';
     form.dispatchEvent(new SubmitEvent('submit', { cancelable: true }));
     const pending = http.expectOne('/api/admin/auth/sign-in/context');
     localStorage.setItem('intelibill.admin.session-coordination.v1', JSON.stringify({ generation: 'new', state: 'ready' }));

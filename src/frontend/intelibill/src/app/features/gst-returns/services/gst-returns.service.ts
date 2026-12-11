@@ -1,14 +1,11 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable, finalize } from 'rxjs';
+import { type Observable, finalize } from 'rxjs';
 
 import { GST_RETURN_ENDPOINTS } from '../../../core/auth/auth.constants';
 import { scopedRequestContext } from '../../../core/context/scoped-request';
 import { ShopContextService } from '../../../core/context/shop-context.service';
-import {
-  FinancialOperationIntentService,
-  type FinancialOperationScope,
-} from '../../../core/services/financial-operation-intent.service';
+import { FinancialOperationIntentService, type FinancialOperationScope } from '../../../core/services/financial-operation-intent.service';
 import type {
   FileGstReturnRequest,
   GstReturnPeriodDetailDto,

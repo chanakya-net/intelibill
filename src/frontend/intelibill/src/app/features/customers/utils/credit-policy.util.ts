@@ -1,6 +1,6 @@
-import { AbstractControl, ValidationErrors, ValidatorFn } from '@angular/forms';
+import type { AbstractControl, ValidationErrors, ValidatorFn } from '@angular/forms';
 
-import { CreditPolicyMode } from '../services/customer.service';
+import type { CreditPolicyMode } from '../services/customer.service';
 
 /** The policies an owner or manager can choose. */
 export const SELECTABLE_CREDIT_POLICIES: readonly CreditPolicyMode[] = ['NoCredit', 'Enforced'];

@@ -1,13 +1,10 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { Observable } from 'rxjs';
+import type { Observable } from 'rxjs';
 
 import { scopedRequestContext } from '../../../core/context/scoped-request';
 import type { ScopeOwner } from '../../../core/context/shop-scope';
-import {
-  FINANCIAL_OPERATION_ENDPOINTS,
-  PURCHASE_ORDER_ENDPOINTS,
-} from '../../../core/auth/auth.constants';
+import { FINANCIAL_OPERATION_ENDPOINTS, PURCHASE_ORDER_ENDPOINTS } from '../../../core/auth/auth.constants';
 
 export type PurchaseOrderStatus =
   | 'Draft'
@@ -30,7 +27,12 @@ export interface PurchaseOrderLine {
 
 export interface PurchaseOrderReceiptLine {
   readonly supplierBillId?: string | null;
- readonly receiptValueId?:string|null;readonly receiptVersion?:number;readonly batchVersion?:number;readonly returnedQuantity?:number;readonly reversedQuantity?:number;readonly netRetainedQuantity?:number|null;
+  readonly receiptValueId?: string | null;
+  readonly receiptVersion?: number;
+  readonly batchVersion?: number;
+  readonly returnedQuantity?: number;
+  readonly reversedQuantity?: number;
+  readonly netRetainedQuantity?: number | null;
   readonly receiptLineId: string;
   readonly clientLineId?: string;
   readonly purchaseOrderLineId: string;

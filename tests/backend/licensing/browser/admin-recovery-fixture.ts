@@ -1,10 +1,11 @@
+import { requiredValue } from './required-value';
 import { createHmac, randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { expect, type Page } from '@playwright/test';
 
-export const origin = process.env['ADMIN_RECOVERY_ADMIN_WEB']!;
-export const mail = process.env['ADMIN_RECOVERY_MAILPIT']!;
-export const proofFile = process.env['ADMIN_RECOVERY_PROOF_FILE']!;
+export const origin = (process.env['ADMIN_RECOVERY_ADMIN_WEB'] ?? '');
+export const mail = (process.env['ADMIN_RECOVERY_MAILPIT'] ?? '');
+export const proofFile = (process.env['ADMIN_RECOVERY_PROOF_FILE'] ?? '');
 export const ownerEmail = 'admin-recovery-owner@example.test';
 export const operatorEmail = 'admin-recovery-operator@example.test';
 export const sessionPath = '/api/admin/auth/session';
@@ -54,7 +55,7 @@ async function enrollByApi(page: Page) {
 /** Completes authenticator setup through the Provider Console page the recovery led to. */
 export async function enrollInBrowser(page: Page, account: Enrolled): Promise<Enrolled> {
   await expect(page).toHaveURL(origin + '/auth/mfa-enrollment');
-  const seed = (await page.getByTestId('setup-key').textContent())!.trim();
+  const seed = requiredValue((await page.getByTestId('setup-key').textContent())).trim();
   expect(seed).not.toBe(account.seed);
   const step = Math.floor(Date.now() / 30_000);
   await fillSecret(page, 'Authenticator code', otp(seed, step));
@@ -114,9 +115,9 @@ function fixturePassword() {
 export function otp(seed: string, step: number) {
   const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
   const bits = [...seed].map((character) => alphabet.indexOf(character).toString(2).padStart(5, '0')).join('');
-  const key = Buffer.from(bits.match(/.{8}/g)!.map((byte) => parseInt(byte, 2)));
+  const key = Buffer.from(requiredValue(bits.match(/.{8}/g)).map((byte) => parseInt(byte, 2)));
   const counter = Buffer.alloc(8);
   counter.writeBigUInt64BE(BigInt(step));
   const mac = createHmac('sha1', key).update(counter).digest();
-  return String((mac.readUInt32BE(mac.at(-1)! & 15) & 0x7fffffff) % 1_000_000).padStart(6, '0');
+  return String((mac.readUInt32BE(requiredValue(mac.at(-1)) & 15) & 0x7fffffff) % 1_000_000).padStart(6, '0');
 }

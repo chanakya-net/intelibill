@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient, HttpParams, HttpResponse } from '@angular/common/http';
+import { type HttpResponse, HttpClient, HttpParams } from '@angular/common/http';
 
-import { map, Observable } from 'rxjs';
+import { type Observable, map } from 'rxjs';
 
 import {
   API_BASE_URL,
@@ -19,7 +19,6 @@ import type { InventoryBatchPage, InventoryBatchPageQuery } from './inventory-ba
 import type {
   AddInventoryBatchRequest,
   AddInventoryBatchResponse,
-  AddInventoryBatchRowRequest,
   AdjustInventoryBatchRequest,
   CountInventoryBatchRequest,
   CountInventoryBatchResponse,
@@ -78,7 +77,7 @@ export class InventoryService {
     return this.http.post(ITEM_BARCODE_ENDPOINTS.printLabels, payload, {
       responseType: 'blob',
       observe: 'response',
-    }) as Observable<HttpResponse<Blob>>;
+    });
   }
 
   getProductDetailsByNameOrBarcode(

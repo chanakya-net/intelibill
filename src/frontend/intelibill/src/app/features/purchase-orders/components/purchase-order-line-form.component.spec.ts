@@ -1,5 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import type { ComponentFixture } from '@angular/core/testing';
+import { TestBed } from '@angular/core/testing';
 import { TranslocoTestingModule } from '@jsverse/transloco';
 import { of, Subject, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -9,6 +10,7 @@ import { ProductCatalogSyncService } from '../../../core/services/product-catalo
 import { InventoryService } from '../../inventory/services/inventory.service';
 import { PurchaseOrderLineFormComponent } from './purchase-order-line-form.component';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('PurchaseOrderLineFormComponent', () => {
   const catalog = {
     filterByName: vi.fn(() => [{ itemId: 'item-1', name: 'Widget', barcode: 'W1' }]),

@@ -1,11 +1,11 @@
 import { CommonModule } from '@angular/common';
 import {
+  type ElementRef,
+  type OnChanges,
   ChangeDetectionStrategy,
   Component,
-  ElementRef,
   EventEmitter,
   Input,
-  OnChanges,
   Output,
   viewChild,
   viewChildren,
@@ -57,9 +57,9 @@ export class BatchPickerDialogComponent implements OnChanges {
   @Input() loading = false;
   @Input() quantity = 1;
 
-  @Output() batchSelected = new EventEmitter<SellableDto>();
-  @Output() closed = new EventEmitter<void>();
-  @Output() quantityChanged = new EventEmitter<number>();
+  @Output() readonly batchSelected = new EventEmitter<SellableDto>();
+  @Output() readonly closed = new EventEmitter<void>();
+  @Output() readonly quantityChanged = new EventEmitter<number>();
 
   selectedBatch: SellableDto | null = null;
 

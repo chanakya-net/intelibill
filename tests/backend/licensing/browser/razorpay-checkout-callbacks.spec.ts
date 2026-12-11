@@ -13,7 +13,9 @@ test('@reload-opened a reload after the window opened rechecks the original orde
   const started = page.waitForResponse(r => r.request().method() === 'POST' && r.url().endsWith('/payment/attempts'));
   await page.getByRole('button', { name: 'Continue to payment' }).click();
   expect((await started).status()).toBe(201);
-  await page.evaluate(() => { (window as unknown as FixtureWindow).__razorpayHold = true; });
+  await page.evaluate(() => {
+    (window as unknown as FixtureWindow).__razorpayHold = true;
+  });
   await page.getByTestId('payment-razorpay-pay').click();
   await expect.poll(() => page.evaluate(() => typeof (window as unknown as FixtureWindow).__razorpayComplete)).toBe('function');
   expect(await savedState(page)).toBe('pending');
@@ -22,7 +24,9 @@ test('@reload-opened a reload after the window opened rechecks the original orde
 
   // The provider has authorized a payment; the page reloads without the handler or ondismiss ever firing.
   let release: () => void = () => undefined;
-  const gate = new Promise<void>(resolve => { release = resolve; });
+  const gate = new Promise<void>(resolve => {
+    release = resolve;
+  });
   const verifies: unknown[] = [];
   await page.route('**/attempts/*/verify', async held => {
     verifies.push(held.request().postDataJSON());
@@ -74,7 +78,9 @@ test('@malformed-callbacks unsigned and wrong-order success callbacks grant noth
   const answers: Record<string, unknown>[] = [];
   for (const [index, mode] of (['unsigned', 'wrong-order'] as const).entries()) {
     const { page } = tabs[index];
-    await page.evaluate(value => { (window as unknown as FixtureWindow).__razorpayMalformed = value; }, mode);
+    await page.evaluate(value => {
+      (window as unknown as FixtureWindow).__razorpayMalformed = value;
+    }, mode);
     const claim = verifyAnswer(page);
     await page.getByTestId('payment-razorpay-pay').click();
     const response = await claim;

@@ -2,6 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { API_BASE_URL } from '../../../core/auth/auth.constants';
 import { ShopContextService } from '../../../core/context/shop-context.service';
+import type { PendingTillDraftRecord } from '../../tills/services/till.models';
 import { TillService } from '../../tills/services/till.service';
 import { TillDraftService } from '../../tills/services/till-draft.service';
 import { ExpiryPolicyService } from './expiry-policy.service';
@@ -60,7 +61,7 @@ export class BatchDispositionDraftService {
     const scope = this.context.scope();
     if (!scope) return [];
     return (await this.drafts.list(scope)).filter(
-      (x) => x.pending && x.targetId.startsWith(`batch-disposition:${batchId}/`),
+      (x): x is PendingTillDraftRecord => !!x.pending && x.targetId.startsWith(`batch-disposition:${batchId}/`),
     );
   }
   execute(batchId: string, payload: BatchDispositionPayload) {

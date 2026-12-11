@@ -31,6 +31,7 @@ function details(shopId: string) {
   };
 }
 
+// eslint-disable-next-line max-lines-per-function -- Keep route registration order and per-test closure state intact.
 export async function installShopSetup(page: Page, role = 'Owner', first: Phase = 'Pending') {
   await accessibilityFixtures(page);
   const phases: Record<string, Phase> = { [SHOP_A]: first, [SHOP_B]: 'Active' };
@@ -39,7 +40,7 @@ export async function installShopSetup(page: Page, role = 'Owner', first: Phase 
   /** The checklist read: what it reports, and a gate a test can close to keep a refresh unanswered. */
   const setup: { showOnStartup: boolean; hold?: Promise<void>; waiting: number } = { showOnStartup: false, waiting: 0 };
   const members = shops.map(shop => ({ ...shop, role }));
-  const saved = { [SHOP_A]: details(SHOP_A), [SHOP_B]: details(SHOP_B) };
+  const saved: Record<string, ReturnType<typeof details>> = { [SHOP_A]: details(SHOP_A), [SHOP_B]: details(SHOP_B) };
   const requests: RequestEvidence[] = [];
   const reply = (route: Route, json: object, status = 200, fields: string[] = [], code?: string) => {
     requests.push({ method: route.request().method(), path: new URL(route.request().url()).pathname, status, fields, code });
@@ -79,7 +80,14 @@ export async function installShopSetup(page: Page, role = 'Owner', first: Phase 
     if (refused) return refuse(route, refused);
     if (readiness) return reply(route, { catalogVersion: 1,
       results: { missingDateLots: 0, expiredLots: 0, quarantineLots: 0, items: [], totalCount: 0, page: 1, pageSize: 50 } });
-    const policy = { version: 1, mode: 'Ignore', expiryRequired: false, sellThroughExpiryDate: true, warningDays: 7, overrideAllowed: false };
+    const policy = {
+      version: 1,
+      mode: 'Ignore',
+      expiryRequired: false,
+      sellThroughExpiryDate: true,
+      warningDays: 7,
+      overrideAllowed: false
+    };
     return reply(route, { defaultPolicy: policy, overridePolicy: null, effectivePolicy: policy, catalogVersion: 1 });
   });
   await page.route('**/api/shops', (route) => {
@@ -109,9 +117,8 @@ export async function installShopSetup(page: Page, role = 'Owner', first: Phase 
     const payload = route.request().postDataJSON() as Record<string, unknown>;
     const fields = Object.keys(payload).sort();
     const current = saved[shopId];
-    const changesProtectedProfile = ['address', 'city', 'state', 'pincode', 'gstNumber'].some(
-      key => (payload[key] ?? null) !== current[key as keyof typeof current],
-    );
+    const protectedFields = ['address', 'city', 'state', 'pincode', 'gstNumber'] as const;
+    const changesProtectedProfile = protectedFields.some(key => (payload[key] ?? null) !== current[key]);
     if ((!hint.canPrepareTax && (entry === 'tax-profile' || changesProtectedProfile)) || entry === 'bank-details') {
       const code = 'Licence.TradingRestricted';
       return reply(route, { code, status: 403 }, 403, fields, code);

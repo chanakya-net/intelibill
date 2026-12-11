@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Splitting the suite changes Vitest module isolation and test execution order. */
 import { effect } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -7,8 +8,10 @@ import type { ScopeOwner } from '../../../core/context/shop-scope';
 import { AppReloadService } from '../../../core/services/app-reload.service';
 import { SalesCartIndexedDbService } from '../../../core/storage/sales-cart-indexeddb.service';
 import type { AvailableBatchDto } from '../../inventory/services/inventory.models';
-import { CartItem, SaleCartStateService } from './sale-cart-state.service';
+import type { CartItem } from './sale-cart-state.service';
+import { SaleCartStateService } from './sale-cart-state.service';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('SaleCartStateService', () => {
   const ownerA: ScopeOwner = { userId: 'user-1', shopId: 'shop-1' };
   const ownerB: ScopeOwner = { userId: 'user-1', shopId: 'shop-2' };
@@ -175,6 +178,7 @@ describe('SaleCartStateService', () => {
     expect(cartStorage.clearCart).toHaveBeenCalledWith(ownerA);
   });
 
+  // eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
   describe('ownership', () => {
     function enter(owner: ScopeOwner): ShopContextService {
       const context = TestBed.inject(ShopContextService);
@@ -298,6 +302,7 @@ describe('SaleCartStateService', () => {
     });
   });
 
+  // eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
   describe('quantities', () => {
     /** Saves the cart whenever it changes, the way the new-sale page does. */
     async function persistOnChange(service: SaleCartStateService): Promise<void> {

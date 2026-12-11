@@ -10,8 +10,9 @@ import { TillSessionPageComponent } from './till-session-page.component';
 import { TillService } from '../services/till.service';
 import { TillContextService } from '../services/till-context.service';
 import { TillDraftService } from '../services/till-draft.service';
-import { TillMovement, TillSession, TillSessionDetail } from '../services/till.models';
-const user = signal<any>({
+import type { TillMovement, TillSession, TillSessionDetail } from '../services/till.models';
+import { requiredValue } from '../../../../../tests/helpers/required-value';
+const user = signal({
   user: { id: 'u' },
   activeShopId: 's',
   shops: [{ shopId: 's', role: 'Owner' }],
@@ -55,6 +56,7 @@ function ledgerPage(id: string, page: number, pageSize: number): TillSessionDeta
     sources: { page, pageSize, totalCount: 2, items: items.slice(0, 2).slice(start, start + pageSize) },
   };
 }
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('TillSessionPageComponent lifecycle boundary', () => {
   const api = {
     members: () => of([{ userId: 'u', firstName: 'Cashier', lastName: 'Name', status: 'Active' }]),
@@ -75,7 +77,16 @@ describe('TillSessionPageComponent lifecycle boundary', () => {
       ],
       providers: [
         provideRouter([]),
-        { provide: OperatingAccessHintService, useValue: { blockingMessage: restriction, checking: () => false, scope: () => null, refresh: async () => true, reportRefusal: () => undefined } },
+        {
+          provide: OperatingAccessHintService,
+          useValue: {
+            blockingMessage: restriction,
+            checking: () => false,
+            scope: () => null,
+            refresh: async () => true,
+            reportRefusal: () => undefined
+          }
+        },
         { provide: AuthService, useValue: { session: user } },
         { provide: TillService, useValue: api },
         {
@@ -112,7 +123,9 @@ describe('TillSessionPageComponent lifecycle boundary', () => {
   it('shows a skeleton until the initial till data has loaded', async () => {
     let finishRefresh: () => void = () => undefined;
     const context = TestBed.inject(TillContextService);
-    vi.spyOn(context, 'refresh').mockReturnValue(new Promise<void>(resolve => { finishRefresh = resolve; }));
+    vi.spyOn(context, 'refresh').mockReturnValue(new Promise<void>(resolve => {
+      finishRefresh = resolve;
+    }));
     const fixture = TestBed.createComponent(TillSessionPageComponent);
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('app-page-skeleton')).not.toBeNull();
@@ -128,7 +141,9 @@ describe('TillSessionPageComponent lifecycle boundary', () => {
     page.reason = 'Count in progress';
     let finishRefresh: () => void = () => undefined;
     vi.spyOn(TestBed.inject(TillContextService), 'refresh')
-      .mockReturnValue(new Promise<void>(resolve => { finishRefresh = resolve; }));
+      .mockReturnValue(new Promise<void>(resolve => {
+        finishRefresh = resolve;
+      }));
     const pending = page.reload();
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('app-page-skeleton')).toBeNull();
@@ -240,10 +255,13 @@ describe('TillSessionPageComponent lifecycle boundary', () => {
   it('blocks new openings after restriction while preserving counted close', async () => {
     const { page } = await setup();
     restriction.set('billing.status.tradingAuthority.expired');
-    page.tillId = 't'; page.cashierId = 'u'; page.openingFloat = 0;
+    page.tillId = 't';
+    page.cashierId = 'u';
+    page.openingFloat = 0;
     page.open();
     expect(api.execute).not.toHaveBeenCalled();
-    page.countedCash = 120; page.close();
+    page.countedCash = 120;
+    page.close();
     expect(api.execute).toHaveBeenCalledWith(expect.anything(), 'close', 'd', 'close', expect.anything(), expect.anything());
   });
   it('requires an entered opening/count while allowing explicit zero', async () => {
@@ -295,7 +313,7 @@ describe('TillSessionPageComponent lifecycle boundary', () => {
   });
   it('requires manager overdue finalization and its reason even when variance is zero', async () => {
     const { page } = await setup();
-    page.detail.update((d) => ({ ...d!, session: { ...d!.session, businessDate: '2026-11-07' } }));
+    page.detail.update((d) => ({ ...requiredValue(d), session: { ...requiredValue(d).session, businessDate: '2026-11-07' } }));
     page.countedCash = 120;
     page.close();
     expect(api.execute).not.toHaveBeenCalled();
@@ -322,6 +340,7 @@ describe('TillSessionPageComponent lifecycle boundary', () => {
   });
   it('does not invent overdue status when the business-date capability is unknown', async () => {
     const { page } = await setup();
+    // eslint-disable-next-line @typescript-eslint/no-non-null-assertion -- Exercise loss of the active till capability.
     cap.set(null!);
     expect(page.overdue(drawer())).toBe(false);
   });

@@ -7,6 +7,7 @@ import { auditGuard } from '../guards/audit.guard';
 import { profitLossGuard } from '../guards/profit-loss.guard';
 import { shellRoutes } from './shell.routes';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('shell routes', () => {
   it('registers purchase order list and detail routes', () => {
     const shellRoute = shellRoutes.find((route) => route.path === '');

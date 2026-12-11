@@ -81,6 +81,8 @@ export function render() {
     fixture,
     element: (id: string) => root.querySelector<HTMLElement>(`[data-testid="checkout-${id}"]`),
     covered: () => Array.from(root.querySelectorAll('[data-testid="checkout-covered-shop"] span'), item => item.textContent),
+    // This fixture requires a consent checkbox in the rendered checkout.
+    // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
     consent: () => root.querySelector<HTMLInputElement>('input[type="checkbox"]')!,
     button: (label: string) => Array.from(root.querySelectorAll('button')).find(button => button.textContent?.trim() === label),
     alert: () => root.querySelector('[role="alert"]')?.textContent,

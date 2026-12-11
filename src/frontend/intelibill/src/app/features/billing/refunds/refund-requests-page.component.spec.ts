@@ -19,6 +19,7 @@ import { installRefundSpecGlobals, restoreRefundSpecGlobals } from './refund-req
 import { BillingRealtime, type BillingInvalidation } from '../services/billing-realtime.service';
 import { RefundRequestService } from './refund-request.service';
 import { RefundRequestsPageComponent } from './refund-requests-page.component';
+import { requiredValue } from '../../../../../tests/helpers/required-value';
 
 const account = '11111111-1111-4111-8111-111111111111';
 const otherAccount = '22222222-2222-4222-8222-222222222222';
@@ -130,6 +131,7 @@ afterEach(() => {
   TestBed.resetTestingModule();
 });
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('merchant refund requests page', () => {
   it('validates legacy and settled rows together and rejects contradictory access or amounts', () => {
     const legacy = makeRow('Requested', 1);
@@ -175,8 +177,10 @@ describe('merchant refund requests page', () => {
   it('resets unsubmitted amount and reason across account and same-account receipt changes', async () => {
     const { fixture, page, paramMap, queryParamMap, settle } = setup({
       withQuery: true,
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars -- Keep the mock call signature and arity.
       listConfirmations: async (s, ord) => {
-        if (s.account === account) return [makeConfirmation(confirmation, account, order, 12000)];
+        if (s.account === account)
+          return [makeConfirmation(confirmation, account, order, 12000)];
         return [
           makeConfirmation(otherConfirmation, otherAccount, otherOrder, 25000),
           makeConfirmation(thirdConfirmation, otherAccount, otherOrder, 17550),
@@ -213,14 +217,18 @@ describe('merchant refund requests page', () => {
     expect(empty.page.querySelector('[data-testid="refund-request-empty"]')).not.toBeNull();
     TestBed.resetTestingModule();
 
-    const rejected = setup({ list: async () => { throw new HttpErrorResponse({ status: 503 }); } });
+    const rejected = setup({ list: async () => {
+      throw new HttpErrorResponse({ status: 503 });
+    } });
     await rejected.settle();
     expect(rejected.page.querySelector('[data-testid="refund-request-error"]')).not.toBeNull();
     expect(rejected.page.querySelector('[data-testid="refund-request-empty"]')).toBeNull();
     TestBed.resetTestingModule();
 
     let resolveList!: (p: RefundRequestPage) => void;
-    const scopeLoss = setup({ list: () => new Promise<RefundRequestPage>(r => { resolveList = r; }) });
+    const scopeLoss = setup({ list: () => new Promise<RefundRequestPage>(r => {
+      resolveList = r;
+    }) });
     scopeLoss.scope.set(null);
     await scopeLoss.settle();
     resolveList({ schemaVersion: 1, accountId: account, items: [], nextCursor: null });
@@ -263,7 +271,10 @@ describe('merchant refund requests page', () => {
       withQuery: true,
       listConfirmations: () => {
         navCalls++;
-        if (navCalls === 1) return new Promise<readonly PaymentConfirmation[]>(r => { resolvePage = r; });
+        if (navCalls === 1)
+          return new Promise<readonly PaymentConfirmation[]>(r => {
+          resolvePage = r;
+        });
         return Promise.resolve([makeConfirmation(otherConfirmation, account, order, 22200)]);
       },
     });
@@ -307,7 +318,10 @@ describe('merchant refund requests page', () => {
     const { page, scope, paramMap, settle } = setup({
       list: () => {
         calls++;
-        if (calls === 1) return new Promise<RefundRequestPage>(resolve => { resolveFirst = resolve; });
+        if (calls === 1)
+          return new Promise<RefundRequestPage>(resolve => {
+          resolveFirst = resolve;
+        });
         return Promise.resolve({ schemaVersion: 1, accountId: otherAccount, items: [], nextCursor: null });
       },
     });
@@ -325,9 +339,27 @@ describe('merchant refund requests page', () => {
 
   it('renders separate requested and confirmed amounts and outcome headlines for reserved, manual, historical and older DTOs', async () => {
     const rows: RefundRequestItem[] = [
-      { ...makeRow('Confirmed', 0), amountPaise: 6000, approvedAmountPaise: 4500, providerState: 'Confirmed', accessDisposition: 'Applied' },
-      { ...makeRow('Pending', 1), amountPaise: 6000, approvedAmountPaise: 4500, providerState: 'Reserved', accessDisposition: 'AwaitingConfirmation' },
-      { ...makeRow('Pending', 2), amountPaise: 6000, approvedAmountPaise: 4500, providerState: 'Pending', accessDisposition: 'AwaitingConfirmation' },
+      {
+        ...makeRow('Confirmed', 0),
+        amountPaise: 6000,
+        approvedAmountPaise: 4500,
+        providerState: 'Confirmed',
+        accessDisposition: 'Applied'
+      },
+      {
+        ...makeRow('Pending', 1),
+        amountPaise: 6000,
+        approvedAmountPaise: 4500,
+        providerState: 'Reserved',
+        accessDisposition: 'AwaitingConfirmation'
+      },
+      {
+        ...makeRow('Pending', 2),
+        amountPaise: 6000,
+        approvedAmountPaise: 4500,
+        providerState: 'Pending',
+        accessDisposition: 'AwaitingConfirmation'
+      },
       { ...makeRow('Pending', 3), amountPaise: 6000, approvedAmountPaise: 4500, providerState: 'Manual', accessDisposition: 'Applied' },
       { ...makeRow('Pending', 4), amountPaise: 6000, approvedAmountPaise: 4500, providerState: 'Historical', accessDisposition: 'Applied' },
       { ...makeRow('Pending', 5), amountPaise: 6000 }, // Older DTO without outcome fields
@@ -377,8 +409,8 @@ it('refreshes the refundable amount and status while preserving an unsent refund
     }],
   });
   await view.settle();
-  const amountInput = view.page.querySelector<HTMLInputElement>('[data-testid="refund-request-amount"]')!;
-  const reasonInput = view.page.querySelector<HTMLTextAreaElement>('[data-testid="refund-request-reason"]')!;
+  const amountInput = requiredValue(view.page.querySelector<HTMLInputElement>('[data-testid="refund-request-amount"]'));
+  const reasonInput = requiredValue(view.page.querySelector<HTMLTextAreaElement>('[data-testid="refund-request-reason"]'));
   typeValue(amountInput, '60.00');
   typeValue(reasonInput, 'Unsaved reason for this refund');
   await view.settle();

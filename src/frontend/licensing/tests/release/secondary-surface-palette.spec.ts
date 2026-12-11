@@ -24,7 +24,9 @@ for (const width of [1440, 390]) {
       if (width < 960) await page.keyboard.press('Escape');
       const card = page.locator('.adm-action-card').first();
       await card.hover();
-      await card.evaluate(async element => { await Promise.all(element.getAnimations().map(a => a.finished)); });
+      await card.evaluate(async element => {
+        await Promise.all(element.getAnimations().map(a => a.finished));
+      });
       await expectContrastAtLeast(card.locator('.adm-action-card__desc'), 4.5, 'hovered card description');
       for (const path of ['/attention/finance', '/attention/access']) {
         await page.goto(server.origin + path);

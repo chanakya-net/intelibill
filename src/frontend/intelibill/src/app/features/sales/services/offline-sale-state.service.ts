@@ -1,33 +1,40 @@
 import { ShopContextService } from '../../../core/context/shop-context.service';
-import type { SellabilityDecision } from '../../expiry/services/expiry.models';
-import { evaluateExpiry, shopBusinessDate } from '../../expiry/services/expiry-policy-evaluator';
-import { hasOfflineExpiryAuthority, isValidShopZone } from '../utils/offline-sales-snapshot.schema';
+import { matchingOfflineSellables, previewExpiry } from './offline-sellables';
+import {
+  OfflineSalePreviewError,
+  type OfflineSubmitRequest,
+  type OfflineSalePreviewContext,
+  type OfflineSaleSubmitResult,
+  type OfflineSaleSubmitSuccess,
+} from './offline-sale-state.models';
+export * from './offline-sale-state.models';
+import { shopBusinessDate } from '../../expiry/services/expiry-policy-evaluator';
+import { isValidShopZone } from '../utils/offline-sales-snapshot.schema';
 import { TillContextService } from '../../tills/services/till-context.service';
 import { Injectable, inject, signal } from '@angular/core';
 
 import { AuthService } from '../../../core/auth/auth.service';
 import {
-  OfflineSalesDeviceSettings,
+  type OfflineSalesDeviceSettings,
   OfflineSalesDeviceSettingsStorage,
 } from '../../../core/storage/offline-sales-device-settings.storage';
 import {
-  OfflineCustomerLiteSnapshot,
+  type OfflineCustomerLiteSnapshot,
+  type OfflineSellableBatchSnapshot,
+  type OfflineSellableServiceSnapshot,
   OfflineSalesSnapshotIndexedDbService,
-  OfflineSellableBatchSnapshot,
-  OfflineSellableServiceSnapshot,
 } from '../../../core/storage/offline-sales-snapshot-indexeddb.service';
-import { CartItem } from './sale-cart-state.service';
-import { OfflineFinalizeRequest } from './offline-sale-finalization.service';
+import type { CartItem } from './sale-cart-state.service';
+import { type OfflineFinalizeRequest, OfflineSaleFinalizationService } from './offline-sale-finalization.service';
 import { calculateOfflineFrozenSale } from './offline-sale-pricing-calculator';
 import { OfflineIssuanceLock } from '../../../core/storage/offline-issuance-lock';
 import { OfflineIssuanceAuthorityService, leasedSalesGstMode } from './offline-issuance-authority.service';
-import { offlinePricingLine, offlineSaleSelections, readOfflineSaleCatalog, type OfflineSaleSelection } from './offline-sale-catalog';
+import { offlinePricingLine, offlineSaleSelections, readOfflineSaleCatalog } from './offline-sale-catalog';
 import { projectOfflinePreview } from './offline-sale-preview';
-import { OfflineSaleFinalizationService } from './offline-sale-finalization.service';
 import { OfflineSalesQueueIndexedDbService } from './offline-sales-queue-indexeddb.service';
 import { OfflineSalesQueueSyncService } from './offline-sales-queue-sync.service';
-import { SalePreviewDto, ServiceCartLine } from './sale.models';
-import { AvailableBatchDto } from '../../inventory/services/inventory.models';
+import type { SalePreviewDto, ServiceCartLine } from './sale.models';
+import type { AvailableBatchDto } from '../../inventory/services/inventory.models';
 import { invoiceErrorKey } from '../utils/invoice-error-keys';
 import { InvoiceLeaseIndexedDbService } from '../../../core/storage/invoice-lease-indexeddb.service';
 
@@ -38,71 +45,6 @@ const permitRefusalKeys = {
 } as const;
 
 const MAX_OFFLINE_AGE_MS = 48 * 60 * 60 * 1000;
-
-/** Expired authority needs a catalog refresh even when its captured policy would allow the lot. */
-function offlineSellability(
-  decision: SellabilityDecision,
-  evidenceExpiresAt: string,
-): SellabilityDecision {
-  if (Date.now() > Date.parse(evidenceExpiresAt)) {
-    return {
-      ...decision,
-      allowed: false,
-      availableQuantity: 0,
-      reasonCode: 'Expiry.OfflineRefreshRequired',
-      warning: false,
-      requiresApproval: false,
-    };
-  }
-  return decision.requiresApproval
-    ? { ...decision, allowed: false, availableQuantity: 0 }
-    : decision;
-}
-
-export interface OfflineSubmitRequest {
-  readonly clientSaleId: string;
-  readonly paymentMethod: number;
-  readonly paidAmount: number;
-  readonly dueAmount: number;
-  readonly totalAmount: number;
-  readonly customerId: string | null;
-  readonly customerName: string | null;
-  readonly customerPhone: string | null;
-  readonly selectedCustomerId: string | null;
-  readonly saleDiscountType: 0 | 1 | 2;
-  readonly saleDiscountValue: number;
-  readonly lines: readonly OfflineSaleSelection[];
-}
-
-export interface OfflineSaleSubmitSuccess {
-  readonly ok: true;
-  readonly confirmation: {
-    readonly invoiceNumber: string;
-    readonly grandTotal: number;
-    readonly clientSaleId: string;
-  };
-}
-
-export interface OfflineSaleSubmitFailure {
-  readonly ok: false;
-  readonly errorKey: string;
-  /** The verified signed instant offline permission ended at, when that is why the sale was refused. */
-  readonly reconnectBy?: string;
-}
-
-export type OfflineSaleSubmitResult = OfflineSaleSubmitSuccess | OfflineSaleSubmitFailure;
-
-export class OfflineSalePreviewError extends Error {}
-
-interface OfflineSalePreviewContext {
-  readonly paymentMethod: number;
-  readonly paidAmount: number;
-  readonly customerId: string | null;
-  readonly customerName: string | null;
-  readonly customerPhone: string | null;
-  readonly saleDiscountType: 0 | 1 | 2;
-  readonly saleDiscountValue: number;
-}
 
 @Injectable({ providedIn: 'root' })
 export class OfflineSaleStateService {
@@ -135,6 +77,7 @@ export class OfflineSaleStateService {
 
   private readonly offlineCatalogCacheKey = signal<string | null>(null);
 
+  // eslint-disable-next-line complexity -- Guard each async snapshot read against a checkout change.
   async refreshSnapshot(): Promise<void> {
     const shopId = this.activeShopId;
     if (!shopId) {
@@ -209,7 +152,13 @@ export class OfflineSaleStateService {
     const shopId = this.activeShopId;
     const q = term.trim().toLowerCase();
     const metadata = shopId ? await this.snapshotDb.getUsableSnapshotInfo(shopId) : null;
-    if (metadata?.schemaVersion !== 4 || !isValidShopZone(metadata.businessTimeZoneId) || !metadata.catalogVersion) throw new Error('expiry.offline.refresh');
+    if (
+      metadata?.schemaVersion !== 4 ||
+      !isValidShopZone(metadata.businessTimeZoneId) ||
+      !metadata.catalogVersion
+    )
+      throw new Error('expiry.offline.refresh');
+    const catalogVersion = metadata.catalogVersion;
     const businessDate = shopBusinessDate(Date.now(), metadata.businessTimeZoneId);
     const cacheKey = `${shopId}:${this.snapshotCompletedAt() ?? ''}`;
 
@@ -232,57 +181,7 @@ export class OfflineSaleStateService {
 
     const services = this.offlineServices() ?? [];
 
-    const matchedBatches = catalog.filter(
-      (b) => b.itemName.toLowerCase().includes(q) || b.barcode.toLowerCase().startsWith(q),
-    );
-    const matchedServices = services.filter(
-      (s) => s.name.toLowerCase().includes(q) || (s.code ?? '').toLowerCase().startsWith(q),
-    );
-
-    const batchResults: AvailableBatchDto[] = matchedBatches.filter(b => hasOfflineExpiryAuthority(b, metadata.catalogVersion!)).map((b) => {
-      const decision = evaluateExpiry({ batchId: b.batchId, itemId: b.itemId, expiryDate: b.expiryDate, manufacturingDate: b.manufacturingDate,
-        physicalQuantity: b.physicalQuantity!, quarantinedQuantity: b.quarantinedQuantity!, batchVersion: b.batchVersion!, itemActive: true, isVoided: false }, b.effectivePolicy!, metadata.catalogVersion!, businessDate);
-      const sellability = offlineSellability(decision, b.expiryEvidenceExpiresAt!);
-      return {
-      sellability, availableQuantity: sellability.availableQuantity, quarantinedQuantity: b.quarantinedQuantity, version: b.batchVersion,
-      barcode: b.barcode,
-      itemName: b.itemName,
-      batchNumber: b.batchNumber,
-      inventoryBatchId: b.batchId,
-      quantity: b.physicalQuantity!,
-      costPrice: b.costPrice,
-      salesPrice: b.salesPrice,
-      mrp: b.mrp,
-      taxRatePercent: b.taxRatePercent,
-      taxIncluded: b.taxIncluded,
-      purchaseTaxIncluded: b.purchaseTaxIncluded,
-      hsnCode: b.hsnCode ?? null,
-      expiryDate: b.expiryDate ?? null,
-      lineType: 'goods',
-      uom: b.uom ?? '',
-      // A snapshot taken before units carries no precision: whole units, printed NOS, until it is refreshed.
-      quantityScale: b.quantityScale ?? 0,
-      documentUnit: b.documentUnit ?? 'NOS',
-    }; });
-
-    const serviceResults: AvailableBatchDto[] = matchedServices.map((s) => ({
-      barcode: s.code ?? s.serviceId,
-      itemName: s.name,
-      batchNumber: '',
-      inventoryBatchId: s.serviceId,
-      quantity: Number.MAX_SAFE_INTEGER,
-      costPrice: 0,
-      salesPrice: s.price,
-      mrp: 0,
-      taxRatePercent: s.taxRatePercent,
-      taxIncluded: s.taxIncluded,
-      hsnCode: s.hsnCode ?? null,
-      expiryDate: null,
-      lineType: 'service',
-      serviceId: s.serviceId,
-    }));
-
-    return [...batchResults, ...serviceResults];
+    return matchingOfflineSellables(catalog, services, q, catalogVersion, businessDate);
   }
 
   async buildOfflinePreview(
@@ -294,6 +193,7 @@ export class OfflineSaleStateService {
     const invocation = this.authority.capture(shopId);
     if (!invocation) throw new OfflineSalePreviewError('sales.newSale.offline.blockPermitInvalid');
 
+    // eslint-disable-next-line complexity -- Keep preview checks bound to the original issuance attempt.
     const result = await this.issuanceLock.runExclusive(shopId, async () => {
       const settings = this.deviceSettingsStorage.loadSettings(shopId);
       const lease = settings?.lastReservedLease;
@@ -369,6 +269,7 @@ export class OfflineSaleStateService {
     };
   }
 
+  // eslint-disable-next-line complexity, max-lines-per-function -- Preserve replay and queue ordering for the captured checkout.
   async submitOfflineSale(payload: OfflineSubmitRequest): Promise<OfflineSaleSubmitResult> {
     const shopId = this.activeShopId;
     if (!shopId) {
@@ -445,7 +346,7 @@ export class OfflineSaleStateService {
       customerName: offlineCustomer?.name ?? payload.customerName,
       customerPhone: offlineCustomer?.phoneNumber ?? payload.customerPhone,
       saleDiscount: {
-        type: payload.saleDiscountType as 0 | 1 | 2,
+        type: payload.saleDiscountType,
         value: payload.saleDiscountValue,
       },
       lines: payload.lines,
@@ -588,31 +489,4 @@ export class OfflineSaleStateService {
   private areAmountsEqual(left: number, right: number): boolean {
     return this.roundAmount(left) === this.roundAmount(right);
   }
-}
-
-function previewExpiry(
-  line: CartItem,
-  batch: OfflineSellableBatchSnapshot | undefined,
-  catalogVersion: number,
-  businessDate: string,
-) {
-  if (!batch || !hasOfflineExpiryAuthority(batch, catalogVersion)) throw new OfflineSalePreviewError('expiry.offline.refresh');
-  const decision = evaluateExpiry({
-    batchId: batch.batchId,
-    itemId: batch.itemId,
-    expiryDate: batch.expiryDate,
-    manufacturingDate: batch.manufacturingDate,
-    physicalQuantity: batch.physicalQuantity!,
-    quarantinedQuantity: batch.quarantinedQuantity!,
-    batchVersion: batch.batchVersion!,
-    itemActive: true,
-    isVoided: false,
-  }, batch.effectivePolicy!, catalogVersion, businessDate);
-  return {
-    itemId: batch.itemId,
-    inventoryBatchId: batch.batchId,
-    quantity: line.quantity,
-    batchVersion: batch.batchVersion!,
-    decision: offlineSellability(decision, batch.expiryEvidenceExpiresAt!),
-  };
 }

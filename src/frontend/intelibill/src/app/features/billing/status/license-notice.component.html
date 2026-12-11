@@ -1,5 +1,6 @@
 @let current = view();
-@if (mode() === 'shop' && current.kind === 'shop' && current.notices.length > 0) {
+@let shopMode = mode() === 'shop';
+@if (shopMode && current.kind === 'shop' && current.notices.length > 0) {
   <section
     class="license-shop-banner"
     role="status"

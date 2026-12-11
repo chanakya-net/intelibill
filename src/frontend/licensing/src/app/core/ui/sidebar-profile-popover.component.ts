@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, input, output, signal } from '@angular/core';
-import { IbThemeToggleComponent } from '@intelibill/ui';
+import { IbThemeToggleComponent } from '@intelibill/ui/shell';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { LucideChevronsUpDown, LucideLogOut, LucideMonitor, LucideShield } from '@lucide/angular';
 import { BrnPopover, BrnPopoverContent, BrnPopoverTrigger } from '@spartan-ng/brain/popover';

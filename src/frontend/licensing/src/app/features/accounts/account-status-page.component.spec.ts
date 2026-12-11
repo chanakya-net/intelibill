@@ -18,6 +18,7 @@ import { TrialExtensionDrafts } from './trial-extension-drafts';
 import { ComplimentaryGrantApi } from './complimentary-grant-api.service';
 import { DevicePermitApi } from './device-permit-api.service';
 import { NotificationPreviewApi } from '../notifications/notification-preview-api.service';
+import { requiredValue } from '../../../../tests/helpers/required-value';
 
 const account = '33333333-3333-4333-8333-333333333333';
 const term: TermStatus = {
@@ -68,7 +69,7 @@ function render(read: AccountStatusApi['read'], grants: string[] = ['support']) 
   const page = view.nativeElement as HTMLElement;
   const lookup = (id = account) => {
     chooseAdminRecord(page, 'status-account', id);
-    page.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    requiredValue(page.querySelector('form')).dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
     view.detectChanges();
   };
   return { view, page, lookup, capabilities, state, live, changed: () => changed() };
@@ -76,6 +77,7 @@ function render(read: AccountStatusApi['read'], grants: string[] = ['support']) 
 
 afterEach(() => TestBed.resetTestingModule());
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('provider account access status', () => {
   it.each([
     ['Pending', 'Retrying', null, 'Saved, waiting for confirmation'],
@@ -139,7 +141,7 @@ describe('provider account access status', () => {
     const { page, lookup } = render(read);
     lookup();
     expect(read).toHaveBeenCalledWith(account);
-    const text = page.querySelector('[data-testid="provider-term"]')!.textContent!;
+    const text = requiredValue(page.querySelector('[data-testid="provider-term"]')).textContent;
     expect(text).toContain('In grace period');
     expect(text).toContain('28 Feb 2027, 10:00:00 IST');
     expect(text).toContain('7 Mar 2027, 10:00:00 IST');
@@ -213,8 +215,8 @@ describe('provider account access status', () => {
       nextPeriodEndsAt: null, coverageMode: 'Grouped', purchasedCapacity: 2, memberAllowance: 4, developmentFixture: false };
     const { page, lookup } = render(() => of({ ...current, items: [{ ...current.items[0], status: courtesy }] }));
     lookup();
-    const text = page.querySelector('[data-testid="provider-term"]')!.textContent!;
-    expect(page.querySelector('[data-testid="provider-courtesy-ends"]')!.textContent).toBe('1 Apr 2027, 00:00:00.000001 IST');
+    const text = requiredValue(page.querySelector('[data-testid="provider-term"]')).textContent;
+    expect(requiredValue(page.querySelector('[data-testid="provider-courtesy-ends"]')).textContent).toBe('1 Apr 2027, 00:00:00.000001 IST');
     expect(text).toContain('Courtesy access');
     expect(text).toContain('Included capacity');
     expect(text).toContain('None recorded (complimentary)');
@@ -281,13 +283,13 @@ describe('provider account access status', () => {
     document.body.appendChild(page);
     try {
       lookup();
-      const firstRetry = page.querySelector<HTMLButtonElement>('[data-testid="account-status-retry"]')!;
+      const firstRetry = requiredValue(page.querySelector<HTMLButtonElement>('[data-testid="account-status-retry"]'));
       firstRetry.focus();
       firstRetry.click();
       await view.whenStable();
       view.detectChanges();
       await view.whenStable();
-      const secondRetry = page.querySelector<HTMLButtonElement>('[data-testid="account-status-retry"]')!;
+      const secondRetry = requiredValue(page.querySelector<HTMLButtonElement>('[data-testid="account-status-retry"]'));
       expect(document.activeElement).toBe(secondRetry);
 
       secondRetry.click();
@@ -298,11 +300,11 @@ describe('provider account access status', () => {
 
       // Slow retry where operator tabs to account input -> account input keeps focus.
       lookup();
-      const thirdRetry = page.querySelector<HTMLButtonElement>('[data-testid="account-status-retry"]')!;
+      const thirdRetry = requiredValue(page.querySelector<HTMLButtonElement>('[data-testid="account-status-retry"]'));
       thirdRetry.focus();
       thirdRetry.click();
       view.detectChanges();
-      const input = page.querySelector<HTMLInputElement>('#status-account')!;
+      const input = requiredValue(page.querySelector<HTMLInputElement>('#status-account'));
       input.focus();
       slow.next(status());
       slow.complete();
@@ -371,7 +373,7 @@ describe('provider account access status', () => {
     const input = page.querySelector<HTMLInputElement>('#status-account');
     expect(input).not.toBeNull();
     chooseAdminRecord(page, 'status-account', account);
-    page.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    requiredValue(page.querySelector('form')).dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
     view.detectChanges();
 
     expect(readPermits).toHaveBeenCalledWith(account, null);
@@ -446,8 +448,8 @@ it('shows status retry banner across non-overview tabs and hands focus cleanly a
     manager.view.detectChanges();
     const retry = manager.page.querySelector<HTMLButtonElement>('[data-testid="account-status-retry"]');
     expect(retry).not.toBeNull();
-    retry!.focus();
-    retry!.click();
+    requiredValue(retry).focus();
+    requiredValue(retry).click();
     await manager.view.whenStable();
     manager.view.detectChanges();
     await manager.view.whenStable();

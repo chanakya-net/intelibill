@@ -1,6 +1,6 @@
 import {
+  type ApplicationConfig,
   APP_INITIALIZER,
-  ApplicationConfig,
   Injector,
   inject,
   provideBrowserGlobalErrorListeners,

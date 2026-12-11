@@ -24,14 +24,7 @@ export function resolveCheckoutDefaults(
   const period: Period =
     requestedPeriod === 'Year' || requestedPeriod === 'Month' ? requestedPeriod : current.period;
 
-  let planId = current.planId;
-  if (requestedPlan && !planId && plans.some((plan) => plan.versionId === requestedPlan)) {
-    planId = requestedPlan;
-  }
-  if (!plans.some((plan) => plan.versionId === planId)) {
-    planId = '';
-  }
-
+  const planId = selectedPlan(requestedPlan, current, plans);
   const eligible = new Set(shops.map((shop) => shop.shopId));
   const open = shops.filter((shop) => shop.termId === null);
   const selectedShops = new Set([...current.selectedShops].filter((shop) => eligible.has(shop)));
@@ -137,19 +130,27 @@ export function shouldReplaceHubDraft(
   if (!restored.acceptance) {
     return wantsFreshQuote;
   }
+  return canReplaceAcceptedQuote(paymentDraft, serverPayment, wantsFreshQuote);
+}
+
+function canReplaceAcceptedQuote(
+  paymentDraft: PaymentDraft | null,
+  serverPayment: CheckoutPayment | null,
+  wantsFreshQuote: boolean,
+): boolean {
   if (paymentDraft?.state === 'verified') {
     return true;
   }
-  if (
-    paymentDraft?.state === 'intent' ||
-    paymentDraft?.state === 'awaiting' ||
-    paymentDraft?.state === 'pending'
-  ) {
+  if (hasActivePaymentDraft(paymentDraft)) {
     return false;
   }
   if (!serverPayment) {
     return false;
   }
+  return serverAllowsReplacement(serverPayment, wantsFreshQuote);
+}
+
+function serverAllowsReplacement(serverPayment: CheckoutPayment, wantsFreshQuote: boolean): boolean {
   if (
     serverPayment.fulfilment === 'Pending' ||
     serverPayment.fulfilment === 'NeedsReview' ||
@@ -170,4 +171,26 @@ export function shouldReplaceHubDraft(
     !serverPayment.manualPayment &&
     wantsFreshQuote
   );
+}
+
+function hasActivePaymentDraft(paymentDraft: PaymentDraft | null) {
+  return paymentDraft?.state === 'intent' ||
+    paymentDraft?.state === 'awaiting' ||
+    paymentDraft?.state === 'pending';
+}
+
+function selectedPlan(
+  requestedPlan: string | undefined | null,
+  current: CheckoutSelectionDefaults,
+  plans: readonly PublishedPlan[],
+): string {
+  let planId = current.planId;
+  if (requestedPlan && !planId && plans.some((plan) => plan.versionId === requestedPlan)) {
+    planId = requestedPlan;
+  }
+  if (!plans.some((plan) => plan.versionId === planId)) {
+    planId = '';
+  }
+
+  return planId;
 }

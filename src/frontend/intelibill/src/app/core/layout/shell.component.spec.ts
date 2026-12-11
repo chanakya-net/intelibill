@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Splitting the suite changes Vitest module isolation and test execution order. */
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { NavigationEnd, Router } from '@angular/router';
@@ -7,9 +8,9 @@ import { TranslocoTestingModule } from '@jsverse/transloco';
 import { EMPTY, of, filter, firstValueFrom } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { AuthSession, UserShop } from '../auth/auth.models';
+import type { AuthSession, UserShop } from '../auth/auth.models';
 import { AuthService } from '../auth/auth.service';
-import { ShopDetails } from '../../features/shops/services/shop.service';
+import type { ShopDetails } from '../../features/shops/services/shop.service';
 import { ShopsActions } from '../../features/shops/state/shops.actions';
 import {
   selectShopDetailsEntities,
@@ -18,11 +19,12 @@ import {
 } from '../../features/shops/state/shops.selectors';
 import { UsersActions } from '../../features/users/state/users.actions';
 import { LocalizationService } from '../i18n/localization.service';
-import { DEFAULT_LANGUAGE, SupportedLanguage } from '../i18n/language.constants';
+import type { SupportedLanguage } from '../i18n/language.constants';
+import { DEFAULT_LANGUAGE } from '../i18n/language.constants';
 import { ShellComponent } from './shell.component';
 import { ShopContextService } from '../context/shop-context.service';
 import { AppReloadService } from '../services/app-reload.service';
-import { CacheSafetyState } from '../service-worker/protected-cache-migration.service';
+import type { CacheSafetyState } from '../service-worker/protected-cache-migration.service';
 import { OfflinePackService } from '../service-worker/offline-pack.service';
 import { OfflinePackUpdateService } from '../service-worker/offline-pack-update.service';
 import type { OfflinePackStatus } from '../storage/offline-pack-status.storage';
@@ -36,6 +38,7 @@ import { ShopUpdatesSignalRService } from '../services/shop-updates-signalr.serv
 @Component({ standalone: true, template: '<p>Account content</p>' })
 class AccountRouteStub {}
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('ShellComponent', () => {
   const sessionSignal = signal<AuthSession>({
     accessToken: 'access-token',
@@ -392,7 +395,7 @@ describe('ShellComponent', () => {
     await fixture.whenStable();
     const router = TestBed.inject(Router);
     router.resetConfig([{ path: 'account/security', component: AccountRouteStub }]);
-    const button = Array.from(document.querySelectorAll('[role="dialog"] button')).find((element: any) =>
+    const button = Array.from(document.querySelectorAll('[role="dialog"] button')).find((element) =>
       element.textContent.includes('identity.manageIdentity'),
     ) as HTMLButtonElement;
     expect(button).toBeTruthy();
@@ -535,6 +538,7 @@ describe('ShellComponent', () => {
     });
   });
 
+  // eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
   describe('app update notice and offline pack', () => {
     const updateReady = signal(false);
     const unrecoverable = signal(false);

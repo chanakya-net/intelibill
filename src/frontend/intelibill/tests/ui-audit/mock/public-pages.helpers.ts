@@ -1,3 +1,4 @@
+import { requiredValue } from '../../helpers/required-value';
 import { expect, type BrowserContext, type Page } from '@playwright/test';
 
 import { type SupportedLanguage } from '../../../src/app/core/i18n/language.constants';
@@ -71,14 +72,14 @@ export async function assertAuthLayout(page: Page, viewport: Viewport): Promise<
   expect(metrics.card).not.toBeNull();
   expect(metrics.form).not.toBeNull();
   expect(metrics.language).not.toBeNull();
-  expect(metrics.card!.left).toBeGreaterThanOrEqual(0);
-  expect(metrics.card!.right).toBeLessThanOrEqual(viewport.width + 1);
-  expect(metrics.form!.left).toBeGreaterThanOrEqual(metrics.card!.left);
-  expect(metrics.form!.right).toBeLessThanOrEqual(metrics.card!.right);
-  expect(metrics.language!.left).toBeGreaterThanOrEqual(metrics.card!.left);
-  expect(metrics.language!.right).toBeLessThanOrEqual(metrics.card!.right);
-  expect(metrics.language!.top).toBeGreaterThanOrEqual(metrics.card!.top);
-  expect(metrics.language!.bottom).toBeLessThanOrEqual(metrics.card!.bottom);
+  expect(requiredValue(metrics.card).left).toBeGreaterThanOrEqual(0);
+  expect(requiredValue(metrics.card).right).toBeLessThanOrEqual(viewport.width + 1);
+  expect(requiredValue(metrics.form).left).toBeGreaterThanOrEqual(requiredValue(metrics.card).left);
+  expect(requiredValue(metrics.form).right).toBeLessThanOrEqual(requiredValue(metrics.card).right);
+  expect(requiredValue(metrics.language).left).toBeGreaterThanOrEqual(requiredValue(metrics.card).left);
+  expect(requiredValue(metrics.language).right).toBeLessThanOrEqual(requiredValue(metrics.card).right);
+  expect(requiredValue(metrics.language).top).toBeGreaterThanOrEqual(requiredValue(metrics.card).top);
+  expect(requiredValue(metrics.language).bottom).toBeLessThanOrEqual(requiredValue(metrics.card).bottom);
 
   if (viewport.name === 'mobile') {
     expect(metrics.panelDisplay).toBe('none');
@@ -86,8 +87,8 @@ export async function assertAuthLayout(page: Page, viewport: Viewport): Promise<
     return;
   }
 
-  expect(metrics.card!.top).toBeGreaterThanOrEqual(0);
-  expect(metrics.card!.bottom).toBeLessThanOrEqual(viewport.height + 1);
+  expect(requiredValue(metrics.card).top).toBeGreaterThanOrEqual(0);
+  expect(requiredValue(metrics.card).bottom).toBeLessThanOrEqual(viewport.height + 1);
   expect(metrics.panelDisplay).not.toBe('none');
   expect(metrics.stageColumns).toContain(' ');
 }
@@ -147,7 +148,9 @@ function isExpectedFailure(
 
   return matchedExpectedResponse &&
     failure.kind === 'console' &&
-    failure.message === `Failed to load resource: the server responded with a status of ${expected.status} (${statusText(expected.status)})`;
+    failure.message === `Failed to load resource: the server responded with a status of ${expected.status} (${statusText(
+      expected.status
+    )})`;
 }
 
 function statusText(status: number): string {

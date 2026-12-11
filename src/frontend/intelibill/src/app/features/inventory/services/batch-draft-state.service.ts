@@ -3,9 +3,9 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import type { ScopeOwner } from '../../../core/context/shop-scope';
 
 import {
+  type InventoryInboundDraftRow,
+  type InventoryInboundSubmission,
   InventoryDraftIndexedDbService,
-  InventoryInboundDraftRow,
-  InventoryInboundSubmission,
   sameIntakeSubmission,
 } from '../../../core/storage/inventory-draft-indexeddb.service';
 

@@ -208,20 +208,18 @@ export class ApiErrorMessageService {
     const code = body?.['code'];
     const title = body?.['title'];
     const hasCode = typeof code === 'string' && code.trim().length > 0;
-    const messageKey = hasCode
+    const localizedMessageKey = () => hasCode
       ? (mapped(context.codeMap, code) ?? mapped(COMMON_CODES, code) ?? context.fallbackKey)
       : (mapped(context.codeMap, title) ??
         mapped(COMMON_CODES, title) ??
         this.transportKey(wrapper) ??
         context.fallbackKey);
+    const messageKey = localizedMessageKey();
 
     const fieldErrors = this.fields(body?.['errors'], context);
     const affectedItems = this.affectedItems(body?.['affectedItems']);
     const reference =
-      body?.['traceId'] ??
-      body?.['correlationId'] ??
-      wrapper?.['traceId'] ??
-      wrapper?.['correlationId'];
+      this.readCorrelationId(body, wrapper);
     const correlationId =
       typeof reference === 'string' && SAFE_REFERENCE.test(reference) ? reference : undefined;
 
@@ -232,6 +230,13 @@ export class ApiErrorMessageService {
       ...(affectedItems.length > 0 ? { affectedItems } : {}),
       ...(correlationId ? { correlationId } : {}),
     };
+  }
+
+  private readCorrelationId(body: Record<string, unknown> | null, wrapper: Record<string, unknown> | null) {
+    return body?.['traceId'] ??
+      body?.['correlationId'] ??
+      wrapper?.['traceId'] ??
+      wrapper?.['correlationId'];
   }
 
   private transportKey(wrapper: Record<string, unknown> | null): string | undefined {

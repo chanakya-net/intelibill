@@ -7,6 +7,7 @@ import { AppReloadService } from '../../../core/services/app-reload.service';
 import { OperatingAccessHintService, operatingAccessErrorKey } from './operating-access-hint.service';
 import { SaleLicenceGateService } from '../../sales/services/sale-licence-gate.service';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('OperatingAccessHintService', () => {
   const owner = { userId: 'cashier', shopId: 'shop-1' };
   let gate: OperatingAccessHintService;

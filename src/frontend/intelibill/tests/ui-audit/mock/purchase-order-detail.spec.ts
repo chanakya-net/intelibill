@@ -1,3 +1,4 @@
+import { requiredValue } from '../../helpers/required-value';
 import {
   chromium,
   expect,
@@ -34,17 +35,18 @@ const VIEWPORTS = [
 
 const STATUS_CASES = [
   {
-    order: PURCHASE_ORDER_STATUSES[0]!,
+    order: requiredValue(PURCHASE_ORDER_STATUSES[0]),
     status: 'Draft',
     actions: [/edit/i, /place order/i, /delete/i],
   },
-  { order: PURCHASE_ORDER_STATUSES[1]!, status: 'Placed', actions: [/receive/i] },
-  { order: PURCHASE_ORDER_STATUSES[2]!, status: 'Partially', actions: [/receive/i, /close/i] },
-  { order: PURCHASE_ORDER_STATUSES[3]!, status: 'Received', actions: [] },
-  { order: PURCHASE_ORDER_STATUSES[4]!, status: 'Closed', actions: [] },
-  { order: PURCHASE_ORDER_STATUSES[5]!, status: 'Cancelled', actions: [] },
+  { order: requiredValue(PURCHASE_ORDER_STATUSES[1]), status: 'Placed', actions: [/receive/i] },
+  { order: requiredValue(PURCHASE_ORDER_STATUSES[2]), status: 'Partially', actions: [/receive/i, /close/i] },
+  { order: requiredValue(PURCHASE_ORDER_STATUSES[3]), status: 'Received', actions: [] },
+  { order: requiredValue(PURCHASE_ORDER_STATUSES[4]), status: 'Closed', actions: [] },
+  { order: requiredValue(PURCHASE_ORDER_STATUSES[5]), status: 'Cancelled', actions: [] },
 ] as const;
 
+// eslint-disable-next-line max-lines-per-function -- Keep the suite title, hooks and project filters scoped to these tests.
 test.describe('purchase-order-detail', () => {
   for (const statusCase of STATUS_CASES) {
     test(`renders ${statusCase.status} status and permitted actions`, async ({ page }) => {
@@ -97,13 +99,13 @@ test.describe('purchase-order-detail', () => {
 
   test('renders loading and accessible error states', async ({ page }) => {
     await installPurchaseOrdersFixture(page, createPurchaseOrdersScenario({ apiState: 'loading' }));
-    await page.goto(`${ROUTE}/${PURCHASE_ORDER_STATUSES[0]!.purchaseOrderId}`);
+    await page.goto(`${ROUTE}/${requiredValue(PURCHASE_ORDER_STATUSES[0]).purchaseOrderId}`);
     await expect(page.locator('app-page-skeleton')).toBeVisible();
     await expect(page.locator('app-page-skeleton [role="status"][aria-busy="true"]')).toBeVisible();
     await page.unrouteAll({ behavior: 'ignoreErrors' });
 
     await installPurchaseOrdersFixture(page, createPurchaseOrdersScenario({ apiState: 'error' }));
-    await page.goto(`${ROUTE}/${PURCHASE_ORDER_STATUSES[0]!.purchaseOrderId}`);
+    await page.goto(`${ROUTE}/${requiredValue(PURCHASE_ORDER_STATUSES[0]).purchaseOrderId}`);
     await expect(page.getByRole('alert')).toBeVisible();
     await expect(page.locator('.po-hero')).toHaveCount(0);
   });
@@ -158,6 +160,7 @@ test.describe('purchase-order-detail', () => {
     );
   });
 
+  // eslint-disable-next-line no-empty-pattern -- Playwright requires destructuring before the testInfo argument.
   test('keeps detail content responsive and localized across the matrix', async ({}, testInfo) => {
     test.skip(
       testInfo.project.name !== 'chromium-mobile',
@@ -177,7 +180,7 @@ test.describe('purchase-order-detail', () => {
       }
     }
     for (const locale of SUPPORTED_LANGUAGES) {
-      for (const viewport of [VIEWPORTS[0], VIEWPORTS.at(-1)!]) {
+      for (const viewport of [VIEWPORTS[0], requiredValue(VIEWPORTS.at(-1))]) {
         await withDetailBrowser(
           chromium,
           viewport,

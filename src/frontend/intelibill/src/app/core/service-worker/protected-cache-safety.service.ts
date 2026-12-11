@@ -2,7 +2,7 @@ import { Injectable, inject, signal } from '@angular/core';
 
 import { ShopContextService } from '../context/shop-context.service';
 import { AppReloadService } from '../services/app-reload.service';
-import { CacheSafetyState, ProtectedCacheMigrationService } from './protected-cache-migration.service';
+import { type CacheSafetyState, ProtectedCacheMigrationService } from './protected-cache-migration.service';
 
 /**
  * What the application knows about cached protected answers in this browser, for the shell to show.

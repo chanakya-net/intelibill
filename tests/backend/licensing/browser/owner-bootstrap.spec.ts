@@ -1,3 +1,5 @@
+import { writeEvidence } from './evidence';
+import { requiredValue } from './required-value';
 import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -10,7 +12,7 @@ const apiPath = '/api/admin/auth/bootstrap';
 test.skip(!admin || !proofFile, 'Run in the isolated OwnerBootstrap fixture with recording disabled');
 
 test('first owner remains enrollment-only across reload and restart', async ({ page, context }) => {
-  const proof = readFileSync(proofFile!, 'utf8').trim();
+  const proof = readFileSync(requiredValue(proofFile), 'utf8').trim();
   const password = 'Fixture-' + randomBytes(24).toString('base64url');
   await page.goto(admin + '/auth/bootstrap');
   await expect(page.getByRole('heading', { name: 'Set up your account' })).toBeVisible();
@@ -40,7 +42,7 @@ test('first owner remains enrollment-only across reload and restart', async ({ p
 
   await page.reload();
   await pending(page);
-  execFileSync('bash', [process.env['OWNER_BOOTSTRAP_RUNNER']!, '--restart'], { stdio: 'inherit' });
+  execFileSync('bash', [(process.env['OWNER_BOOTSTRAP_RUNNER'] ?? ''), '--restart'], { stdio: 'inherit' });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.reload();
   await pending(page);
@@ -55,7 +57,7 @@ test('first owner remains enrollment-only across reload and restart', async ({ p
   await page.getByRole('button', { name: 'Resume enrollment' }).click();
   await pending(page);
   await assertRestricted(page);
-  console.log('OwnerBootstrap fixture: setup 200, replay 409, enrollment and denial persisted after restart and credential resume');
+  writeEvidence('OwnerBootstrap fixture: setup 200, replay 409, enrollment and denial persisted after restart and credential resume');
 });
 
 async function enterSecret(input: Locator, value: string) {

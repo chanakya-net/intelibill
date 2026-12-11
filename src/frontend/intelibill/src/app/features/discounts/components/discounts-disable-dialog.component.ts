@@ -18,9 +18,9 @@ export class DiscountsDisableDialogComponent {
   @Input() disableReason = '';
   @Input() errorKey = '';
 
-  @Output() closeRequested = new EventEmitter<void>();
-  @Output() disableReasonChange = new EventEmitter<string>();
-  @Output() confirm = new EventEmitter<void>();
+  @Output() readonly closeRequested = new EventEmitter<void>();
+  @Output() readonly disableReasonChange = new EventEmitter<string>();
+  @Output() readonly confirm = new EventEmitter<void>();
 
   onReasonChange(value: string): void {
     this.disableReasonChange.emit(value);

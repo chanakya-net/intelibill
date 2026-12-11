@@ -7,6 +7,7 @@ import { ShopContextService } from '../../../core/context/shop-context.service';
 import { stubMemoryStorage } from '../billing.test-utils';
 import { AffiliationDrafts } from './affiliation-drafts';
 import { AffiliationOperation } from './affiliation-operation';
+import { requiredValue } from '../../../../../tests/helpers/required-value';
 
 describe('affiliation operations in two tabs', () => {
   const scope = { userId: 'owner', shopId: 'shop', epoch: 1 };
@@ -47,7 +48,7 @@ describe('affiliation operations in two tabs', () => {
     expect(secondTab.pending()).toEqual(frozen);
     expect(storage.read(consentKey)).toEqual(frozen);
 
-    secondTab.submit(scope, consentKey, { retryKey: frozen!.operationKey }, send, samePage, completed);
+    secondTab.submit(scope, consentKey, { retryKey: requiredValue(frozen).operationKey }, send, samePage, completed);
     expect(send).toHaveBeenCalledExactlyOnceWith(frozen);
     expect(storage.read(consentKey)).toBeNull();
   });
@@ -69,7 +70,7 @@ describe('affiliation operations in two tabs', () => {
     expect(secondTab.pending()).toEqual(frozen);
     expect(storage.read(key)).toEqual(frozen);
 
-    secondTab.submit(payer, key, { retryKey: frozen!.operationKey }, send, samePage, completed);
+    secondTab.submit(payer, key, { retryKey: requiredValue(frozen).operationKey }, send, samePage, completed);
     expect(send).toHaveBeenCalledExactlyOnceWith(frozen);
   });
 

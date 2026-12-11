@@ -87,7 +87,9 @@ export class OfflineSalesDeviceSettingsStorage {
     const deviceId = this.getOrCreateDeviceId(shopId);
     if (!deviceId) return null;
 
-    const raw = safeJsonParse<OfflineSalesDeviceSettings>(localStorage.getItem(this.buildSettingsKey(shopId, deviceId)));
+    const raw = safeJsonParse<OfflineSalesDeviceSettings>(
+      localStorage.getItem(this.buildSettingsKey(shopId, deviceId)),
+    );
     if (!raw) {
       return {
         shopId,
@@ -105,15 +107,25 @@ export class OfflineSalesDeviceSettingsStorage {
       };
     }
 
+    return this.restoreSettings(shopId, deviceId, raw);
+  }
+
+  private restoreSettings(
+    shopId: string,
+    deviceId: string,
+    raw: OfflineSalesDeviceSettings,
+  ): OfflineSalesDeviceSettings {
     return {
       shopId,
       deviceId,
-      permitRefreshNotice: ['verified', 'unverified', 'restricted', 'suspended'].includes(raw.permitRefreshNotice ?? '')
-        ? raw.permitRefreshNotice : undefined,
-      permitAuthorityVerifiedAt: parseInstantNanos(raw.permitAuthorityVerifiedAt) !== null ? raw.permitAuthorityVerifiedAt : undefined,
-      permitRetry: typeof raw.permitRetry?.leaseId === 'string' && raw.permitRetry.leaseId.trim() &&
-        Number.isSafeInteger(raw.permitRetry.failures) && raw.permitRetry.failures > 0 && Number.isFinite(raw.permitRetry.after)
-        ? raw.permitRetry : undefined,
+      permitRefreshNotice: ['verified', 'unverified', 'restricted', 'suspended'].includes(
+        raw.permitRefreshNotice ?? '',
+      )
+        ? raw.permitRefreshNotice
+        : undefined,
+      permitAuthorityVerifiedAt:
+        parseInstantNanos(raw.permitAuthorityVerifiedAt) !== null ? raw.permitAuthorityVerifiedAt : undefined,
+      permitRetry: this.validatedPermitRetry(raw),
       label: raw.label ?? '',
       enabled: raw.enabled === true,
       enabledAt: raw.enabledAt ?? null,
@@ -127,6 +139,18 @@ export class OfflineSalesDeviceSettingsStorage {
     };
   }
 
+  private validatedPermitRetry(
+    raw: OfflineSalesDeviceSettings,
+  ): { readonly leaseId: string; readonly failures: number; readonly after: number } | undefined {
+    return typeof raw.permitRetry?.leaseId === 'string' &&
+      raw.permitRetry.leaseId.trim() &&
+      Number.isSafeInteger(raw.permitRetry.failures) &&
+      raw.permitRetry.failures > 0 &&
+      Number.isFinite(raw.permitRetry.after)
+      ? raw.permitRetry
+      : undefined;
+  }
+
   saveSettings(settings: OfflineSalesDeviceSettings): void {
     if (!settings?.shopId || !settings?.deviceId || typeof localStorage === 'undefined') {
       return;
@@ -136,7 +160,10 @@ export class OfflineSalesDeviceSettingsStorage {
     this.savedSignal.set(settings);
   }
 
-  updateSettings(shopId: string, update: (current: OfflineSalesDeviceSettings) => OfflineSalesDeviceSettings): OfflineSalesDeviceSettings | null {
+  updateSettings(
+    shopId: string,
+    update: (current: OfflineSalesDeviceSettings) => OfflineSalesDeviceSettings,
+  ): OfflineSalesDeviceSettings | null {
     const current = this.loadSettings(shopId);
     if (!current) return null;
 
@@ -158,7 +185,10 @@ export class OfflineSalesDeviceSettingsStorage {
 
       for (let index = 0; index < localStorage.length; index += 1) {
         const key = localStorage.key(index);
-        if (key?.startsWith(`${SETTINGS_KEY_PREFIX}:`) && safeJsonParse<{ enabled?: unknown }>(localStorage.getItem(key))?.enabled === true) {
+        if (
+          key?.startsWith(`${SETTINGS_KEY_PREFIX}:`) &&
+          safeJsonParse<{ enabled?: unknown }>(localStorage.getItem(key))?.enabled === true
+        ) {
           return true;
         }
       }

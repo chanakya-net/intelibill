@@ -1,9 +1,8 @@
-import type { LocalizedError } from '../../../../core/i18n/api-error-message.service';
+/* eslint-disable max-lines -- Preview and submission share one return form and cancellation lifecycle. */
+import { localizedErrorSignal } from '../../../../core/i18n/localized-error-signal';
 import { TillPendingActionsComponent } from '../../../tills/components/till-pending-actions.component';
-import { ViewChild } from '@angular/core';
-import { TillPostingFieldsComponent } from '../../../tills/components/till-posting-fields.component';
-import { CommonModule } from '@angular/common';
 import {
+  ViewChild,
   ChangeDetectionStrategy,
   Component,
   EventEmitter,
@@ -14,6 +13,8 @@ import {
   inject,
   signal,
 } from '@angular/core';
+import { TillPostingFieldsComponent } from '../../../tills/components/till-posting-fields.component';
+import { CommonModule } from '@angular/common';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { IbButtonDirective, IbDialogComponent } from '@intelibill/ui';
@@ -26,14 +27,12 @@ import {
   ReturnPayoutDestination,
   SALE_RETURN_CONDITIONS,
   mapPayoutDestinationSelectionToReturnPayoutDestination,
-} from '../../services/sale.models';
-import type {
-  PreviewSaleReturnRequest,
-  RecordSaleReturnRequest,
-  SaleReturnCreditNoteSummaryDto,
-  SaleDto,
-  SaleItemDto,
-  SaleReturnCondition,
+  type PreviewSaleReturnRequest,
+  type RecordSaleReturnRequest,
+  type SaleReturnCreditNoteSummaryDto,
+  type SaleDto,
+  type SaleItemDto,
+  type SaleReturnCondition,
 } from '../../services/sale.models';
 import { requiresSaleReturnSourceRefresh } from '../../utils/sale-return-source-errors';
 import { SalesFacade } from '../../state/sales.facade';
@@ -120,7 +119,7 @@ export class SaleReturnPreviewDialogComponent {
   readonly isPreviewLoading = this.salesFacade.loadingReturnPreview;
   readonly isSubmitting = this.salesFacade.submitting;
   readonly previewError = this.salesFacade.returnPreviewErrorMessage;
-  readonly previewLocalizedError = this.salesFacade.returnPreviewLocalizedError ?? signal<LocalizedError | undefined>(undefined);
+  readonly previewLocalizedError = localizedErrorSignal(this.salesFacade.returnPreviewLocalizedError);
 
   readonly returnDrafts = signal<readonly ReturnLineDraft[]>([]);
   readonly validationMessages = signal<readonly string[]>([]);
@@ -128,16 +127,24 @@ export class SaleReturnPreviewDialogComponent {
   readonly dueOverrideReason = signal('');
   readonly dueOverrideConfirmed = signal(false);
   readonly payoutDestination = signal<number | null>(null);
-  readonly creditNoteExpiryMode = signal<'NoExpiry' | '30Days' | '60Days' | '90Days' | 'Custom'>(
-    'NoExpiry',
-  );
+  readonly creditNoteExpiryMode = signal<'NoExpiry' | '30Days' | '60Days' | '90Days' | 'Custom'>('NoExpiry');
   readonly creditNoteExpiryDate = signal<string | null>(null);
   readonly recordedCreditNoteSummary = signal<SaleReturnCreditNoteSummaryDto | null>(null);
   readonly submittedReturnIds = signal<readonly string[]>([]);
   readonly submittedPayoutDestination = signal<ReturnPayoutDestination | null>(null);
 
-  get returnConditionOptions() { return SALE_RETURN_CONDITIONS.map(option => ({ ...option, label: this.transloco.translate(option.labelKey) })); }
-  get payoutDestinationOptions() { return RETURN_PAYOUT_DESTINATION_OPTIONS.map(option => ({ ...option, label: this.transloco.translate(option.labelKey) })); }
+  get returnConditionOptions() {
+    return SALE_RETURN_CONDITIONS.map((option) => ({
+      ...option,
+      label: this.transloco.translate(option.labelKey),
+    }));
+  }
+  get payoutDestinationOptions() {
+    return RETURN_PAYOUT_DESTINATION_OPTIONS.map((option) => ({
+      ...option,
+      label: this.transloco.translate(option.labelKey),
+    }));
+  }
 
   readonly creditNoteExpiryOptions = [
     { labelKey: 'sales.returns.preview.creditNoteExpiryNoExpiry', value: 'NoExpiry' },
@@ -183,8 +190,11 @@ export class SaleReturnPreviewDialogComponent {
 
   readonly canPreviewReturns = computed(() => {
     const role = this.activeShopRole().toLowerCase();
-    return this.saleInput()?.status !== 'Cancelled' &&
-      ['owner', 'manager', 'staff'].includes(role) && this.returnableItems().length > 0;
+    return (
+      this.saleInput()?.status !== 'Cancelled' &&
+      ['owner', 'manager', 'staff'].includes(role) &&
+      this.returnableItems().length > 0
+    );
   });
 
   readonly hasFinancialAccess = computed(() =>
@@ -192,12 +202,19 @@ export class SaleReturnPreviewDialogComponent {
   );
   readonly canSubmitReturns = computed(() => this.canPreviewReturns() && this.hasFinancialAccess());
   readonly sourceNeedsRefresh = computed(() => requiresSaleReturnSourceRefresh(this.previewError()));
-  readonly canRecordPreview = computed(() =>
-    this.canSubmitReturns() && this.returnPreview()?.hasFinancialAccess === true &&
-    !this.sourceNeedsRefresh() && !this.isSubmitting() && !this.tillLocked() &&
-    this.selectedLineCount() > 0 && this.selectedDrafts().every((draft) =>
-      this.returnableItems().some((line) => line.saleItemId === draft.saleItemId && draft.quantity <= line.returnableQuantity),
-    ),
+  readonly canRecordPreview = computed(
+    () =>
+      this.canSubmitReturns() &&
+      this.returnPreview()?.hasFinancialAccess === true &&
+      !this.sourceNeedsRefresh() &&
+      !this.isSubmitting() &&
+      !this.tillLocked() &&
+      this.selectedLineCount() > 0 &&
+      this.selectedDrafts().every((draft) =>
+        this.returnableItems().some(
+          (line) => line.saleItemId === draft.saleItemId && draft.quantity <= line.returnableQuantity,
+        ),
+      ),
   );
 
   readonly selectedDrafts = computed(() => this.returnDrafts().filter((draft) => draft.selected));
@@ -287,9 +304,7 @@ export class SaleReturnPreviewDialogComponent {
       selected,
       quantity: selected ? item.returnableQuantity : 0,
       approvedRefundAmount:
-        selected && this.hasFinancialAccess()
-          ? this.getMaxRefundAmount(item, item.returnableQuantity)
-          : null,
+        selected && this.hasFinancialAccess() ? this.getMaxRefundAmount(item, item.returnableQuantity) : null,
       condition: selected ? (item.lineType === 'Service' ? null : draft.condition) : null,
       notes: selected ? draft.notes : '',
     }));
@@ -349,9 +364,7 @@ export class SaleReturnPreviewDialogComponent {
 
   updateDueReductionOverride(value: number | string | null): void {
     const normalized =
-      value === '' || value === null
-        ? null
-        : this.clampNumber(Number(value), 0, Number.MAX_SAFE_INTEGER);
+      value === '' || value === null ? null : this.clampNumber(Number(value), 0, Number.MAX_SAFE_INTEGER);
 
     this.dueReductionOverrideAmount.set(normalized);
     this.dueOverrideConfirmed.set(false);
@@ -387,12 +400,8 @@ export class SaleReturnPreviewDialogComponent {
     }
 
     const payload: PreviewSaleReturnRequest = {
-      dueReductionOverrideAmount: this.hasFinancialAccess()
-        ? this.dueReductionOverrideAmount()
-        : null,
-      dueOverrideReason: this.hasFinancialAccess()
-        ? this.normalizeOptional(this.dueOverrideReason())
-        : null,
+      dueReductionOverrideAmount: this.hasFinancialAccess() ? this.dueReductionOverrideAmount() : null,
+      dueOverrideReason: this.hasFinancialAccess() ? this.normalizeOptional(this.dueOverrideReason()) : null,
       items: this.selectedDrafts().map((draft) => ({
         saleItemId: draft.saleItemId,
         quantity: draft.quantity,
@@ -441,13 +450,10 @@ export class SaleReturnPreviewDialogComponent {
     if (errors.length > 0) return;
 
     this.submittedReturnIds.set(sale.returns.map((saleReturn) => saleReturn.saleReturnId));
-    this.submittedPayoutDestination.set(
-      this.mapSelectedPayoutDestination(this.payoutDestination()),
-    );
+    this.submittedPayoutDestination.set(this.mapSelectedPayoutDestination(this.payoutDestination()));
 
     const isCreditNote =
-      this.mapSelectedPayoutDestination(this.payoutDestination()) ===
-      ReturnPayoutDestination.CreditNote;
+      this.mapSelectedPayoutDestination(this.payoutDestination()) === ReturnPayoutDestination.CreditNote;
 
     const payload = {
       payoutDestination:
@@ -482,8 +488,7 @@ export class SaleReturnPreviewDialogComponent {
       this.validationMessages.set(['tills.evidenceRequired']);
       return;
     }
-    if (this.tillFields.context.enabled())
-      Object.assign(payload, { operationKey: this.tillIntentId });
+    if (this.tillFields.context.enabled()) Object.assign(payload, { operationKey: this.tillIntentId });
     this.salesFacade.recordSaleReturn(sale.saleId, payload);
   }
 
@@ -512,9 +517,7 @@ export class SaleReturnPreviewDialogComponent {
   }
 
   getPreviewLineRefundAmount(saleItemId: string): number | null {
-    const line = this.returnPreview()?.lines.find(
-      (previewLine) => previewLine.saleItemId === saleItemId,
-    );
+    const line = this.returnPreview()?.lines.find((previewLine) => previewLine.saleItemId === saleItemId);
     return line?.financial?.approvedRefundAmount ?? null;
   }
 
@@ -523,9 +526,7 @@ export class SaleReturnPreviewDialogComponent {
   }
 
   customerName(): string {
-    return (
-      this.saleInput()?.customerName || this.transloco.translate('sales.invoice.walkInCustomer')
-    );
+    return this.saleInput()?.customerName || this.transloco.translate('sales.invoice.walkInCustomer');
   }
 
   lineTypeLabel(item: SaleItemDto): string {
@@ -585,9 +586,7 @@ export class SaleReturnPreviewDialogComponent {
 
   getLineConditionPlaceholder(item: SaleItemDto): string {
     return this.transloco.translate(
-      this.isServiceLine(item)
-        ? 'sales.returns.preview.refundOnlyService'
-        : 'sales.returns.preview.required',
+      this.isServiceLine(item) ? 'sales.returns.preview.refundOnlyService' : 'sales.returns.preview.required',
     );
   }
 
@@ -655,14 +654,10 @@ export class SaleReturnPreviewDialogComponent {
     const latestReturn = sale?.returns
       ?.filter(
         (saleReturn) =>
-          !saleReturn.isVoided &&
-          saleReturn.creditNote &&
-          !submittedReturnIds.has(saleReturn.saleReturnId),
+          !saleReturn.isVoided && saleReturn.creditNote && !submittedReturnIds.has(saleReturn.saleReturnId),
       )
       .slice()
-      .sort(
-        (left, right) => new Date(right.returnedAt).getTime() - new Date(left.returnedAt).getTime(),
-      )[0];
+      .sort((left, right) => new Date(right.returnedAt).getTime() - new Date(left.returnedAt).getTime())[0];
 
     return latestReturn?.creditNote ?? null;
   }
@@ -696,10 +691,7 @@ export class SaleReturnPreviewDialogComponent {
     this.clearEditablePreview();
   }
 
-  private updateDraft(
-    saleItemId: string,
-    update: (draft: ReturnLineDraft) => ReturnLineDraft,
-  ): void {
+  private updateDraft(saleItemId: string, update: (draft: ReturnLineDraft) => ReturnLineDraft): void {
     this.returnDrafts.update((drafts) =>
       drafts.map((draft) => (draft.saleItemId === saleItemId ? update(draft) : draft)),
     );
@@ -783,8 +775,7 @@ export class SaleReturnPreviewDialogComponent {
     }
 
     const isCreditNote =
-      this.mapSelectedPayoutDestination(this.payoutDestination()) ===
-      ReturnPayoutDestination.CreditNote;
+      this.mapSelectedPayoutDestination(this.payoutDestination()) === ReturnPayoutDestination.CreditNote;
     if (isCreditNote && this.creditNoteExpiryMode() === 'Custom') {
       const dateStr = this.creditNoteExpiryDate();
       if (!dateStr) {
@@ -821,9 +812,7 @@ export class SaleReturnPreviewDialogComponent {
   }
 
   private getLineType(saleItemId: string): 'Goods' | 'Service' {
-    return (
-      this.saleInput()?.items.find((line) => line.saleItemId === saleItemId)?.lineType ?? 'Goods'
-    );
+    return this.saleInput()?.items.find((line) => line.saleItemId === saleItemId)?.lineType ?? 'Goods';
   }
 
   private getRequestedCondition(

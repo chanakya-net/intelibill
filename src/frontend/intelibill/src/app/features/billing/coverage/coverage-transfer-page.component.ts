@@ -2,17 +2,24 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { TranslocoService } from '@jsverse/transloco';
+import { TranslocoService, TranslocoPipe } from '@jsverse/transloco';
 import { IbButtonDirective, IbPageHeaderComponent, IbTagComponent } from '@intelibill/ui';
-import { TranslocoPipe } from '@jsverse/transloco';
 import { LucideArrowLeft, LucideArrowRight, LucideRefreshCw } from '@lucide/angular';
 import { ShopContextService } from '../../../core/context/shop-context.service';
 import { LocalizationService } from '../../../core/i18n/localization.service';
 import { isUuid } from '../checkout/checkout.models';
 import { formatBillingInstant } from '../status/subscription-status.models';
 import {
-  CoverageTransferDrafts, CoverageTransferService, type CoveredShop, type TransferDecision, type TransferIntent,
-  type TransferItem, type TransferPreview, type TransferPurpose, type TransferScope, type TransferShopView,
+  CoverageTransferDrafts,
+  CoverageTransferService,
+  type CoveredShop,
+  type TransferDecision,
+  type TransferIntent,
+  type TransferItem,
+  type TransferPreview,
+  type TransferPurpose,
+  type TransferScope,
+  type TransferShopView,
   type TransferTreatment,
 } from './coverage-transfer.service';
 
@@ -103,11 +110,12 @@ export class CoverageTransferPageComponent {
   }
 
   protected async load(s: TransferScope) {
-    this.busy.set(true); this.error.set('');
+    this.busy.set(true);
+    this.error.set('');
     try {
       if (s.transferId) {
         const row = await this.api.owner(s);
-        if (s === this.scope() && row.shopId === s.target && row.transferId === s.transferId) {
+        if (this.matchesCurrentTransfer(s, row)) {
           this.draft.set(this.storage.read(s));
           this.owner.set(row);
         }
@@ -127,6 +135,10 @@ export class CoverageTransferPageComponent {
         this.error.set('billing.unavailable');
       }
     } finally { if (s === this.scope()) this.busy.set(false); }
+  }
+
+  private matchesCurrentTransfer(s: TransferScope, row: TransferShopView) {
+    return s === this.scope() && row.shopId === s.target && row.transferId === s.transferId;
   }
 
   protected revalidate(): void {
@@ -170,7 +182,9 @@ export class CoverageTransferPageComponent {
   protected async preview() {
     const s = this.scope();
     if (!s || this.busy() || !this.canReview()) return;
-    this.busy.set(true); this.error.set(''); this.review.set(null);
+    this.busy.set(true);
+    this.error.set('');
+    this.review.set(null);
     try {
       const reviewed = this.treatment() === 'ReviewedAllocation';
       const row = await this.api.preview(s, {
@@ -225,14 +239,27 @@ export class CoverageTransferPageComponent {
     const p = this.review();
     if (!p || !this.ready()) return;
     void this.dispatch({
-      action: 'request', label: (this.selectedShopLabel() ?? p.shopName) + ' → ' + this.transloco.translate('billing.labels.destinationConsent'),
+      action: 'request',
+      label:
+        (this.selectedShopLabel() ?? p.shopName) +
+        ' → ' +
+        this.transloco.translate('billing.labels.destinationConsent'),
       body: {
-        operationKey: crypto.randomUUID(), destinationAccountId: p.destinationAccountId, shopId: p.shopId,
-        treatment: p.treatment, cutoverAt: p.cutoverAt, reason: this.reason().trim(),
-        expectedSourceAffiliationId: p.sourceAffiliationId, expectedSourcePaidThroughAt: p.sourcePaidThroughAt,
-        expectedSourceOwnerRevision: p.sourceOwnerRevision, expectedEvidenceDigest: p.evidenceDigest,
-        acknowledgedNamedShop: true, acknowledgedRemainingAccessTreatment: true, acknowledgedExistingPermits: true,
-        acknowledgedUnknownDisconnectedQueues: true, acknowledgedHistoricalBillsStay: true,
+        operationKey: crypto.randomUUID(),
+        destinationAccountId: p.destinationAccountId,
+        shopId: p.shopId,
+        treatment: p.treatment,
+        cutoverAt: p.cutoverAt,
+        reason: this.reason().trim(),
+        expectedSourceAffiliationId: p.sourceAffiliationId,
+        expectedSourcePaidThroughAt: p.sourcePaidThroughAt,
+        expectedSourceOwnerRevision: p.sourceOwnerRevision,
+        expectedEvidenceDigest: p.evidenceDigest,
+        acknowledgedNamedShop: true,
+        acknowledgedRemainingAccessTreatment: true,
+        acknowledgedExistingPermits: true,
+        acknowledgedUnknownDisconnectedQueues: true,
+        acknowledgedHistoricalBillsStay: true,
       },
     });
   }
@@ -253,21 +280,26 @@ export class CoverageTransferPageComponent {
   protected async dispatch(command: TransferIntent, retry = false) {
     const s = this.scope();
     if (!s || this.busy()) return;
-    this.busy.set(true); this.error.set('');
+    this.busy.set(true);
+    this.error.set('');
     try {
       const saved = retry ? this.storage.read(s) : await this.storage.freeze(s, command);
       if (s !== this.scope()) return;
       this.draft.set(saved);
       if (!saved || saved.body.operationKey !== command.body.operationKey) {
-        this.error.set('billing.slot.pendingConflict'); return;
+        this.error.set('billing.slot.pendingConflict');
+        return;
       }
       await this.api.send(s, saved);
       await this.storage.settle(s, saved.body.operationKey);
-      if (s === this.scope()) { this.resetForm(); await this.load(s); }
+      if (s === this.scope()) {
+        this.resetForm();
+        await this.load(s);
+      }
     } catch (e) {
       if (s !== this.scope()) return;
       // Only a definite refusal releases the frozen intent; a timeout, 404 or outage keeps it for an exact retry.
-      if (e instanceof HttpErrorResponse && [400, 409].includes(e.status) && e.error?.code !== 'Billing.OperationPayloadMismatch') {
+      if (this.isRejectedRequest(e)) {
         await this.storage.settle(s, command.body.operationKey);
         if (s === this.scope()) await this.load(s);
       }
@@ -275,9 +307,16 @@ export class CoverageTransferPageComponent {
     } finally { if (s === this.scope()) this.busy.set(false); }
   }
 
+  private isRejectedRequest(e: unknown) {
+    return e instanceof HttpErrorResponse && [400, 409].includes(e.status) && e.error?.code !== 'Billing.OperationPayloadMismatch';
+  }
+
   private resetForm() {
-    this.review.set(null); this.shopId.set(''); this.cutover.set('');
-    this.treatment.set('RetainUntilPaidThrough'); this.reason.set('');
+    this.review.set(null);
+    this.shopId.set('');
+    this.cutover.set('');
+    this.treatment.set('RetainUntilPaidThrough');
+    this.reason.set('');
     this.confirms.set(ACKS.map(() => false));
   }
 }

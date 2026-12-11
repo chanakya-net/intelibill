@@ -1,13 +1,14 @@
+import { requiredValue } from './required-value';
 import { chooseRecord } from './record-picker';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Browser, type Page, type Response } from '@playwright/test';
 import { createOwner, origin, signIn, type Enrolled } from './admin-recovery-fixture';
 
-const merchant = process.env['ACCESS_STATUS_MERCHANT_WEB']!;
-const evidence = process.env['ACCESS_STATUS_EVIDENCE']!;
-const account = process.env['ACCESS_STATUS_ACCOUNT']!;
-const password = process.env['ACCESS_STATUS_PASSWORD']!;
+const merchant = requiredValue(process.env['ACCESS_STATUS_MERCHANT_WEB']);
+const evidence = requiredValue(process.env['ACCESS_STATUS_EVIDENCE']);
+const account = requiredValue(process.env['ACCESS_STATUS_ACCOUNT']);
+const password = requiredValue(process.env['ACCESS_STATUS_PASSWORD']);
 const time = JSON.parse(readFileSync(join(process.cwd(), '../../../tests/contracts/licensing/time-v1.json'), 'utf8'));
 const ist = (utc: string) => time.display.find((row: { utc: string }) => row.utc === utc).ist as string;
 const paidThrough = ist('2027-02-28T04:30:00Z');
@@ -16,7 +17,8 @@ const graceEnds = ist('2027-03-07T04:30:00Z');
 /** Status values that must match exactly between every reader of the same evaluation. */
 const basis = (term: Record<string, unknown>) => ({
   state: term['state'], basis: term['basis'], startsAt: term['startsAt'], paidThrough: term['paidThrough'],
-  graceEndsAt: term['graceEndsAt'], accessEndsAt: term['accessEndsAt'], nextDeadline: term['nextDeadline'], purchasedCapacity: term['purchasedCapacity'],
+  graceEndsAt: term['graceEndsAt'], accessEndsAt: term['accessEndsAt'], nextDeadline: term['nextDeadline'],
+  purchasedCapacity: term['purchasedCapacity'],
   memberAllowance: term['memberAllowance'], timeZone: term['timeZone'],
 });
 
@@ -24,7 +26,8 @@ async function signInMerchant(page: Page, email: string) {
   await page.goto(merchant + '/login');
   await page.locator('#identifier').fill(email);
   await page.locator('#password').evaluate((input: HTMLInputElement, secret) => {
-    input.value = secret!;
+    if (secret == null) throw new Error('Missing sign-in credential.');
+    input.value = secret;
     input.dispatchEvent(new Event('input', { bubbles: true }));
   }, password);
   const signedIn = page.waitForResponse(response => new URL(response.url()).pathname === '/api/auth/login'
@@ -54,7 +57,7 @@ async function staffPage(browser: Browser) {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true,
     timezoneId: 'America/Los_Angeles' });
   const page = await context.newPage();
-  await signInMerchant(page, process.env['ACCESS_STATUS_STAFF_EMAIL']!);
+  await signInMerchant(page, requiredValue(process.env['ACCESS_STATUS_STAFF_EMAIL']));
   return { context, page };
 }
 
@@ -112,7 +115,7 @@ test('@main merchant and provider explain the same access basis, capacity and IS
     await staff.page.screenshot({ path: join(evidence, 'merchant-staff-mobile.png'), fullPage: true });
 
     const payer = await payerContext.newPage();
-    await signInMerchant(payer, process.env['ACCESS_STATUS_PAYER_EMAIL']!);
+    await signInMerchant(payer, requiredValue(process.env['ACCESS_STATUS_PAYER_EMAIL']));
     const accountRead = statusRead(payer, `/api/billing/accounts/${account}/subscriptions`);
     await payer.goto(`${merchant}/billing/accounts/${account}/status`);
     const accountResponse = await accountRead;
@@ -125,7 +128,7 @@ test('@main merchant and provider explain the same access basis, capacity and IS
     await expect(terms.filter({ hasText: 'Trial' }).getByTestId('grace-ends')).toHaveText('No grace period');
     await expect(terms.filter({ hasText: 'Facts incomplete' })).toContainText('Grouped subscription, 3 shop slots');
     await payer.screenshot({ path: join(evidence, 'merchant-billing-only-desktop.png'), fullPage: true });
-    const paidForPayer = payerItems.find(item => item.status['basis'] === 'Paid')!.status;
+    const paidForPayer = requiredValue(payerItems.find(item => item.status['basis'] === 'Paid')).status;
     expect(basis(paidForPayer)).toEqual(basis(shop.term));
 
     const admin = await adminContext.newPage();
@@ -137,7 +140,7 @@ test('@main merchant and provider explain the same access basis, capacity and IS
 
     owner = await grant(admin, owner, 'Support');
     const supportItems = await providerLookup(admin);
-    const supportPaid = supportItems.find(item => item.status['basis'] === 'Paid')!.status;
+    const supportPaid = requiredValue(supportItems.find(item => item.status['basis'] === 'Paid')).status;
     expect(basis(supportPaid)).toEqual(basis(shop.term));
     expect(supportItems.every(item => item.status['commercial'] === null)).toBe(true);
     await expect(admin.getByTestId('provider-price')).toHaveCount(0);
@@ -148,7 +151,7 @@ test('@main merchant and provider explain the same access basis, capacity and IS
     await expect(admin.getByTestId('provider-term').filter({ hasText: 'Trial' })).toContainText('No grace period');
     await admin.screenshot({ path: join(evidence, 'provider-support-desktop.png'), fullPage: true });
 
-    owner = await grant(admin, owner, 'Billing');
+    await grant(admin, owner, 'Billing');
     await providerLookup(admin);
     await expect(admin.getByTestId('provider-term').filter({ hasText: 'Paid subscription' }).getByTestId('provider-price'))
       .toHaveText('₹1,499.00');

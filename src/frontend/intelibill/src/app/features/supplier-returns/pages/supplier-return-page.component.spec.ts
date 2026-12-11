@@ -35,6 +35,7 @@ describe('Supplier return editor', () => {
   });
 });
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('Supplier return completion eligibility', () => {
   let page: SupplierReturnPageComponent;
   const shop = 'shop-one';

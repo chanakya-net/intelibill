@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 
 import { ProductCatalogSyncService } from './product-catalog-sync.service';
-import { ProductCatalogEntry } from '../storage/product-catalog-indexeddb.service';
+import type { ProductCatalogEntry } from '../storage/product-catalog-indexeddb.service';
 import { RealtimeHubConnection } from './realtime-hub-connection';
 
 interface ProductAddedPayload {

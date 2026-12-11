@@ -291,7 +291,7 @@ export class PaymentConfirmationLinksComponent {
     afterNextRender(
       () => {
         const active = document.activeElement;
-        const lost = active === document.body || active === null || active === trigger || !!trigger?.contains(active);
+        const lost = this.canRestoreFocus(active, trigger);
         if (!lost) {
           return;
         }
@@ -307,5 +307,9 @@ export class PaymentConfirmationLinksComponent {
       },
       { injector: this.injector },
     );
+  }
+
+  private canRestoreFocus(active: Element | null, trigger: HTMLElement | undefined) {
+    return active === document.body || active === null || active === trigger || !!trigger?.contains(active);
   }
 }

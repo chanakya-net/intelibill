@@ -13,6 +13,11 @@ export interface FinancialDraftRecord<D, P> {
   confirmedOperationKey: string | null;
   updatedAt: string;
 }
+type DraftUpdate<D, P> = (
+  current: FinancialDraftRecord<D, P> | null,
+  proofs: IDBObjectStore,
+) => FinancialDraftRecord<D, P> | null;
+
 interface DraftStoreOptions<D, P> {
   namespace: string;
   diagnosticName: string;
@@ -149,7 +154,7 @@ export class FinancialActionDraftStore<D, P extends { operationKey: string }> {
       true,
       prepare ? this.options.pendingPrefix?.(targetId) : undefined,
     );
-    return record!;
+    return record;
   }
   /** A reopened retry must establish its uncertainty durably before it may send. The identity
    * and frozen content are checked inside the same claim transaction, so a disappeared or
@@ -175,7 +180,7 @@ export class FinancialActionDraftStore<D, P extends { operationKey: string }> {
         updatedAt: new Date().toISOString(),
       };
     });
-    return claimed!;
+    return claimed;
   }
 
   async markUnknown(scope: ScopeOwner, targetId: string, operationKey: string): Promise<void> {
@@ -306,14 +311,30 @@ export class FinancialActionDraftStore<D, P extends { operationKey: string }> {
     return this.options.payload(draft, operationKey);
   }
 
-  private async transact(
+  private transact(
     scope: ScopeOwner,
     targetId: string,
     mode: IDBTransactionMode,
     update: (
       current: FinancialDraftRecord<D, P> | null,
       proofs: IDBObjectStore,
-    ) => FinancialDraftRecord<D, P> | null,
+    ) => FinancialDraftRecord<D, P>,
+    preventCompletedTarget?: boolean,
+    pendingPrefix?: string,
+  ): Promise<FinancialDraftRecord<D, P>>;
+  private transact(
+    scope: ScopeOwner,
+    targetId: string,
+    mode: IDBTransactionMode,
+    update: DraftUpdate<D, P>,
+    preventCompletedTarget?: boolean,
+    pendingPrefix?: string,
+  ): Promise<FinancialDraftRecord<D, P> | null>;
+  private async transact(
+    scope: ScopeOwner,
+    targetId: string,
+    mode: IDBTransactionMode,
+    update: DraftUpdate<D, P>,
     preventCompletedTarget = false,
     pendingPrefix?: string,
   ): Promise<FinancialDraftRecord<D, P> | null> {
@@ -332,35 +353,14 @@ export class FinancialActionDraftStore<D, P extends { operationKey: string }> {
           if (mode === 'readwrite') this.notify();
         };
         tx.onabort = tx.onerror = () =>
-          reject(
-            failure ??
-              tx.error ??
-              new Error(`${this.options.diagnosticName} storage transaction failed.`),
-          );
+          reject(failure ?? tx.error ?? new Error(`${this.options.diagnosticName} storage transaction failed.`));
         const request = store.get(key);
         request.onsuccess = () => {
           const applyUpdate = () => {
             try {
               const current = (request.result as FinancialDraftRecord<D, P> | undefined) ?? null;
               result = update(current, tx.objectStore(this.confirmations));
-              if (mode === 'readwrite') {
-                const operationKey =
-                  result?.confirmedOperationKey ??
-                  (result === null ? current?.confirmedOperationKey : null);
-                if (operationKey) {
-                  const proofs = tx.objectStore(this.confirmations);
-                  const proof = proofs.get([scope.userId, scope.shopId, targetId, operationKey]);
-                  proof.onsuccess = () => {
-                    if (!proof.result)
-                      proofs.put({
-                        userId: scope.userId,
-                        shopId: scope.shopId,
-                        targetId,
-                        operationKey,
-                      });
-                  };
-                }
-              }
+              if (mode === 'readwrite') this.preserveConfirmation(tx, scope, targetId, result, current);
               if (mode === 'readwrite' && result !== current) {
                 if (result) store.put(result);
                 else store.delete(key);
@@ -388,18 +388,12 @@ export class FinancialActionDraftStore<D, P extends { operationKey: string }> {
             // list/read calls cannot prevent two tabs from creating different-cycle requests.
             const peers = store.getAll();
             peers.onsuccess = () => {
-              const prior = (peers.result as FinancialDraftRecord<D, P>[]).find(
-                (x) =>
-                  x.userId === scope.userId &&
-                  x.shopId === scope.shopId &&
-                  x.targetId.startsWith(pendingPrefix) &&
-                  x.pending,
-              );
+              const prior = this.pendingPeer(peers.result, scope, pendingPrefix);
               if (prior && prior.targetId !== targetId) {
                 result = {
                   ...prior,
                   revision: prior.revision + 1,
-                  pending: { ...prior.pending!, status: 'unknown' },
+                  pending: { ...prior.pending, status: 'unknown' },
                   updatedAt: new Date().toISOString(),
                 };
                 store.put(result);
@@ -412,6 +406,46 @@ export class FinancialActionDraftStore<D, P extends { operationKey: string }> {
       db.close();
     }
   }
+  private preserveConfirmation(
+    tx: IDBTransaction,
+    scope: ScopeOwner,
+    targetId: string,
+    result: FinancialDraftRecord<D, P> | null,
+    current: FinancialDraftRecord<D, P> | null,
+  ): void {
+    const operationKey =
+      result?.confirmedOperationKey ??
+      (result === null ? current?.confirmedOperationKey : null);
+    if (operationKey) {
+      const proofs = tx.objectStore(this.confirmations);
+      const proof = proofs.get([scope.userId, scope.shopId, targetId, operationKey]);
+      proof.onsuccess = () => {
+        if (!proof.result)
+          proofs.put({
+            userId: scope.userId,
+            shopId: scope.shopId,
+            targetId,
+            operationKey,
+          });
+      };
+    }
+  }
+
+  private pendingPeer(
+    records: FinancialDraftRecord<D, P>[],
+    scope: ScopeOwner,
+    pendingPrefix: string,
+  ) {
+    type Record = FinancialDraftRecord<D, P>;
+    return records.find(
+      (x): x is Record & { pending: NonNullable<Record['pending']> } =>
+        x.userId === scope.userId &&
+        x.shopId === scope.shopId &&
+        x.targetId.startsWith(pendingPrefix) &&
+        !!x.pending,
+    );
+  }
+
   private open(): Promise<IDBDatabase> {
     if (typeof indexedDB === 'undefined')
       return Promise.reject(new Error('IndexedDB is unavailable.'));
@@ -420,6 +454,8 @@ export class FinancialActionDraftStore<D, P extends { operationKey: string }> {
       let blocked = false;
       request.onupgradeneeded = () => {
         const proofs = request.result.objectStoreNames.contains(this.confirmations)
+          // IndexedDB supplies the version-change transaction during upgrade.
+          // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
           ? request.transaction!.objectStore(this.confirmations)
           : request.result.createObjectStore(this.confirmations, {
               keyPath: ['userId', 'shopId', 'targetId', 'operationKey'],

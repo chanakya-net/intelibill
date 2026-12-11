@@ -1,3 +1,4 @@
+import { requiredValue } from '../helpers/required-value';
 import { serveChoices, selectFixture } from './record-picker-fixture';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -42,6 +43,7 @@ interface Fixture {
 const initialItems = buildPagedItems();
 
 for (const width of [1440, 390]) {
+  // eslint-disable-next-line max-lines-per-function -- Keep the ordered journey in one browser session and trace.
   test(`finance operator triages attention queue and opens destinations at ${width}px`, async ({ page }, info) => {
     const server = await startStaticServer(resolve('dist/ADMIN/browser'));
     const fixture: Fixture = {
@@ -95,8 +97,8 @@ for (const width of [1440, 390]) {
       await selectFixture(page.getByLabel('Account (optional)'), refundAttention.accountId);
       await page.getByTestId('attention-apply').click();
       await expect(page.getByTestId('attention-row')).toHaveCount(1);
-      expect(fixture.pages.at(-1)!.url.searchParams.get('accountId')).toBe(refundAttention.accountId);
-      expect(fixture.pages.at(-1)!.url.searchParams.get('kind')).toBe('RefundAttention');
+      expect(requiredValue(fixture.pages.at(-1)).url.searchParams.get('accountId')).toBe(refundAttention.accountId);
+      expect(requiredValue(fixture.pages.at(-1)).url.searchParams.get('kind')).toBe('RefundAttention');
 
       // Switch locale to Hindi and check visible translation + zero overflow.
       await page.getByTestId('console-language').click();
@@ -201,6 +203,7 @@ function serveAttentionPage(fixture: Fixture, url: URL): FinanceAttentionRespons
   };
 }
 
+// eslint-disable-next-line max-lines-per-function -- Keep route registration order and per-test closure state intact.
 async function serveFixtures(page: Page, fixture: Fixture, width: number) {
   page.on('console', message => {
     if (message.type() === 'error') {
@@ -210,6 +213,7 @@ async function serveFixtures(page: Page, fixture: Fixture, width: number) {
   page.on('pageerror', error => fixture.problems.push(error.message));
   await page.setViewportSize({ width, height: 900 });
 
+  // eslint-disable-next-line max-lines-per-function -- Preserve request matching order and shared mock state.
   await page.route('**/api/admin/**', route => {
     const request = route.request();
     if (request.method() !== 'GET') {
@@ -244,7 +248,12 @@ async function serveFixtures(page: Page, fixture: Fixture, width: number) {
             shops: [{ shopId: '10000000-0000-4000-8000-000000000001', name: 'North Branch' }], nextShop: null,
           },
           receivingAccount: null,
-          status: { payment: 'PendingVerification', attemptId: unknownCapture.attemptId, fulfilment: 'NotFulfilled', access: 'NotApplicable' },
+          status: {
+            payment: 'PendingVerification',
+            attemptId: unknownCapture.attemptId,
+            fulfilment: 'NotFulfilled',
+            access: 'NotApplicable'
+          },
           onlineFundsNeedReview: false,
           receipts: [],
         },
@@ -256,8 +265,22 @@ async function serveFixtures(page: Page, fixture: Fixture, width: number) {
         json: {
           schemaVersion: 1, accountId: unknownCapture.accountId, orderId: unknownCapture.orderId,
           attemptId: unknownCapture.attemptId,
-          original: { providerId: 'development-simulator', providerAccountId: 'sim-a', environment: 'Development', configurationVersion: 'a/1' },
-          currentSelection: { revision: 1, profileId: 'a', pin: { providerId: 'development-simulator', providerAccountId: 'sim-a', environment: 'Development', configurationVersion: 'a/1' } },
+          original: {
+            providerId: 'development-simulator',
+            providerAccountId: 'sim-a',
+            environment: 'Development',
+            configurationVersion: 'a/1'
+          },
+          currentSelection: {
+            revision: 1,
+            profileId: 'a',
+            pin: {
+              providerId: 'development-simulator',
+              providerAccountId: 'sim-a',
+              environment: 'Development',
+              configurationVersion: 'a/1'
+            }
+          },
           recoveryAvailable: true, blocker: null,
         },
       });
@@ -283,7 +306,14 @@ async function serveFixtures(page: Page, fixture: Fixture, width: number) {
           shops: { items: [{ shopId: '10000000-0000-4000-8000-000000000002', name: 'Review Branch' }], nextCursor: null },
           expectedReceivingAccount: 'sim-a', expectedEnvironment: 'Development', expectedConfigurationVersion: 'a/1',
           recoverySourceHash: null, recoveryBlocker: null, recoveryStartsAt: null, recoveryEndsAt: null,
-          references: { expectedOrder: 'dev_order_2', observedOrder: 'dev_order_2', observedPayment: 'dev_pay_2', verifiedAmountPaise: null, verifiedCurrency: null, verifiedAt: null },
+          references: {
+            expectedOrder: 'dev_order_2',
+            observedOrder: 'dev_order_2',
+            observedPayment: 'dev_pay_2',
+            verifiedAmountPaise: null,
+            verifiedCurrency: null,
+            verifiedAt: null
+          },
         },
       });
     }
@@ -374,7 +404,7 @@ async function openAndVerifyAllFourDestinations(page: Page, origin: string, widt
   await openAttentionViaKeyboard(page, origin, width);
   await page.locator('[data-testid="attention-row"][data-kind="RefundAttention"] [data-testid="attention-action"]').click();
   await expect(page).toHaveURL(`${origin}/payments/refunds/${refundAttention.accountId}/${refundAttention.refundRequestId}/approve`);
-  await expect(page.locator('body')).toContainText(refundAttention.refundRequestId!);
+  await expect(page.locator('body')).toContainText(requiredValue(refundAttention.refundRequestId));
 
   // 4. MissingInvoice -> /payments/documents?account=A&order=O
   await openAttentionViaKeyboard(page, origin, width);

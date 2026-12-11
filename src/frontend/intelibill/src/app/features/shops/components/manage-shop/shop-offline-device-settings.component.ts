@@ -18,14 +18,11 @@ import { LocaleFormattingService } from '../../../../core/i18n/locale-formatting
 import { OfflinePackService } from '../../../../core/service-worker/offline-pack.service';
 import { NetworkStatusService } from '../../../../core/services/network-status.service';
 import {
-  OfflineSalesDeviceSettings,
+  type OfflineSalesDeviceSettings,
   OfflineSalesDeviceSettingsStorage,
 } from '../../../../core/storage/offline-sales-device-settings.storage';
 import { LocaleInstantPipe } from '../../../../shared/pipes/locale-instant.pipe';
-import {
-  OfflineLicencePermitService,
-  type OfflineIssuanceReadiness,
-} from '../../../sales/services/offline-licence-permit.service';
+import { OfflineLicencePermitService, type OfflineIssuanceReadiness } from '../../../sales/services/offline-licence-permit.service';
 import { OfflineSalesDeviceEnablementService } from '../../../sales/services/offline-sales-device-enablement.service';
 import {
   formatOfflinePackVersion,

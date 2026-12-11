@@ -58,13 +58,15 @@ export type ParsedAccountLink =
   };
 
 export function parseAccountQueryLink(params: { get(name: string): string | null }): ParsedAccountLink {
-  const account = params.get('account')?.trim().toLowerCase() ?? null;
-  const rawFocus = params.get('focus')?.trim() ?? null;
-  const term = params.get('term')?.trim().toLowerCase() ?? null;
-  const shop = params.get('shop')?.trim().toLowerCase() ?? null;
-  const item = params.get('item')?.trim().toLowerCase() ?? null;
-  const rawKind = params.get('kind')?.trim() ?? null;
-  if (!account && !rawFocus && !term && !shop && !item && !rawKind) return { state: 'empty' };
+  const read = (name: string) => params.get(name)?.trim() ?? null;
+  const identifier = (name: string) => read(name)?.toLowerCase() ?? null;
+  const account = identifier('account');
+  const rawFocus = read('focus');
+  const term = identifier('term');
+  const shop = identifier('shop');
+  const item = identifier('item');
+  const rawKind = read('kind');
+  if (![account, rawFocus, term, shop, item, rawKind].some(Boolean)) return { state: 'empty' };
 
   const focus = rawFocus !== null && isLinkedFocus(rawFocus) ? rawFocus : null;
   const kind = rawFocus !== null && focus === null ? 'invalid' : linkedKind(focus, rawKind);

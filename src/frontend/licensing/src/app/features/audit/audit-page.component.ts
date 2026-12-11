@@ -1,10 +1,10 @@
 import { NgTemplateOutlet, TitleCasePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
+import type { ElementRef } from '@angular/core';
 import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
-  ElementRef,
   computed,
   effect,
   inject,

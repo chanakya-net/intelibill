@@ -1,11 +1,11 @@
 import {
+  type OnInit,
   ChangeDetectionStrategy,
   ChangeDetectorRef,
   Component,
   DestroyRef,
   EventEmitter,
   Input,
-  OnInit,
   Output,
   computed,
   inject,
@@ -13,30 +13,27 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
+  type ValidationErrors,
+  type ValidatorFn,
   FormBuilder,
   ReactiveFormsModule,
-  ValidationErrors,
-  ValidatorFn,
   Validators,
 } from '@angular/forms';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { IbButtonDirective, IbDialogComponent } from '@intelibill/ui';
 import { LucideCheck, LucideSearch, LucideX } from '@lucide/angular';
 
-import {
+import type {
   AdjustmentRowDto,
   InventoryAdjustmentDirection,
   InventoryAdjustmentReason,
   InventoryBatchOption,
 } from '../../services/inventory.models';
 import { formatUtcIsoInstant } from '../../../../shared/utils/date-time.util';
-import {
-  nextComboboxIndex,
-  scrollComboboxOptionIntoView,
-} from '../../../../shared/utils/combobox-navigation.util';
+import { nextComboboxIndex, scrollComboboxOptionIntoView } from '../../../../shared/utils/combobox-navigation.util';
 import { InputValidators } from '../../../../shared/forms/input-validation';
 import {
-  QuantityMessage,
+  type QuantityMessage,
   entryScaleOf,
   quantityPrecisionMessage,
 } from '../../../../shared/quantity/quantity-messages';

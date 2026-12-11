@@ -28,20 +28,14 @@ import { LucidePlus, LucidePrinter, LucideRefreshCw } from '@lucide/angular';
 import { DefinitionAccessNoticeComponent } from '../../billing/status/definition-access-notice.component';
 import { OperatingAccessHintService } from '../../billing/status/operating-access-hint.service';
 import { AuthService } from '../../../core/auth/auth.service';
-import { RootState } from '../../../core/state/app.state';
+import type { RootState } from '../../../core/state/app.state';
 import { AddProductOverlayComponent } from '../components/add-product-overlay.component';
-import {
-  BarcodeLabelPrintCandidate,
-  BarcodeLabelPrintDialogComponent,
-} from '../components/barcode-label-print-dialog.component';
+import { type BarcodeLabelPrintCandidate, BarcodeLabelPrintDialogComponent } from '../components/barcode-label-print-dialog.component';
 import { EditItemOverlayComponent } from '../components/edit-item-overlay.component';
 import { InventoryFilterBarComponent } from '../components/inventory-filter-bar.component';
 import { InventoryTableComponent } from '../components/inventory-table.component';
 import { GstGapChipsComponent } from '../../../shared/gst/gst-gap-chips.component';
-import {
-  type GstCatalogueGap,
-  parseGstCatalogueGap,
-} from '../../../shared/gst/gst-supply-class';
+import { type GstCatalogueGap, parseGstCatalogueGap } from '../../../shared/gst/gst-supply-class';
 import { ShopGstCatalogueContextService } from '../../../shared/gst/shop-gst-catalogue-context.service';
 import type {
   BarcodeLabelPrintRequest,

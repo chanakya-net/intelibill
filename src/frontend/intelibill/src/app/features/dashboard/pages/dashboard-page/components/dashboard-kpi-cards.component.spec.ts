@@ -36,6 +36,7 @@ const expectedSalesRevenue = new CurrencyPipe('en-US').transform(
   '1.0-0',
 );
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('DashboardKpiCardsComponent', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({

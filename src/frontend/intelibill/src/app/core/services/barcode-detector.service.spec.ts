@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { BarcodeDetectorService } from './barcode-detector.service';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('BarcodeDetectorService', () => {
   const originalBarcodeDetector = (globalThis as { BarcodeDetector?: unknown }).BarcodeDetector;
   const originalRequestAnimationFrame = globalThis.requestAnimationFrame;
@@ -66,6 +67,7 @@ describe('BarcodeDetectorService', () => {
         return ['qr_code'];
       }
 
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars -- Match the browser detector constructor signature.
       constructor(_options?: { formats?: string[] }) {}
 
       detect = detect;

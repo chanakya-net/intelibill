@@ -3,10 +3,7 @@ import { ChangeDetectionStrategy, Component, Input, inject, input } from '@angul
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 
 import { PageSkeletonComponent } from '../../../../shared/components/page-skeleton/page-skeleton.component';
-import {
-  AdjustmentRowDto,
-  InventoryAdjustmentDirection,
-} from '../../services/inventory.models';
+import type { AdjustmentRowDto, InventoryAdjustmentDirection } from '../../services/inventory.models';
 
 @Component({
   selector: 'app-adjustment-summary',

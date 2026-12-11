@@ -3,9 +3,10 @@ import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { TranslocoTestingModule } from '@jsverse/transloco';
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { AdjustmentRowDto } from '../../services/inventory.models';
+import type { AdjustmentRowDto } from '../../services/inventory.models';
 import { AdjustmentSummaryComponent } from './adjustment-summary.component';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('AdjustmentSummaryComponent', () => {
   const baseRows: AdjustmentRowDto[] = [
     {
@@ -98,7 +99,14 @@ describe('AdjustmentSummaryComponent', () => {
   it('keeps totals in sync with row updates', () => {
     const component = setup(baseRows).componentInstance;
 
-    const updatedRows: AdjustmentRowDto[] = [...baseRows, { batchId: 'batch-3', direction: 'Increase', reason: 'FoundStock', quantity: 2, performedAt: null, notes: null }];
+    const updatedRows: AdjustmentRowDto[] = [...baseRows, {
+      batchId: 'batch-3',
+      direction: 'Increase',
+      reason: 'FoundStock',
+      quantity: 2,
+      performedAt: null,
+      notes: null
+    }];
     component.rows = updatedRows;
 
     expect(component.totalRows).toBe(3);

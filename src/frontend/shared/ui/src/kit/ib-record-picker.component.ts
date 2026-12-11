@@ -1,8 +1,7 @@
 import {
-  afterNextRender, ChangeDetectionStrategy, Component, computed, DestroyRef,
-  ElementRef, inject, Injector, input, output, signal, viewChild,
+  afterNextRender, ChangeDetectionStrategy, Component, computed, DestroyRef, inject, Injector, input, output, signal, viewChild,
 } from '@angular/core';
-import type { OnChanges, SimpleChanges } from '@angular/core';
+import type { OnChanges, SimpleChanges, ElementRef } from '@angular/core';
 import { LucideCheck, LucideChevronDown, LucideSearch, LucideX } from '@lucide/angular';
 import { BrnPopover, BrnPopoverContent } from '@spartan-ng/brain/popover';
 import { firstValueFrom, Subject, takeUntil } from 'rxjs';
@@ -100,6 +99,10 @@ export class IbRecordPickerComponent implements OnChanges {
     if (changes['value'] && this.selection()?.id !== this.value()) {
       this.selection.set(null);
     }
+    this.refreshSelectionLabel(refreshed);
+  }
+
+  private refreshSelectionLabel(refreshed: boolean): void {
     const generation = this.invalidateLabel();
     const id = this.value();
     if (id && (!this.selection() || refreshed) && !this.valueLabel() && this.resolveValue() && !this.disabled()) {
@@ -168,11 +171,15 @@ export class IbRecordPickerComponent implements OnChanges {
     void this.fetch();
   }
 
-  protected async fetch(refresh = false): Promise<void> {
-    const generation = this.invalidate();
+  private focusedRow(refresh: boolean): Element | null {
     const focused = this.trigger().nativeElement.ownerDocument.activeElement;
     const panel = this.panelRef()?.nativeElement;
-    const hadRowFocus = refresh && Boolean(panel && focused && panel.contains(focused));
+    return refresh && panel && focused && panel.contains(focused) ? focused : null;
+  }
+
+  protected async fetch(refresh = false): Promise<void> {
+    const generation = this.invalidate();
+    const rowFocus = this.focusedRow(refresh);
     this.pending.set(true);
     this.failed.set(false);
     const query = this.query().trim();
@@ -188,24 +195,27 @@ export class IbRecordPickerComponent implements OnChanges {
         cursor = page.nextCursor;
         pages++;
       } while (cursor && pages < depth);
-      const nextRows = [...records.values()];
-      this.rows.set(nextRows);
-      this.loadedPages = refresh ? pages : this.loadedPages + pages;
-      this.after.set(cursor);
-      if (this.activeIndex() >= nextRows.length) this.activeIndex.set(nextRows.length - 1);
-      if (hadRowFocus && focused) this.restoreFocusIfRemoved(focused);
+      this.updateRows([...records.values()], refresh, pages, cursor);
+      if (rowFocus) this.restoreFocusIfRemoved(rowFocus);
     } catch {
       if (generation !== this.generation) return;
       if (refresh) {
         this.rows.set([]);
         this.after.set(null);
         this.loadedPages = 0;
-        if (hadRowFocus && focused) this.restoreFocusIfRemoved(focused);
+        if (rowFocus) this.restoreFocusIfRemoved(rowFocus);
       }
       this.failed.set(true);
     } finally {
       if (generation === this.generation) this.pending.set(false);
     }
+  }
+
+  private updateRows(nextRows: IbRecordChoice[], refresh: boolean, pages: number, cursor: string | null): void {
+    this.rows.set(nextRows);
+    this.loadedPages = refresh ? pages : this.loadedPages + pages;
+    this.after.set(cursor);
+    if (this.activeIndex() >= nextRows.length) this.activeIndex.set(nextRows.length - 1);
   }
 
   protected select(item: IbRecordChoice | null): void {

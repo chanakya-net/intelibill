@@ -1,3 +1,5 @@
+import { requiredValue } from '../../helpers/required-value';
+import type { Response } from '@playwright/test';
 import { expect, test, type Browser, type Page, type Route } from '@playwright/test';
 
 import type {
@@ -84,6 +86,7 @@ const POPULATED_REPORT: ProfitLossReportResultDto = {
   },
 };
 
+// eslint-disable-next-line max-lines-per-function -- Keep the suite title, hooks and project filters scoped to these tests.
 test.describe('profit-loss', () => {
   test('shows report rows below the sticky headers when summary panels take space', async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== 'chromium-desktop');
@@ -209,7 +212,7 @@ test.describe('profit-loss', () => {
     await expect(pageRoot).toContainText('₹1,23,45,67,890.50');
     await expect(pageRoot).not.toContainText('₹-');
     await expect(pageRoot.locator('.totals-grid')).toContainText(/37.*19.*7/);
-    if (page.viewportSize()!.width > 1024) {
+    if (requiredValue(page.viewportSize()).width > 1024) {
       const table = page.locator('.desktop-table');
       await expect(table).toBeVisible();
       await expect(table.locator('th')).toHaveCount(10);
@@ -392,7 +395,7 @@ function reportItem(overrides: Partial<ProfitLossReportItemDto>): ProfitLossRepo
 function waitForReportRequest(
   page: Page,
   expected: Readonly<Record<string, string | null>>,
-): Promise<import('@playwright/test').Response> {
+): Promise<Response> {
   return page.waitForResponse(
     (response) => {
       const url = new URL(response.url());
@@ -442,7 +445,7 @@ async function assertPageBounds(page: Page): Promise<void> {
         (!!tableBounds && tableBounds.left >= -1 && tableBounds.right <= innerWidth + 1),
     };
   });
-  expect(metrics.documentWidth).toBeLessThanOrEqual(page.viewportSize()!.width);
+  expect(metrics.documentWidth).toBeLessThanOrEqual(requiredValue(page.viewportSize()).width);
   expect(metrics.outside).toBe(0);
   expect(metrics.tableInside).toBe(true);
 }

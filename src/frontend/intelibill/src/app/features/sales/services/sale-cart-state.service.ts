@@ -1,65 +1,23 @@
 import { Injectable, inject, signal } from '@angular/core';
 
 import { ShopContextService } from '../../../core/context/shop-context.service';
-import { ScopeOwner, sameOwner } from '../../../core/context/shop-scope';
+import { type ScopeOwner, sameOwner } from '../../../core/context/shop-scope';
 import type { AffectedSaleItem } from '../../../core/i18n/api-error-message.service';
-import { SalesCartDraftItem, SalesCartDraftServiceItem, SalesCartIndexedDbService } from '../../../core/storage/sales-cart-indexeddb.service';
-import { fitsQuantityScale, normalizeQuantity, quantityStep } from '../../../shared/quantity/quantity-input';
-import { QUANTITY_SCALE_MAX } from '../../../shared/quantity/quantity-units';
+import { type SalesCartDraftServiceItem, SalesCartIndexedDbService } from '../../../core/storage/sales-cart-indexeddb.service';
 import type { AvailableBatchDto } from '../../inventory/services/inventory.models';
 import type { SellableServiceDto, ServiceCartLine } from './sale.models';
 import { affectedLineKey } from '../utils/affected-sale-line';
 
-export interface CartItem extends SalesCartDraftItem {}
+import {
+  SERVICE_QUANTITY_SCALE, canDecreaseCartLine, canIncreaseCartLine, quantityArithmetic, refuseQuantity,
+  type AddBatchResult, type CartDiscountAdjustment, type CartItem, type QuantityChangeResult,
+} from './cart-quantity';
+import { CartPricing } from './cart-pricing';
 
-export type { ServiceCartLine } from './sale.models';
-
-/** What became of a requested quantity: applied, already so, or refused with the line left as it was. */
-export type QuantityChangeResult = 'ok' | 'unchanged' | 'notFound' | 'notPositive' | 'tooPrecise' | 'exceedsStock';
-
-export type QuantityRefusal = Extract<QuantityChangeResult, 'notPositive' | 'tooPrecise' | 'exceedsStock'>;
-
-export interface AddBatchResult {
-  readonly added: boolean;
-  readonly addedLineKey: string | null;
-  /** Why nothing was added, when the quantity itself was refused. */
-  readonly refusal?: QuantityRefusal;
-}
-
-/** Service lines are whole units in the cart. */
-const SERVICE_QUANTITY_SCALE = 0;
-
-/**
- * A sum or difference of stored quantities (each at most three decimals) without binary float noise. It is taken at
- * the storage scale, never the line's, so a value off the line's scale stays off it and is refused rather than rounded.
- */
-function quantityArithmetic(value: number): number {
-  return normalizeQuantity(value, QUANTITY_SCALE_MAX);
-}
-
-/** Minus is offered while one unit less still leaves at least one step of the line's unit. */
-export function canDecreaseCartLine(line: Pick<CartItem, 'quantity' | 'quantityScale'>): boolean {
-  return quantityArithmetic(line.quantity - 1) >= quantityStep(line.quantityScale);
-}
-
-/** Plus is offered while one more unit is in stock. */
-export function canIncreaseCartLine(line: Pick<CartItem, 'quantity' | 'quantityScale' | 'availableQuantity'>): boolean {
-  return quantityArithmetic(line.quantity + 1) <= line.availableQuantity;
-}
-
-/** Why a quantity cannot stand for a line of this precision and stock, or null when it can. */
-function refuseQuantity(value: number, scale: number, available: number | null): QuantityRefusal | null {
-  if (!Number.isFinite(value) || value <= 0) return 'notPositive';
-  if (!fitsQuantityScale(value, scale)) return 'tooPrecise';
-  if (available !== null && value > available) return 'exceedsStock';
-  return null;
-}
-
-export interface CartDiscountAdjustment {
-  readonly clientLineKey: string;
-  readonly nextType: 0 | 1 | 2;
-  readonly nextValue: number;
-}
+export {
+  canDecreaseCartLine, canIncreaseCartLine, type AddBatchResult, type CartDiscountAdjustment,
+  type CartItem, type QuantityChangeResult, type QuantityRefusal, type ServiceCartLine,
+} from './cart-quantity';
 
 /**
  * The cart being built on this device, and the user and shop it belongs to.
@@ -70,7 +28,7 @@ export interface CartDiscountAdjustment {
  * cleared from memory before the next scope can read or overwrite them.
  */
 @Injectable({ providedIn: 'root' })
-export class SaleCartStateService {
+export class SaleCartStateService extends CartPricing {
   private readonly cartStorage = inject(SalesCartIndexedDbService);
   private readonly shopContext = inject(ShopContextService);
   private cartLoadToken = 0;
@@ -87,6 +45,7 @@ export class SaleCartStateService {
   readonly draftSaveFailed = signal(false);
 
   constructor() {
+    super();
     this.shopContext.onDetach(() => this.detach());
     // An empty cart has nothing to lose, so it never holds a switch back.
     this.shopContext.onLeave(async () =>
@@ -284,7 +243,7 @@ export class SaleCartStateService {
         mrp: batch.mrp,
         taxRatePercent: batch.taxRatePercent,
         taxIncluded: batch.taxIncluded,
-        costPrice: Number.isFinite(snapshotCostPrice) ? this.roundAmount(snapshotCostPrice) : 0,
+        costPrice: Number.isFinite(snapshotCostPrice) ? Number(snapshotCostPrice.toFixed(2)) : 0,
         itemDiscountType: 0,
         itemDiscountValue: 0,
         hsnCode: this.normalizeHsnCode(batch.hsnCode),
@@ -513,95 +472,6 @@ export class SaleCartStateService {
     this.serviceCart.update((items) => items.map(cleared));
   }
 
-  hasTax(item: CartItem): boolean {
-    return item.taxRatePercent > 0;
-  }
-
-  canIncreaseCartItem(item: CartItem): boolean {
-    return canIncreaseCartLine(item);
-  }
-
-  getLineSubtotal(item: CartItem): number {
-    return this.getUnitSubtotal(item) * item.quantity;
-  }
-
-  getLineTaxAmount(item: CartItem): number {
-    return this.getUnitTaxAmount(item) * item.quantity;
-  }
-
-  getLineTotal(item: CartItem): number {
-    return this.getUnitFinalPrice(item) * item.quantity;
-  }
-
-  getServiceLineSubtotal(item: ServiceCartLine): number {
-    return this.getServiceUnitSubtotal(item) * item.quantity;
-  }
-
-  getServiceLineTaxAmount(item: ServiceCartLine): number {
-    return this.getServiceUnitTaxAmount(item) * item.quantity;
-  }
-
-  getServiceLineTotal(item: ServiceCartLine): number {
-    return this.getServiceUnitFinalPrice(item) * item.quantity;
-  }
-
-  getUnitSubtotal(item: CartItem): number {
-    return this.getUnitSubtotalFrom(item.salesPrice, item.taxRatePercent, item.taxIncluded);
-  }
-
-  getUnitTaxAmount(item: CartItem): number {
-    return this.getUnitTaxAmountFrom(item.salesPrice, item.taxRatePercent, item.taxIncluded);
-  }
-
-  getUnitFinalPrice(item: CartItem): number {
-    return this.getUnitFinalPriceFrom(item.salesPrice, item.taxRatePercent, item.taxIncluded);
-  }
-
-  getServiceUnitSubtotal(item: ServiceCartLine): number {
-    return this.getUnitSubtotalFrom(item.unitPrice, item.taxRatePercent, item.taxIncluded);
-  }
-
-  getServiceUnitTaxAmount(item: ServiceCartLine): number {
-    return this.getUnitTaxAmountFrom(item.unitPrice, item.taxRatePercent, item.taxIncluded);
-  }
-
-  getServiceUnitFinalPrice(item: ServiceCartLine): number {
-    return this.getUnitFinalPriceFrom(item.unitPrice, item.taxRatePercent, item.taxIncluded);
-  }
-
-  private getUnitSubtotalFrom(price: number, taxRatePercent: number, taxIncluded: boolean): number {
-    if (taxRatePercent <= 0) {
-      return price;
-    }
-
-    if (!taxIncluded) {
-      return price;
-    }
-
-    return price / (1 + taxRatePercent / 100);
-  }
-
-  private getUnitTaxAmountFrom(price: number, taxRatePercent: number, taxIncluded: boolean): number {
-    if (taxRatePercent <= 0) {
-      return 0;
-    }
-
-    const basePrice = this.getUnitSubtotalFrom(price, taxRatePercent, taxIncluded);
-    return (basePrice * taxRatePercent) / 100;
-  }
-
-  private getUnitFinalPriceFrom(price: number, taxRatePercent: number, taxIncluded: boolean): number {
-    if (taxRatePercent <= 0) {
-      return price;
-    }
-
-    if (taxIncluded) {
-      return price;
-    }
-
-    return price + this.getUnitTaxAmountFrom(price, taxRatePercent, taxIncluded);
-  }
-
   normalizeHsnCode(value: string | null | undefined): string | null {
     const trimmed = (value ?? '').trim();
     return trimmed.length > 0 ? trimmed : null;
@@ -627,7 +497,4 @@ export class SaleCartStateService {
     });
   }
 
-  private roundAmount(value: number): number {
-    return Number(value.toFixed(2));
-  }
 }

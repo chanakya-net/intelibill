@@ -2,8 +2,10 @@ import { TestBed } from '@angular/core/testing';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Actions } from '@ngrx/effects';
-import { Action, Store, provideStore } from '@ngrx/store';
-import { Observable, Subject, firstValueFrom } from 'rxjs';
+import type { Action } from '@ngrx/store';
+import { Store, provideStore } from '@ngrx/store';
+import type { Observable } from 'rxjs';
+import { Subject, firstValueFrom } from 'rxjs';
 import { IDBFactory } from 'fake-indexeddb';
 import { AuthService } from '../../../core/auth/auth.service';
 import { authInterceptor } from '../../../core/interceptors/auth.interceptor';
@@ -12,17 +14,23 @@ import { scopeResetMetaReducer } from '../../../core/context/shop-context.action
 import { AppReloadService } from '../../../core/services/app-reload.service';
 import { ExpensesEffects } from '../../expenses/state/expenses.effects';
 import { ExpensesActions } from '../../expenses/state/expenses.actions';
-import { expensesReducer, ExpensesState } from '../../expenses/state/expenses.reducer';
-import { ExpenseService, RecordExpenseRequest } from '../../expenses/services/expense.service';
+import type { ExpensesState } from '../../expenses/state/expenses.reducer';
+import { expensesReducer } from '../../expenses/state/expenses.reducer';
+import type { RecordExpenseRequest } from '../../expenses/services/expense.service';
+import { ExpenseService } from '../../expenses/services/expense.service';
 import { SalesEffects } from '../../sales/state/sales.effects';
 import { SalesActions } from '../../sales/state/sales.actions';
-import { salesReducer, SalesState } from '../../sales/state/sales.reducer';
-import {
-  SaleService,
+import type { SalesState } from '../../sales/state/sales.reducer';
+import { salesReducer } from '../../sales/state/sales.reducer';
+import type {
   RecordSaleReturnRequest,
   VoidSaleReturnRequest,
 } from '../../sales/services/sale.service';
+import {
+  SaleService
+} from '../../sales/services/sale.service';
 import { TillDraftService } from './till-draft.service';
+import { requiredValue } from '../../../../../tests/helpers/required-value';
 const owner = { userId: 'user', shopId: 'shop-a' };
 const expense: RecordExpenseRequest = {
   amount: 25,
@@ -110,6 +118,7 @@ function deferred() {
   return { promise, resolve };
 }
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('Till source effects isolate detached outcomes from reset reducers', () => {
   let actions: Subject<Action>, context: ShopContextService, drafts: TillDraftService;
   let http: HttpTestingController, store: Store<{ expenses: ExpensesState; sales: SalesState }>;
@@ -135,7 +144,7 @@ describe('Till source effects isolate detached outcomes from reset reducers', ()
             hasRefreshToken: () => false,
             session: () =>
               context.scope()
-                ? { user: { id: 'user' }, activeShopId: context.scope()!.shopId }
+                ? { user: { id: 'user' }, activeShopId: requiredValue(context.scope()).shopId }
                 : null,
           },
         },
@@ -173,39 +182,44 @@ describe('Till source effects isolate detached outcomes from reset reducers', ()
     return firstValueFrom(TestBed.inject(SaleService).voidSaleReturn('return', voided));
   }
 
+  function pauseDraft(boundary: 'list' | 'settle' | 'settlement-error') {
+    const entered = deferred(),
+      barrier = deferred(),
+      durableFinished = deferred();
+    if (boundary === 'list') {
+      const real = drafts.list.bind(drafts);
+      vi.spyOn(drafts, 'list').mockImplementationOnce(async (...args) => {
+        entered.resolve();
+        await barrier.promise;
+        try {
+          return await real(...args);
+        } finally {
+          durableFinished.resolve();
+        }
+      });
+    } else {
+      const real = drafts.settle.bind(drafts);
+      vi.spyOn(drafts, 'settle').mockImplementationOnce(async (...args) => {
+        entered.resolve();
+        await barrier.promise;
+        try {
+          if (boundary === 'settlement-error')
+            throw new Error('Storage temporarily unavailable');
+          return await real(...args);
+        } finally {
+          durableFinished.resolve();
+        }
+      });
+    }
+    return { entered, barrier, durableFinished };
+  }
+
   for (const test of cases)
     for (const boundary of ['list', 'settle', 'settlement-error'] as const)
       it.each(['switch', 'sign-out', 'ABA'] as const)(
         `${test.kind}/${boundary}: no stale success or failure after %s`,
         async (change) => {
-          const entered = deferred(),
-            barrier = deferred(),
-            durableFinished = deferred();
-          if (boundary === 'list') {
-            const real = drafts.list.bind(drafts);
-            vi.spyOn(drafts, 'list').mockImplementationOnce(async (...args) => {
-              entered.resolve();
-              await barrier.promise;
-              try {
-                return await real(...args);
-              } finally {
-                durableFinished.resolve();
-              }
-            });
-          } else {
-            const real = drafts.settle.bind(drafts);
-            vi.spyOn(drafts, 'settle').mockImplementationOnce(async (...args) => {
-              entered.resolve();
-              await barrier.promise;
-              try {
-                if (boundary === 'settlement-error')
-                  throw new Error('Storage temporarily unavailable');
-                return await real(...args);
-              } finally {
-                durableFinished.resolve();
-              }
-            });
-          }
+          const { entered, barrier, durableFinished } = pauseDraft(boundary);
           const emitted: Action[] = [];
           const finished = new Promise<void>((resolve, reject) =>
             effects(test).subscribe({

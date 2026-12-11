@@ -2,7 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { DestroyRef, Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import type { IbTagTone } from '@intelibill/ui';
-import { Subscription } from 'rxjs';
+import type { Subscription } from 'rxjs';
 
 import { AuthService } from '../../../core/auth/auth.service';
 import { BillingAccountAuthority } from '../services/billing-account-authority.service';

@@ -57,6 +57,7 @@ class HostComponent {
   }
 }
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('GstClassificationFieldsComponent', () => {
   function setup() {
     TestBed.configureTestingModule({

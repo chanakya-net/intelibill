@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
-import type { Supplier } from '../../../src/app/features/suppliers/services/supplier.service';
+import type { MockSupplier } from '../support/suppliers-mock';
 import {
   assertNoUnexpectedBrowserFailures,
   collectBrowserFailures,
@@ -9,7 +9,7 @@ import {
 } from '../support/audit-page';
 import { chooseStatusFilter } from './filter.helpers';
 
-const LONG_SUPPLIER: Supplier = {
+const LONG_SUPPLIER: MockSupplier = {
   supplierId: '1',
   name: 'Alexandria Cassandra Long Supplier Name For Responsive Supplier List Audits',
   contactPersonName: 'Extremely Long Contact Person Name For Supplier',
@@ -25,7 +25,7 @@ const LONG_SUPPLIER: Supplier = {
   balanceDue: 100000,
 };
 
-const FILTER_SUPPLIERS: readonly Supplier[] = [
+const FILTER_SUPPLIERS: readonly MockSupplier[] = [
   {
     supplierId: 'active-supplier',
     name: 'Active Audit Supplier',
@@ -58,6 +58,7 @@ const FILTER_SUPPLIERS: readonly Supplier[] = [
   },
 ];
 
+// eslint-disable-next-line max-lines-per-function -- Keep the suite title, hooks and project filters scoped to these tests.
 test.describe('suppliers', () => {
   test('renders supplier tables or cards and filters known fixtures', async ({ page }) => {
     const collector = collectBrowserFailures(page);

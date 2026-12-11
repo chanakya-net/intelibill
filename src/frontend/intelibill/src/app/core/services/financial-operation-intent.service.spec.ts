@@ -9,6 +9,7 @@ import {
   ForeignFinancialOperationScopeError,
   classifyFinancialOperationFailure,
 } from './financial-operation-intent.service';
+import { requiredValue } from '../../../../tests/helpers/required-value';
 
 interface PaymentPayload {
   readonly amount: number;
@@ -29,7 +30,8 @@ class MemoryStorage {
   }
 
   setItem(key: string, value: string): void {
-    if (this.failWrites) throw new DOMException('Quota exceeded', 'QuotaExceededError');
+    if (this.failWrites)
+      throw new DOMException('Quota exceeded', 'QuotaExceededError');
     this.values.set(key, value);
   }
 
@@ -46,6 +48,7 @@ function freshService(): FinancialOperationIntentService {
   return TestBed.runInInjectionContext(() => new FinancialOperationIntentService());
 }
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('FinancialOperationIntentService', () => {
   let service: FinancialOperationIntentService;
   let storage: MemoryStorage;
@@ -94,8 +97,9 @@ describe('FinancialOperationIntentService', () => {
     const pending = reloaded.pending<PaymentPayload>(shopA, 'customer-payment', 'customer-1');
     expect(pending?.status).toBe('unknown');
 
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars -- Keep the mock call signature and arity.
     const sender = vi.fn((_: PaymentPayload, __: string) => of({ entryId: 'entry-1' }));
-    await firstValueFrom(reloaded.send(shopA, pending!, sender));
+    await firstValueFrom(reloaded.send(shopA, requiredValue(pending), sender));
 
     expect(sender).toHaveBeenCalledWith(payload, intent.operationKey);
     expect(reloaded.pending(shopA, 'customer-payment', 'customer-1')).toBeNull();
@@ -145,7 +149,7 @@ describe('FinancialOperationIntentService', () => {
     await expect(firstValueFrom(service.send(shopA, intent, lost))).rejects.toBeTruthy();
 
     const reloaded = freshService();
-    const pending = reloaded.pending<PaymentPayload>(shopA, 'customer-payment', 'customer-1')!;
+    const pending = requiredValue(reloaded.pending<PaymentPayload>(shopA, 'customer-payment', 'customer-1'));
     const denied = () => throwError(() => new HttpErrorResponse({ status: 403 }));
     await expect(firstValueFrom(reloaded.send(shopA, pending, denied))).rejects.toBeTruthy();
     expect(reloaded.pending(shopA, 'customer-payment', 'customer-1')?.operationKey).toBe(intent.operationKey);
@@ -157,7 +161,7 @@ describe('FinancialOperationIntentService', () => {
     const lost = () => throwError(() => new HttpErrorResponse({ status: 0 }));
     await expect(firstValueFrom(service.send(shopA, intent, lost))).rejects.toMatchObject({ status: 0 });
 
-    const pending = service.pending<PaymentPayload>(shopA, 'customer-payment', 'customer-1')!;
+    const pending = requiredValue(service.pending<PaymentPayload>(shopA, 'customer-payment', 'customer-1'));
     expect(pending.status).toBe('unknown');
     const conflict = new HttpErrorResponse({
       status: 409,
@@ -202,7 +206,12 @@ describe('FinancialOperationIntentService', () => {
     const found = firstValueFrom(service.check<{ entryId: string }>(shopA, intent));
     http
       .expectOne((request) => request.url.endsWith(`/financial-operations/customer-payment/${intent.operationKey}`))
-      .flush({ operationType: 'customer-payment', targetId: 'customer-1', operationKey: intent.operationKey, response: { entryId: 'entry-1' } });
+      .flush({
+        operationType: 'customer-payment',
+        targetId: 'customer-1',
+        operationKey: intent.operationKey,
+        response: { entryId: 'entry-1' }
+      });
     await expect(found).resolves.toEqual({ entryId: 'entry-1' });
     expect(service.pending(shopA, 'customer-payment', 'customer-1')).toBeNull();
     http.verify();

@@ -1,9 +1,10 @@
-import { createHash } from 'node:crypto';
+import { PACK, manifestServer, manifests } from './offline-pack-manifests';
+import { requiredValue } from '../../tests/helpers/required-value';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import vm from 'node:vm';
 
-import { Generator, type Config, type Filesystem } from '@angular/service-worker/config';
+import type { Config } from '@angular/service-worker/config';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -112,6 +113,7 @@ function urlOf(request: Request | string): string {
   return new URL(typeof request === 'string' ? request : request.url, WORKER_URL).href;
 }
 
+// eslint-disable-next-line max-lines-per-function -- Keep test registration order and the shared suite scope intact.
 describe('protected-api-worker.js offline pack switch', () => {
   interface Call {
     readonly args: unknown[];
@@ -149,7 +151,7 @@ describe('protected-api-worker.js offline pack switch', () => {
 
   it('answers ngsw.json with the lite manifest, keeping the cache-busting query, when the flag is off', async () => {
     const worker = load();
-    await worker.caches!.writeFlag('off');
+    await requiredValue(worker.caches).writeFlag('off');
 
     const response = await worker.fetch(manifestRequest());
 
@@ -163,7 +165,7 @@ describe('protected-api-worker.js offline pack switch', () => {
     ['unknown', async (caches: MemoryCacheStorage) => caches.writeFlag('maybe')],
   ])('keeps the full manifest when the flag is %s', async (_, write) => {
     const worker = load();
-    await write(worker.caches!);
+    await write(requiredValue(worker.caches));
     const request = manifestRequest();
 
     const response = await worker.fetch(request);
@@ -184,7 +186,7 @@ describe('protected-api-worker.js offline pack switch', () => {
 
   it('falls back to the full manifest rather than hand Angular a 404 (which would wipe its caches)', async () => {
     const worker = load({ lite: new Response('missing', { status: 404 }) });
-    await worker.caches!.writeFlag('off');
+    await requiredValue(worker.caches).writeFlag('off');
 
     const response = await worker.fetch(manifestRequest());
 
@@ -199,7 +201,7 @@ describe('protected-api-worker.js offline pack switch', () => {
     'hands Angular a %i for the lite manifest as it is, never the full pack the device turned off',
     async (status) => {
       const worker = load({ lite: new Response('failed', { status }) });
-      await worker.caches!.writeFlag('off');
+      await requiredValue(worker.caches).writeFlag('off');
 
       const response = await worker.fetch(manifestRequest());
 
@@ -218,7 +220,7 @@ describe('protected-api-worker.js offline pack switch', () => {
     'https://cdn.test/ngsw.json',
   ])('passes %s through with the same arguments, whatever the flag', async (url) => {
     const worker = load();
-    await worker.caches!.writeFlag('off');
+    await requiredValue(worker.caches).writeFlag('off');
     const init = { headers: { 'x-test': '1' } };
 
     await worker.fetch(url, init);
@@ -234,13 +236,13 @@ describe('protected-api-worker.js offline pack switch', () => {
     await worker.fetch(manifestRequest());
     await worker.fetch(`${ORIGIN}/main-ABC123.js`);
 
-    expect(worker.caches!.opened).toEqual([]);
-    expect([...worker.caches!.stores.keys()]).toEqual([]);
+    expect(requiredValue(worker.caches).opened).toEqual([]);
+    expect([...requiredValue(worker.caches).stores.keys()]).toEqual([]);
   });
 
   it('leaves a non-GET request for ngsw.json alone', async () => {
     const worker = load();
-    await worker.caches!.writeFlag('off');
+    await requiredValue(worker.caches).writeFlag('off');
 
     await worker.fetch(`${ORIGIN}/ngsw.json`, { method: 'POST' });
 
@@ -252,103 +254,13 @@ describe('protected-api-worker.js offline pack switch', () => {
 // The wrapper as shipped, with Angular's real worker imported behind it.
 // ---------------------------------------------------------------------------------------------
 
-const BUILT_FILES: Readonly<Record<string, string>> = {
-  '/index.html': '<!doctype html><base href="/"><script src="main-ABC123.js"></script>',
-  '/index.csr.html': '<!doctype html><base href="/">',
-  '/main-ABC123.js': 'main',
-  '/chunk-SALES02.js': 'lazy sales chunk',
-  '/styles-GHI789.css': 'body{}',
-  '/favicon.ico': 'ico',
-  '/manifest.webmanifest': '{}',
-  '/assets/i18n/en-IN.json': '{}',
-  '/fonts/manrope-400.woff2': 'font',
-  '/icons/icon-192x192.png': 'png',
-};
-
-const PACK = [
-  '/favicon.ico',
-  '/index.csr.html',
-  '/index.html',
-  '/manifest.webmanifest',
-  '/main-ABC123.js',
-  '/chunk-SALES02.js',
-  '/styles-GHI789.css',
-  '/assets/i18n/en-IN.json',
-  '/fonts/manrope-400.woff2',
-  '/icons/icon-192x192.png',
-].sort();
-
-class MemoryFilesystem implements Filesystem {
-  async list(dir: string): Promise<string[]> {
-    const prefix = dir.endsWith('/') ? dir : `${dir}/`;
-    return Object.keys(BUILT_FILES).filter((file) => file.startsWith(prefix));
-  }
-
-  async read(file: string): Promise<string> {
-    return BUILT_FILES[file] ?? '';
-  }
-
-  async hash(file: string): Promise<string> {
-    return createHash('sha1').update(BUILT_FILES[file] ?? '').digest('hex');
-  }
-
-  async write(): Promise<void> {}
-}
-
-/** What `scripts/finalize-service-worker.mjs` publishes for the build above. */
-async function manifests(): Promise<{ full: object; lite: object }> {
-  const generated = (await new Generator(new MemoryFilesystem(), '/').process(config)) as Record<string, unknown>;
-  const appData = { buildId: 'build-1' };
-  return {
-    full: { ...generated, appData: { ...appData, offlinePack: 'full' } },
-    lite: {
-      ...generated,
-      appData: { ...appData, offlinePack: 'lite' },
-      assetGroups: [],
-      hashTable: {},
-      navigationRequestStrategy: 'freshness',
-    },
-  };
-}
-
-async function shippedWorker() {
-  const { full, lite } = await manifests();
-  const caches = new MemoryCacheStorage();
-  const requests: string[] = [];
-  const messages = new Map<string, Record<string, unknown>[]>();
-  const openTabs = new Set<string>();
-  const network = { online: true, liteStatus: 200 };
-
-  class Client {
-    constructor(
-      readonly id: string,
-      readonly url = `${ORIGIN}/`,
-    ) {}
-
-    postMessage(message: Record<string, unknown>): void {
-      messages.set(this.id, [...(messages.get(this.id) ?? []), message]);
-    }
-  }
-
-  class WorkerRequest extends Request {
-    constructor(input: RequestInfo | URL, init?: RequestInit) {
-      super(typeof input === 'string' ? new URL(input, WORKER_URL).href : input, init);
-    }
-  }
-
-  /** The server: both manifests and the built files. */
-  const serverFetch = async (input: Request | string): Promise<Response> => {
-    const url = new URL(typeof input === 'string' ? input : input.url, WORKER_URL);
-    requests.push(url.pathname);
-    if (!network.online) throw new TypeError('Failed to fetch');
-    if (url.pathname === '/ngsw.json') return Response.json(full);
-    if (url.pathname === '/ngsw-lite.json') {
-      return network.liteStatus === 200 ? Response.json(lite) : new Response('failed', { status: network.liteStatus });
-    }
-    const body = BUILT_FILES[url.pathname];
-    return body === undefined ? new Response('missing', { status: 404 }) : new Response(body);
-  };
-
+function workerRuntime(
+  caches: MemoryCacheStorage,
+  openTabs: Set<string>,
+  Client: new (id: string) => object,
+  WorkerRequest: typeof Request,
+  serverFetch: (input: Request | string) => Promise<Response>,
+) {
   let listeners = new Map<string, ((event: unknown) => void)[]>();
 
   const dispatch = async (type: string, event: Record<string, unknown>): Promise<unknown> => {
@@ -413,6 +325,36 @@ async function shippedWorker() {
     };
     vm.runInContext(wrapperSource, context);
   };
+  return { start, dispatch };
+}
+
+async function shippedWorker() {
+  const { full, lite } = await manifests(config);
+  const caches = new MemoryCacheStorage();
+  const requests: string[] = [];
+  const messages = new Map<string, Record<string, unknown>[]>();
+  const openTabs = new Set<string>();
+  const network = { online: true, liteStatus: 200 };
+
+  class Client {
+    constructor(
+      readonly id: string,
+      readonly url = `${ORIGIN}/`,
+    ) {}
+
+    postMessage(message: Record<string, unknown>): void {
+      messages.set(this.id, [...(messages.get(this.id) ?? []), message]);
+    }
+  }
+
+  class WorkerRequest extends Request {
+    constructor(input: RequestInfo | URL, init?: RequestInit) {
+      super(typeof input === 'string' ? new URL(input, WORKER_URL).href : input, init);
+    }
+  }
+
+  const serverFetch = manifestServer(WORKER_URL, full, lite, requests, network);
+  const { start, dispatch } = workerRuntime(caches, openTabs, Client, WorkerRequest, serverFetch);
 
   return {
     full,
@@ -443,6 +385,7 @@ async function shippedWorker() {
   };
 }
 
+// eslint-disable-next-line max-lines-per-function -- Keep test registration order and the shared suite scope intact.
 describe('the shipped worker (wrapper + Angular) and the offline pack flag', () => {
   it('installs the lite manifest on a device with the flag off: nothing is downloaded in the background', async () => {
     const worker = await shippedWorker();

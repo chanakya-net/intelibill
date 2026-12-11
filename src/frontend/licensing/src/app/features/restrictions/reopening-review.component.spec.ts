@@ -8,6 +8,7 @@ import { AdminSessionService } from '../auth/admin-session.service';
 import { ReopeningApi, type ReopeningImpact } from './reopening-api.service';
 import { InvalidReopeningInput, ReopeningDrafts, type PendingReopening } from './reopening-drafts';
 import { ReopeningReviewComponent } from './reopening-review.component';
+import { requiredValue } from '../../../../tests/helpers/required-value';
 
 const account = 'a0000000-0000-4000-8000-000000000000';
 const closureId = 'b0000000-0000-4000-8000-000000000000';
@@ -43,7 +44,7 @@ async function render(capabilities = ['licensing-manager'], coverageAdequate = t
     fixture.detectChanges();
   };
   const input = (id: string, value: string) => {
-    const field = page.querySelector<HTMLInputElement>(`#reopening-${id}`)!;
+    const field = requiredValue(page.querySelector<HTMLInputElement>(`#reopening-${id}`));
     field.value = value;
     field.dispatchEvent(new Event(field.tagName === 'SELECT' ? 'change' : 'input'));
     fixture.detectChanges();
@@ -66,27 +67,28 @@ async function render(capabilities = ['licensing-manager'], coverageAdequate = t
 async function review(evidence: string) {
   const view = await render();
   await view.until(() => expect(view.button('Review reopening')?.disabled).toBe(false));
-  view.button('Review reopening')!.click();
+  requiredValue(view.button('Review reopening')).click();
   await view.until(() => expect(view.button('Confirm reopening')).toBeDefined());
   view.input('reason', 'Coverage reviewed');
 
 
   view.input('reference', 'REVIEW-898');
   view.input('evidence', evidence);
-  view.page.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click();
+  requiredValue(view.page.querySelector<HTMLInputElement>('input[type="checkbox"]')).click();
   await view.update();
-  return { ...view, confirm: view.button('Confirm reopening')! };
+  return { ...view, confirm: requiredValue(view.button('Confirm reopening')) };
 }
 
 afterEach(() => TestBed.resetTestingModule());
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('shop reopening review', () => {
   it('requires explicit consent evidence and stores the exact scoped operation before sending', async () => {
     const view = await render();
     await view.until(() => expect(view.button('Review reopening')?.disabled).toBe(false));
-    view.button('Review reopening')!.click();
+    requiredValue(view.button('Review reopening')).click();
     await view.until(() => expect(view.button('Confirm reopening')).toBeDefined());
-    const confirm = view.button('Confirm reopening')!;
+    const confirm = requiredValue(view.button('Confirm reopening'));
     expect(confirm.disabled).toBe(true);
     view.input('reason', 'Coverage reviewed');
 
@@ -94,7 +96,7 @@ describe('shop reopening review', () => {
     view.input('reference', 'REVIEW-898');
     view.input('evidence', 'The verified owner requested reopening of Lake Shop.');
     expect(confirm.disabled).toBe(true);
-    view.page.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click();
+    requiredValue(view.page.querySelector<HTMLInputElement>('input[type="checkbox"]')).click();
     await view.update();
     expect(confirm.disabled).toBe(false);
     confirm.click();
@@ -113,7 +115,7 @@ describe('shop reopening review', () => {
     const view = await review('The verified owner\trequested reopening of Lake Shop.');
     expect(view.confirm.disabled).toBe(true);
     expect(view.page.textContent).toContain('Remove tabs and other control characters.');
-    view.page.querySelector('form:not(.ib-panel)')!.dispatchEvent(new Event('submit'));
+    requiredValue(view.page.querySelector('form:not(.ib-panel)')).dispatchEvent(new Event('submit'));
     await view.update();
     expect(view.claim).not.toHaveBeenCalled();
     expect(view.page.textContent).not.toContain('The saved draft could not be verified.');
@@ -151,7 +153,7 @@ describe('shop reopening review', () => {
   it('shows the coverage refusal and only offers review to Licensing Managers', async () => {
     const manager = await render(['licensing-manager'], false);
     await manager.until(() => expect(manager.button('Review reopening')?.disabled).toBe(false));
-    manager.button('Review reopening')!.click();
+    requiredValue(manager.button('Review reopening')).click();
     await manager.until(() => expect(manager.page.textContent).toContain('Reopening requires active coverage other than a trial.'));
     expect(manager.button('Confirm reopening')).toBeUndefined();
     TestBed.resetTestingModule();

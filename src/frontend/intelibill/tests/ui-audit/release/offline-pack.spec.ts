@@ -1,18 +1,25 @@
+import { requiredValue } from '../../helpers/required-value';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
-
-import { angularManifestHash, OFFLINE_PACK_STATE_CACHE, OFFLINE_PACK_STATE_KEY } from '../../../src/app/core/service-worker/offline-pack-flag';
 import {
-  PROTECTED_WORKER_PROTOCOL,
-  PROTECTED_WORKER_QUERY,
-} from '../../../src/app/core/service-worker/service-worker-registration';
+  angularManifestHash,
+  OFFLINE_PACK_STATE_CACHE,
+  OFFLINE_PACK_STATE_KEY,
+} from '../../../src/app/core/service-worker/offline-pack-flag';
+import { PROTECTED_WORKER_PROTOCOL, PROTECTED_WORKER_QUERY } from '../../../src/app/core/service-worker/service-worker-registration';
 import { accessibilityFixtures } from './accessibility-localization-fixtures';
 import { buildLegacyManifest } from './legacy-manifest';
 import { BARCODE, ITEM_NAME, batchRecord } from './offline-permit-finalization-fixture';
 import { SHOP_A, session, startPurchaseReceivingServer } from './purchase-receiving-server';
+import {
+  installOfflineAppearanceObserver,
+  assertOfflineAppearanceTrace,
+  COBALT_DARK_INK,
+  COBALT_DARK_CANVAS,
+  selectCobaltDarkAppearance,
+} from './offline-appearance.helpers';
 
 /**
  * The on-demand offline pack (src/frontend/intelibill/architecture_doc/architecture.md § Offline Pack), proved against the
@@ -28,38 +35,6 @@ import { SHOP_A, session, startPurchaseReceivingServer } from './purchase-receiv
 const BUILD = resolve(__dirname, '../../../dist/INVENTORY/browser');
 const WORKER_READY_MS = 45_000;
 const PACK_READY_MS = 120_000;
-const COBALT_DARK_CANVAS = 'rgb(16, 25, 43)';
-const COBALT_DARK_INK = 'rgb(236, 241, 255)';
-
-interface AppearanceSample {
-  readonly palette: string | undefined;
-  readonly mode: string | undefined;
-  readonly dark: boolean;
-  readonly colorScheme: string;
-  readonly htmlCanvas: string;
-  readonly bodyCanvas: string;
-  readonly themeColors: readonly { readonly content: string; readonly media: string | null }[];
-}
-
-interface InteractiveAppearanceSample extends AppearanceSample {
-  readonly rootEmpty: boolean;
-}
-
-interface OfflineAppearanceTrace {
-  interactive: InteractiveAppearanceSample | null;
-  readonly frames: AppearanceSample[];
-  checkoutVisible: boolean;
-}
-
-const COBALT_DARK_SAMPLE: AppearanceSample = {
-  palette: 'cobalt',
-  mode: 'dark',
-  dark: true,
-  colorScheme: 'dark',
-  htmlCanvas: COBALT_DARK_CANVAS,
-  bodyCanvas: COBALT_DARK_CANVAS,
-  themeColors: [{ content: '#10192b', media: null }],
-};
 
 type FixtureServer = Awaited<ReturnType<typeof startPurchaseReceivingServer>>;
 let server: FixtureServer | undefined;
@@ -102,11 +77,11 @@ test.afterEach(async () => {
 });
 
 function origin(): string {
-  return server!.origin;
+  return requiredValue(server).origin;
 }
 
 function staticRequests(): string[] {
-  return server!.assets.requests.map((request) => request.path);
+  return requiredValue(server).assets.requests.map((request) => request.path);
 }
 
 /** A remembered owner session for Shop A, and the API answers enabling needs. */
@@ -216,7 +191,9 @@ async function cachedAssetPaths(page: Page): Promise<string[]> {
 /** The prefetched files of `manifest` missing from the caches the worker files that version under. */
 async function missingFromPack(page: Page, manifest: Manifest): Promise<string[]> {
   const hash = await angularManifestHash(manifest);
-  const groups = manifest.assetGroups.filter((group) => group.installMode === 'prefetch').map((group) => ({ name: group.name, urls: group.urls }));
+  const groups = manifest.assetGroups.filter((group) => group.installMode === 'prefetch').map(
+    (group) => ({ name: group.name, urls: group.urls })
+  );
   return page.evaluate(
     async ({ hash: version, groups: wanted }) => {
       const missing: string[] = [];
@@ -252,96 +229,6 @@ async function enableOfflineFromShell(page: Page): Promise<void> {
   await expect(toggle).toHaveAttribute('aria-pressed', 'false');
   await toggle.click();
   await expect(toggle).toHaveAttribute('aria-pressed', 'true', { timeout: PACK_READY_MS });
-}
-
-async function selectCobaltDarkAppearance(page: Page): Promise<void> {
-  await page.locator('.shell-utility-controls').getByRole('button', { name: 'Appearance' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Appearance' });
-  await expect(dialog).toBeVisible();
-
-  const darkMode = dialog.getByRole('group', { name: 'Theme' }).getByRole('button', { name: 'Dark' });
-  await darkMode.click();
-  await expect(darkMode).toHaveAttribute('aria-pressed', 'true');
-
-  const cobaltSwatch = dialog.getByRole('group', { name: 'Palette' }).getByRole('button', { name: 'Cobalt', exact: true });
-  await cobaltSwatch.click();
-  await expect(cobaltSwatch).toHaveAttribute('aria-pressed', 'true');
-  await expect(dialog.locator('.ib-theme-field__value')).toHaveText('Cobalt');
-
-  await page.keyboard.press('Escape');
-  await expect(dialog).toHaveCount(0);
-
-  const stored = await page.evaluate(() => ({
-    theme: localStorage.getItem('intelibill.theme.v1'),
-    palette: localStorage.getItem('intelibill.merchant.palette.v1'),
-  }));
-  expect(stored).toEqual({ theme: 'dark', palette: 'cobalt' });
-}
-
-async function installOfflineAppearanceObserver(page: Page): Promise<void> {
-  await page.addInitScript(() => {
-    const trace: OfflineAppearanceTrace = { interactive: null, frames: [], checkoutVisible: false };
-    Object.defineProperty(window, '__offlineAppearanceTrace', { value: trace });
-
-    function readSample(): AppearanceSample {
-      const html = document.documentElement;
-      const rootStyle = getComputedStyle(html);
-      return {
-        palette: html.dataset['palette'],
-        mode: html.dataset['theme'],
-        dark: html.classList.contains('dark'),
-        colorScheme: rootStyle.colorScheme,
-        htmlCanvas: rootStyle.backgroundColor,
-        bodyCanvas: getComputedStyle(document.body).backgroundColor,
-        themeColors: Array.from(document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]'), (meta) => ({
-          content: meta.content.toLowerCase(),
-          media: meta.getAttribute('media'),
-        })),
-      };
-    }
-
-    document.addEventListener('readystatechange', () => {
-      if (document.readyState !== 'interactive' || trace.interactive !== null || !document.body) {
-        return;
-      }
-      const root = document.querySelector('app-root');
-      trace.interactive = {
-        ...readSample(),
-        rootEmpty: root !== null && root.childElementCount === 0,
-      };
-    });
-
-    function sampleFrame(): void {
-      if (!document.body) {
-        requestAnimationFrame(sampleFrame);
-        return;
-      }
-      trace.frames.push(readSample());
-      const summary = document.querySelector('app-cart-checkout-summary .summary-total');
-      trace.checkoutVisible =
-        summary !== null && summary.getClientRects().length > 0 && getComputedStyle(summary).visibility === 'visible';
-      if (!trace.checkoutVisible) {
-        requestAnimationFrame(sampleFrame);
-      }
-    }
-
-    requestAnimationFrame(sampleFrame);
-  });
-}
-
-async function assertOfflineAppearanceTrace(page: Page): Promise<void> {
-  await page.waitForFunction(
-    () => (window as unknown as { __offlineAppearanceTrace?: OfflineAppearanceTrace }).__offlineAppearanceTrace?.checkoutVisible === true,
-    undefined,
-    { timeout: 30_000 },
-  );
-  const trace = await page.evaluate(
-    () => (window as unknown as { __offlineAppearanceTrace: OfflineAppearanceTrace }).__offlineAppearanceTrace,
-  );
-  expect(trace.interactive).not.toBeNull();
-  expect(trace.interactive).toEqual({ ...COBALT_DARK_SAMPLE, rootEmpty: true });
-  expect(trace.frames.length).toBeGreaterThan(0);
-  expect(trace.frames).toEqual(trace.frames.map(() => COBALT_DARK_SAMPLE));
 }
 
 async function navigateOfflineWithBootstrap(page: Page, navigate: () => Promise<unknown>): Promise<void> {
@@ -482,7 +369,7 @@ test('an interrupted download refuses enabling with a clear message and puts the
   await signIn(page);
   await openSales(page);
   // A locale this page never reads, so only the pack download notices.
-  server!.assets.setFailingPaths(['/assets/i18n/ta-IN.json']);
+  requiredValue(server).assets.setFailingPaths(['/assets/i18n/ta-IN.json']);
 
   const toggle = page.locator('.offline-sales-toggle');
   await toggle.click();
@@ -510,7 +397,7 @@ test('a later deployment is picked up by a check and applied through the update 
     timestamp: Number(manifest['timestamp']) + 1,
     appData: { ...(manifest['appData'] as object), buildId: 'next-build' },
   });
-  server!.assets.setManifestTransform(next);
+  requiredValue(server).assets.setManifestTransform(next);
   const nextLiteHash = await angularManifestHash(next('ngsw-lite.json', builtManifest('ngsw-lite.json')));
 
   const notice = page.locator('.shell-app-update');
@@ -543,7 +430,7 @@ test('a later deployment is picked up by a check and applied through the update 
 test('upgrade: a device that had the pack before the flag existed keeps it', async ({ page, context }) => {
   // The device as earlier releases left it: a worker with the whole app prefetched, no flag.
   const legacyManifest = await buildLegacyManifest(BUILD);
-  server!.assets.useLegacyDeployment(legacyManifest);
+  requiredValue(server).assets.useLegacyDeployment(legacyManifest);
   await page.goto(`${origin()}/__harness`);
   await page.evaluate(async () => {
     await navigator.serviceWorker.register('/ngsw-worker.js');
@@ -554,7 +441,7 @@ test('upgrade: a device that had the pack before the flag existed keeps it', asy
 
   // This release is deployed; the browser's own update check installs the new worker before any
   // page of this build has run (so no flag is written).
-  server!.assets.useCurrentDeployment();
+  requiredValue(server).assets.useCurrentDeployment();
   const blank = await context.newPage();
   await blank.goto(`${origin()}/__harness`);
   await expect.poll(() => controlledByProtectedWorker(page), { timeout: 45_000 }).toBe(true);

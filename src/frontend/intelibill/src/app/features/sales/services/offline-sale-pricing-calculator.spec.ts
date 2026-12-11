@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Splitting the suite changes Vitest module isolation and test execution order. */
 import { describe, expect, it } from 'vitest';
 
 import documentContract from '../../../../../../../../tests/contracts/offline-invoice-document-v3.json';
@@ -5,6 +6,7 @@ import contract from '../../../../../../../../tests/contracts/offline-invoice-ar
 import corpus from '../../../../../../../../tests/contracts/offline-invoice-arithmetic-v1-corpus.json';
 import type { OfflineSalePricingInput, OfflineSalePricingRuleInput } from './offline-sale-core.types';
 import { calculateOfflineFrozenSale } from './offline-sale-pricing-calculator';
+import { requiredValue } from '../../../../../tests/helpers/required-value';
 
 interface ContractLine {
   readonly lineType: 'goods' | 'service';
@@ -34,10 +36,21 @@ function toPricingInput(input: ContractCase['input']): OfflineSalePricingInput {
   const rules: OfflineSalePricingRuleInput[] = input.lines.flatMap((line, index) =>
     line.batchRulePercentage === null
       ? []
-      : [{ ruleId: `rule-${index}`, ruleType: 'BatchPercentage', inventoryBatchId: `batch-${index}`, percentage: line.batchRulePercentage }],
+      : [{
+        ruleId: `rule-${index}`,
+        ruleType: 'BatchPercentage',
+        inventoryBatchId: `batch-${index}`,
+        percentage: line.batchRulePercentage
+      }],
   );
   if (input.saleRule) {
-    rules.push({ ruleId: 'sale-rule', ruleType: input.saleRule.ruleType, inventoryBatchId: null, percentage: input.saleRule.percentage, thresholdAmount: input.saleRule.thresholdAmount });
+    rules.push({
+      ruleId: 'sale-rule',
+      ruleType: input.saleRule.ruleType,
+      inventoryBatchId: null,
+      percentage: input.saleRule.percentage,
+      thresholdAmount: input.saleRule.thresholdAmount
+    });
   }
 
   return {
@@ -73,7 +86,9 @@ describe('offline invoice arithmetic contract v1', () => {
   const cases = contract.cases as readonly ContractCase[];
   const corpusCases = corpus.cases as readonly ContractCase[];
 
-  it.each([...cases, ...corpusCases].map((testCase) => [testCase.name, testCase] as const))('%s matches the shared fixture exactly', (_name, testCase) => {
+  it.each(
+    [...cases, ...corpusCases].map((testCase) => [testCase.name, testCase] as const)
+  )('%s matches the shared fixture exactly', (_name, testCase) => {
     const result = calculateOfflineFrozenSale(toPricingInput(testCase.input));
 
     expect(result.calculationVersion).toBe(contract.calculationVersion);
@@ -89,14 +104,14 @@ describe('offline invoice arithmetic contract v1', () => {
   });
 
   it('gives the same invoice however a quantity was reached', () => {
-    const base = cases.find((testCase) => testCase.name === 'exclusive_fractional_quantity')!;
+    const base = requiredValue(cases.find((testCase) => testCase.name === 'exclusive_fractional_quantity'));
     const edited = { ...base.input, lines: [{ ...base.input.lines[0], quantity: 0.1 + 0.15 }] };
 
     expect(calculateOfflineFrozenSale(toPricingInput(edited))).toEqual(calculateOfflineFrozenSale(toPricingInput(base.input)));
   });
 
   it('freezes inputs at the contract scales so the server can replay them', () => {
-    const base = cases.find((testCase) => testCase.name === 'exclusive_single_line')!;
+    const base = requiredValue(cases.find((testCase) => testCase.name === 'exclusive_single_line'));
     const result = calculateOfflineFrozenSale(toPricingInput({
       ...base.input,
       saleDiscount: { type: 2, value: 1.005 },
@@ -109,6 +124,7 @@ describe('offline invoice arithmetic contract v1', () => {
   });
 });
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('calculateOfflineFrozenSale', () => {
   it('freezes deterministic totals and line math', () => {
     const result = calculateOfflineFrozenSale({
@@ -419,8 +435,8 @@ describe('calculateOfflineFrozenSale', () => {
       ],
     });
 
-    const serviceLine = result.lines.find((l) => l.lineType === 'service')!;
-    const goodsLine = result.lines.find((l) => l.lineType !== 'service')!;
+    const serviceLine = requiredValue(result.lines.find((l) => l.lineType === 'service'));
+    const goodsLine = requiredValue(result.lines.find((l) => l.lineType !== 'service'));
 
     // Service line: no item discount, no sale discount, cost=0
     expect(serviceLine.itemDiscountAmount).toBe(0);
@@ -549,8 +565,8 @@ describe('offline unregistered final-price receipts', () => {
         lineType: line.lineType === 'service' ? 'service' : 'goods',
         quantity: line.quantity,
         salesPrice: line.unitPrice,
-        taxRatePercent: testCase.cataloguePrice!.taxRatePercent,
-        taxIncluded: testCase.cataloguePrice!.taxIncluded,
+        taxRatePercent: testCase.cataloguePrice.taxRatePercent,
+        taxIncluded: testCase.cataloguePrice.taxIncluded,
         itemDiscount: { type: 0, value: 0 },
         batchRulePercentage: null,
       }],

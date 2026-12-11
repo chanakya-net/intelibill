@@ -6,7 +6,7 @@ import type {
   RecordSaleItemRequest,
   RecordSaleRequest,
 } from '../services/sale.models';
-import { CartItem } from '../services/sale-cart-state.service';
+import type { CartItem } from '../services/sale-cart-state.service';
 import { goodsSellableToBatch } from '../utils/sellable-goods.mapper';
 import { SalesCartIndexedDbService } from '../../../core/storage/sales-cart-indexeddb.service';
 import type { CheckoutIntent } from '../../../core/storage/checkout-intent-indexeddb.service';
@@ -164,6 +164,7 @@ export abstract class NewSalePageCartSubmitService extends NewSalePageCartSelect
     }
   }
 
+  // eslint-disable-next-line complexity, max-lines-per-function -- Preserve checkout refusal order and the durable intent boundary.
   async onSubmit(): Promise<void> {
     if (this.isSubmitting()) return;
     if (this.isOfflineSubmitting()) return;
@@ -226,9 +227,21 @@ export abstract class NewSalePageCartSubmitService extends NewSalePageCartSelect
     }
 
     const expiryDecisions = this.checkoutPreview()?.expiryDecisions ?? [];
-    if (!this.expiryPreviewIsCurrent()) { this.salePreview.triggerServerUpdateRefresh(); this.paymentSplitError.set('expiry.previewStale'); return; }
-    const approvals = buildExpiryApprovals(expiryDecisions, this.cart(), this.canOverrideCredit(), this.expiryReasonIsCurrent() ? this.expiryApprovalReason() : '');
-    if (!approvals) { this.paymentSplitError.set('expiry.approvalRequired'); return; }
+    if (!this.expiryPreviewIsCurrent()) {
+      this.salePreview.triggerServerUpdateRefresh();
+      this.paymentSplitError.set('expiry.previewStale');
+      return;
+    }
+    const approvals = buildExpiryApprovals(
+      expiryDecisions,
+      this.cart(),
+      this.canOverrideCredit(),
+      this.expiryReasonIsCurrent() ? this.expiryApprovalReason() : '',
+    );
+    if (!approvals) {
+      this.paymentSplitError.set('expiry.approvalRequired');
+      return;
+    }
     const EMPTY_GUID = '00000000-0000-0000-0000-000000000000';
     const items: RecordSaleItemRequest[] = [
       ...this.cart().map((item) => ({
@@ -322,7 +335,7 @@ export abstract class NewSalePageCartSubmitService extends NewSalePageCartSelect
           ? (this.creditOverride() ?? undefined)
           : undefined,
       ...(this.checkoutPreview()?.taxProfileRevision !== undefined
-        ? { expectedTaxProfileRevision: this.checkoutPreview()!.taxProfileRevision }
+        ? { expectedTaxProfileRevision: this.checkoutPreview()?.taxProfileRevision }
         : {}),
     };
 

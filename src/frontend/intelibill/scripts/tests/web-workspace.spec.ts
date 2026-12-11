@@ -50,11 +50,10 @@ test('admin and shared code have no dependencies on merchant applications or POS
         expect(forbidden(fileName), fileName).toBe(false);
         const path = ts.resolveModuleName(fileName, file, compilerOptions, ts.sys).resolvedModule
           ?.resolvedFileName;
-        if (path) {
-          expect(path.startsWith(merchantApp), file).toBe(false);
-          if (shared) {
-            expect(path.startsWith(join(root, 'src/frontend/licensing') + sep), file).toBe(false);
-          }
+        if (!path) continue;
+        expect(path.startsWith(merchantApp), file).toBe(false);
+        if (shared) {
+          expect(path.startsWith(join(root, 'src/frontend/licensing') + sep), file).toBe(false);
         }
       }
     }

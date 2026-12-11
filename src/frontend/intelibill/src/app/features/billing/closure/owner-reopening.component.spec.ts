@@ -7,6 +7,7 @@ import { AuthService } from '../../../core/auth/auth.service';
 import { LocalizationService } from '../../../core/i18n/localization.service';
 import { ClosureApi } from './closure-api.service';
 import { OwnerReopeningComponent } from './owner-reopening.component';
+import { requiredValue } from '../../../../../tests/helpers/required-value';
 
 describe('owner-issued reopening consent', () => {
   afterEach(() => TestBed.resetTestingModule());
@@ -35,7 +36,7 @@ describe('owner-issued reopening consent', () => {
     const page: HTMLElement = fixture.nativeElement;
     const click = async (label: string) => {
       const button = [...page.querySelectorAll('button')].find(item => item.textContent.trim() === label);
-      button!.click();
+      requiredValue(button).click();
       await fixture.whenStable();
       fixture.detectChanges();
     };

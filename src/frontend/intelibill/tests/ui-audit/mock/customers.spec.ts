@@ -1,21 +1,22 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
-import type { Customer } from '../../../src/app/features/customers/services/customer.service';
 import {
   assertNoUnexpectedBrowserFailures,
   collectBrowserFailures,
   mockExternalRequests,
+  type MockCustomer,
   waitForStablePage,
 } from '../support/audit-page';
 import { chooseStatusFilter } from './filter.helpers';
 import { assertNoClippedControls } from './layout-clipping.helpers';
 
-const LONG_CUSTOMER: Customer = {
+const LONG_CUSTOMER: MockCustomer = {
   customerId: '1',
   name: 'Alexandria Cassandra Long Customer Name For Responsive Customer List Audits',
   phoneNumber: '+919999999999999999999',
   address:
-    'Plot Number 123, Sector 456, Very Long Street Name, Long Locality, Long District, Long State, Very Long Postal Code That Is Actually Very Long',
+    'Plot Number 123, Sector 456, Very Long Street Name, Long Locality, Long District, Long State, Very ' +
+      'Long Postal Code That Is Actually Very Long',
   isActive: true,
   creditLimit: 100000,
   purchaseCount: 45,
@@ -24,7 +25,7 @@ const LONG_CUSTOMER: Customer = {
   outstandingDue: 5000,
 };
 
-const FILTER_CUSTOMERS: readonly Customer[] = [
+const FILTER_CUSTOMERS: readonly MockCustomer[] = [
   {
     customerId: 'active-customer',
     name: 'Active Audit Customer',
@@ -51,6 +52,7 @@ const FILTER_CUSTOMERS: readonly Customer[] = [
   },
 ];
 
+// eslint-disable-next-line max-lines-per-function -- Keep the suite title, hooks and project filters scoped to these tests.
 test.describe('customers', () => {
   test('renders customer tables or cards and filters known fixtures', async ({ page }) => {
     const collector = collectBrowserFailures(page);

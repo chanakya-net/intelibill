@@ -1,4 +1,5 @@
-import { signal, Signal } from '@angular/core';
+import type { Signal } from '@angular/core';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { TranslocoTestingModule } from '@jsverse/transloco';
@@ -6,19 +7,19 @@ import { Store } from '@ngrx/store';
 import { BehaviorSubject, of } from 'rxjs';
 import { vi } from 'vitest';
 
-import { UserShop } from '../../../core/auth/auth.models';
+import type { UserShop } from '../../../core/auth/auth.models';
 import { AuthService } from '../../../core/auth/auth.service';
 import { ShopContextService } from '../../../core/context/shop-context.service';
 import { NetworkStatusService } from '../../../core/services/network-status.service';
+import type { OfflineSalesDeviceSettings } from '../../../core/storage/offline-sales-device-settings.storage';
 import {
-  OfflineSalesDeviceSettings,
   OfflineSalesDeviceSettingsStorage,
 } from '../../../core/storage/offline-sales-device-settings.storage';
 import { knownExpiryPolicyProviders } from '../../../../tests/expiry/expiry-policy.providers';
 import { OfflineSalesDeviceEnablementService } from '../../sales/services/offline-sales-device-enablement.service';
 import { ShopOverlayTriggersService } from '../services/shop-overlay-triggers.service';
 import { ShopTillSettingsService } from '../services/shop-till-settings.service';
-import { ShopDetailsDto } from '../services/shop.service';
+import type { ShopDetailsDto } from '../services/shop.service';
 import { ShopsActions } from '../state/shops.actions';
 import {
   selectSelectedShopDetails,
@@ -31,6 +32,7 @@ import {
 } from '../state/shops.selectors';
 import { ShopSettingsPageComponent } from './shop-settings-page.component';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('ShopSettingsPageComponent', () => {
   const dispatch = vi.fn();
   const shopsSignal = signal<readonly UserShop[]>([

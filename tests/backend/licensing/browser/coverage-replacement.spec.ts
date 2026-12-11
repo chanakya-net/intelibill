@@ -1,3 +1,4 @@
+import { requiredValue } from './required-value';
 import { existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Browser, type Page } from '@playwright/test';
@@ -19,7 +20,9 @@ async function login(browser: Browser, who: string) {
   return page;
 }
 
-function signal(marker: string) { writeFileSync(join(evidence, marker + '.txt'), marker); }
+function signal(marker: string) {
+  writeFileSync(join(evidence, marker + '.txt'), marker);
+}
 async function waitFor(marker: string) {
   await expect.poll(() => existsSync(join(evidence, marker + '.txt')), { timeout: 30_000 }).toBe(true);
 }
@@ -65,7 +68,7 @@ test('North keeps this term and South waits for renewal and merchant confirmatio
   await payer.reload();
   const link = await payer.getByTestId('replacement-consent-link').getAttribute('href');
   const owner = await login(browser, 'OWNER');
-  await owner.goto(new URL(link!, env('WEB')).href);
+  await owner.goto(new URL(requiredValue(link), env('WEB')).href);
   await expect(owner.getByRole('heading', { name: 'South' })).toBeVisible();
   await owner.getByTestId('replacement-grant').click();
   await owner.getByTestId('replacement-accept').click();

@@ -25,9 +25,15 @@ import { formatBillingInstant } from '../status/subscription-status.models';
 import { InvalidRefundRequestDraft, RefundRequestDrafts } from './refund-request-drafts';
 import { RefundRequestListState } from './refund-request-list-state';
 import {
-  formatPaiseAsInput, mapRefundErrorKey, normalizeRefundReason,
-  parseInrToPaise, REFUND_MAX_REASON_LENGTH, refundRefusalKind, refundStatusCopy,
-  type CreateRefundRequest, type RefundRequestItem,
+  formatPaiseAsInput,
+  mapRefundErrorKey,
+  normalizeRefundReason,
+  parseInrToPaise,
+  REFUND_MAX_REASON_LENGTH,
+  refundRefusalKind,
+  refundStatusCopy,
+  type CreateRefundRequest,
+  type RefundRequestItem,
 } from './refund-request.models';
 import { RefundRequestService } from './refund-request.service';
 import { findRefundTargetPayment } from './refund-target-payment';
@@ -178,7 +184,11 @@ export class RefundRequestsPageComponent {
     const payment = this.payment();
     if (!payment) return false;
     const paise = parseInrToPaise(this.amountInput());
-    return paise !== null && paise <= (payment.refundableAmountPaise ?? payment.amountPaise) && normalizeRefundReason(this.reasonInput()) !== null;
+    return (
+      paise !== null &&
+      paise <= (payment.refundableAmountPaise ?? payment.amountPaise) &&
+      normalizeRefundReason(this.reasonInput()) !== null
+    );
   }
 
   protected async submit() {
@@ -186,7 +196,14 @@ export class RefundRequestsPageComponent {
     const payment = this.payment();
     const paise = parseInrToPaise(this.amountInput());
     const reason = normalizeRefundReason(this.reasonInput());
-    if (!scope || !payment || paise === null || paise > (payment.refundableAmountPaise ?? payment.amountPaise) || !reason || this.formLocked()) {
+    if (
+      !scope ||
+      !payment ||
+      paise === null ||
+      paise > (payment.refundableAmountPaise ?? payment.amountPaise) ||
+      !reason ||
+      this.formLocked()
+    ) {
       this.errorKey.set('billing.refunds.errors.invalid');
       return;
     }

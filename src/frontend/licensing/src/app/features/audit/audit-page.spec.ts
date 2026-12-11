@@ -7,6 +7,7 @@ import { appConfig } from '../../app.config';
 import { restoreAdminBrowserCoordination, stubAdminBrowserCoordination } from '../../core/auth/admin-browser-coordination.testing';
 import { adminTestI18n } from '../../core/i18n/admin-i18n.testing';
 import { AdminSessionService } from '../auth/admin-session.service';
+import { requiredValue } from '../../../../tests/helpers/required-value';
 
 const sessionUrl = '/api/admin/auth/session';
 const auditUrl = '/api/admin/audit';
@@ -51,9 +52,9 @@ describe('provider audit history', () => {
     const http = configure();
     const harness = await open(http, [capability]);
     const first = http.expectOne((request) => request.url === auditUrl);
-    const page = harness.routeNativeElement!;
-    page.querySelector<HTMLSelectElement>('#audit-action')!.value = 'invitation-issued';
-    page.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    const page = requiredValue(harness.routeNativeElement);
+    requiredValue(page.querySelector<HTMLSelectElement>('#audit-action')).value = 'invitation-issued';
+    requiredValue(page.querySelector('form')).dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
     harness.detectChanges();
     const filtered = http.expectOne(
       (request) => request.url === auditUrl && request.params.get('action') === 'invitation-issued',
@@ -74,7 +75,7 @@ describe('provider audit history', () => {
     });
     harness.detectChanges();
     expect(page.querySelector('[aria-label="Audit events"]')?.textContent).toContain('Invitation issued');
-    page.querySelector('summary')!.click();
+    requiredValue(page.querySelector('summary')).click();
     expect(page.textContent).toContain('fixture-request');
 
     TestBed.inject(AdminSessionService).check().subscribe();

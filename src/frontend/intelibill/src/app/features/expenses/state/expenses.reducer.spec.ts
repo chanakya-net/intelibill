@@ -1,6 +1,6 @@
 import { ExpensesActions } from './expenses.actions';
-import { expensesReducer, ExpensesState } from './expenses.reducer';
-import { ExpenseListItemDto } from '../services/expense.service';
+import { expensesReducer } from './expenses.reducer';
+import type { ExpenseListItemDto } from '../services/expense.service';
 
 const makeExpense = (
   id: string,
@@ -30,6 +30,7 @@ const makeExpenseDto = (id = 'exp-1') => ({
   createdAt: '2026-04-20T10:00:00Z',
 });
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('expensesReducer', () => {
   const initialState = expensesReducer(undefined, { type: '@@INIT' } as never);
 

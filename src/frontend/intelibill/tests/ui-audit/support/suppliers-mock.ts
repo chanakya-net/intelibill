@@ -1,5 +1,5 @@
 import { supplierDirectoryResponse } from './party-directory-mock';
-import type { Page, Route, Request } from '@playwright/test';
+import type { Route, Request } from '@playwright/test';
 
 export interface MockSupplier {
   readonly supplierId: string;
@@ -237,6 +237,7 @@ async function delay(milliseconds: number): Promise<void> {
   await new Promise((resolve) => setTimeout(resolve, milliseconds));
 }
 
+// eslint-disable-next-line max-lines-per-function -- Preserve request matching order and shared mock state.
 export function createSupplierRouteHandler(
   mutableState: {
     suppliers: MockSupplier[];
@@ -246,6 +247,7 @@ export function createSupplierRouteHandler(
 ): (route: Route) => Promise<boolean> {
   const suppliersListState = options.suppliersState ?? 'ready';
 
+  // eslint-disable-next-line complexity, max-lines-per-function -- Preserve request matching order and shared mock state.
   return async (route: Route) => {
     const requestUrl = new URL(route.request().url());
 

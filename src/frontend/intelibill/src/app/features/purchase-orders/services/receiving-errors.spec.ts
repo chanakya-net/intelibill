@@ -7,6 +7,7 @@ import {
   receivingMessage,
 } from './receiving-errors';
 const payload = { lines: [{ clientLineId: 'a' }, { clientLineId: 'b' }] };
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('receiving error adapter', () => {
   it('maps SafeErrorFactory field arrays to frozen receiving identities without descriptions', () => {
     expect(

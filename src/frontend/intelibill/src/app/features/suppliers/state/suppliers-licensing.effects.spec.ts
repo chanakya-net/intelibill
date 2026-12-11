@@ -2,7 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Actions } from '@ngrx/effects';
-import { Action } from '@ngrx/store';
+import type { Action } from '@ngrx/store';
 import { firstValueFrom, Subject, throwError } from 'rxjs';
 import { vi } from 'vitest';
 

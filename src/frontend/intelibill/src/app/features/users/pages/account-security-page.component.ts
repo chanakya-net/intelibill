@@ -1,10 +1,10 @@
 import { DatePipe } from '@angular/common';
 import {
+  type OnInit,
   ChangeDetectionStrategy,
   ChangeDetectorRef,
   Component,
   DestroyRef,
-  OnInit,
   computed,
   effect,
   inject,
@@ -26,12 +26,12 @@ import { LucideEye, LucideEyeOff, LucideLogOut, LucideMonitor, LucideRefreshCw, 
 import { Store } from '@ngrx/store';
 import { finalize, switchMap } from 'rxjs';
 
-import { DeviceSession, SignInMethods } from '../../../core/auth/auth.models';
+import type { DeviceSession, SignInMethods } from '../../../core/auth/auth.models';
 import { AuthService } from '../../../core/auth/auth.service';
 import { identityError, identityFailureMessage } from '../../../core/auth/identity-errors';
-import { IdentityFlowService, IdentityOperation, IdentityOutcome } from '../../../core/auth/identity-flow.service';
+import { type IdentityOperation, type IdentityOutcome, IdentityFlowService } from '../../../core/auth/identity-flow.service';
 import { LocalizationService } from '../../../core/i18n/localization.service';
-import { RootState } from '../../../core/state/app.state';
+import type { RootState } from '../../../core/state/app.state';
 import { InputValidators } from '../../../shared/forms/input-validation';
 import { SessionService } from '../services/session.service';
 import { UsersActions } from '../state/users.actions';

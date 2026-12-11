@@ -1,9 +1,9 @@
 import { NgTemplateOutlet } from '@angular/common';
+import type { ElementRef } from '@angular/core';
 import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
-  ElementRef,
   Injector,
   afterNextRender,
   computed,
@@ -26,22 +26,20 @@ import {
   IbThemeService,
   IbThemeToggleComponent,
   IbToastHostComponent,
-} from '@intelibill/ui';
+} from '@intelibill/ui/shell';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import {
-  LucideGlobe,
-  LucideKeyboard,
+  LucideDynamicIcon,
   LucideLogOut,
-  LucideMenu,
-  LucidePanelLeftClose,
-  LucidePanelLeftOpen,
   LucideSearch,
   LucideX,
 } from '@lucide/angular';
+import { Globe, Keyboard, Menu, PanelLeftClose, PanelLeftOpen } from '@lucide/icons';
 import { BrnPopover, BrnPopoverContent, BrnPopoverTrigger } from '@spartan-ng/brain/popover';
 import { BrnSheet, BrnSheetClose, BrnSheetContent, BrnSheetOverlay, BrnSheetTitle } from '@spartan-ng/brain/sheet';
 import { filter, map, startWith } from 'rxjs';
 
+import { consoleIcon } from './console-icon';
 import { consoleNavGroups } from './console-navigation';
 import { consoleWorkspaces, workspaceAccount } from './console-workspaces';
 import { WorkspaceNavigationComponent } from './core/ui/workspace-navigation.component';
@@ -77,12 +75,8 @@ const narrowQuery = '(max-width: 960px)';
     IbShortcutsDialogComponent,
     IbThemeToggleComponent,
     IbToastHostComponent,
-    LucideGlobe,
-    LucideKeyboard,
+    LucideDynamicIcon,
     LucideLogOut,
-    LucideMenu,
-    LucidePanelLeftClose,
-    LucidePanelLeftOpen,
     LucideSearch,
     LucideX,
     NgTemplateOutlet,
@@ -97,6 +91,13 @@ const narrowQuery = '(max-width: 960px)';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class App {
+  protected readonly icons = {
+    globe: consoleIcon(Globe),
+    keyboard: consoleIcon(Keyboard),
+    menu: consoleIcon(Menu),
+    panelLeftClose: consoleIcon(PanelLeftClose),
+    panelLeftOpen: consoleIcon(PanelLeftOpen),
+  };
   protected readonly session = inject(AdminSessionService);
   protected readonly shortcutsRegistry = inject(IbShortcutRegistryService);
   private readonly theme = inject(IbThemeService);

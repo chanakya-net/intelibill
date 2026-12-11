@@ -1,15 +1,18 @@
 import { TestBed } from '@angular/core/testing';
 import { Actions } from '@ngrx/effects';
-import { Action, Store } from '@ngrx/store';
-import { Observable, Subject, defer, firstValueFrom, of, throwError } from 'rxjs';
+import type { Action } from '@ngrx/store';
+import { Store } from '@ngrx/store';
+import type { Observable } from 'rxjs';
+import { Subject, defer, firstValueFrom, of, throwError } from 'rxjs';
 import { take } from 'rxjs/operators';
 import { vi } from 'vitest';
 
-import type { InventoryCatalogQuery } from '../services/inventory.models';
+import type { InventoryCatalogQuery, Item } from '../services/inventory.models';
 import { InventoryService } from '../services/inventory.service';
 import { InventoryActions } from './inventory.actions';
 import { InventoryEffects } from './inventory.effects';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('InventoryEffects', () => {
   let actions$: Subject<Action>;
   let effects: InventoryEffects;
@@ -187,26 +190,7 @@ describe('InventoryEffects', () => {
   it('loads items with query params and paginated response', async () => {
     inventoryService.getItems.mockReturnValue(
       of({
-        items: [
-          {
-            id: 'item-1',
-            name: 'Milk',
-            barcode: 'B001',
-            description: null,
-            uom: 'ltr',
-            isActive: true,
-            currentStock: 10,
-            unitPrice: 45,
-            stockValueAtSalesPrice: 450,
-            reorderLevel: 5,
-            stockStatus: 'inStock',
-            hsnCode: null,
-            defaultTaxRatePercent: 0,
-            defaultTaxIncluded: false,
-            unitCode: null,
-            quantityScale: 0,
-          },
-        ],
+        items: milkInventory(),
         totalCount: 12,
         pageNumber: 2,
         pageSize: 10,
@@ -276,6 +260,29 @@ describe('InventoryEffects', () => {
       pageSize: 10,
     });
   });
+
+  function milkInventory(): Item[] {
+    return [
+      {
+        id: 'item-1',
+        name: 'Milk',
+        barcode: 'B001',
+        description: null,
+        uom: 'ltr',
+        isActive: true,
+        currentStock: 10,
+        unitPrice: 45,
+        stockValueAtSalesPrice: 450,
+        reorderLevel: 5,
+        stockStatus: 'inStock',
+        hsnCode: null,
+        defaultTaxRatePercent: 0,
+        defaultTaxIncluded: false,
+        unitCode: null,
+        quantityScale: 0,
+      },
+    ];
+  }
 
   it('reloads the latest catalog query after add success', async () => {
     latestQuery = {

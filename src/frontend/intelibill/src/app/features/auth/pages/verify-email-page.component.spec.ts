@@ -9,6 +9,7 @@ import { IdentityFlowService } from '../../../core/auth/identity-flow.service';
 import { rememberCoverageShare } from '../../../core/auth/pending-coverage-share';
 import { VerifyEmailPageComponent } from './verify-email-page.component';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('VerifyEmailPageComponent', () => {
   const auth = {
     isAuthenticated: vi.fn(),
@@ -166,14 +167,14 @@ describe('VerifyEmailPageComponent', () => {
     fixture.detectChanges();
     expect(component.error()).toBe('identity.invalidLink');
     expect(flow.pendingVerification()).toBeNull();
-    const link = Array.from(fixture.nativeElement.querySelectorAll('a')).find((element: any) =>
+    const link = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('a')).find((element) =>
       element.textContent.includes('identity.requestFreshLink'),
     ) as HTMLAnchorElement;
     expect(link.getAttribute('href')).toBe('/account/security');
   });
   it('enrollment fresh-link action stays in enrollment', () => {
     const { fixture } = setup('challengeId=id&token=bearer&purpose=enrollment');
-    const link = Array.from(fixture.nativeElement.querySelectorAll('a')).find((element: any) =>
+    const link = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('a')).find((element) =>
       element.textContent.includes('identity.requestFreshLink'),
     ) as HTMLAnchorElement;
     expect(link.getAttribute('href')).toBe('/register');

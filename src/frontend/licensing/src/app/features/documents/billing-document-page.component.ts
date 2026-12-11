@@ -109,8 +109,12 @@ export class BillingDocumentPageComponent {
       untracked(() => this.syncScope(identity, Boolean(admin && sid && hasBilling), Boolean(!admin && !sid)));
     });
     watchInvoiceHistory(
-      this.account, this.order, this.busy, this.allowed, this.view, () => this.clearPreview(),
-      () => this.loseAuthority('capability'), (error) => this.applyAuthorityLoss(error),
+      this.account, this.order, this.busy, this.allowed, this.view,
+      {
+        predecessorChanged: () => this.clearPreview(),
+        denied: () => this.loseAuthority('capability'),
+        readError: (error) => this.applyAuthorityLoss(error),
+      },
     );
     inject(DestroyRef).onDestroy(() => this.generation++);
   }
@@ -191,7 +195,8 @@ export class BillingDocumentPageComponent {
     if (!preview || !current || !bytes || !this.confirmed() || this.pending()) return;
     const command = buildSupersedeIntent(
       preview.metadata, preview.previewDigest, bytes,
-      preview.supersedesVersionId, preview.supersedesVersion, current.issuerReference, preview.reason,
+      { id: preview.supersedesVersionId, version: preview.supersedesVersion, reference: current.issuerReference },
+      preview.reason,
     );
     void this.run((scope) => claimAndFinishInvoice(this.workflow, scope, command));
   }

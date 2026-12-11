@@ -1,16 +1,13 @@
-import { createEntityAdapter, EntityState } from '@ngrx/entity';
+import { type EntityState, createEntityAdapter } from '@ngrx/entity';
 import { createFeature, createReducer, on } from '@ngrx/store';
 
-import {
-  EMPTY_GST_GAP_COUNTS,
-  type GstGapCounts,
-} from '../../../shared/gst/gst-supply-class';
+import { EMPTY_GST_GAP_COUNTS, type GstGapCounts } from '../../../shared/gst/gst-supply-class';
 import type {
   InventoryCatalogQuery,
   InventoryCatalogSummary,
   Item,
 } from '../services/inventory.models';
-import { InventoryActions, ItemMutationType } from './inventory.actions';
+import { type ItemMutationType, InventoryActions } from './inventory.actions';
 
 export const inventoryFeatureKey = 'inventory';
 

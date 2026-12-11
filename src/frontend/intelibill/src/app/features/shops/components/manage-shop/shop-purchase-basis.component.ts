@@ -28,13 +28,24 @@ export class ShopPurchaseBasisComponent {
     return current?.shopId === this.shopId() ? current : undefined;
   });
   readonly data = rxResource({ params: this.scope, stream: ({ params }) => this.service.load(params) });
-  readonly status = computed(() => this.data.hasValue() ? this.data.value() : null);
-  readonly confirm = linkedSignal<PurchaseBasisSwitch | null>(() => { this.scope(); return null; });
-  readonly saving = linkedSignal(() => { this.scope(); return false; });
-  readonly error = linkedSignal(() => { this.scope(); return ''; });
+  readonly status = computed(() => (this.data.hasValue() ? this.data.value() : null));
+  readonly confirm = linkedSignal<PurchaseBasisSwitch | null>(() => {
+    this.scope();
+    return null;
+  });
+  readonly saving = linkedSignal(() => {
+    this.scope();
+    return false;
+  });
+  readonly error = linkedSignal(() => {
+    this.scope();
+    return '';
+  });
   readonly effective = signal(shopPaymentDate());
   readonly costChange = computed(() => this.confirm() === 'inventory-cost-basis-switch');
-  readonly canConfirm = computed(() => this.canEdit() && !this.saving() && (!this.costChange() || !!this.effective()));
+  readonly canConfirm = computed(
+    () => this.canEdit() && !this.saving() && (!this.costChange() || !!this.effective()),
+  );
 
   save(): void {
     const scope = this.scope();
@@ -42,18 +53,21 @@ export class ShopPurchaseBasisComponent {
     if (!this.canConfirm() || !scope || !type || (this.costChange() && !this.regular())) return;
     this.saving.set(true);
     this.error.set('');
-    this.service.switch(scope, type, this.effective()).pipe(takeUntilDestroyed(this.destroy)).subscribe({
-      next: () => {
-        if (this.scope() !== scope) return;
-        this.saving.set(false);
-        this.confirm.set(null);
-        this.data.reload();
-      },
-      error: (error: unknown) => {
-        if (this.scope() !== scope) return;
-        this.saving.set(false);
-        this.error.set(this.messages.resolve(error, { fallbackKey: 'purchaseGst.failed' }).messageKey);
-      },
-    });
+    this.service
+      .switch(scope, type, this.effective())
+      .pipe(takeUntilDestroyed(this.destroy))
+      .subscribe({
+        next: () => {
+          if (this.scope() !== scope) return;
+          this.saving.set(false);
+          this.confirm.set(null);
+          this.data.reload();
+        },
+        error: (error: unknown) => {
+          if (this.scope() !== scope) return;
+          this.saving.set(false);
+          this.error.set(this.messages.resolve(error, { fallbackKey: 'purchaseGst.failed' }).messageKey);
+        },
+      });
   }
 }

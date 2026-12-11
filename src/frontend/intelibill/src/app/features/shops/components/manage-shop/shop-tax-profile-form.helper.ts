@@ -1,12 +1,12 @@
-import { Signal } from '@angular/core';
+import type { Signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { AbstractControl, ValidationErrors, ValidatorFn, Validators } from '@angular/forms';
-import { TranslocoService } from '@jsverse/transloco';
+import { type AbstractControl, type ValidationErrors, type ValidatorFn, Validators } from '@angular/forms';
+import type { TranslocoService } from '@jsverse/transloco';
 import { map } from 'rxjs';
 
 import { InputValidators } from '../../../../shared/forms/input-validation';
 import { GST_STATES } from '../../../../shared/gst/gst-state-codes';
-import {
+import type {
   AttestedEInvoiceStatus,
   CreateShopTaxProfileRequest,
   DeclarableTaxRegime,
@@ -177,17 +177,8 @@ export function taxRegistrationValidator(): ValidatorFn {
     const regime = group.get('taxRegime')?.value as TaxRegimeSelection;
     const gstin = String(group.get('gstNumber')?.value ?? '').trim();
     const eInvoice = group.get('eInvoiceStatus')?.value as EInvoiceStatusSelection;
-    const invoiceSeries = normalizedSeriesOrDefault(
-      group.get('invoiceSeriesCode')?.value,
-      DEFAULT_INVOICE_SERIES_CODE,
-    );
-    const creditNoteSeries = normalizedSeriesOrDefault(
-      group.get('creditNoteSeriesCode')?.value,
-      DEFAULT_CREDIT_NOTE_SERIES_CODE,
-    );
-
     const errors: ValidationErrors = {};
-    if (invoiceSeries === creditNoteSeries) {
+    if (seriesMatch(group)) {
       errors['seriesCodesMustDiffer'] = true;
     }
 
@@ -270,4 +261,16 @@ export function applyTaxRegimeChoice(form: AbstractControl, regime: DeclarableTa
   } else if (regime !== 'Regular') {
     form.get('eInvoiceStatus')?.setValue('');
   }
+}
+
+function seriesMatch(group: AbstractControl): boolean {
+  const invoiceSeries = normalizedSeriesOrDefault(
+    group.get('invoiceSeriesCode')?.value,
+    DEFAULT_INVOICE_SERIES_CODE,
+  );
+  const creditNoteSeries = normalizedSeriesOrDefault(
+    group.get('creditNoteSeriesCode')?.value,
+    DEFAULT_CREDIT_NOTE_SERIES_CODE,
+  );
+  return invoiceSeries === creditNoteSeries;
 }

@@ -1,20 +1,20 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { problemCode } from '@intelibill/api';
-import { ViewChild } from '@angular/core';
-import { operatingAccessErrorKey } from '../../../billing/status/operating-access-hint.service';
-import { TillPostingFieldsComponent } from '../../../tills/components/till-posting-fields.component';
-import { CommonModule } from '@angular/common';
 import {
+  ViewChild,
+  type OnChanges,
   ChangeDetectionStrategy,
   Component,
   EventEmitter,
   Input,
-  OnChanges,
   Output,
   computed,
   inject,
   signal,
 } from '@angular/core';
+import { operatingAccessErrorKey } from '../../../billing/status/operating-access-hint.service';
+import { TillPostingFieldsComponent } from '../../../tills/components/till-posting-fields.component';
+import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { IbButtonDirective, IbDialogComponent } from '@intelibill/ui';
 import { TranslocoPipe } from '@jsverse/transloco';
@@ -201,9 +201,11 @@ export class SaleCancellationDialogComponent implements OnChanges {
       payload: {
         ...previous,
         ...(till ? { till } : {}),
+        // eslint-disable-next-line @typescript-eslint/no-non-null-assertion -- The editable draft requires a loaded cancellation preview.
         expectedVersion: this.preview()!.expectedVersion,
         reason: this.reason.trim(),
         goodsRecoveredConfirmed: this.goodsConfirmed,
+        // eslint-disable-next-line @typescript-eslint/no-non-null-assertion -- The confirmation flag belongs to the same loaded preview.
         cashRefundConfirmed: this.preview()!.requiresCashRefundConfirmation && this.cashConfirmed,
       },
     };
@@ -229,6 +231,7 @@ export class SaleCancellationDialogComponent implements OnChanges {
       );
       if (!this.current(owner, target, generation)) return;
       this.record.set(record);
+      // eslint-disable-next-line @typescript-eslint/no-non-null-assertion -- Preparation returns a frozen pending cancellation.
       await this.send(owner, target, generation, record, record.pending!.status === 'unknown');
     } catch {
       if (this.current(owner, target, generation))
@@ -298,6 +301,7 @@ export class SaleCancellationDialogComponent implements OnChanges {
     record: SaleCancellationDraftRecord,
     recovery: boolean,
   ) {
+    // eslint-disable-next-line @typescript-eslint/no-non-null-assertion -- Sending requires an existing pending operation.
     const pending = record.pending!;
     if (!this.current(owner, target, generation)) {
       await this.drafts.markUnknown(owner, target, pending.operationKey);

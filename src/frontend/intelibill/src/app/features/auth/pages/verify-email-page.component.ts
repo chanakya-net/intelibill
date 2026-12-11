@@ -1,5 +1,5 @@
 import { Location } from '@angular/common';
-import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
+import { type OnInit, ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -10,8 +10,8 @@ import { finalize } from 'rxjs';
 
 import { AuthService } from '../../../core/auth/auth.service';
 import { identityError } from '../../../core/auth/identity-errors';
-import { EmailVerification, IdentityFlowService } from '../../../core/auth/identity-flow.service';
-import { NATIVE_LANGUAGE_NAMES, SupportedLanguage } from '../../../core/i18n/language.constants';
+import { type EmailVerification, IdentityFlowService } from '../../../core/auth/identity-flow.service';
+import { NATIVE_LANGUAGE_NAMES } from '../../../core/i18n/language.constants';
 import { LocalizationService } from '../../../core/i18n/localization.service';
 import { InputValidators } from '../../../shared/forms/input-validation';
 import { AuthKitStylesComponent } from '../../../shared/styles/ui-kit/auth-kit-styles.component';
@@ -72,17 +72,19 @@ export class VerifyEmailPageComponent implements OnInit {
     if (fragment) {
       const params = new URLSearchParams(fragment);
       const purpose = params.get('purpose');
+      const challengeId = params.get('challengeId');
+      const token = params.get('token');
       if (
         ['enrollment', 'email-change'].includes(purpose ?? '') &&
         params.getAll('token').length === 1 &&
         params.getAll('challengeId').length === 1 &&
         params.getAll('purpose').length === 1 &&
-        params.get('challengeId') &&
-        params.get('token')
+        challengeId &&
+        token
       ) {
         this.proof = {
-          challengeId: params.get('challengeId')!,
-          token: params.get('token')!,
+          challengeId,
+          token,
           purpose: purpose as EmailVerification['purpose'],
         };
       }
@@ -138,7 +140,7 @@ export class VerifyEmailPageComponent implements OnInit {
   async onLanguageChanged(event: Event): Promise<void> {
     const select = event.target as HTMLSelectElement | null;
     if (select) {
-      await this.localizationService.setLanguage(select.value as SupportedLanguage);
+      await this.localizationService.setLanguage(select.value);
     }
   }
 

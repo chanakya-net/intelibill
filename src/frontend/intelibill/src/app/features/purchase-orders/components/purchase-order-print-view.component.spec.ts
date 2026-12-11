@@ -1,6 +1,7 @@
 import { LocalizationService } from '../../../core/i18n/localization.service';
 import { CommonModule } from '@angular/common';
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import type { ComponentFixture } from '@angular/core/testing';
+import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap } from '@angular/router';
 import { TranslocoTestingModule } from '@jsverse/transloco';
 import { readFileSync } from 'node:fs';
@@ -10,7 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthService } from '../../../core/auth/auth.service';
 import { ShopService } from '../../shops/services/shop.service';
-import { PurchaseOrderDetail } from '../services/purchase-order.service';
+import type { PurchaseOrderDetail } from '../services/purchase-order.service';
 import { PurchaseOrderService } from '../services/purchase-order.service';
 import { PurchaseOrderPrintViewComponent } from './purchase-order-print-view.component';
 
@@ -76,6 +77,7 @@ beforeEach(() => {
   });
 });
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('PurchaseOrderPrintViewComponent', () => {
   const purchaseOrderService = {
     getPurchaseOrderDetail: vi.fn(),

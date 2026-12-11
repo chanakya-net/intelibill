@@ -12,12 +12,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
-import {
-  IbButtonDirective,
-  IbPageHeaderComponent,
-  IbToastService,
-  type IbToastTone,
-} from '@intelibill/ui';
+import { IbButtonDirective, IbPageHeaderComponent, IbToastService, type IbToastTone } from '@intelibill/ui';
 import { LucideAlertTriangle } from '@lucide/angular';
 import { firstValueFrom } from 'rxjs';
 
@@ -30,33 +25,41 @@ import { ShopContextService } from '../../../core/context/shop-context.service';
 import { ShopPermissionsService } from '../../../core/layout/shop-permissions.service';
 import type { ShopScope } from '../../../core/context/shop-scope';
 import { AudioService } from '../../../core/services/audio.service';
-import { BarcodeDetection } from '../../../core/services/barcode-detector.service';
+import type { BarcodeDetection } from '../../../core/services/barcode-detector.service';
 import {
-  InventoryInboundDraftRow,
-  InventoryInboundSubmission,
-  InventoryInboundSubmissionChunk,
+  type InventoryInboundDraftRow,
+  type InventoryInboundSubmission,
+  type InventoryInboundSubmissionChunk,
   isPurchaseTaxModeConfirmed,
 } from '../../../core/storage/inventory-draft-indexeddb.service';
-import {
-  BarcodeLabelPrintDialogComponent,
-  type BarcodeLabelPrintCandidate,
-} from '../components/barcode-label-print-dialog.component';
-import {
+import { BarcodeLabelPrintDialogComponent, type BarcodeLabelPrintCandidate } from '../components/barcode-label-print-dialog.component';
+import type {
   AddInventoryBatchFailedRow,
   AddInventoryBatchResponse,
-  AddInventoryBatchRowRequest,
   AddInventoryBatchSucceededRow,
-  type BarcodeLabelPrintRequest,
+  BarcodeLabelPrintRequest,
 } from '../services/inventory.models';
-import { OPERATING_ACCESS_ERROR_KEYS, OperatingAccessHintService, operatingAccessErrorKey } from '../../billing/status/operating-access-hint.service';
+import {
+  OPERATING_ACCESS_ERROR_KEYS,
+  OperatingAccessHintService,
+  operatingAccessErrorKey,
+} from '../../billing/status/operating-access-hint.service';
 import { assertIntakeResponse, needsIntakeRecovery } from '../services/intake-response';
 import { BatchDraftStateService } from '../services/batch-draft-state.service';
 import { IntakeRoleRefusalService } from '../services/intake-role-refusal.service';
 import { BatchRowFormStateService } from '../services/batch-row-form-state.service';
 import { InventoryService } from '../services/inventory.service';
-import { SuppliersFacade } from '../../suppliers/state/suppliers.facade';
 import { BarcodeScannerDialogComponent } from '../../../shared/components/barcode-scanner-dialog.component';
-import { downloadBlob, openPdfBlobInNewTab } from '../../../shared/utils/blob-download.util';
+import {
+  buildSaveSummary,
+  canEditInterruptedSave,
+  mapRowsToRequest,
+  mapSuccessfulRowsToPrintCandidates,
+  openOrDownloadLabelBlob,
+  extractApiErrors,
+  getErrorCode,
+  getErrorDescription,
+} from './inventory-batch-mapping';
 import { BatchRowFormComponent } from '../components/batch-page/batch-row-form.component';
 import { BatchSaveResultsComponent } from '../components/batch-page/batch-save-results.component';
 
@@ -201,7 +204,7 @@ export class InventoryBatchPageComponent {
   }
 
   onPrintSuccessfulRows(rows: readonly AddInventoryBatchSucceededRow[]): void {
-    this.openBarcodeLabelPrintDialog(this.mapSuccessfulRowsToPrintCandidates(rows));
+    this.openBarcodeLabelPrintDialog(mapSuccessfulRowsToPrintCandidates(rows));
   }
 
   onBarcodeLabelPrintRequested(request: BarcodeLabelPrintRequest): void {
@@ -216,7 +219,7 @@ export class InventoryBatchPageComponent {
           return;
         }
 
-        this.openOrDownloadLabelBlob(blob);
+        openOrDownloadLabelBlob(blob);
         this.barcodeLabelPrintDialogVisible.set(false);
         this.barcodeLabelPrintCandidates.set([]);
       },
@@ -347,7 +350,7 @@ export class InventoryBatchPageComponent {
       }
       const refusal = failed.flatMap(row => row.errors).find(error => Object.hasOwn(OPERATING_ACCESS_ERROR_KEYS, error.code));
       if (refusal) this.access.reportRowRefusal(refusal.code, scope);
-      this.saveSummary.set(this.buildSaveSummary(requested, succeeded, failed));
+      this.saveSummary.set(buildSaveSummary(requested, succeeded, failed));
       if (failed.length === 0) {
         this.showSuccess('inventory.savedSuccess', succeeded.length, requested);
       } else {
@@ -356,7 +359,7 @@ export class InventoryBatchPageComponent {
       }
     } catch (error) {
       if (isScopeChangeError(error) || scope !== this.shopContext.scope() || this.hideDraft()) return;
-      await this.handleSaveError(error, scope, recovering, submission, requested, succeeded, failed, assertScope);
+      await this.handleSaveError(error, scope, recovering, submission, { requested, succeeded, failed }, assertScope);
     } finally {
       mutation.release();
       if (this.savingScope() === scope) this.savingScope.set(null);
@@ -366,7 +369,7 @@ export class InventoryBatchPageComponent {
   private async sendChunk(chunk: InventoryInboundSubmissionChunk, scope: ShopScope): Promise<AddInventoryBatchResponse> {
     try {
       return await firstValueFrom(this.inventoryService.addInventoryBatch(
-        { items: this.mapRowsToRequest(chunk.rows), operationKey: chunk.operationKey }, scope,
+        { items: mapRowsToRequest(chunk.rows), operationKey: chunk.operationKey }, scope,
       ));
     } finally {
       // Even a lost response or a late answer can follow a committed row in this shop.
@@ -376,9 +379,35 @@ export class InventoryBatchPageComponent {
 
   private async handleSaveError(
     error: unknown, scope: ShopScope, recovering: boolean, submission: InventoryInboundSubmission | null,
-    requested: number, succeeded: AddInventoryBatchSucceededRow[], failed: AddInventoryBatchFailedRow[],
+    progress: {
+      requested: number;
+      succeeded: AddInventoryBatchSucceededRow[];
+      failed: AddInventoryBatchFailedRow[];
+    },
     assertScope: () => void,
   ): Promise<void> {
+    const { requested, succeeded, failed } = progress;
+    const { key, securityDenied } = this.reportSaveRefusal(error, scope);
+    const editable = canEditInterruptedSave(error, recovering, succeeded, failed);
+    if (submission) {
+      this.draftState.markSubmissionInterrupted(submission);
+      if (!securityDenied && (editable || succeeded.length)) {
+        const settled = await this.settle(submission, succeeded, editable, scope, assertScope).catch(() => null);
+        if (settled === false) return;
+      }
+      if (scope !== this.shopContext.scope() || this.hideDraft()) return;
+      if (!securityDenied && (succeeded.length || failed.length)) {
+        this.saveSummary.set(buildSaveSummary(requested, succeeded, failed));
+      }
+      if (!editable) {
+        this.showWarn(key ?? 'inventory.saveInterrupted');
+        return;
+      }
+    }
+    this.showSaveError(error);
+  }
+
+  private reportSaveRefusal(error: unknown, scope: ShopScope) {
     const key = operatingAccessErrorKey(error);
     this.access.reportRefusal(error, scope);
     const authorityDenied = error instanceof HttpErrorResponse &&
@@ -391,36 +420,18 @@ export class InventoryBatchPageComponent {
       this.barcodeLabelPrintDialogVisible.set(false);
     }
 
-    // Only a first-request validation response can return frozen rows to editing.
-    const editable = !recovering && succeeded.length === 0 && failed.length === 0 &&
-      error instanceof HttpErrorResponse && error.status === 400;
-    if (submission) {
-      this.draftState.markSubmissionInterrupted(submission);
-      if (!securityDenied && (editable || succeeded.length)) {
-        const settled = await this.settle(submission, succeeded, editable, scope, assertScope).catch(() => null);
-        if (settled === false) return;
-      }
-      if (scope !== this.shopContext.scope() || this.hideDraft()) return;
-      if (!securityDenied && (succeeded.length || failed.length)) {
-        this.saveSummary.set(this.buildSaveSummary(requested, succeeded, failed));
-      }
-      if (!editable) {
-        this.showWarn(key ?? 'inventory.saveInterrupted');
-        return;
-      }
-    }
-    this.showSaveError(error);
+    return { key, securityDenied };
   }
 
   private showSaveError(error: unknown): void {
-    const apiErrors = this.extractApiErrors(error);
-    if (apiErrors.some((apiError) => this.getErrorCode(apiError) === 'Inventory.BatchLimitExceeded')) {
+    const apiErrors = extractApiErrors(error);
+    if (apiErrors.some((apiError) => getErrorCode(apiError) === 'Inventory.BatchLimitExceeded')) {
       this.showWarn('inventory.batchLimitReached');
     } else if (hasProblemCode(error, 'Inventory.QuantityPrecisionExceeded')) {
       this.showError('inventory.quantityPrecisionExceeded');
     } else {
-      const detail = apiErrors.map((apiError) => this.getErrorDescription(apiError)).find(Boolean);
-      detail ? this.showErrorWithDetail('inventory.saveFailed', detail) : this.showError('inventory.saveFailed');
+      const detail = apiErrors.map((apiError) => getErrorDescription(apiError)).find(Boolean);
+      this.showError('inventory.saveFailed', detail);
     }
   }
 
@@ -437,62 +448,6 @@ export class InventoryBatchPageComponent {
     return true;
   }
 
-  private buildSaveSummary(
-    requestedCount: number,
-    succeeded: readonly AddInventoryBatchSucceededRow[],
-    failed: readonly AddInventoryBatchFailedRow[],
-  ): AddInventoryBatchResponse {
-    return {
-      requestedCount,
-      successCount: succeeded.length,
-      failedCount: failed.length,
-      succeeded,
-      failed,
-    };
-  }
-
-  private mapRowsToRequest(
-    rows: readonly InventoryInboundDraftRow[],
-  ): readonly AddInventoryBatchRowRequest[] {
-    return rows.map((row) => ({
-      clientRowId: row.clientRowId,
-      itemName: row.itemName,
-      barcode: row.barcode,
-      itemDescription: row.itemDescription,
-      hsnCode: row.hsnCode,
-      uom: row.uom,
-      batchNumber: row.batchNumber,
-      quantity: row.quantity,
-      totalPurchaseCost: row.totalPurchaseCost,
-      mrp: row.mrp,
-      salesPrice: row.salesPrice,
-      taxRatePercent: row.taxRatePercent,
-      taxIncluded: row.taxIncluded,
-      // Rows are always sent with their own purchase mode. Only a submission frozen by an earlier
-      // release can lack it; that release sent the sales mode, so its resend repeats it unchanged.
-      // `purchaseTaxModeConfirmed` is draft bookkeeping and is deliberately not sent.
-      purchaseTaxIncluded: row.purchaseTaxIncluded ?? row.taxIncluded,
-      expiryDate: row.expiryDate,
-      manufacturingDate: row.manufacturingDate,
-      supplierId: row.supplierId,
-      referenceNumber: row.referenceNumber,
-      notes: row.notes,
-      performedAt: row.performedAt,
-    }));
-  }
-
-  private mapSuccessfulRowsToPrintCandidates(
-    rows: readonly AddInventoryBatchSucceededRow[],
-  ): readonly BarcodeLabelPrintCandidate[] {
-    return rows.map((row) => ({
-      itemId: row.result.itemId,
-      itemName: row.result.itemName,
-      barcode: row.result.barcode,
-      inventoryBatchId: row.result.inventoryBatchId,
-      quantity: row.result.batchQuantity,
-    }));
-  }
-
   private openBarcodeLabelPrintDialog(items: readonly BarcodeLabelPrintCandidate[]): void {
     if (items.length === 0) {
       return;
@@ -500,14 +455,6 @@ export class InventoryBatchPageComponent {
 
     this.barcodeLabelPrintCandidates.set(items);
     this.barcodeLabelPrintDialogVisible.set(true);
-  }
-
-  private openOrDownloadLabelBlob(blob: Blob): void {
-    try {
-      openPdfBlobInNewTab(blob);
-    } catch {
-      downloadBlob(blob, 'barcode-labels.pdf');
-    }
   }
 
   private showInfo(key: string): void {
@@ -518,11 +465,7 @@ export class InventoryBatchPageComponent {
     this.notify('warn', key, 3000);
   }
 
-  private showError(key: string): void {
-    this.notify('error', key, 3500);
-  }
-
-  private showErrorWithDetail(key: string, detail: string): void {
+  private showError(key: string, detail?: string): void {
     this.notify('error', key, 3500, detail);
   }
 
@@ -542,28 +485,6 @@ export class InventoryBatchPageComponent {
   ): void {
     const tone: IbToastTone = severity === 'error' ? 'danger' : severity;
     this.toastService.show(tone, this.translocoService.translate(key), detail, life);
-  }
-
-  private extractApiErrors(error: unknown): readonly Record<string, unknown>[] {
-    if (!error || typeof error !== 'object') return [];
-    const candidate = (error as { error?: unknown }).error;
-    if (!candidate || typeof candidate !== 'object') return [];
-    const rawErrors = (candidate as { errors?: unknown }).errors;
-    return Array.isArray(rawErrors)
-      ? rawErrors.filter(
-          (entry): entry is Record<string, unknown> => !!entry && typeof entry === 'object',
-        )
-      : [];
-  }
-
-  private getErrorCode(apiError: Record<string, unknown>): string {
-    const code = apiError['code'] ?? apiError['Code'];
-    return typeof code === 'string' ? code : '';
-  }
-
-  private getErrorDescription(apiError: Record<string, unknown>): string {
-    const description = apiError['description'] ?? apiError['Description'];
-    return typeof description === 'string' ? description : '';
   }
 
   private flashRow(clientRowId: string): void {

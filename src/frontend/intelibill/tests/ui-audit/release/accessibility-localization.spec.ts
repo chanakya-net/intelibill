@@ -1,10 +1,13 @@
-import AxeBuilder from '@axe-core/playwright';
+import { requiredValue } from '../../helpers/required-value';
+import type { Route } from '@playwright/test';
 import { expect, test, type Page, type Locator } from '@playwright/test';
 import { resolve } from 'node:path';
 import { readFileSync, mkdirSync } from 'node:fs';
 import { SUPPORTED_LANGUAGES } from '../../../src/app/core/i18n/language.constants';
 import { startPurchaseReceivingServer, session, PO } from './purchase-receiving-server';
 import { accessibilityFixtures, LONG_NAME, SALE } from './accessibility-localization-fixtures';
+import { settle, scan, layout } from './accessibility-layout.helpers';
+
 const BUILD = resolve(__dirname, '../../../dist/INVENTORY/browser');
 // Screenshots go to the ignored audit output; set ACCESSIBILITY_LOCALIZATION_EVIDENCE to a folder
 // (e.g. docs/reviews/2026-11-09-accessible-localized-workflows-evidence) to refresh review evidence.
@@ -32,88 +35,6 @@ test.beforeEach(async ({ page }) => {
 });
 test.afterEach(async () => server.close());
 test.beforeEach(async ({ page }) => page.setDefaultTimeout(10000));
-async function settle(page: Page) {
-  await page.evaluate(async () => {
-    await document.fonts.ready;
-    await Promise.all(
-      document
-        .getAnimations()
-        .filter((a) => a.effect?.getTiming().iterations !== Infinity)
-        .map((a) => a.finished.catch(() => {})),
-    );
-  });
-}
-async function scan(page: Page, selector: string) {
-  // Full-page scans use a fixed viewport origin so sticky shell controls do not
-  // partially obscure a target left above the viewport by the preceding journey.
-  if (selector !== '.ib-modal' && selector !== '.account-statement-dialog') {
-    await page.evaluate(() => window.scrollTo(0, 0));
-  }
-  await settle(page);
-  const result = await new AxeBuilder({ page })
-    .include(selector)
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
-    .analyze();
-  expect(
-    result.violations.map((v) => ({
-      id: v.id,
-      impact: v.impact,
-      nodes: v.nodes.map((n) => ({ target: n.target, html: n.html, summary: n.failureSummary })),
-    })),
-    `axe ${selector}`,
-  ).toEqual([]);
-}
-async function layout(page: Page, root: Locator) {
-  expect(
-    await page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
-    JSON.stringify(
-      await page.locator('body *').evaluateAll((nodes) =>
-        nodes
-          .filter(
-            (e) =>
-              e.getBoundingClientRect().right > innerWidth + 1 && e.getBoundingClientRect().width,
-          )
-          .map((e) => ({
-            tag: e.tagName,
-            cls: e.className,
-            text: e.textContent?.slice(0, 100),
-            w: e.getBoundingClientRect().width,
-            right: e.getBoundingClientRect().right,
-          }))
-          .slice(0, 20),
-      ),
-    ),
-  ).toBeLessThanOrEqual(1);
-  for (const region of await root
-    .locator(
-      '.statement-table-wrap, .cases-table-wrap, .ib-table-wrap, .p-datatable-table-container, .invoice__items-scroll',
-    )
-    .all()) {
-    if (await region.evaluate((el) => el.scrollWidth > el.clientWidth + 1)) {
-      await expect(region).toHaveAttribute('role', 'region');
-      await expect(region).toHaveAccessibleName(/.+/);
-      await region.focus();
-      await page.keyboard.press('ArrowRight');
-      await expect.poll(() => region.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
-    }
-  }
-  const clipped = await root.locator('button,[role="alert"],.field-error').evaluateAll((nodes) =>
-    nodes
-      .filter((el) => {
-        const r = el.getBoundingClientRect();
-        if (
-          !r.width ||
-          !r.height ||
-          getComputedStyle(el).visibility === 'hidden' ||
-          el.closest('table')
-        )
-          return false;
-        return r.left < -1 || r.right > innerWidth + 1 || el.scrollWidth > el.clientWidth + 2;
-      })
-      .map((el) => ({ text: el.textContent?.trim(), class: el.className })),
-  );
-  expect(clipped, 'clipped action/error boxes').toEqual([]);
-}
 async function capture(page: Page, lang: string, mode: string, view: string) {
   if (lang !== 'ta-IN' || mode === '200pct-reflow') return;
   mkdirSync(EVIDENCE, { recursive: true });
@@ -312,7 +233,7 @@ test('keyboard_checkout_returns_focus and same-key unknown recovery', async ({ p
   await expect.poll(() => controls.salePosts.length).toBe(1);
   await page.keyboard.press('Enter');
   expect(controls.salePosts).toHaveLength(1);
-  await controls.held.shift()!();
+  await requiredValue(controls.held.shift())();
   const success = page.getByRole('dialog', { name: 'Sale Recorded', exact: true });
   await expect(success).toBeVisible();
   await expect(success.locator('[data-dialog-initial-focus]')).toBeFocused();
@@ -352,7 +273,7 @@ test('account guarded Escape, field association and unknown reopen', async ({ pa
   await expect.poll(() => controls.paymentPosts.length).toBe(1);
   await page.keyboard.press('Escape');
   await expect(d).toBeVisible();
-  await controls.held.shift()!();
+  await requiredValue(controls.held.shift())();
   await expect(d.locator('.ib-modal__header button')).toBeEnabled();
   await page.keyboard.press('Escape');
   await expect(d).toBeHidden();
@@ -379,6 +300,7 @@ test('account guarded Escape, field association and unknown reopen', async ({ pa
 });
 test('receiving initial/return focus, linked error and unknown Escape recovery', async ({
   page,
+// eslint-disable-next-line max-lines-per-function -- Keep the ordered journey in one browser session and trace.
 }) => {
   server.setMode('reject');
   const { d, opener } = await receiving(page);
@@ -403,7 +325,7 @@ test('receiving initial/return focus, linked error and unknown Escape recovery',
   );
   await expect(rows).toHaveCount(1);
   const receiptUrl = `**/api/purchase-orders/${PO}/receipts`;
-  const fieldRejection = async (route: import('@playwright/test').Route) => {
+  const fieldRejection = async (route: Route) => {
     const response = await route.fetch();
     await route.fulfill({
       response,
@@ -459,7 +381,7 @@ test('receiving initial/return focus, linked error and unknown Escape recovery',
     await expect(field).not.toHaveAttribute('aria-invalid', 'true');
     await expect(field).not.toHaveAttribute('aria-describedby', /.+/);
   }
-  const original = server.posts.at(-1)!.raw;
+  const original = requiredValue(server.posts.at(-1)).raw;
   await expect(d.getByRole('button', { name: 'Retry same receipt', exact: true })).toBeEnabled();
   await page.keyboard.press('Escape');
   await expect(d).toBeHidden();
@@ -470,7 +392,7 @@ test('receiving initial/return focus, linked error and unknown Escape recovery',
   ).toBeVisible();
   await activate(d.getByRole('button', { name: 'Retry same receipt', exact: true }));
   await expect.poll(() => server.posts.length).toBe(3);
-  expect(server.posts.at(-1)!.raw).toBe(original);
+  expect(requiredValue(server.posts.at(-1)).raw).toBe(original);
 });
 
 test('repeated product and lot controls preserve separate line identities', async ({ page }) => {

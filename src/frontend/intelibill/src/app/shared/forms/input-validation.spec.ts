@@ -2,6 +2,7 @@ import { FormControl, FormGroup } from '@angular/forms';
 
 import { InputValidators, gstinStateCode, isValidGstin } from './input-validation';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('InputValidators', () => {
   it('rejects required text containing only whitespace', () => {
     const control = new FormControl('   ', InputValidators.requiredText(20));

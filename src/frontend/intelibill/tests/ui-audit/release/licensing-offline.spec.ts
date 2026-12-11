@@ -1,3 +1,4 @@
+import { requiredValue } from '../../helpers/required-value';
 import { existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -83,21 +84,21 @@ if (liveScenario === 'ordinary-expiry') {
 
     // Context 1: pin exact validUntil - 1 ms during submission -> issues A/2627/000001.
     const ctxAllowed = await browser.newContext({ locale: 'en-IN', timezoneId: 'Asia/Kolkata', serviceWorkers: 'allow' });
-    let allowedDigest = '';
+    let allowedDigest: string;
     try {
       const page = await ctxAllowed.newPage();
       await page.clock.install({ time: fixed });
       await enableWithFixture(page, signer, server.origin, { now: () => fixed, fields: { validUntil } });
       await ctxAllowed.unrouteAll({ behavior: 'ignoreErrors' });
-      await goOfflineFromWorker(page, ctxAllowed, () => server!.assets.requests.length);
+      await goOfflineFromWorker(page, ctxAllowed, () => requiredValue(server).assets.requests.length);
       await addBatchToCart(page);
       await page.clock.setFixedTime(endMs - 1);
       await submit(page).click();
       await expect(queuedDialog(page)).toContainText('A/2627/000001');
       const [row] = await readQueueRows(page);
       allowedDigest = sha256Hex(JSON.stringify(row.payload));
-      expect((await readLeaseRow(page))!.lease).toMatchObject({ nextNumber: 2, remainingCount: 99 });
-      expect((await readLeaseRow(page))!.claim ?? null).toBeNull();
+      expect(requiredValue((await readLeaseRow(page))).lease).toMatchObject({ nextNumber: 2, remainingCount: 99 });
+      expect(requiredValue((await readLeaseRow(page))).claim ?? null).toBeNull();
     } finally {
       await ctxAllowed.close();
     }
@@ -109,7 +110,7 @@ if (liveScenario === 'ordinary-expiry') {
       await page.clock.install({ time: fixed });
       await enableWithFixture(page, signer, server.origin, { now: () => fixed, fields: { validUntil } });
       await ctxRefused.unrouteAll({ behavior: 'ignoreErrors' });
-      await goOfflineFromWorker(page, ctxRefused, () => server!.assets.requests.length);
+      await goOfflineFromWorker(page, ctxRefused, () => requiredValue(server).assets.requests.length);
       await addBatchToCart(page);
       const before = await durableState(page);
       expect(before).toMatchObject({ nextNumber: 1, remainingCount: 100, claim: null, queueCount: 0 });
@@ -128,13 +129,16 @@ if (liveScenario === 'ordinary-expiry') {
     };
   });
 
-  test('clock rollback beyond 5s tolerance latches across restore and offline reload until later signed verification', async ({ page, context }) => {
+  test('clock rollback beyond 5s tolerance latches across restore and offline reload until later signed verification', async ({
+    page,
+    context
+  }) => {
     server = await startPurchaseReceivingServer(PINNED_BUILD);
     const fixed = Math.floor(Date.now() / 1_000) * 1_000;
     let serverNow = fixed;
     await page.clock.install({ time: fixed });
     const fixture = await enableWithFixture(page, signer, server.origin, { now: () => serverNow });
-    await goOfflineFromWorker(page, context, () => server!.assets.requests.length);
+    await goOfflineFromWorker(page, context, () => requiredValue(server).assets.requests.length);
 
     await page.clock.setSystemTime(fixed + 120_000);
     await addBatchToCart(page);
@@ -152,7 +156,7 @@ if (liveScenario === 'ordinary-expiry') {
     await page.clock.setSystemTime(fixed + 114_000);
     const before = await durableState(page);
     await expectClockRefusal(page, before);
-    expect((await readClockRow(page))!.checkpoint['blocked']).toMatchObject({ reason: 'WallClockMovedBack' });
+    expect(requiredValue((await readClockRow(page))).checkpoint['blocked']).toMatchObject({ reason: 'WallClockMovedBack' });
 
     // Restoring wall time and reloading offline keep the refusal latched.
     await page.clock.setSystemTime(fixed + 180_000);
@@ -160,7 +164,7 @@ if (liveScenario === 'ordinary-expiry') {
 
     await page.reload();
     await page.locator('.shell-main').waitFor({ timeout: 30_000 });
-    expect((await readClockRow(page))!.checkpoint['blocked']).toMatchObject({ reason: 'WallClockMovedBack' });
+    expect(requiredValue((await readClockRow(page))).checkpoint['blocked']).toMatchObject({ reason: 'WallClockMovedBack' });
     await addBatchToCart(page);
     await expectClockRefusal(page, before);
 
@@ -170,16 +174,18 @@ if (liveScenario === 'ordinary-expiry') {
     await context.setOffline(false);
     await forceVerifiedRefresh(page, fixture);
 
-    const refreshed = fixture.delivered.at(-1)!;
+    const refreshed = requiredValue(fixture.delivered.at(-1));
     await expect.poll(async () => (await readClockRow(page))?.checkpoint['permitId'], { timeout: 30_000 }).toBe(refreshed.fields.permitId);
-    expect((await readClockRow(page))!.checkpoint['blocked']).toBeNull();
+    expect(requiredValue((await readClockRow(page))).checkpoint['blocked']).toBeNull();
 
     await context.setOffline(true);
     await submit(page).click();
     await expect(queuedDialog(page)).toContainText('A/2627/000002');
     const rowsAfter = await readQueueRows(page);
-    expect(sha256Hex(JSON.stringify(rowsAfter.find((r) => r.invoiceNumber === 'A/2627/000001')!.payload))).toBe(firstSha);
-    expect(rowsAfter.find((r) => r.invoiceNumber === 'A/2627/000002')!.payload['licenceEvidence']['permitId']).toBe(refreshed.fields.permitId);
+    expect(sha256Hex(JSON.stringify(requiredValue(rowsAfter.find((r) => r.invoiceNumber === 'A/2627/000001')).payload))).toBe(firstSha);
+    expect(requiredValue(rowsAfter.find((r) => r.invoiceNumber === 'A/2627/000002')).payload['licenceEvidence']['permitId']).toBe(
+      refreshed.fields.permitId
+    );
 
     evidenceLog['clockRollback'] = {
       rollbackDeltaMs: -6_000, latchReason: 'WallClockMovedBack', firstPayloadSha256: firstSha,
@@ -187,13 +193,16 @@ if (liveScenario === 'ordinary-expiry') {
     };
   });
 
-  test('unseen renewal and stale previews keep held deadline; verified reconnect renews only future invoices', async ({ page, context }) => {
+  test('unseen renewal and stale previews keep held deadline; verified reconnect renews only future invoices', async ({
+    page,
+    context
+  }) => {
     server = await startPurchaseReceivingServer(PINNED_BUILD);
     await page.clock.install();
     const fixture = await enableWithFixture(page, signer, server.origin);
-    const original = fixture.delivered.at(-1)!;
+    const original = requiredValue(fixture.delivered.at(-1));
 
-    await goOfflineFromWorker(page, context, () => server!.assets.requests.length);
+    await goOfflineFromWorker(page, context, () => requiredValue(server).assets.requests.length);
     await addBatchToCart(page);
     await submit(page).click();
     await expect(queuedDialog(page)).toContainText('A/2627/000001');
@@ -235,7 +244,7 @@ if (liveScenario === 'ordinary-expiry') {
     await context.setOffline(true);
     await submit(page).click();
     await expect(queuedDialog(page)).toContainText('A/2627/000101');
-    const second = (await readQueueRows(page)).find((r) => r.invoiceNumber === 'A/2627/000101')!;
+    const second = requiredValue((await readQueueRows(page)).find((r) => r.invoiceNumber === 'A/2627/000101'));
     expect(second.payload['licenceEvidence']['leaseId']).toBe(renewedLease);
     expect(second.payload['licenceEvidence']['signedPermit']).not.toBe(original.token);
 
@@ -250,7 +259,7 @@ if (liveScenario === 'ordinary-expiry') {
   test('security-barred upload keeps the queued invoice on the device, unsent and byte-identical', async ({ page, context }) => {
     server = await startPurchaseReceivingServer(PINNED_BUILD);
     await enableWithFixture(page, signer, server.origin);
-    await goOfflineFromWorker(page, context, () => server!.assets.requests.length);
+    await goOfflineFromWorker(page, context, () => requiredValue(server).assets.requests.length);
     await addBatchToCart(page);
     await submit(page).click();
     await expect(queuedDialog(page)).toContainText('A/2627/000001');

@@ -1,3 +1,4 @@
+import { requiredValue } from '../../helpers/required-value';
 import {
   chromium,
   expect,
@@ -5,7 +6,6 @@ import {
   test,
   webkit,
   type BrowserType,
-  type Locator,
   type Page,
 } from '@playwright/test';
 
@@ -34,6 +34,7 @@ const VIEWPORTS = [
   { width: 1440, height: 900, summaryColumns: 4 },
 ] as const;
 
+// eslint-disable-next-line max-lines-per-function -- Keep the suite title, hooks and project filters scoped to these tests.
 test.describe('purchase-orders-list', () => {
   test('renders statuses, dense and long values, filters, pagination, and detail navigation', async ({
     page,
@@ -95,6 +96,7 @@ test.describe('purchase-orders-list', () => {
     }
   });
 
+  // eslint-disable-next-line max-lines-per-function -- Keep the ordered journey in one browser session and trace.
   test('wires filter controls and permitted popup actions deterministically', async ({ page }) => {
     const scenario = createPurchaseOrdersScenario({ orders: PURCHASE_ORDER_STATUSES });
     const collector = collectBrowserFailures(page);
@@ -155,7 +157,7 @@ test.describe('purchase-orders-list', () => {
       await resetForActions;
       const draftRow = rowForStatus(page, 'Draft');
       const actionMenu = page.locator('.po-row-action-menu');
-      const mobile = page.viewportSize()!.width <= 720;
+      const mobile = requiredValue(page.viewportSize()).width <= 720;
       if (mobile) {
         await draftRow.locator('.po-row-action-menu-trigger').click();
         await expect(actionMenu).toContainText('Edit Purchase Order Draft');
@@ -216,6 +218,7 @@ test.describe('purchase-orders-list', () => {
     }
   });
 
+  // eslint-disable-next-line no-empty-pattern -- Playwright requires destructuring before the testInfo argument.
   test('keeps responsive values, bounds, and localized controls usable across the matrix', async ({}, testInfo) => {
     test.skip(
       testInfo.project.name !== 'chromium-mobile',
@@ -237,7 +240,7 @@ test.describe('purchase-orders-list', () => {
     }
 
     for (const locale of SUPPORTED_LANGUAGES) {
-      for (const viewport of [VIEWPORTS[0], VIEWPORTS.at(-1)!]) {
+      for (const viewport of [VIEWPORTS[0], requiredValue(VIEWPORTS.at(-1))]) {
         await withPurchaseOrdersPage(
           chromium,
           viewport,
@@ -269,7 +272,7 @@ async function assertActionControls(page: Page, canManage: boolean): Promise<voi
     const trigger = rowForStatus(page, status).locator('.po-row-action-menu-trigger');
     await expect(trigger).toHaveCount(canManage && status !== 'Cancelled' ? 1 : 0);
     if (canManage && status !== 'Cancelled') {
-      if (page.viewportSize()!.width <= 720) await expect(trigger).toBeVisible();
+      if (requiredValue(page.viewportSize()).width <= 720) await expect(trigger).toBeVisible();
       else await expect(trigger).toBeHidden();
     }
   }
@@ -281,7 +284,7 @@ function waitForListRequest(
   optionalMatches?: (url: URL) => boolean,
 ) {
   const label = typeof labelOrMatches === 'string' ? labelOrMatches : 'list';
-  const matches = typeof labelOrMatches === 'function' ? labelOrMatches : optionalMatches!;
+  const matches = typeof labelOrMatches === 'function' ? labelOrMatches : requiredValue(optionalMatches);
   return page
     .waitForRequest(
       (request) => {
@@ -340,8 +343,8 @@ async function assertResponsivePurchaseOrders(
   const menuButton = page.locator('.po-row-action-menu-trigger').last();
 
   await expect(surface).toBeVisible();
-  await expect(supplier).toHaveAttribute('title', LONG_PURCHASE_ORDER.supplierName!);
-  await expect(reference).toHaveAttribute('title', LONG_PURCHASE_ORDER.supplierReference!);
+  await expect(supplier).toHaveAttribute('title', requiredValue(LONG_PURCHASE_ORDER.supplierName));
+  await expect(reference).toHaveAttribute('title', requiredValue(LONG_PURCHASE_ORDER.supplierReference));
   if (viewport.width <= 720) await expect(menuButton).toBeVisible();
   else await expect(menuButton).toBeHidden();
 
@@ -430,7 +433,7 @@ async function assertLocalizedLabels(
   await expect(tableHeader).toContainText(labels.statusLabel);
   await expect(tableHeader).toContainText(labels.list.supplier);
   await expect(tableHeader).toContainText(labels.list.supplierReference);
-  if (page.viewportSize()!.width <= 720)
+  if (requiredValue(page.viewportSize()).width <= 720)
     await expect(page.getByRole('button', { name: labels.actionsLabel }).first()).toBeVisible();
   else await expect(page.locator('.po-row-actions').first()).toBeVisible();
 }

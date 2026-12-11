@@ -6,6 +6,7 @@ import { type Observable, Subject, of, throwError } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { type AccountDevicePermits, type DevicePermit, DevicePermitApi, remaining } from './device-permit-api.service';
 import { DevicePermitPanelComponent } from './device-permit-panel.component';
+import { requiredValue } from '../../../../tests/helpers/required-value';
 
 const account = '33333333-3333-4333-8333-333333333333';
 const shop = '11111111-1111-4111-8111-111111111111';
@@ -31,7 +32,10 @@ function render(read: (account: string, shop?: string | null) => Observable<Acco
   view.componentRef.setInput('account', account);
   view.componentRef.setInput('shops', [{ shopId: shop, shopName: 'Fixture Shop' }]);
   view.detectChanges();
-  const text = (id: string) => (view.nativeElement as HTMLElement).querySelector(`[data-testid="${id}"]`)?.textContent?.replace(/\s+/g, ' ').trim();
+  const text = (id: string) => (view.nativeElement as HTMLElement).querySelector(`[data-testid="${id}"]`)?.textContent?.replace(
+    /\s+/g,
+    ' '
+  ).trim();
   return { view, page: view.nativeElement as HTMLElement, text, spy, capabilities };
 }
 
@@ -40,6 +44,7 @@ afterEach(() => {
   TestBed.resetTestingModule();
 });
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('device permission panel', () => {
   it('shows the exact known end and the remaining time from the server evaluation, never the browser clock', () => {
     vi.useFakeTimers({ now: new Date('2031-01-01T00:00:00Z') });
@@ -103,9 +108,9 @@ describe('device permission panel', () => {
     const answers: Subject<AccountDevicePermits>[] = [];
     const { view, page, spy, capabilities } = render(() => {
       answers.push(new Subject());
-      return answers.at(-1)!;
+      return requiredValue(answers.at(-1));
     }, ['security-administrator']);
-    const select = page.querySelector<HTMLSelectElement>('#device-permit-shop')!;
+    const select = requiredValue(page.querySelector<HTMLSelectElement>('#device-permit-shop'));
     select.value = shop;
     select.dispatchEvent(new Event('change'));
     expect(spy).toHaveBeenLastCalledWith(account, shop);
@@ -146,13 +151,13 @@ describe('device permission panel', () => {
     const page = view.nativeElement as HTMLElement;
     const select = page.querySelector<HTMLSelectElement>('#device-permit-shop');
     expect(select).not.toBeNull();
-    expect([...select!.options].map(option => option.value)).toEqual(['', shop, otherShop]);
+    expect([...requiredValue(select).options].map(option => option.value)).toEqual(['', shop, otherShop]);
 
-    select!.value = otherShop;
-    select!.dispatchEvent(new Event('change'));
+    requiredValue(select).value = otherShop;
+    requiredValue(select).dispatchEvent(new Event('change'));
     view.detectChanges();
     expect(spy).toHaveBeenLastCalledWith(account, otherShop);
-    expect([...page.querySelector<HTMLSelectElement>('#device-permit-shop')!.options].map(option => option.value))
+    expect([...requiredValue(page.querySelector<HTMLSelectElement>('#device-permit-shop')).options].map(option => option.value))
       .toEqual(['', shop, otherShop]);
 
     spy.mockReturnValueOnce(of(seen([], null)));

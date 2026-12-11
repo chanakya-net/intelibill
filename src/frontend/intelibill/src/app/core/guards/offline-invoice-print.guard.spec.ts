@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
-import { ActivatedRouteSnapshot, Router, RouterStateSnapshot, convertToParamMap } from '@angular/router';
+import type { ActivatedRouteSnapshot, RouterStateSnapshot } from '@angular/router';
+import { Router, convertToParamMap } from '@angular/router';
 import { firstValueFrom, isObservable, of } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -7,6 +8,7 @@ import { OfflineInvoiceAccessService } from '../../features/sales/services/offli
 import { AuthService } from '../auth/auth.service';
 import { offlineInvoicePrintGuard } from './offline-invoice-print.guard';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('offlineInvoicePrintGuard', () => {
   const authService = {
     isAuthenticated: vi.fn(),

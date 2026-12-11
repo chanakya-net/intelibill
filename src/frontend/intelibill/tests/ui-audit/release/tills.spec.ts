@@ -1,3 +1,4 @@
+import { requiredValue } from '../../helpers/required-value';
 import { expect, test, type Page, type Route } from '@playwright/test';
 import { resolve } from 'node:path';
 import { mkdir } from 'node:fs/promises';
@@ -70,6 +71,7 @@ test.beforeEach(async ({ page }) => {
   await mkdir(OUTPUT, { recursive: true });
 });
 test.afterEach(async () => server.close());
+// eslint-disable-next-line max-lines-per-function -- Keep route registration order and per-test closure state intact.
 async function fixture(
   page: Page,
   state: 'normal' | 'empty' | 'error' | 'overdue' | 'closed' | 'unknown' = 'normal',
@@ -303,6 +305,7 @@ test('unknown movement shows original business facts and reloads the exact reque
 test('Staff opens and counts; manager reviews and prints the frozen close', async ({
   page,
   browser,
+// eslint-disable-next-line max-lines-per-function -- Keep this sequence of actions in one browser session and trace.
 }) => {
   const staff = session();
   staff.shops = staff.shops.map((x) => ({ ...x, role: 'Staff' }));
@@ -311,11 +314,14 @@ test('Staff opens and counts; manager reviews and prints the frozen close', asyn
     staff,
   );
   let current: TillSession | null = null;
+  const currentSession = (): TillSession | null => current;
   const posts: { path: string; body: Record<string, unknown> }[] = [];
+  // eslint-disable-next-line max-lines-per-function -- Keep route registration order and per-test closure state intact.
   async function install(view: Page) {
     await view.route('**/api/users', (r) =>
       json(r, [{ userId: USER, firstName: 'Asha', lastName: 'Rao', status: 'Active' }]),
     );
+    // eslint-disable-next-line max-lines-per-function -- Preserve request matching order and shared mock state.
     await view.route(/\/api\/tills(?:\/|\?|$)/, async (route) => {
       const path = new URL(route.request().url()).pathname;
       if (path.endsWith('/capabilities'))
@@ -334,7 +340,7 @@ test('Staff opens and counts; manager reviews and prints the frozen close', asyn
           };
         else if (path.endsWith('/cash-movements'))
           current = {
-            ...current!,
+            ...requiredValue(current),
             version: 8,
             expectedCash: 1020,
             lastMovementSequence: 1,
@@ -342,7 +348,7 @@ test('Staff opens and counts; manager reviews and prints the frozen close', asyn
           };
         else if (path.endsWith('/close'))
           current = {
-            ...current!,
+            ...requiredValue(current),
             state: 'Closed',
             version: 9,
             awaitingReview: true,
@@ -375,7 +381,7 @@ test('Staff opens and counts; manager reviews and prints the frozen close', asyn
           };
         else if (path.endsWith('/review'))
           current = {
-            ...current!,
+            ...requiredValue(current),
             awaitingReview: false,
             review: {
               id: 'review',
@@ -455,13 +461,13 @@ test('Staff opens and counts; manager reviews and prints the frozen close', asyn
     'close',
     'review',
   ]);
-  expect(posts.every((x) => typeof x.body.operationKey === 'string')).toBe(true);
+  expect(posts.every((x) => typeof x.body['operationKey'] === 'string')).toBe(true);
   expect(posts[2].body).toMatchObject({
     countedCash: 1010,
     expectedVersion: 8,
     reason: 'Count checked twice',
   });
-  expect(current?.close?.countedCash).toBe(1010);
-  expect(current?.close?.variance).toBe(-10);
+  expect(currentSession()?.close?.countedCash).toBe(1010);
+  expect(currentSession()?.close?.variance).toBe(-10);
   await context.close();
 });

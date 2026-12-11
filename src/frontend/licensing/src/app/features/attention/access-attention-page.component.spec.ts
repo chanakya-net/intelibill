@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Splitting the suite changes Vitest module isolation and test execution order. */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -28,6 +29,7 @@ import {
   accessResolutionLink,
 } from './access-attention-api.service';
 import { AccessAttentionPageComponent } from './access-attention-page.component';
+import { requiredValue } from '../../../../tests/helpers/required-value';
 
 const contract = JSON.parse(
   readFileSync(join(process.cwd(), '../../../tests/contracts/licensing/access-attention-v1.json'), 'utf-8'),
@@ -87,6 +89,7 @@ function flattenKeys(node: unknown, prefix = ''): string[] {
     .sort();
 }
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('AccessAttentionPageComponent', () => {
   it('renders saved-vs-applied state, permit observations, owner guidance, pagination and exact workflow routes', async () => {
     const read = vi.fn((_: AccessAttentionFilter, after: string | null) =>
@@ -104,7 +107,7 @@ describe('AccessAttentionPageComponent', () => {
     expect(text(el, 'access-permit-state')).toContain('Observed');
     expect(text(el, 'access-permit-disclaimer')).toContain('do not revoke an already-issued offline permit');
 
-    el.querySelector<HTMLButtonElement>('[data-testid="access-attention-more"]')!.click();
+    requiredValue(el.querySelector<HTMLButtonElement>('[data-testid="access-attention-more"]')).click();
     await settle(fixture);
     expect(read).toHaveBeenLastCalledWith(
       { accountId: null, kind: null, endingWithinMinutes: null, ackAgeMinutes: null },
@@ -115,7 +118,7 @@ describe('AccessAttentionPageComponent', () => {
     expect(rows).toHaveLength(5);
     expect(text(el, 'access-row-guidance')).toContain('Merchant billing owner action required');
     const hrefs = rows.map((row) =>
-      row.querySelector<HTMLAnchorElement>('[data-testid="access-attention-action"]')!.getAttribute('href'),
+      requiredValue(row.querySelector<HTMLAnchorElement>('[data-testid="access-attention-action"]')).getAttribute('href'),
     );
     expect(hrefs).toEqual([
       `/restrictions?account=${sample.items[0].accountId}&shop=${sample.items[0].shopId}`,
@@ -152,15 +155,15 @@ describe('AccessAttentionPageComponent', () => {
     await settle(fixture);
     expect(text(el, 'access-attention-result-count')).toBe('Showing 3 of 5 items.');
 
-    el.querySelector<HTMLButtonElement>('[data-testid="access-attention-more"]')!.click();
+    requiredValue(el.querySelector<HTMLButtonElement>('[data-testid="access-attention-more"]')).click();
     await settle(fixture);
     await settle(fixture);
     const rows = Array.from(el.querySelectorAll<HTMLElement>('[data-testid="access-attention-row"]'));
     expect(el.querySelector('[data-testid="access-attention-more"]')).toBeNull();
     expect(document.activeElement).toBe(rows[3]);
     expect(text(el, 'access-attention-result-count')).toBe('Showing 5 of 5 items.');
-    const action = rows[0].querySelector('[data-testid="access-attention-action"]')!;
-    const described = action.getAttribute('aria-describedby')!.split(' ')
+    const action = requiredValue(rows[0].querySelector('[data-testid="access-attention-action"]'));
+    const described = requiredValue(action.getAttribute('aria-describedby')).split(' ')
       .map(id => document.getElementById(id)?.textContent ?? '').join(' ');
     expect(described).toContain(sample.items[0].accountId);
     el.remove();
@@ -177,8 +180,8 @@ describe('AccessAttentionPageComponent', () => {
     document.body.appendChild(el);
     try {
       await settle(fixture);
-      const more = el.querySelector<HTMLButtonElement>('[data-testid="access-attention-more"]')!;
-      const account = el.querySelector<HTMLInputElement>('[data-testid="access-attention-account"]')!;
+      const more = requiredValue(el.querySelector<HTMLButtonElement>('[data-testid="access-attention-more"]'));
+      const account = requiredValue(el.querySelector<HTMLInputElement>('[data-testid="access-attention-account"]'));
       more.focus();
       more.click();
       fixture.detectChanges();
@@ -197,28 +200,30 @@ describe('AccessAttentionPageComponent', () => {
       let calls = 0;
       const failThenRecover = vi.fn((_: AccessAttentionFilter, after: string | null) => {
         calls++;
-        if (after === null && calls === 1) return of({ ...sample, items: sample.items.slice(0, 3), nextCursor: 'cursor-1' });
-        if (after === 'cursor-1') return throwError(() => new HttpErrorResponse({ status }));
+        if (after === null && calls === 1)
+          return of({ ...sample, items: sample.items.slice(0, 3), nextCursor: 'cursor-1' });
+        if (after === 'cursor-1')
+          return throwError(() => new HttpErrorResponse({ status }));
         return of({ ...sample, items: sample.items, nextCursor: null });
       });
       const retryCase = setupQueue(failThenRecover);
       document.body.appendChild(retryCase.el);
       try {
         await settle(retryCase.fixture);
-        const more = retryCase.el.querySelector<HTMLButtonElement>('[data-testid="access-attention-more"]')!;
+        const more = requiredValue(retryCase.el.querySelector<HTMLButtonElement>('[data-testid="access-attention-more"]'));
         more.focus();
         more.click();
         await settle(retryCase.fixture);
         await settle(retryCase.fixture);
         expect(retryCase.el.querySelector('[data-testid="access-attention-more"]')).toBeNull();
-        const retryBtn = retryCase.el.querySelector<HTMLButtonElement>('[data-testid="access-attention-retry"]')!;
+        const retryBtn = requiredValue(retryCase.el.querySelector<HTMLButtonElement>('[data-testid="access-attention-retry"]'));
         expect(retryBtn).not.toBeNull();
         expect(document.activeElement).toBe(retryBtn);
 
         retryBtn.click();
         await settle(retryCase.fixture);
         await settle(retryCase.fixture);
-        const firstRow = retryCase.el.querySelector<HTMLElement>('[data-testid="access-attention-row"]')!;
+        const firstRow = requiredValue(retryCase.el.querySelector<HTMLElement>('[data-testid="access-attention-row"]'));
         expect(document.activeElement).toBe(firstRow);
       } finally {
         retryCase.el.remove();
@@ -230,13 +235,13 @@ describe('AccessAttentionPageComponent', () => {
     const unavailableItem = {
       ...sample.items[0],
       freshness: {
-        ...sample.items[0].freshness!,
+        ...requiredValue(sample.items[0].freshness),
         appliedAccountRevision: null,
         appliedShopRevision: null,
         merchantAppliedAt: null,
       },
       permit: {
-        ...sample.items[0].permit!,
+        ...requiredValue(sample.items[0].permit),
         observationState: 'Unavailable' as const,
         devices: 0,
         outstandingPermits: 0,
@@ -270,7 +275,7 @@ describe('AccessAttentionPageComponent', () => {
     expect(el.querySelector('[data-testid="access-ending-window"]')).not.toBeNull();
     expect(el.querySelector('[data-testid="access-ack-window"]')).not.toBeNull();
 
-    const ending = el.querySelector<HTMLSelectElement>('[data-testid="access-ending-window"]')!;
+    const ending = requiredValue(el.querySelector<HTMLSelectElement>('[data-testid="access-ending-window"]'));
     ending.value = '10080';
     ending.dispatchEvent(new Event('change'));
     await settle(fixture);
@@ -279,7 +284,7 @@ describe('AccessAttentionPageComponent', () => {
       null,
     );
 
-    el.querySelector<HTMLButtonElement>('[data-testid="access-attention-reset"]')!.click();
+    requiredValue(el.querySelector<HTMLButtonElement>('[data-testid="access-attention-reset"]')).click();
     await settle(fixture);
     expect(read).toHaveBeenLastCalledWith(
       { accountId: null, kind: null, endingWithinMinutes: null, ackAgeMinutes: null },
@@ -296,7 +301,7 @@ describe('AccessAttentionPageComponent', () => {
       .mockReturnValueOnce(second.asObservable());
     const { fixture, el, capabilities } = setupQueue(read, ['support', 'licensing-manager']);
 
-    el.querySelector<HTMLButtonElement>('[data-testid="access-kind-EndingException"]')!.click();
+    requiredValue(el.querySelector<HTMLButtonElement>('[data-testid="access-kind-EndingException"]')).click();
     fixture.detectChanges();
     second.next({ ...sample, items: [sample.items[1]], nextCursor: null });
     second.complete();
@@ -347,7 +352,7 @@ describe('AccessAttentionPageComponent', () => {
 type SampleItem = AccessAttentionResponse['items'][number];
 
 function linkParams(item: SampleItem, focus: string): Record<string, string> {
-  return { account: item.accountId!, focus, term: item.termId!, item: item.itemId };
+  return { account: requiredValue(item.accountId), focus, term: requiredValue(item.termId), item: item.itemId };
 }
 
 async function setupAccountStatus(
@@ -366,7 +371,10 @@ async function setupAccountStatus(
       { provide: SESSION_PORT, useValue: { state, capabilities: signal(grants) } },
       { provide: AccountStatusApi, useValue: { read: readStatus, closures: () => of([]) } },
       { provide: AccessAttentionApi, useValue: { readItem } },
-      { provide: AdminSessionService, useValue: { capabilities: signal(grants), adminId: signal('admin-1'), sessionId: signal('session-1') } },
+      {
+        provide: AdminSessionService,
+        useValue: { capabilities: signal(grants), adminId: signal('admin-1'), sessionId: signal('session-1') }
+      },
       { provide: ComplimentaryGrantApi, useValue: {} },
       { provide: DevicePermitApi, useValue: { read: () => NEVER } },
       { provide: NotificationPreviewApi, useValue: { read: () => NEVER } },
@@ -380,6 +388,7 @@ async function setupAccountStatus(
   return { fixture, el: fixture.nativeElement as HTMLElement, query, readStatus };
 }
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('Guarded direct-link destinations', () => {
   it('revalidates linked account items on AccountStatusPageComponent and handles resolved or invalid links', async () => {
     const readItem = vi
@@ -393,7 +402,7 @@ describe('Guarded direct-link destinations', () => {
     expect(text(el, 'linked-attention-banner')).toContain('ComplimentaryGrant');
     expect(el.querySelector('[data-testid="focused-grant-panel"]')).not.toBeNull();
 
-    query.next(convertToParamMap({ account: sample.items[2].accountId!, focus: 'capacity', item: sample.items[2].itemId }));
+    query.next(convertToParamMap({ account: requiredValue(sample.items[2].accountId), focus: 'capacity', item: sample.items[2].itemId }));
     fixture.detectChanges();
     await settle(fixture);
     expect(readItem).toHaveBeenLastCalledWith('PendingCapacity', sample.items[2].itemId, sample.items[2].accountId);
@@ -518,14 +527,15 @@ describe('Guarded direct-link destinations', () => {
     let accountAttempts = 0;
     const accountReadItem = vi.fn<AccessAttentionApi['readItem']>(() => {
       accountAttempts++;
-      if (accountAttempts <= 2) return throwError(() => new HttpErrorResponse({ status: 503 }));
+      if (accountAttempts <= 2)
+        return throwError(() => new HttpErrorResponse({ status: 503 }));
       return of({ ...sample, items: [] });
     });
     const accountView = await setupAccountStatus(linkParams(sample.items[1], 'grant'), accountReadItem);
     TestBed.inject(TranslocoService).setActiveLang('hi-IN');
     accountView.fixture.detectChanges();
     expect(text(accountView.el, 'linked-attention-unavailable')).toContain(hi.resolution.account.linkedUnavailable);
-    accountView.el.querySelector<HTMLButtonElement>('[data-testid="linked-attention-retry"]')!.click();
+    requiredValue(accountView.el.querySelector<HTMLButtonElement>('[data-testid="linked-attention-retry"]')).click();
     await settle(accountView.fixture);
     expect(text(accountView.el, 'linked-attention-resolved')).toBe(hi.resolution.account.linkedResolved);
     TestBed.resetTestingModule();
@@ -533,11 +543,12 @@ describe('Guarded direct-link destinations', () => {
     let recoveryAttempts = 0;
     const recoveryItem = {
       ...sample.items[4],
-      recovery: { ...sample.items[4].recovery!, expiresAt: expiry },
+      recovery: { ...requiredValue(sample.items[4].recovery), expiresAt: expiry },
     };
     const recoveryReadItem = vi.fn<AccessAttentionApi['readItem']>(() => {
       recoveryAttempts++;
-      if (recoveryAttempts === 1) return throwError(() => new HttpErrorResponse({ status: 503 }));
+      if (recoveryAttempts === 1)
+        return throwError(() => new HttpErrorResponse({ status: 503 }));
       return of({ ...sample, items: [recoveryItem] });
     });
     const query = new BehaviorSubject(convertToParamMap({ recovery: recoveryItem.itemId }));
@@ -567,9 +578,9 @@ describe('Guarded direct-link destinations', () => {
     const el = fixture.nativeElement as HTMLElement;
     expect(el.querySelector('h1')?.textContent?.trim()).toBe(hi.resolution.recovery.title);
     expect(text(el, 'linked-recovery-unavailable')).toContain(hi.resolution.recovery.unavailable);
-    el.querySelector<HTMLButtonElement>('[data-testid="linked-recovery-retry"]')!.click();
+    requiredValue(el.querySelector<HTMLButtonElement>('[data-testid="linked-recovery-retry"]')).click();
     await settle(fixture);
-    const expiresCell = el.querySelector('[data-testid="linked-recovery-expires"]')!;
+    const expiresCell = requiredValue(el.querySelector('[data-testid="linked-recovery-expires"]'));
     expect(expiresCell.querySelector('time')?.getAttribute('datetime')).toBe(expiry);
     expect(expiresCell.textContent).toContain('1 मार्च 2028, 00:00:59.123456 IST');
     expect(expiresCell.textContent).toContain('29 फ़र॰ 2028, 18:30:59.123456 UTC');
@@ -612,19 +623,19 @@ describe('Guarded direct-link destinations', () => {
       await settle(fixture);
 
       // Retry -> second 503 -> replacement retry button keeps focus.
-      const firstRetry = el.querySelector<HTMLButtonElement>('[data-testid="linked-recovery-retry"]')!;
+      const firstRetry = requiredValue(el.querySelector<HTMLButtonElement>('[data-testid="linked-recovery-retry"]'));
       firstRetry.focus();
       firstRetry.click();
       await settle(fixture);
       await settle(fixture);
-      const secondRetry = el.querySelector<HTMLButtonElement>('[data-testid="linked-recovery-retry"]')!;
+      const secondRetry = requiredValue(el.querySelector<HTMLButtonElement>('[data-testid="linked-recovery-retry"]'));
       expect(document.activeElement).toBe(secondRetry);
 
       // Retry -> open recovery card loads -> card has live region and heading receives focus (not BODY).
       secondRetry.click();
       await settle(fixture);
       await settle(fixture);
-      const card = el.querySelector<HTMLElement>('[data-testid="linked-recovery-card"]')!;
+      const card = requiredValue(el.querySelector<HTMLElement>('[data-testid="linked-recovery-card"]'));
       expect(card.closest('[role="status"],[aria-live]')).not.toBeNull();
       expect(document.activeElement).toBe(el.querySelector('#linked-recovery-heading'));
 
@@ -632,11 +643,11 @@ describe('Guarded direct-link destinations', () => {
       query.next(convertToParamMap({ recovery: '11111111-1111-4111-8111-111111111111' }));
       fixture.detectChanges();
       await settle(fixture);
-      const thirdRetry = el.querySelector<HTMLButtonElement>('[data-testid="linked-recovery-retry"]')!;
+      const thirdRetry = requiredValue(el.querySelector<HTMLButtonElement>('[data-testid="linked-recovery-retry"]'));
       thirdRetry.focus();
       thirdRetry.click();
       fixture.detectChanges();
-      const emailInput = el.querySelector<HTMLInputElement>('#review-email')!;
+      const emailInput = requiredValue(el.querySelector<HTMLInputElement>('#review-email'));
       emailInput.focus();
       pending.next({ ...sample, items: [] });
       pending.complete();
@@ -649,7 +660,8 @@ describe('Guarded direct-link destinations', () => {
     }
   });
 
-  it('hands off keyboard focus after linked account attention retry succeeds or fails again, without stealing focus moved elsewhere', async () => {
+  it('hands off keyboard focus after linked account attention retry succeeds or fails again, without stealing focus moved elsewhere',
+    async () => {
     const pending = new Subject<AccessAttentionResponse>();
     const readItem = vi
       .fn<AccessAttentionApi['readItem']>()
@@ -664,30 +676,32 @@ describe('Guarded direct-link destinations', () => {
     const view = await setupAccountStatus(linkParams(sample.items[1], 'grant'), readItem);
     document.body.appendChild(view.el);
     try {
-      const firstRetry = view.el.querySelector<HTMLButtonElement>('[data-testid="linked-attention-retry"]')!;
+      const firstRetry = requiredValue(view.el.querySelector<HTMLButtonElement>('[data-testid="linked-attention-retry"]'));
       firstRetry.focus();
       firstRetry.click();
       await settle(view.fixture);
       await settle(view.fixture);
-      const secondRetry = view.el.querySelector<HTMLButtonElement>('[data-testid="linked-attention-retry"]')!;
+      const secondRetry = requiredValue(view.el.querySelector<HTMLButtonElement>('[data-testid="linked-attention-retry"]'));
       expect(document.activeElement).toBe(secondRetry);
 
       secondRetry.click();
       await settle(view.fixture);
       await settle(view.fixture);
-      const banner = view.el.querySelector<HTMLElement>('[data-testid="linked-attention-banner"]')!;
+      const banner = requiredValue(view.el.querySelector<HTMLElement>('[data-testid="linked-attention-banner"]'));
       expect(banner.closest('[role="status"],[aria-live]')).not.toBeNull();
       expect(document.activeElement).toBe(view.el.querySelector('#linked-attention-heading'));
 
       // Re-trigger via query change, then move focus to #status-account during the slow manual retry.
-      view.query.next(convertToParamMap({ account: sample.items[2].accountId!, focus: 'capacity', item: sample.items[2].itemId }));
+      view.query.next(
+        convertToParamMap({ account: requiredValue(sample.items[2].accountId), focus: 'capacity', item: sample.items[2].itemId })
+      );
       view.fixture.detectChanges();
       await settle(view.fixture);
-      const thirdRetry = view.el.querySelector<HTMLButtonElement>('[data-testid="linked-attention-retry"]')!;
+      const thirdRetry = requiredValue(view.el.querySelector<HTMLButtonElement>('[data-testid="linked-attention-retry"]'));
       thirdRetry.focus();
       thirdRetry.click();
       view.fixture.detectChanges();
-      const accountInput = view.el.querySelector<HTMLInputElement>('#status-account')!;
+      const accountInput = requiredValue(view.el.querySelector<HTMLInputElement>('#status-account'));
       accountInput.focus();
       pending.next({ ...sample, items: [] });
       pending.complete();

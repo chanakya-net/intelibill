@@ -1,13 +1,13 @@
 import {
+  type ElementRef,
+  type OnChanges,
+  type OnDestroy,
+  type SimpleChanges,
   ChangeDetectionStrategy,
   Component,
-  ElementRef,
   EventEmitter,
   Input,
-  OnChanges,
-  OnDestroy,
   Output,
-  SimpleChanges,
   ViewChild,
   inject,
   signal,
@@ -15,10 +15,7 @@ import {
 import { TranslocoPipe } from '@jsverse/transloco';
 import { IbDialogComponent } from '@intelibill/ui';
 
-import {
-  BarcodeDetection,
-  BarcodeDetectorService,
-} from '../../core/services/barcode-detector.service';
+import { type BarcodeDetection, BarcodeDetectorService } from '../../core/services/barcode-detector.service';
 import { CameraStreamService } from '../../core/services/camera-stream.service';
 
 @Component({
@@ -38,8 +35,8 @@ export class BarcodeScannerDialogComponent implements OnChanges, OnDestroy {
   @Input() headerKey = 'inventory.scannerTitle';
   @Input() subtitleKey = 'inventory.scannerSubtitle';
 
-  @Output() visibleChange = new EventEmitter<boolean>();
-  @Output() detected = new EventEmitter<BarcodeDetection>();
+  @Output() readonly visibleChange = new EventEmitter<boolean>();
+  @Output() readonly detected = new EventEmitter<BarcodeDetection>();
 
   @ViewChild('scannerVideo')
   scannerVideo?: ElementRef<HTMLVideoElement>;

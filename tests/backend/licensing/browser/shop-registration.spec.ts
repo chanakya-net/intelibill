@@ -1,9 +1,11 @@
+import { requiredValue } from './required-value';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { createOwner, origin as admin, signIn } from './admin-recovery-fixture';
 import { evidence, merchant } from './entitlement-browser-fixture';
 
+// eslint-disable-next-line max-lines-per-function -- Keep the ordered journey in one browser session and trace.
 test('@registration an owner creates a shop and the onboarding operator chooses it by name', async ({ browser, page }) => {
   // Capture the actual browser socket so the test can interrupt the transport between two committed updates.
   await page.addInitScript(() => {
@@ -32,8 +34,8 @@ test('@registration an owner creates a shop and the onboarding operator chooses 
   await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
   const seller = await browser.newPage();
   await seller.goto(merchant + '/login');
-  await seller.locator('#identifier').fill(process.env['ENTITLEMENT_DELIVERY_OWNER_EMAIL']!);
-  await seller.locator('#password').fill(process.env['ENTITLEMENT_DELIVERY_MERCHANT_PASSWORD']!);
+  await seller.locator('#identifier').fill(requiredValue(process.env['ENTITLEMENT_DELIVERY_OWNER_EMAIL']));
+  await seller.locator('#password').fill(requiredValue(process.env['ENTITLEMENT_DELIVERY_MERCHANT_PASSWORD']));
   await seller.locator('button[type=submit]').click();
   await seller.locator('#shop-name').fill('Sunrise Market');
   await seller.locator('#shop-address').fill('42 MG Road');

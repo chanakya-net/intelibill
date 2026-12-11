@@ -29,6 +29,7 @@ export class AffiliationDrafts {
     }
     const oldest = entries.sort((a, b) => a.savedAt - b.savedAt || a.operationKey.localeCompare(b.operationKey))[0];
     if (!oldest) return null;
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars -- Rest destructuring strips these fields from the outgoing object.
     const { savedAt: _savedAt, ...draft } = oldest;
     return draft;
   }

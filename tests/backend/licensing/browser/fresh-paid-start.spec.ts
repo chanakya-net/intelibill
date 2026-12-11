@@ -1,3 +1,4 @@
+import { requiredValue } from './required-value';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Browser, type Page } from '@playwright/test';
@@ -49,7 +50,7 @@ async function quoteAndPay(page: Page, trial: boolean) {
   // The previous browser's durable order is per context. These are independent UI sessions.
   await page.getByLabel('Plan').selectOption({ index: 1 });
   if (trial) await page.getByRole('checkbox', { name: shop }).check();
-  else await page.locator('#checkout-renewal').selectOption(predecessor!);
+  else await page.locator('#checkout-renewal').selectOption(requiredValue(predecessor));
   const created = page.waitForResponse(r => r.request().method() === 'POST' && r.url().endsWith('/orders'));
   await page.getByRole('button', { name: 'Create quote' }).click();
   const response = await created;

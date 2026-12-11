@@ -6,9 +6,9 @@ import { map, startWith, switchMap } from 'rxjs';
 import { gstinStateCode, isValidGstin } from '../../../shared/forms/input-validation';
 import { GST_STATE_OPTIONS } from '../../../shared/gst/gst-state-codes';
 import {
+  type SupplierGstForm,
   OVERSEAS_SUPPLIER_STATE,
   SUPPLIER_REGISTRATION_TYPES,
-  SupplierGstForm,
   supplierNeedsGstin,
 } from './supplier-gst-form';
 

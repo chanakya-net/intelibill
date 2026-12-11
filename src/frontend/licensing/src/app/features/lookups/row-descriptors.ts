@@ -36,11 +36,12 @@ export function injectRowDescriptors(purpose: string, rows: Signal<readonly Targ
   const results = toSignal(toObservable(request).pipe(switchMap(scope => {
     const empty = { scope, entries: new Map<string, Descriptor>() };
     if (!scope.actor || !scope.session || !scope.grants.length || !scope.targets.length) return of(empty);
+    const session = scope.session;
     return defer(() => {
       const pages: Target[][] = [];
       for (let i = 0; i < scope.targets.length; i += 100) pages.push(scope.targets.slice(i, i + 100));
       return from(pages).pipe(
-        concatMap(targets => lookup.read<{ items: Descriptor[] }>('/api/admin/lookups/descriptors', { purpose, targets }, scope.session!)),
+        concatMap(targets => lookup.read<{ items: Descriptor[] }>('/api/admin/lookups/descriptors', { purpose, targets }, session)),
         scan((previous, response) => {
           const entries = new Map(previous.entries);
           for (const item of response.items) entries.set(key(item), item);

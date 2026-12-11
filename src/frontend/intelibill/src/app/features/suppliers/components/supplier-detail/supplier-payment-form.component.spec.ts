@@ -2,7 +2,8 @@ import { LocalizationService } from '../../../../core/i18n/localization.service'
 import { signal } from '@angular/core';
 import { PaymentSettlementPreviewService } from '../../../../core/services/payment-settlement-preview.service';
 import { disabledTillProviders } from '../../../../../tests/tills/disabled-till.providers';
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import type { ComponentFixture } from '@angular/core/testing';
+import { TestBed } from '@angular/core/testing';
 import { TranslocoTestingModule } from '@jsverse/transloco';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -17,6 +18,7 @@ const READY_WITH_BILL: SettlementPreview = {
   targets: [{ id: 'bill-1', label: 'INV-1', open: 100, type: 'SupplierBill' }],
 };
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('SupplierPaymentFormComponent', () => {
   const preview = signal<SettlementPreview>({ status: 'ready', limit: null });
   const providers = [
@@ -100,7 +102,7 @@ describe('SupplierPaymentFormComponent', () => {
     const component = fixture.componentInstance;
     fixture.detectChanges();
 
-    const emitted: any[] = [];
+    const emitted: unknown[] = [];
     component.paymentSubmitted.subscribe((payload) => emitted.push(payload));
 
     component.form.controls.amount.setValue(500);
@@ -139,7 +141,7 @@ describe('SupplierPaymentFormComponent', () => {
     const component = fixture.componentInstance;
     fixture.detectChanges();
 
-    const emitted: any[] = [];
+    const emitted: unknown[] = [];
     component.paymentSubmitted.subscribe((payload) => emitted.push(payload));
 
     component.form.controls.amount.setValue(100);

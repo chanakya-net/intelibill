@@ -1,3 +1,4 @@
+import { requiredValue } from './required-value';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Browser, type Page, type Response } from '@playwright/test';
@@ -22,9 +23,9 @@ interface Fixture {
   operators: Record<string, { Email: string; Seed: string }>;
 }
 
-const scratch = process.env['ACCESS_ATTENTION_TEMPORARY']!;
-const origin = process.env['ACCESS_ATTENTION_ADMIN_WEB']!;
-const evidence = process.env['ACCESS_ATTENTION_EVIDENCE_DIR']!;
+const scratch = requiredValue(process.env['ACCESS_ATTENTION_TEMPORARY']);
+const origin = requiredValue(process.env['ACCESS_ATTENTION_ADMIN_WEB']);
+const evidence = requiredValue(process.env['ACCESS_ATTENTION_EVIDENCE_DIR']);
 const fixture: Fixture = JSON.parse(readFileSync(join(scratch, 'fixture.json'), 'utf8'));
 
 async function signIn(page: Page, role: string) {

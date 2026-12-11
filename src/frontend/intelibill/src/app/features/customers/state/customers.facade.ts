@@ -1,17 +1,14 @@
-import {
-  PartyDirectoryQuery,
-  DEFAULT_DIRECTORY_QUERY,
-} from '../../../shared/models/party-directory.models';
+import { type PartyDirectoryQuery, DEFAULT_DIRECTORY_QUERY } from '../../../shared/models/party-directory.models';
 import {
   selectDirectoryQuery,
   selectDirectoryTotalCount,
   selectDirectorySummary,
+  selectLocalizedError,
 } from './customers.selectors';
-import { selectLocalizedError } from './customers.selectors';
-import { inject, Injectable, Signal } from '@angular/core';
+import { type Signal, inject, Injectable } from '@angular/core';
 import { Store } from '@ngrx/store';
 
-import { AddCustomerRequest, Customer, EditCustomerRequest } from '../services/customer.service';
+import type { AddCustomerRequest, Customer, EditCustomerRequest } from '../services/customer.service';
 import { CustomersActions } from './customers.actions';
 import * as CustomersSelectors from './customers.selectors';
 

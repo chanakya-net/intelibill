@@ -14,14 +14,15 @@
           | currency: 'INR' : 'symbol' : '1.0-0'
       }}
     </strong>
-    @if (netProfitChangePercent() !== null) {
+    @let profitChange = netProfitChangePercent();
+    @if (profitChange !== null) {
       <span
         class="ib-kpi__meta kpi-change"
         data-testid="net-profit-change-value"
-        [class.kpi-change--positive]="netProfitChangePercent()! > 0"
-        [class.kpi-change--negative]="netProfitChangePercent()! < 0"
+        [class.kpi-change--positive]="profitChange > 0"
+        [class.kpi-change--negative]="profitChange < 0"
       >
-        {{ netProfitChangePercent()! > 0 ? '+' : '' }}{{ netProfitChangePercent() | number: '1.1-1' }}%
+        {{ profitChange > 0 ? '+' : '' }}{{ netProfitChangePercent() | number: '1.1-1' }}%
         {{ 'dashboard.kpis.vsPreviousPeriod' | transloco }}
       </span>
     }

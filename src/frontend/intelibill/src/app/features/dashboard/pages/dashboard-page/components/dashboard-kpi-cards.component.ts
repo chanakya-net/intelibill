@@ -2,7 +2,7 @@ import { CurrencyPipe, DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
 
-import { DashboardDto } from '../../../services/dashboard.models';
+import type { DashboardDto } from '../../../services/dashboard.models';
 
 @Component({
   selector: 'app-dashboard-kpi-cards',

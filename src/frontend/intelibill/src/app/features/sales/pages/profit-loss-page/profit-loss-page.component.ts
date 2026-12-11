@@ -124,14 +124,54 @@ export class ProfitLossPageComponent {
 
   readonly economics = computed(() => this.summary()?.economics ?? null);
   readonly kpiCards = [
-    { label: 'sales.profitLoss.economics.netSales', value: () => this.economics()?.netSalesExcludingTax ?? null, currency: true, tone: 'amber' },
-    { label: 'sales.profitLoss.economics.cogs', value: () => this.economics()?.cogs ?? null, currency: true, tone: 'terracotta' },
-    { label: 'sales.profitLoss.economics.stockLoss', value: () => this.economics()?.stockLoss ?? null, currency: true, tone: 'terracotta' },
-    { label: 'sales.profitLoss.economics.trading', value: () => this.economics()?.grossTradingProfit ?? null, currency: true, tone: 'sage' },
-    { label: 'sales.profitLoss.economics.opex', value: () => this.economics()?.operatingExpenses ?? null, currency: true, tone: 'amber' },
-    { label: 'sales.profitLoss.economics.operating', value: () => this.economics()?.operatingProfit ?? null, currency: true, tone: 'sage' },
-    { label: 'sales.profitLoss.economics.margin', value: () => this.economics()?.grossMarginPercent ?? null, percent: true, tone: 'ink' },
-    { label: 'sales.profitLoss.economics.markup', value: () => this.economics()?.markupPercent ?? null, percent: true, tone: 'ink' },
+    {
+      label: 'sales.profitLoss.economics.netSales',
+      value: () => this.economics()?.netSalesExcludingTax ?? null,
+      currency: true,
+      tone: 'amber',
+    },
+    {
+      label: 'sales.profitLoss.economics.cogs',
+      value: () => this.economics()?.cogs ?? null,
+      currency: true,
+      tone: 'terracotta',
+    },
+    {
+      label: 'sales.profitLoss.economics.stockLoss',
+      value: () => this.economics()?.stockLoss ?? null,
+      currency: true,
+      tone: 'terracotta',
+    },
+    {
+      label: 'sales.profitLoss.economics.trading',
+      value: () => this.economics()?.grossTradingProfit ?? null,
+      currency: true,
+      tone: 'sage',
+    },
+    {
+      label: 'sales.profitLoss.economics.opex',
+      value: () => this.economics()?.operatingExpenses ?? null,
+      currency: true,
+      tone: 'amber',
+    },
+    {
+      label: 'sales.profitLoss.economics.operating',
+      value: () => this.economics()?.operatingProfit ?? null,
+      currency: true,
+      tone: 'sage',
+    },
+    {
+      label: 'sales.profitLoss.economics.margin',
+      value: () => this.economics()?.grossMarginPercent ?? null,
+      percent: true,
+      tone: 'ink',
+    },
+    {
+      label: 'sales.profitLoss.economics.markup',
+      value: () => this.economics()?.markupPercent ?? null,
+      percent: true,
+      tone: 'ink',
+    },
   ];
 
   readonly totalPages = computed(() =>
@@ -148,9 +188,7 @@ export class ProfitLossPageComponent {
     return totalCount === 0 ? 0 : Math.min(totalCount, pageNumber * pageSize);
   });
 
-  readonly paginationItems = computed(() =>
-    this.getPaginationItems(this.totalPages(), this.pageNumber()),
-  );
+  readonly paginationItems = computed(() => this.getPaginationItems(this.totalPages(), this.pageNumber()));
 
   constructor() {
     this.registerScreenShortcuts();
@@ -298,9 +336,7 @@ export class ProfitLossPageComponent {
           label: this.transloco.translate('sales.profitLoss.controls.searchPlaceholder'),
           group,
           run: () => {
-            const input = this.element.nativeElement.querySelector<HTMLInputElement>(
-              '.search-field input',
-            );
+            const input = this.element.nativeElement.querySelector<HTMLInputElement>('.search-field input');
             input?.focus();
             input?.select();
           },
@@ -389,9 +425,7 @@ export class ProfitLossPageComponent {
     const year = Number(match[1]);
     const month = Number(match[2]) - 1;
     const day = Number(match[3]);
-    return endOfDay
-      ? new Date(year, month, day, 23, 59, 59, 999)
-      : new Date(year, month, day, 0, 0, 0, 0);
+    return endOfDay ? new Date(year, month, day, 23, 59, 59, 999) : new Date(year, month, day, 0, 0, 0, 0);
   }
 
   private getDefaultFromDate(): Date {
@@ -411,10 +445,7 @@ export class ProfitLossPageComponent {
     return Math.max(1, value || 20);
   }
 
-  private getPaginationItems(
-    totalPages: number,
-    currentPage: number,
-  ): ReadonlyArray<number | 'ellipsis'> {
+  private getPaginationItems(totalPages: number, currentPage: number): ReadonlyArray<number | 'ellipsis'> {
     if (totalPages <= 7) {
       return Array.from({ length: totalPages }, (_, index) => index + 1);
     }

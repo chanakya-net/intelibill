@@ -86,7 +86,8 @@ function loadScript(): Promise<RazorpayConstructor> {
     script.async = true;
     script.onload = () => {
       const loaded = (window as unknown as { Razorpay?: RazorpayConstructor }).Razorpay;
-      if (loaded) resolve(loaded); else reject(new Error('checkout-unavailable'));
+      if (loaded) resolve(loaded);
+      else reject(new Error('checkout-unavailable'));
     };
     script.onerror = () => reject(new Error('checkout-unavailable'));
     document.head.appendChild(script);
@@ -118,8 +119,18 @@ export async function openRazorpayCheckout(launch: RazorpayLaunch, signal?: Abor
     try {
       modal = new Razorpay(checkoutOptions(launch, resolve));
       const opened = modal;
-      opened.on?.('payment.failed', () => { opened.close?.(); resolve({ kind: 'failed' }); });
-      signal?.addEventListener('abort', () => { opened.close?.(); resolve({ kind: 'cancelled' }); }, { once: true });
+      opened.on?.('payment.failed', () => {
+        opened.close?.();
+        resolve({ kind: 'failed' });
+      });
+      signal?.addEventListener(
+        'abort',
+        () => {
+          opened.close?.();
+          resolve({ kind: 'cancelled' });
+        },
+        { once: true },
+      );
       opened.open();
     } catch (error) {
       closeQuietly(modal);

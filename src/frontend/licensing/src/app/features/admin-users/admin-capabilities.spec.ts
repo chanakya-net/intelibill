@@ -8,6 +8,7 @@ import { adminTestI18n } from '../../core/i18n/admin-i18n.testing';
 import { AdminSessionService, type SessionNotice } from '../auth/admin-session.service';
 import { AdminCapabilitiesApi, type AdministratorAccess, manageAdminAccess } from './admin-capabilities-api.service';
 import { AdminCapabilitiesPageComponent } from './admin-capabilities-page.component';
+import { requiredValue } from '../../../../tests/helpers/required-value';
 
 const operator: AdministratorAccess = {
   id: 'operator',
@@ -50,19 +51,20 @@ function render(
   view.detectChanges();
   const page = view.nativeElement as HTMLElement;
   const select = (id = operator.id) => {
-    const rowButton = page.querySelector<HTMLButtonElement>(`[data-testid="admin-row-${id}"]`)!;
+    const rowButton = requiredValue(page.querySelector<HTMLButtonElement>(`[data-testid="admin-row-${id}"]`));
     rowButton.click();
     view.detectChanges();
   };
   const submit = (confirmed: boolean) => {
-    page.querySelector<HTMLSelectElement>('#reason')!.value = 'access-review';
-    page.querySelector<HTMLInputElement>('[name="confirmed"]')!.checked = confirmed;
-    page.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }));
+    requiredValue(page.querySelector<HTMLSelectElement>('#reason')).value = 'access-review';
+    requiredValue(page.querySelector<HTMLInputElement>('[name="confirmed"]')).checked = confirmed;
+    requiredValue(page.querySelector('form')).dispatchEvent(new Event('submit', { cancelable: true }));
     view.detectChanges();
   };
   return { page, view, select, submit, list, update, check, grants, notice };
 }
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('administrator access editor', () => {
   it('submits individually selected grants with the loaded version and confirmation', () => {
     const { page, select, submit, update } = render();
@@ -70,8 +72,8 @@ describe('administrator access editor', () => {
     const boxes = [...page.querySelectorAll<HTMLInputElement>('[name="grant"]')];
     expect(boxes).toHaveLength(6);
     expect(boxes.filter((box) => box.checked).map((box) => box.value)).toEqual(['support']);
-    page.querySelector<HTMLInputElement>('[value="shop-registrations.read"]')!.checked = true;
-    page.querySelector<HTMLInputElement>('[value="security-administrator"]')!.checked = true;
+    requiredValue(page.querySelector<HTMLInputElement>('[value="shop-registrations.read"]')).checked = true;
+    requiredValue(page.querySelector<HTMLInputElement>('[value="security-administrator"]')).checked = true;
 
     submit(false);
     expect(update).not.toHaveBeenCalled();
@@ -91,7 +93,7 @@ describe('administrator access editor', () => {
     expect(page.querySelector('[data-testid="invite-admin-link"]')?.getAttribute('href')).toBe('/admin-users/invite');
     expect(page.querySelectorAll('.adm-master-row')).toHaveLength(2);
 
-    const search = page.querySelector<HTMLInputElement>('#admin-filter')!;
+    const search = requiredValue(page.querySelector<HTMLInputElement>('#admin-filter'));
     search.value = 'auditor';
     search.dispatchEvent(new Event('input'));
     view.detectChanges();
@@ -142,7 +144,7 @@ describe('administrator access editor', () => {
     expect(page.querySelector('[role="alert"]')?.textContent).toContain('Reload before editing');
     expect(list).toHaveBeenCalledOnce();
 
-    page.querySelector<HTMLButtonElement>('[data-testid="reload-administrators"]')!.click();
+    requiredValue(page.querySelector<HTMLButtonElement>('[data-testid="reload-administrators"]')).click();
     view.detectChanges();
     expect(list).toHaveBeenCalledTimes(2);
     expect(update).toHaveBeenCalledOnce();

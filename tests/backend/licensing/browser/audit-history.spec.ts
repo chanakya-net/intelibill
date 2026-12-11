@@ -1,10 +1,12 @@
+import { writeEvidence } from './evidence';
+import { requiredValue } from './required-value';
 import { createHmac, randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 
-const origin = process.env['AUDIT_HISTORY_ADMIN_WEB']!;
-const mail = process.env['AUDIT_HISTORY_MAILPIT']!;
-const file = process.env['AUDIT_HISTORY_PROOF_FILE']!;
+const origin = (process.env['AUDIT_HISTORY_ADMIN_WEB'] ?? '');
+const mail = (process.env['AUDIT_HISTORY_MAILPIT'] ?? '');
+const file = (process.env['AUDIT_HISTORY_PROOF_FILE'] ?? '');
 const audit = '/api/admin/audit';
 const bootstrap = '/api/admin/auth/bootstrap';
 const invitations = '/api/admin/invitations';
@@ -83,14 +85,21 @@ async function inspectHistory(page: Page, canaries: string[]) {
   await expect(page.getByText('Page 2', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Previous page' }).click();
   await expect(page.getByText('Page 1', { exact: true })).toBeVisible();
-  console.log('Owner navigated from the console, applied UTC/action filters, opened the accepted version evidence and paged forward/back. Payload was no-store and excluded fixture canaries.');
+  writeEvidence(
+    'Owner navigated from the console, applied UTC/action filters, opened the accepted version evidence and ' +
+      'paged forward/back. Payload was no-store and excluded fixture canaries.'
+  );
 }
 
 async function checkStaleResponse(page: Page) {
   let release = () => {};
   let started = () => {};
-  const hold = new Promise<void>((resolve) => { release = resolve; });
-  const intercepted = new Promise<void>((resolve) => { started = resolve; });
+  const hold = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const intercepted = new Promise<void>((resolve) => {
+    started = resolve;
+  });
   const matches = (url: URL) => url.pathname === audit && url.searchParams.get('action') === 'invitation-accepted';
   await page.route(matches, async (route) => {
     const source = await route.fetch();
@@ -114,7 +123,7 @@ async function checkStaleResponse(page: Page) {
   } finally {
     release();
   }
-  console.log('A delayed authorized result could not replace a newer filter result.');
+  writeEvidence('A delayed authorized result could not replace a newer filter result.');
 }
 
 async function assertUngranted(page: Page) {
@@ -129,7 +138,9 @@ async function assertUngranted(page: Page) {
   expect(forbidden.headers()['cache-control']).toBe('no-store');
   expect(await forbidden.text()).not.toContain('canary');
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
-  console.log('The enrolled operator had no audit link and saw the denied state on a 390px deep link. Its direct API request returned no-store 403.');
+  writeEvidence(
+    'The enrolled operator had no audit link and saw the denied state on a 390px deep link. Its direct API request returned no-store 403.'
+  );
 }
 
 async function mutate(page: Page, context: string, path: string, data: object, status: number) {
@@ -169,17 +180,19 @@ async function invitationFromMail() {
   const { Text } = await (await fetch(mail + '/api/v1/message/' + messages[0].ID)).json();
   const token = /#token=(i1_[A-Za-z0-9_-]{86})/.exec(Text)?.[1];
   expect(Boolean(token), 'mail includes a fixture invitation').toBe(true);
-  return token!;
+  return requiredValue(token);
 }
 
-function fixturePassword() { return 'Fixture-' + randomBytes(20).toString('hex'); }
+function fixturePassword() {
+  return 'Fixture-' + randomBytes(20).toString('hex');
+}
 
 function otp(seed: string, time: number) {
   const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
   const bits = [...seed].map(character => alphabet.indexOf(character).toString(2).padStart(5, '0')).join('');
-  const key = Buffer.from(bits.match(/.{8}/g)!.map(byte => parseInt(byte, 2)));
+  const key = Buffer.from(requiredValue(bits.match(/.{8}/g)).map(byte => parseInt(byte, 2)));
   const step = Buffer.alloc(8);
   step.writeBigUInt64BE(BigInt(Math.floor(time / 30_000)));
   const mac = createHmac('sha1', key).update(step).digest();
-  return String((mac.readUInt32BE(mac.at(-1)! & 15) & 0x7fffffff) % 1_000_000).padStart(6, '0');
+  return String((mac.readUInt32BE(requiredValue(mac.at(-1)) & 15) & 0x7fffffff) % 1_000_000).padStart(6, '0');
 }

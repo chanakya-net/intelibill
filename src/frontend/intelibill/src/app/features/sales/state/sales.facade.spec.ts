@@ -1,5 +1,6 @@
 import * as ReturnSelectors from './sales.selectors';
-import { signal, Signal } from '@angular/core';
+import type { Signal } from '@angular/core';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Store } from '@ngrx/store';
 import { vi } from 'vitest';
@@ -36,6 +37,7 @@ import {
   selectSubmitting,
 } from './sales.selectors';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('SalesFacade', () => {
   const dispatch = vi.fn();
   const salesSignal = signal<SaleListItemDto[]>([]);
@@ -80,6 +82,17 @@ describe('SalesFacade', () => {
   });
 
   const returnMetadata = signal({messageKey:'apiErrors.validationFailed',params:{},fieldErrors:[],correlationId:'return-ref'});
+  function selectReportSignal(selector: unknown): Signal<unknown> {
+    if (selector === selectProfitLossItems) return profitLossItemsSignal;
+    if (selector === selectProfitLossSummary) return profitLossSummarySignal;
+    if (selector === selectProfitLossAppliedFilters) return profitLossAppliedFiltersSignal;
+    if (selector === selectLoadingProfitLossReport) return boolSignal;
+    if (selector === selectProfitLossPagination) return profitLossPaginationSignal;
+    if (selector === selectSalesHistorySummary) return summarySignal;
+    if (selector === selectSalesPagination) return paginationSignal;
+    return signal(null);
+  }
+
   const store = {
     dispatch,
     selectSignal: vi.fn((selector: unknown): Signal<unknown> => {
@@ -95,14 +108,7 @@ describe('SalesFacade', () => {
       if (selector === selectLoadingReturnPreview) return boolSignal;
       if (selector === (ReturnSelectors as unknown as Record<string, unknown>)['selectReturnPreviewLocalizedError']) return returnMetadata;
       if (selector === selectReturnPreviewErrorMessage) return returnPreviewErrorSignal;
-      if (selector === selectProfitLossItems) return profitLossItemsSignal;
-      if (selector === selectProfitLossSummary) return profitLossSummarySignal;
-      if (selector === selectProfitLossAppliedFilters) return profitLossAppliedFiltersSignal;
-      if (selector === selectLoadingProfitLossReport) return boolSignal;
-      if (selector === selectProfitLossPagination) return profitLossPaginationSignal;
-      if (selector === selectSalesHistorySummary) return summarySignal;
-      if (selector === selectSalesPagination) return paginationSignal;
-      return signal(null);
+      return selectReportSignal(selector);
     }),
   };
 

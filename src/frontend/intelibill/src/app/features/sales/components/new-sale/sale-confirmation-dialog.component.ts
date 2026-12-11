@@ -1,3 +1,4 @@
+import type { SavedSaleExpiryDecision } from '../../../expiry/services/expiry.models';
 import { CommonModule, DOCUMENT } from '@angular/common';
 import {
   ChangeDetectionStrategy,
@@ -24,7 +25,7 @@ import { SalesDialogFocusDirective } from '../../utils/sales-dialog-focus.direct
 
 export interface CreateSaleResponse {
   readonly expiryDecisions?:
-    readonly import('../../../expiry/services/expiry.models').SavedSaleExpiryDecision[] | null;
+    readonly SavedSaleExpiryDecision[] | null;
   readonly saleId: string;
   readonly invoiceNumber: string;
   readonly totalAmount: number;
@@ -87,9 +88,9 @@ export class SaleConfirmationDialogComponent {
     this.blockedPrintUrlSignal.set(value);
   }
 
-  @Output() closed = new EventEmitter<void>();
-  @Output() printA4Requested = new EventEmitter<void>();
-  @Output() printThermalRequested = new EventEmitter<void>();
+  @Output() readonly closed = new EventEmitter<void>();
+  @Output() readonly printA4Requested = new EventEmitter<void>();
+  @Output() readonly printThermalRequested = new EventEmitter<void>();
 
   constructor() {
     const onKeydown = (event: KeyboardEvent): void => {

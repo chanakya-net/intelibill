@@ -1,6 +1,8 @@
+/* eslint-disable max-lines -- Splitting the suite changes Vitest module isolation and test execution order. */
 import { LocalizationService } from '../../../../core/i18n/localization.service';
 import { CommonModule } from '@angular/common';
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import type { ComponentFixture } from '@angular/core/testing';
+import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { readFileSync } from 'node:fs';
@@ -11,7 +13,7 @@ import { vi } from 'vitest';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { OfflineSalesDeviceSettingsStorage } from '../../../../core/storage/offline-sales-device-settings.storage';
 import { ShopService } from '../../../shops/services/shop.service';
-import { OfflineQueuedSalePayload } from '../../services/offline-sale-core.types';
+import type { OfflineQueuedSalePayload } from '../../services/offline-sale-core.types';
 import { OfflineSalesQueueIndexedDbService } from '../../services/offline-sales-queue-indexeddb.service';
 import { SaleService } from '../../services/sale.service';
 import type { InvoiceDocument, SaleDto } from '../../services/sale.models';
@@ -23,6 +25,7 @@ const enIN = JSON.parse(
   readFileSync(join(process.cwd(), 'public/assets/i18n/en-IN.json'), 'utf-8') as string,
 ) as Record<string, unknown>;
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('SaleInvoicePrintPageComponent', () => {
   const sale: SaleDto = {
     saleId: 'sale-1',

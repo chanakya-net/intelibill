@@ -1,15 +1,5 @@
-import { selectLocalizedError } from './expenses.selectors';
-import { inject, Injectable } from '@angular/core';
-import { Store } from '@ngrx/store';
-import { take } from 'rxjs';
-
 import {
-  DEFAULT_EXPENSE_QUERY,
-  ExpenseListQuery,
-  RecordExpenseRequest,
-} from '../services/expense.service';
-import { ExpensesActions } from './expenses.actions';
-import {
+  selectLocalizedError,
   selectAllExpenses,
   selectExpensesQuery,
   selectExpensesListError,
@@ -23,6 +13,16 @@ import {
   selectSelectedExpense,
   selectSubmitting,
 } from './expenses.selectors';
+import { inject, Injectable } from '@angular/core';
+import { Store } from '@ngrx/store';
+import { take } from 'rxjs';
+
+import {
+  type ExpenseListQuery,
+  type RecordExpenseRequest,
+  DEFAULT_EXPENSE_QUERY,
+} from '../services/expense.service';
+import { ExpensesActions } from './expenses.actions';
 
 @Injectable({ providedIn: 'root' })
 export class ExpensesFacade {

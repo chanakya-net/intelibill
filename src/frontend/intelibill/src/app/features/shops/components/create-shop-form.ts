@@ -1,4 +1,4 @@
-import { FormBuilder } from '@angular/forms';
+import type { FormBuilder } from '@angular/forms';
 
 import { gstinStateCode, InputValidators } from '../../../shared/forms/input-validation';
 import { gstStateName } from '../../../shared/gst/gst-state-codes';
@@ -86,14 +86,7 @@ export function prefillShopFromGst(
   const refreshesSameRegistration = previousGstin === gstin;
   const stateCode = gstinStateCode(gstin) ?? '';
   const stateName = gstStateName(stateCode);
-  const prefill = {
-    name: boundedText(tradeName, 120) || boundedText(legalName, 120),
-    address: boundedText(address?.full, 320),
-    city: boundedText(address?.city, 120) || boundedText(address?.district, 120),
-    state: boundedText(address?.state, 120) || boundedText(stateName, 120),
-    pincode: boundedText(address?.pincode, 16),
-    legalName: boundedText(legalName, 180),
-  };
+  const prefill = shopPrefillFields(tradeName, legalName, address, stateName);
   for (const field of Object.keys(prefill) as (keyof typeof prefill)[]) {
     if (!refreshesSameRegistration || !controls[field].dirty) {
       controls[field].reset(prefill[field]);
@@ -114,6 +107,29 @@ export function prefillShopFromGst(
   if (!keepTaxChoices) {
     controls.eInvoiceStatus.reset();
   }
+}
+
+function shopPrefillFields(
+  tradeName: string | null,
+  legalName: string | null,
+  address: {
+    readonly full: string | null;
+    readonly city: string | null;
+    readonly district: string | null;
+    readonly state: string | null;
+    readonly stateCode: string | null;
+    readonly pincode: string | null;
+  } | null,
+  stateName: string | null,
+) {
+  return {
+    name: boundedText(tradeName, 120) || boundedText(legalName, 120),
+    address: boundedText(address?.full, 320),
+    city: boundedText(address?.city, 120) || boundedText(address?.district, 120),
+    state: boundedText(address?.state, 120) || boundedText(stateName, 120),
+    pincode: boundedText(address?.pincode, 16),
+    legalName: boundedText(legalName, 180),
+  };
 }
 
 function gstTaxRegime(registration: ShopGstLookupResult): TaxRegimeSelection {

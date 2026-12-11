@@ -188,15 +188,9 @@ function handlePurchaseOrderRoute(route: Route, state: PurchaseOrdersFixtureStat
     const order = state.details.get(segments.at(-1) ?? '');
     return fulfillJson(route, order ?? { title: 'PurchaseOrder.NotFound' }, order ? 200 : 404);
   }
-  if (
-    route.request().method() === 'POST' &&
-    segments.length === 4 &&
-    segments.at(-1) === 'receipts'
-  ) {
-    return receiveOrder(route, state, segments[2]);
-  }
-  if (route.request().method() === 'POST' && segments.length === 4 && segments.at(-1) === 'place') {
-    return placeOrder(route, state, segments[2]);
+  if (route.request().method() === 'POST' && segments.length === 4) {
+    if (segments.at(-1) === 'receipts') return receiveOrder(route, state, segments[2]);
+    if (segments.at(-1) === 'place') return placeOrder(route, state, segments[2]);
   }
   if (route.request().method() === 'DELETE' && segments.length === 3) {
     return deleteOrder(route, state, segments[2]);
@@ -365,7 +359,7 @@ function orderDate(order: PurchaseOrderListItem): string {
   return order.createdAt.slice(0, 10);
 }
 
-function toDetail(
+export function toDetail(
   order: PurchaseOrderListItem,
   opts: {
     withLongLines?: boolean;
@@ -386,7 +380,7 @@ function toDetail(
     ? Array.from({ length: 350 }, () => 'Deterministic long notes for A4 pagination coverage.').join(' ')
     : null;
 
-  const detail: PurchaseOrderDetail = {
+  const detail: PurchaseOrderDetail & { receipts?: PurchaseOrderDetail['receipts'] } = {
     purchaseOrderId: order.purchaseOrderId,
     purchaseOrderNumber: order.purchaseOrderNumber,
     status: order.status,

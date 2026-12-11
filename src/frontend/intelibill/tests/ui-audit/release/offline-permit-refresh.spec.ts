@@ -1,3 +1,4 @@
+import { requiredValue } from '../../helpers/required-value';
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
 import { BARCODE, DEVICE_ID, LEASE_ID, PINNED_BUILD,
@@ -11,9 +12,15 @@ let server: Awaited<ReturnType<typeof startPurchaseReceivingServer>>;
 
 test.use({ actionTimeout: 12_000 });
 test.describe.configure({ timeout: 120_000 });
-test.beforeAll(() => { buildPinnedApp({ [signer.keyId]: signer.publicKeySpki }); });
-test.beforeEach(async () => { server = await startPurchaseReceivingServer(PINNED_BUILD); });
-test.afterEach(async () => { await server?.close(); });
+test.beforeAll(() => {
+  buildPinnedApp({ [signer.keyId]: signer.publicKeySpki });
+});
+test.beforeEach(async () => {
+  server = await startPurchaseReceivingServer(PINNED_BUILD);
+});
+test.afterEach(async () => {
+  await server?.close();
+});
 
 async function enable(page: Page, options?: Parameters<typeof installOfflineSaleFixture>[2]) {
   const fixture = await installOfflineSaleFixture(page, signer, options);
@@ -29,7 +36,7 @@ async function enable(page: Page, options?: Parameters<typeof installOfflineSale
   await toggle.click();
   await expect(toggle).toHaveAttribute('aria-pressed', 'true', { timeout: 120_000 });
   await expect.poll(async () => !!(await readLeaseRow(page))?.lease.offlinePermit).toBe(true);
-  return fixture.delivered.at(-1)!;
+  return requiredValue(fixture.delivered.at(-1));
 }
 
 async function cart(page: Page) {
@@ -81,7 +88,7 @@ test('unseen renewal extends nothing; a verified reconnect updates future issuan
   await settings.getByTestId('shop-tab-offline-team').click();
   const offlineSettings = settings.locator('app-shop-offline-device-settings');
   await expect(offlineSettings).toBeVisible();
-  const adopted = (await readLeaseRow(page))!.lease.offlinePermit!;
+  const adopted = requiredValue(requiredValue((await readLeaseRow(page))).lease.offlinePermit);
   const ist = (instant: unknown) => new Intl.DateTimeFormat('en-IN', {
     dateStyle: 'medium', timeStyle: 'medium', timeZone: 'Asia/Kolkata',
   }).format(new Date(String(instant))) + ' IST';
@@ -107,7 +114,7 @@ test('unseen renewal extends nothing; a verified reconnect updates future issuan
 });
 
 const pointer = (page: Page) => readRecord(page, 'intelibill-offline-sales-snapshot', 'shop-pointers', SHOP_A);
-const deviceSettings = (page: Page) => page.evaluate(key => JSON.parse(localStorage.getItem(key)!),
+const deviceSettings = (page: Page) => page.evaluate(key => JSON.parse(localStorage.getItem(key) ?? 'null'),
   `intelibill.offlineSales.deviceSettings.v1:${SHOP_A}:${DEVICE_ID}`);
 
 for (const mode of ['stale', 'untrusted', 'wrong-session', 'reordered-revision', 'refused'] as const) {
@@ -169,7 +176,7 @@ test('aborting the lease write after the snapshot commit fails closed on the nex
     return held?.['snapshotId'] !== original.fields.snapshotId && held?.['snapshotId'] === usable;
   }).toBe(true);
   expect(counts.reservations).toBe(1);
-  const repaired = (await readLeaseRow(page))!.lease.offlinePermit!;
+  const repaired = requiredValue(requiredValue((await readLeaseRow(page))).lease.offlinePermit);
   expect(repaired['authorityVerifiedAt']).toBe(original.fields.authorityVerifiedAt);
   expect(repaired['validUntil']).toBe(original.fields.validUntil);
   await expect.poll(async () => (await readClockRow(page))?.checkpoint['permitId']).toBe(repaired['permitId']);
@@ -196,7 +203,7 @@ test('reload repairs settings after IndexedDB committed the new range', async ({
   await page.locator('.shell-main').waitFor();
   await reconnect(page);
   await expect.poll(async () => (await deviceSettings(page)).lastReservedLease.leaseId).toBe(renewedLease);
-  const permit = (await readLeaseRow(page))!.lease.offlinePermit!;
+  const permit = requiredValue(requiredValue((await readLeaseRow(page))).lease.offlinePermit);
   expect((await deviceSettings(page)).lastOfflinePermit.permitId).toBe(permit['permitId']);
   await expect.poll(async () => (await readClockRow(page))?.checkpoint['permitId']).toBe(permit['permitId']);
   expect(counts.reservations).toBe(1);
@@ -266,7 +273,9 @@ test('reloading during a candidate stream preserves the old lease and the reserv
   await enable(page);
   const old = await readLeaseRow(page);
   let release!: () => void;
-  const counts = await renewalRoutes(page, signer, Date.now(), 'valid', new Promise<void>(resolve => { release = resolve; }));
+  const counts = await renewalRoutes(page, signer, Date.now(), 'valid', { barrier: new Promise<void>(resolve => {
+    release = resolve;
+  }) });
   try {
     await reconnect(page);
     await expect.poll(() => counts.streams).toBe(1);
@@ -287,9 +296,13 @@ test('two reconnecting tabs spend one block and a sale during the stream keeps t
   await sibling.goto(server.origin + '/sales/new');
   await sibling.locator('.shell-main').waitFor();
   let release!: () => void;
-  const barrier = new Promise<void>(resolve => { release = resolve; });
+  const barrier = new Promise<void>(resolve => {
+    release = resolve;
+  });
   let streamOwner: Page | undefined;
-  const counts = await renewalRoutes(page, signer, Date.now(), 'valid', barrier, tab => { streamOwner = tab; });
+  const counts = await renewalRoutes(page, signer, Date.now(), 'valid', { barrier, onStream: tab => {
+    streamOwner = tab;
+  } });
   try {
     await Promise.all([reconnect(page), reconnect(sibling)]);
     await expect.poll(() => counts.streams).toBe(1);
@@ -339,7 +352,7 @@ for (const cap of ['equal end', 'AuthorityFreshness', 'FiscalYearEnd', 'AuthDead
     });
     for (let i = 0; i < 2; i++) {
       await page.evaluate(key => {
-        const settings = JSON.parse(localStorage.getItem(key)!);
+        const settings = JSON.parse(localStorage.getItem(key) ?? 'null');
         localStorage.setItem(key, JSON.stringify({ ...settings, permitRefreshNotice: 'restricted' }));
       }, `intelibill.offlineSales.deviceSettings.v1:${SHOP_A}:${DEVICE_ID}`);
       await reconnect(page);
@@ -359,7 +372,7 @@ async function selectFixtureTill(page: Page, original: Awaited<ReturnType<typeof
   await writeRecord(page, 'intelibill-till-verification', 'verified', { shopId: SHOP_A, userId: USER,
     capability, session: till, verifiedAt: canonicalInstant(fixed) });
   const fields = { ...original.fields, tillSessionId: till.id };
-  const row = (await readLeaseRow(page))!;
+  const row = requiredValue((await readLeaseRow(page)));
   row.lease.offlinePermit = storedPermitFor(fields, signer.sign(fields), signer.keyId);
   await writeLeaseRow(page, row);
   const loaded = page.waitForResponse('**/tills/sessions*');
@@ -370,7 +383,7 @@ async function selectFixtureTill(page: Page, original: Awaited<ReturnType<typeof
 
 test('a server-only stock cap keeps the earlier range and its retry delay', async ({ page }) => {
   const original = await enable(page);
-  const counts = await renewalRoutes(page, signer, Date.now(), 'stock-cap', undefined, undefined, original.fields.validUntil);
+  const counts = await renewalRoutes(page, signer, Date.now(), 'stock-cap', { stockEnd: original.fields.validUntil });
   await reconnect(page);
   await expect.poll(async () => (await pointer(page))?.['lastAttemptStatus']).toBe('failed');
   expect((await pointer(page))?.['usableSnapshotId']).toBe(original.fields.snapshotId);
@@ -385,7 +398,7 @@ test('a server-only stock cap keeps the earlier range and its retry delay', asyn
 test('a new selected till receives a same-lease permit', async ({ page }) => {
   const original = await enable(page);
   const selected = await selectFixtureTill(page, original, Date.now());
-  const row = (await readLeaseRow(page))!;
+  const row = requiredValue((await readLeaseRow(page)));
   const old = { ...original.fields, tillSessionId: randomUUID() };
   row.lease.offlinePermit = storedPermitFor(old, signer.sign(old), signer.keyId);
   await writeLeaseRow(page, row);

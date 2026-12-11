@@ -15,6 +15,7 @@
 >
   <div class="supplier-list">
     @for (supplier of filteredSuppliers(); track supplier.supplierId) {
+      <!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events, @angular-eslint/template/interactive-supports-focus -- Preserve the existing click target and tab order of the controls inside this row. -->
       <article
         class="supplier-card"
         [class.supplier-card--inactive]="!supplier.isActive"

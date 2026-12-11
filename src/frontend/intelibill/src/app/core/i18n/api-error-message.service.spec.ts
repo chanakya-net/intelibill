@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import { ApiErrorMessageService } from './api-error-message.service';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('ApiErrorMessageService', () => {
   const context = {
     fallbackKey: 'sales.failed',

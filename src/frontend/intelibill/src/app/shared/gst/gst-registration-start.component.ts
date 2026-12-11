@@ -1,11 +1,11 @@
-import { ChangeDetectionStrategy, Component, OnInit, computed, input, output, signal } from '@angular/core';
+import { type OnInit, ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { problemCode } from '@intelibill/api';
 import { IbButtonDirective } from '@intelibill/ui';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { LucideArrowLeft, LucideArrowRight, LucideFileText, LucidePencil, LucideStore } from '@lucide/angular';
-import { EMPTY, Observable, Subject, catchError, finalize, map, switchMap, takeWhile, tap, timer } from 'rxjs';
+import { type Observable, EMPTY, Subject, catchError, finalize, map, switchMap, takeWhile, tap, timer } from 'rxjs';
 
 import { InputValidators, isValidGstin } from '../forms/input-validation';
 import type { GstLookupReply, GstSetupChoice } from './gst-registration-lookup.models';

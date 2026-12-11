@@ -6,7 +6,7 @@ export default defineConfig({
   outputDir: '../../../.ui-audit/onboarding-test-results',
   fullyParallel: false,
   workers: 1,
-  forbidOnly: Boolean(process.env.CI),
+  forbidOnly: Boolean(process.env['CI']),
   timeout: 120_000,
   reporter: [['list']],
   use: {

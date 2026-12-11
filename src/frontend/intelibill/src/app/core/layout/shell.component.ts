@@ -1,12 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  effect,
-  inject,
-  signal,
-  untracked,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, PRIMARY_OUTLET, Router, RouterLink, RouterOutlet } from '@angular/router';
 import {
@@ -44,11 +36,7 @@ import {
 } from '../../features/shops/components/manage-shop/manage-shop-offline.helper';
 import { ShopOverlayTriggersService } from '../../features/shops/services/shop-overlay-triggers.service';
 import { ShopsActions } from '../../features/shops/state/shops.actions';
-import {
-  selectShopDetailsEntities,
-  selectShops,
-  selectShopsSubmitting,
-} from '../../features/shops/state/shops.selectors';
+import { selectShopDetailsEntities, selectShops, selectShopsSubmitting } from '../../features/shops/state/shops.selectors';
 import { ChangePasswordOverlayComponent } from '../../features/users/components/change-password-overlay.component';
 import { UsersActions } from '../../features/users/state/users.actions';
 import { GstReturnsCapabilityNoticeComponent } from '../../shared/gst/gst-returns-capability-notice.component';
@@ -64,10 +52,7 @@ import { NetworkStatusService } from '../services/network-status.service';
 import { AppShellActions } from '../state/app-shell.actions';
 import { selectSidebarCollapsed, selectSidebarPinned } from '../state/app-shell.selectors';
 import type { RootState } from '../state/app.state';
-import {
-  type OfflineSalesDeviceSettings,
-  OfflineSalesDeviceSettingsStorage,
-} from '../storage/offline-sales-device-settings.storage';
+import { type OfflineSalesDeviceSettings, OfflineSalesDeviceSettingsStorage } from '../storage/offline-sales-device-settings.storage';
 import { MobileNavComponent } from './mobile-nav.component';
 import { NotificationBellComponent } from './notifications/notification-bell.component';
 import { ShellGlobalStylesComponent } from './shell-global-styles.component';
@@ -116,7 +101,7 @@ import { SidebarProfileMenuComponent } from './sidebar-profile-menu.component';
     LucideStore,
   ],
   templateUrl: './shell.component.html',
-  styleUrl: './shell.component.scss',
+  styleUrls: ['./shell.component.scss', './shell.responsive.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ShellComponent {

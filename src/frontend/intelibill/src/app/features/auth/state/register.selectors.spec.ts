@@ -1,4 +1,4 @@
-import { RegisterState } from '../../../core/state/app.state';
+import type { RegisterState } from '../../../core/state/app.state';
 import { selectRegisterErrorMessage, selectRegisterSubmitting } from './register.selectors';
 
 function buildState(overrides: Partial<RegisterState> = {}): { authRegistration: RegisterState } {

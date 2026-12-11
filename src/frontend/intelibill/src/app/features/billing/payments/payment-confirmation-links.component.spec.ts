@@ -11,15 +11,19 @@ import { BillingAccountAuthority } from '../services/billing-account-authority.s
 import { PaymentConfirmationLinksComponent } from './payment-confirmation-links.component';
 import { PaymentConfirmationService } from './payment-confirmation.service';
 import { confirmations, type PaymentConfirmation } from './payment-confirmation.models';
+import { requiredValue } from '../../../../../tests/helpers/required-value';
 
 const account = '00000000-0000-4000-8000-000000000001';
 const order = '00000000-0000-4000-8000-000000000002';
 const id = '00000000-0000-4000-8000-000000000003';
-const row = { confirmationId: id, reference: 'RCT-8M7P-K9V2', paymentReference: 'PAY-8M7P-K9V2', accountId: account, orderId: order, source: 'Online' as const,
-  amountPaise: 12000, currency: 'INR' as const, verifiedAt: '2027-02-10T00:00:01Z', issuedAt: '2027-02-10T00:00:01Z', issuanceBasis: 'Verification' as const };
+const row = { confirmationId: id, reference: 'RCT-8M7P-K9V2', paymentReference: 'PAY-8M7P-K9V2',
+  accountId: account, orderId: order, source: 'Online' as const,
+  amountPaise: 12000, currency: 'INR' as const, verifiedAt: '2027-02-10T00:00:01Z',
+    issuedAt: '2027-02-10T00:00:01Z', issuanceBasis: 'Verification' as const };
 afterEach(() => TestBed.resetTestingModule());
 
 function setup(document: () => Promise<Blob>,
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- Keep the mock call signature and arity.
   list = async (_scope?: unknown, _order?: string, _after?: string): Promise<PaymentConfirmation[]> => [row]) {
   const scope = signal<{ userId: string; shopId: string } | null>({ userId: 'payer', shopId: 'shop' });
   const download = vi.fn();
@@ -38,10 +42,14 @@ function setup(document: () => Promise<Blob>,
   fixture.componentRef.setInput('order', order);
   fixture.detectChanges();
   const click = (id: string) => fixture.nativeElement.querySelector(`[data-testid="${id}"]`).click();
-  const settle = async () => { await fixture.whenStable(); fixture.detectChanges(); };
+  const settle = async () => {
+    await fixture.whenStable();
+    fixture.detectChanges();
+  };
   return { fixture, click, settle, scope, download };
 }
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('immutable confirmation downloads', () => {
   it('downloads authenticated bytes under the receipt reference filename', async () => {
     const blob = new Blob(['PAYMENT CONFIRMATION'], { type: 'text/plain' });
@@ -78,7 +86,9 @@ describe('immutable confirmation downloads', () => {
 
   it('drops a download that completes after the owner scope changes', async () => {
     let complete!: (blob: Blob) => void;
-    const page = setup(() => new Promise(resolve => { complete = resolve; }));
+    const page = setup(() => new Promise(resolve => {
+      complete = resolve;
+    }));
     page.click('confirmation-list');
     await page.settle();
     page.click('confirmation-download');
@@ -92,7 +102,9 @@ describe('immutable confirmation downloads', () => {
 
   it('drops a download after its component is destroyed', async () => {
     let complete!: (blob: Blob) => void;
-    const page = setup(() => new Promise(resolve => { complete = resolve; }));
+    const page = setup(() => new Promise(resolve => {
+      complete = resolve;
+    }));
     page.click('confirmation-list');
     await page.settle();
     page.click('confirmation-download');
@@ -104,12 +116,18 @@ describe('immutable confirmation downloads', () => {
   });
 
   it('announces load outcomes and distinguishes receipts by their reference', async () => {
-    const manual = { ...row, reference: 'RCT-7K3M-P9X2', paymentReference: 'MAN-7K3M-P9X2', confirmationId: '00000000-0000-4000-8000-000000000004', source: 'Manual' as const };
+    const manual = {
+      ...row,
+      reference: 'RCT-7K3M-P9X2',
+      paymentReference: 'MAN-7K3M-P9X2',
+      confirmationId: '00000000-0000-4000-8000-000000000004',
+      source: 'Manual' as const
+    };
     const page = setup(async () => new Blob(['receipt']), async () => [row, manual]);
     const el = page.fixture.nativeElement as HTMLElement;
     page.click('confirmation-list');
     await page.settle();
-    const status = el.querySelector('[data-testid="confirmation-status"]')!;
+    const status = requiredValue(el.querySelector('[data-testid="confirmation-status"]'));
     expect(status.getAttribute('role')).toBe('status');
     expect(status.textContent?.trim()).toBe('2 verified payment confirmations shown.');
     const names = Array.from(el.querySelectorAll('[data-testid="confirmation-download"]')).map(b => b.getAttribute('aria-label'));
@@ -154,14 +172,20 @@ describe('immutable confirmation downloads', () => {
       .toBe('No verified payment confirmation is available yet.');
     TestBed.resetTestingModule();
 
-    const failing = setup(async () => { throw new Error('offline'); }, async () => { throw new Error('offline'); });
+    const failing = setup(async () => {
+      throw new Error('offline');
+    }, async () => {
+      throw new Error('offline');
+    });
     const el = failing.fixture.nativeElement as HTMLElement;
     failing.click('confirmation-list');
     await failing.settle();
     expect(el.querySelector('[role="alert"]')?.textContent?.trim()).toBe('Could not load payment confirmations. Try again.');
     TestBed.resetTestingModule();
 
-    const broken = setup(async () => { throw new Error('offline'); });
+    const broken = setup(async () => {
+      throw new Error('offline');
+    });
     const brokenEl = broken.fixture.nativeElement as HTMLElement;
     broken.click('confirmation-list');
     await broken.settle();
@@ -176,7 +200,9 @@ describe('immutable confirmation downloads', () => {
     const page = setup(async () => new Blob(['receipt']));
     const el = page.fixture.nativeElement as HTMLElement;
     document.body.appendChild(el);
-    const list = el.querySelector<HTMLButtonElement>('[data-testid="confirmation-list"] button, button[data-testid="confirmation-list"]')!;
+    const list = requiredValue(
+      el.querySelector<HTMLButtonElement>('[data-testid="confirmation-list"] button, button[data-testid="confirmation-list"]')
+    );
     list.focus();
     list.click();
     await page.settle();
@@ -190,14 +216,16 @@ describe('immutable confirmation downloads', () => {
       confirmationId: `00000000-0000-4000-8000-${String(i + 10).padStart(12, '0')}` }));
     let finishSecond!: (rows: PaymentConfirmation[]) => void;
     const list = vi.fn((_scope?: unknown, _order?: string, after?: string) =>
-      after ? new Promise<PaymentConfirmation[]>(resolve => { finishSecond = resolve; }) : Promise.resolve(fullPage));
+      after ? new Promise<PaymentConfirmation[]>(resolve => {
+        finishSecond = resolve;
+      }) : Promise.resolve(fullPage));
     const page = setup(async () => new Blob(['receipt']), list);
     const el = page.fixture.nativeElement as HTMLElement;
     document.body.appendChild(el);
     try {
       page.click('confirmation-list');
       await page.settle();
-      const more = el.querySelector<HTMLButtonElement>('[data-testid="confirmation-more"]')!;
+      const more = requiredValue(el.querySelector<HTMLButtonElement>('[data-testid="confirmation-more"]'));
       more.focus();
       more.click();
       // Simulate disabled button losing focus to body as real browsers do.
@@ -216,15 +244,17 @@ describe('immutable confirmation downloads', () => {
     TestBed.resetTestingModule();
     let finishSlow!: (rows: PaymentConfirmation[]) => void;
     const slowList = vi.fn((_scope?: unknown, _order?: string, after?: string) =>
-      after ? new Promise<PaymentConfirmation[]>(resolve => { finishSlow = resolve; }) : Promise.resolve(fullPage));
+      after ? new Promise<PaymentConfirmation[]>(resolve => {
+        finishSlow = resolve;
+      }) : Promise.resolve(fullPage));
     const held = setup(async () => new Blob(['receipt']), slowList);
     const heldEl = held.fixture.nativeElement as HTMLElement;
     document.body.appendChild(heldEl);
     try {
       held.click('confirmation-list');
       await held.settle();
-      const more = heldEl.querySelector<HTMLButtonElement>('[data-testid="confirmation-more"]')!;
-      const firstRefund = heldEl.querySelector<HTMLAnchorElement>('[data-testid="confirmation-request-refund"]')!;
+      const more = requiredValue(heldEl.querySelector<HTMLButtonElement>('[data-testid="confirmation-more"]'));
+      const firstRefund = requiredValue(heldEl.querySelector<HTMLAnchorElement>('[data-testid="confirmation-request-refund"]'));
       more.focus();
       more.click();
       firstRefund.focus();
@@ -243,7 +273,8 @@ describe('immutable confirmation downloads', () => {
     // Denial on list refresh.
     let denyList = false;
     const page = setup(async () => new Blob(['receipt']), async () => {
-      if (denyList) throw denied();
+      if (denyList)
+        throw denied();
       return [row];
     });
     const el = page.fixture.nativeElement as HTMLElement;
@@ -270,13 +301,15 @@ describe('immutable confirmation downloads', () => {
       status: 403,
       error: new Blob([JSON.stringify({ code: 'Billing.AccountAccessDenied' })], { type: 'application/json' }),
     });
-    const docPage = setup(async () => { throw blobDenied; }, async () => [row]);
+    const docPage = setup(async () => {
+      throw blobDenied;
+    }, async () => [row]);
     const docEl = docPage.fixture.nativeElement as HTMLElement;
     document.body.appendChild(docEl);
     try {
       docPage.click('confirmation-list');
       await docPage.settle();
-      const dl = docEl.querySelector<HTMLButtonElement>('[data-testid="confirmation-download"]')!;
+      const dl = requiredValue(docEl.querySelector<HTMLButtonElement>('[data-testid="confirmation-download"]'));
       dl.focus();
       dl.click();
       await docPage.settle();
@@ -293,18 +326,27 @@ describe('immutable confirmation downloads', () => {
     }
   });
 
-  it('clears cached receipts and ignores late pre-denial reads or downloads when sibling account denial fires, while permitting fresh authorized reads and transient retries', async () => {
+  it('clears cached receipts and ignores late pre-denial reads or downloads when sibling account denial ' +
+    'fires, while permitting fresh authorized reads and transient retries',
+    async () => {
     let resolveList!: (rows: PaymentConfirmation[]) => void;
     let resolveDoc!: (blob: Blob) => void;
     let listCalls = 0;
     const list = vi.fn(() => {
       listCalls++;
-      if (listCalls === 1) return Promise.resolve([row]);
-      if (listCalls === 2) return new Promise<PaymentConfirmation[]>(resolve => { resolveList = resolve; });
-      if (listCalls === 3) return Promise.reject(new HttpErrorResponse({ status: 503 }));
+      if (listCalls === 1)
+        return Promise.resolve([row]);
+      if (listCalls === 2)
+        return new Promise<PaymentConfirmation[]>(resolve => {
+        resolveList = resolve;
+      });
+      if (listCalls === 3)
+        return Promise.reject(new HttpErrorResponse({ status: 503 }));
       return Promise.resolve([row]);
     });
-    const doc = vi.fn(() => new Promise<Blob>(resolve => { resolveDoc = resolve; }));
+    const doc = vi.fn(() => new Promise<Blob>(resolve => {
+      resolveDoc = resolve;
+    }));
     const page = setup(doc, list);
     const authority = TestBed.inject(BillingAccountAuthority);
     const el = page.fixture.nativeElement as HTMLElement;
@@ -378,9 +420,13 @@ describe('immutable confirmation downloads', () => {
     let calls = 0;
     const list = vi.fn(() => {
       calls++;
-      if (calls === 1) return Promise.reject(new HttpErrorResponse({ status: 503 }));
-      if (calls === 2) return Promise.reject(new HttpErrorResponse({ status: 401 }));
-      return new Promise<PaymentConfirmation[]>(resolve => { resolveInFlight = resolve; });
+      if (calls === 1)
+        return Promise.reject(new HttpErrorResponse({ status: 503 }));
+      if (calls === 2)
+        return Promise.reject(new HttpErrorResponse({ status: 401 }));
+      return new Promise<PaymentConfirmation[]>(resolve => {
+        resolveInFlight = resolve;
+      });
     });
     const page = setup(async () => new Blob(['receipt']), list);
     const authority = TestBed.inject(BillingAccountAuthority);

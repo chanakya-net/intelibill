@@ -8,6 +8,7 @@ import { REQUEST_SCOPE } from '../../../core/context/scoped-request';
 import type { ScopeOwner } from '../../../core/context/shop-scope';
 import { AuditApiService } from './audit-api.service';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('AuditApiService', () => {
   const owner: ScopeOwner = { userId: 'user-owner', shopId: 'shop-1' };
   let service: AuditApiService;

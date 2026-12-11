@@ -8,7 +8,7 @@ import {
 } from '../support/audit-page';
 
 test.describe('offline-rendering', () => {
-  test('renders login page with local fonts', async ({ page }, testInfo) => {
+  test('renders login page with local fonts', async ({ page }) => {
     const collector = collectBrowserFailures(page);
 
     try {
@@ -26,7 +26,7 @@ test.describe('offline-rendering', () => {
     }
   });
 
-  test('fonts are loaded from local assets', async ({ page }, testInfo) => {
+  test('fonts are loaded from local assets', async ({ page }) => {
     const fontRequests: string[] = [];
     const collector = collectBrowserFailures(page);
 

@@ -32,7 +32,13 @@ export class CoverageReplacementService {
 
   private path(s: ReplacementScope) {
     const base = API_BASE_URL + '/billing/accounts/' + encodeURIComponent(s.account);
-    return s.replacement ? base + '/coverage-replacements/' + encodeURIComponent(s.target) + '/' + encodeURIComponent(s.replacement) + '/consent'
+    return s.replacement
+      ? base +
+          '/coverage-replacements/' +
+          encodeURIComponent(s.target) +
+          '/' +
+          encodeURIComponent(s.replacement) +
+          '/consent'
       : base + '/subscriptions/' + encodeURIComponent(s.term) + '/coverage-replacements';
   }
 

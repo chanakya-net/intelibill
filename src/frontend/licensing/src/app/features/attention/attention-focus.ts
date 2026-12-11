@@ -28,7 +28,7 @@ export function restoreAttentionFocus(
     const stillOwned = active === null || active === document.body || active === trigger || !!trigger?.contains(active);
     if (!stillOwned) return;
     const rows = host.querySelectorAll<HTMLElement>(selectors.row);
-    let candidate: HTMLElement | null = null;
+    let candidate: HTMLElement | null;
     if (target.kind === 'row') {
       candidate = rows[target.index] ?? rows[rows.length - 1] ?? host.querySelector<HTMLElement>(selectors.resultCount);
     } else if (target.kind === 'retry') {

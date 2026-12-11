@@ -7,250 +7,294 @@
   } @else {
     <app-sale-cancellation-record [cancellation]="sale.cancellation ?? null" />
   }
-  <header
-    *ngIf="document as doc; else legacyHeader"
-    class="thermal-invoice__section thermal-invoice__header"
-  >
-    <p class="thermal-invoice__shop-name">{{ doc.seller.legalName }}</p>
-    <p *ngIf="hasDistinctTradeName(doc)" class="thermal-invoice__line">
-      {{ doc.seller.tradeName }}
-    </p>
-    <p *ngIf="doc.seller.address" class="thermal-invoice__line">{{ doc.seller.address }}</p>
-    <p *ngIf="doc.seller.gstin" class="thermal-invoice__line thermal-invoice__shop-gst">
-      {{ 'sales.invoice.gstin' | transloco }}: {{ doc.seller.gstin }}
-    </p>
-    <p class="thermal-invoice__line">
-      {{ 'sales.invoice.state' | transloco }}: {{ doc.seller.stateName }} ({{
-        doc.seller.stateCode
-      }})
-    </p>
-    <p class="thermal-invoice__document-title">{{ documentTitleKey(doc) | transloco }}</p>
-  </header>
-
-  <ng-template #legacyHeader>
+  @if (document; as doc) {
     <header class="thermal-invoice__section thermal-invoice__header">
-      <p class="thermal-invoice__shop-name">{{ shop.name }}</p>
-      <p *ngIf="shopAddress" class="thermal-invoice__line">{{ shopAddress }}</p>
-      <p *ngIf="shop.mobileNumber" class="thermal-invoice__line thermal-invoice__shop-phone">
-        {{ 'sales.invoice.phone' | transloco }}: {{ shop.mobileNumber }}
-      </p>
-      <p *ngIf="shop.gstNumber" class="thermal-invoice__line thermal-invoice__shop-gst">
-        {{ 'sales.invoice.gstin' | transloco }}: {{ shop.gstNumber }}
-      </p>
-    </header>
-  </ng-template>
-
-  <section *ngIf="document as doc; else legacyMeta" class="thermal-invoice__section">
-    <div class="thermal-invoice__meta">
-      <span *ngIf="!sampleDocument">{{ 'sales.invoice.invoiceNumber' | transloco }} {{ doc.number }}</span>
-      <span
-        ><time [attr.datetime]="doc.businessDate">{{ doc.businessDate | localeBusinessDate }}</time>
-        · {{ doc.issuedAt | localeInstant }}</span
-      >
-    </div>
-    <p class="thermal-invoice__line">
-      {{ 'sales.invoice.placeOfSupply' | transloco }}: {{ doc.placeOfSupplyStateName }} ({{
-        doc.placeOfSupplyStateCode
-      }})
-    </p>
-    <p class="thermal-invoice__line">
-      {{
-        (doc.reverseCharge ? 'sales.invoice.reverseChargeYes' : 'sales.invoice.reverseChargeNo')
-          | transloco
-      }}
-    </p>
-    <div class="thermal-invoice__customer">
+      <p class="thermal-invoice__shop-name">{{ doc.seller.legalName }}</p>
+      @if (hasDistinctTradeName(doc)) {
+        <p class="thermal-invoice__line">
+          {{ doc.seller.tradeName }}
+        </p>
+      }
+      @if (doc.seller.address) {
+        <p class="thermal-invoice__line">{{ doc.seller.address }}</p>
+      }
+      @if (doc.seller.gstin) {
+        <p class="thermal-invoice__line thermal-invoice__shop-gst">
+          {{ 'sales.invoice.gstin' | transloco }}: {{ doc.seller.gstin }}
+        </p>
+      }
       <p class="thermal-invoice__line">
-        {{ doc.buyer.name || ('sales.history.walkIn' | transloco) }}
-      </p>
-      <p *ngIf="doc.buyer.phone" class="thermal-invoice__line">{{ doc.buyer.phone }}</p>
-      <p *ngIf="doc.buyer.address" class="thermal-invoice__line">{{ doc.buyer.address }}</p>
-      <p *ngIf="doc.buyer.gstin" class="thermal-invoice__line">
-        {{ 'sales.invoice.gstin' | transloco }}: {{ doc.buyer.gstin }}
-      </p>
-      <p *ngIf="doc.buyer.stateCode" class="thermal-invoice__line">
-        {{ 'sales.invoice.state' | transloco }}: {{ doc.buyer.stateName }} ({{
-          doc.buyer.stateCode
+        {{ 'sales.invoice.state' | transloco }}: {{ doc.seller.stateName }} ({{
+          doc.seller.stateCode
         }})
       </p>
-    </div>
-  </section>
+      <p class="thermal-invoice__document-title">
+        {{ documentTitleKey(doc) | transloco }}
+      </p>
+    </header>
+  } @else {
+    <header class="thermal-invoice__section thermal-invoice__header">
+      <p class="thermal-invoice__shop-name">{{ shop.name }}</p>
+      @if (shopAddress) {
+        <p class="thermal-invoice__line">{{ shopAddress }}</p>
+      }
+      @if (shop.mobileNumber) {
+        <p class="thermal-invoice__line thermal-invoice__shop-phone">
+          {{ 'sales.invoice.phone' | transloco }}: {{ shop.mobileNumber }}
+        </p>
+      }
+      @if (shop.gstNumber) {
+        <p class="thermal-invoice__line thermal-invoice__shop-gst">
+          {{ 'sales.invoice.gstin' | transloco }}: {{ shop.gstNumber }}
+        </p>
+      }
+    </header>
+  }
 
-  <ng-template #legacyMeta>
+  @if (document; as doc) {
     <section class="thermal-invoice__section">
       <div class="thermal-invoice__meta">
-        <span *ngIf="!sampleDocument">{{ 'sales.invoice.invoiceNumber' | transloco }} {{ sale.invoiceNumber }}</span>
+        @if (!sampleDocument) {
+          <span>{{ 'sales.invoice.invoiceNumber' | transloco }} {{ doc.number }}</span>
+        }
+        <span
+          ><time [attr.datetime]="doc.businessDate">{{
+            doc.businessDate | localeBusinessDate
+          }}</time>
+          · {{ doc.issuedAt | localeInstant }}</span
+        >
+      </div>
+      <p class="thermal-invoice__line">
+        {{ 'sales.invoice.placeOfSupply' | transloco }}: {{ doc.placeOfSupplyStateName }} ({{
+          doc.placeOfSupplyStateCode
+        }})
+      </p>
+      <p class="thermal-invoice__line">
+        {{
+          (doc.reverseCharge ? 'sales.invoice.reverseChargeYes' : 'sales.invoice.reverseChargeNo')
+            | transloco
+        }}
+      </p>
+      <div class="thermal-invoice__customer">
+        <p class="thermal-invoice__line">
+          {{ doc.buyer.name || ('sales.history.walkIn' | transloco) }}
+        </p>
+        @if (doc.buyer.phone) {
+          <p class="thermal-invoice__line">{{ doc.buyer.phone }}</p>
+        }
+        @if (doc.buyer.address) {
+          <p class="thermal-invoice__line">{{ doc.buyer.address }}</p>
+        }
+        @if (doc.buyer.gstin) {
+          <p class="thermal-invoice__line">
+            {{ 'sales.invoice.gstin' | transloco }}: {{ doc.buyer.gstin }}
+          </p>
+        }
+        @if (doc.buyer.stateCode) {
+          <p class="thermal-invoice__line">
+            {{ 'sales.invoice.state' | transloco }}: {{ doc.buyer.stateName }} ({{
+              doc.buyer.stateCode
+            }})
+          </p>
+        }
+      </div>
+    </section>
+  } @else {
+    <section class="thermal-invoice__section">
+      <div class="thermal-invoice__meta">
+        @if (!sampleDocument) {
+          <span>{{ 'sales.invoice.invoiceNumber' | transloco }} {{ sale.invoiceNumber }}</span>
+        }
         <span>{{ sale.soldAt | localeInstant }}</span>
       </div>
       <div class="thermal-invoice__customer">
         <p class="thermal-invoice__line">{{ getCustomerDisplay() }}</p>
-        <p *ngIf="getCustomerPhone()" class="thermal-invoice__line">{{ getCustomerPhone() }}</p>
+        @if (getCustomerPhone()) {
+          <p class="thermal-invoice__line">{{ getCustomerPhone() }}</p>
+        }
       </div>
     </section>
-  </ng-template>
+  }
 
-  <section *ngIf="document as doc; else legacyItems" class="thermal-invoice__section">
-    <div *ngFor="let line of doc.lines" class="thermal-invoice__item">
-      <div class="thermal-invoice__item-row">
-        <span class="thermal-invoice__item-name">{{ line.description }}</span>
-        <span class="thermal-invoice__value">{{ line.lineTotal | localeMoney }}</span>
-      </div>
-      <div class="thermal-invoice__item-row thermal-invoice__item-row--detail">
-        <span>{{ line.quantity }} {{ line.uom }} × {{ line.unitPrice | localeMoney }}</span>
-        <span *ngIf="showGstDetails">{{ 'sales.invoice.tax' | transloco }} {{ line.taxRatePercent }}%</span>
-      </div>
-      <p *ngIf="showGstDetails" class="thermal-invoice__line">
-        {{ 'sales.invoice.taxableValue' | transloco }}:
-        {{ line.taxableValue | localeMoney }}
-      </p>
-      <p *ngIf="showGstDetails && line.hsnOrSac" class="thermal-invoice__line thermal-invoice__item-hsn">
-        {{ 'services.hsnSac' | transloco }}: {{ line.hsnOrSac }}
-      </p>
-      <p *ngIf="line.discountAmount > 0" class="thermal-invoice__line">
-        {{ 'sales.invoice.discount' | transloco }}: -{{ line.discountAmount | localeMoney }}
-      </p>
-    </div>
-  </section>
-
-  <ng-template #legacyItems>
+  @if (document; as doc) {
     <section class="thermal-invoice__section">
-      <ng-container *ngIf="isMixedBill(); else flatList">
+      @for (line of doc.lines; track line) {
+        <div class="thermal-invoice__item">
+          <div class="thermal-invoice__item-row">
+            <span class="thermal-invoice__item-name">{{ line.description }}</span>
+            <span class="thermal-invoice__value">{{ line.lineTotal | localeMoney }}</span>
+          </div>
+          <div class="thermal-invoice__item-row thermal-invoice__item-row--detail">
+            <span>{{ line.quantity }} {{ line.uom }} × {{ line.unitPrice | localeMoney }}</span>
+            @if (showGstDetails) {
+              <span>{{ 'sales.invoice.tax' | transloco }} {{ line.taxRatePercent }}%</span>
+            }
+          </div>
+          @if (showGstDetails) {
+            <p class="thermal-invoice__line">
+              {{ 'sales.invoice.taxableValue' | transloco }}:
+              {{ line.taxableValue | localeMoney }}
+            </p>
+          }
+          @if (showGstDetails && line.hsnOrSac) {
+            <p class="thermal-invoice__line thermal-invoice__item-hsn">
+              {{ 'services.hsnSac' | transloco }}: {{ line.hsnOrSac }}
+            </p>
+          }
+          @if (line.discountAmount > 0) {
+            <p class="thermal-invoice__line">
+              {{ 'sales.invoice.discount' | transloco }}: -{{ line.discountAmount | localeMoney }}
+            </p>
+          }
+        </div>
+      }
+    </section>
+  } @else {
+    <section class="thermal-invoice__section">
+      @if (isMixedBill()) {
         <div class="thermal-invoice__group-header">
           {{ 'sales.newSale.goodsSection' | transloco }}
         </div>
-        <div *ngFor="let item of getGoodsItems()" class="thermal-invoice__item">
-          <div class="thermal-invoice__item-row">
-            <span class="thermal-invoice__item-name">{{ item.itemName }}</span>
-            <span class="thermal-invoice__value">{{ item.totalAmount | localeMoney }}</span>
+        @for (item of getGoodsItems(); track item) {
+          <div class="thermal-invoice__item">
+            <div class="thermal-invoice__item-row">
+              <span class="thermal-invoice__item-name">{{ item.itemName }}</span>
+              <span class="thermal-invoice__value">{{ item.totalAmount | localeMoney }}</span>
+            </div>
+            <div class="thermal-invoice__item-row thermal-invoice__item-row--detail">
+              <span>{{ item.quantity }} × {{ item.salesPrice | localeMoney }}</span>
+              <span
+                >{{ 'sales.invoice.tax' | transloco }} {{ item.taxRatePercent }}%:
+                {{ item.taxAmount | localeMoney }}</span
+              >
+            </div>
+            @if (shop.gstNumber && item.hsnCode) {
+              <p class="thermal-invoice__line thermal-invoice__item-hsn">
+                {{ 'sales.invoice.hsn' | transloco }}: {{ item.hsnCode }}
+              </p>
+            }
+            @if (getLineDiscountAmount(item) > 0) {
+              <p class="thermal-invoice__line">
+                {{ 'sales.invoice.discount' | transloco }}: -{{
+                  getLineDiscountAmount(item) | localeMoney
+                }}
+              </p>
+            }
           </div>
-          <div class="thermal-invoice__item-row thermal-invoice__item-row--detail">
-            <span>{{ item.quantity }} × {{ item.salesPrice | localeMoney }}</span>
-            <span
-              >{{ 'sales.invoice.tax' | transloco }} {{ item.taxRatePercent }}%:
-              {{ item.taxAmount | localeMoney }}</span
-            >
-          </div>
-          <p
-            *ngIf="shop.gstNumber && item.hsnCode"
-            class="thermal-invoice__line thermal-invoice__item-hsn"
-          >
-            {{ 'sales.invoice.hsn' | transloco }}: {{ item.hsnCode }}
-          </p>
-          <p *ngIf="getLineDiscountAmount(item) > 0" class="thermal-invoice__line">
-            {{ 'sales.invoice.discount' | transloco }}: -{{
-              getLineDiscountAmount(item) | localeMoney
-            }}
-          </p>
-        </div>
-
+        }
         <div class="thermal-invoice__group-header thermal-invoice__group-header--spaced">
           {{ 'sales.newSale.servicesSection' | transloco }}
         </div>
-        <div *ngFor="let item of getServiceItems()" class="thermal-invoice__item">
-          <div class="thermal-invoice__item-row">
-            <span class="thermal-invoice__item-name">{{ item.itemName }}</span>
-            <span class="thermal-invoice__value">{{ item.totalAmount | localeMoney }}</span>
+        @for (item of getServiceItems(); track item) {
+          <div class="thermal-invoice__item">
+            <div class="thermal-invoice__item-row">
+              <span class="thermal-invoice__item-name">{{ item.itemName }}</span>
+              <span class="thermal-invoice__value">{{ item.totalAmount | localeMoney }}</span>
+            </div>
+            <div class="thermal-invoice__item-row thermal-invoice__item-row--detail">
+              <span>{{ item.quantity }} × {{ item.salesPrice | localeMoney }}</span>
+              <span
+                >{{ 'sales.invoice.tax' | transloco }} {{ item.taxRatePercent }}%:
+                {{ item.taxAmount | localeMoney }}</span
+              >
+            </div>
+            @if (shop.gstNumber && item.hsnCode) {
+              <p class="thermal-invoice__line thermal-invoice__item-hsn">
+                {{ 'sales.invoice.sac' | transloco }}: {{ item.hsnCode }}
+              </p>
+            }
+            @if (getLineDiscountAmount(item) > 0) {
+              <p class="thermal-invoice__line">
+                {{ 'sales.invoice.discount' | transloco }}: -{{
+                  getLineDiscountAmount(item) | localeMoney
+                }}
+              </p>
+            }
           </div>
-          <div class="thermal-invoice__item-row thermal-invoice__item-row--detail">
-            <span>{{ item.quantity }} × {{ item.salesPrice | localeMoney }}</span>
-            <span
-              >{{ 'sales.invoice.tax' | transloco }} {{ item.taxRatePercent }}%:
-              {{ item.taxAmount | localeMoney }}</span
-            >
+        }
+      } @else {
+        @for (item of sale.items; track item) {
+          <div class="thermal-invoice__item">
+            <div class="thermal-invoice__item-row">
+              <span class="thermal-invoice__item-name">{{ item.itemName }}</span>
+              <span class="thermal-invoice__value">{{ item.totalAmount | localeMoney }}</span>
+            </div>
+            <div class="thermal-invoice__item-row thermal-invoice__item-row--detail">
+              <span>{{ item.quantity }} × {{ item.salesPrice | localeMoney }}</span>
+              <span
+                >{{ 'sales.invoice.tax' | transloco }} {{ item.taxRatePercent }}%:
+                {{ item.taxAmount | localeMoney }}</span
+              >
+            </div>
+            @if (shop.gstNumber && item.hsnCode) {
+              <p class="thermal-invoice__line thermal-invoice__item-hsn">
+                {{
+                  (item.lineType === 'Service' ? 'sales.invoice.sac' : 'sales.invoice.hsn')
+                    | transloco
+                }}: {{ item.hsnCode }}
+              </p>
+            }
+            @if (getLineDiscountAmount(item) > 0) {
+              <p class="thermal-invoice__line">
+                {{ 'sales.invoice.discount' | transloco }}: -{{
+                  getLineDiscountAmount(item) | localeMoney
+                }}
+              </p>
+            }
           </div>
-          <p
-            *ngIf="shop.gstNumber && item.hsnCode"
-            class="thermal-invoice__line thermal-invoice__item-hsn"
-          >
-            {{ 'sales.invoice.sac' | transloco }}: {{ item.hsnCode }}
-          </p>
-          <p *ngIf="getLineDiscountAmount(item) > 0" class="thermal-invoice__line">
-            {{ 'sales.invoice.discount' | transloco }}: -{{
-              getLineDiscountAmount(item) | localeMoney
-            }}
-          </p>
-        </div>
-      </ng-container>
-
-      <ng-template #flatList>
-        <div *ngFor="let item of sale.items" class="thermal-invoice__item">
-          <div class="thermal-invoice__item-row">
-            <span class="thermal-invoice__item-name">{{ item.itemName }}</span>
-            <span class="thermal-invoice__value">{{ item.totalAmount | localeMoney }}</span>
-          </div>
-          <div class="thermal-invoice__item-row thermal-invoice__item-row--detail">
-            <span>{{ item.quantity }} × {{ item.salesPrice | localeMoney }}</span>
-            <span
-              >{{ 'sales.invoice.tax' | transloco }} {{ item.taxRatePercent }}%:
-              {{ item.taxAmount | localeMoney }}</span
-            >
-          </div>
-          <p
-            *ngIf="shop.gstNumber && item.hsnCode"
-            class="thermal-invoice__line thermal-invoice__item-hsn"
-          >
-            {{
-              (item.lineType === 'Service' ? 'sales.invoice.sac' : 'sales.invoice.hsn') | transloco
-            }}: {{ item.hsnCode }}
-          </p>
-          <p *ngIf="getLineDiscountAmount(item) > 0" class="thermal-invoice__line">
-            {{ 'sales.invoice.discount' | transloco }}: -{{
-              getLineDiscountAmount(item) | localeMoney
-            }}
-          </p>
-        </div>
-      </ng-template>
+        }
+      }
     </section>
-  </ng-template>
+  }
 
-  <section
-    *ngIf="document as doc; else legacyTotals"
-    class="thermal-invoice__section thermal-invoice__totals"
-  >
-    @if (showGstDetails) {
+  @if (document; as doc) {
+    <section class="thermal-invoice__section thermal-invoice__totals">
+      @if (showGstDetails) {
+        <div class="thermal-invoice__summary-row">
+          <span>{{ 'sales.invoice.taxableValue' | transloco }}</span>
+          <span>{{ doc.totals.taxableValue | localeMoney }}</span>
+        </div>
+        @if (doc.totals.exemptValue > 0) {
+          <div class="thermal-invoice__summary-row">
+            <span>{{ 'sales.invoice.exemptValue' | transloco }}</span>
+            <span>{{ doc.totals.exemptValue | localeMoney }}</span>
+          </div>
+        }
+        @for (row of taxSummary(doc); track row) {
+          <div class="thermal-invoice__summary-row thermal-invoice__tax-row">
+            <span
+              >{{ row.abbreviation }} {{ row.ratePercent }}%
+              {{
+                'sales.invoice.taxOnBase' | transloco: { amount: (row.taxableBase | localeMoney) }
+              }}</span
+            >
+            <span>{{ row.amount | localeMoney }}</span>
+          </div>
+        }
+        <div class="thermal-invoice__summary-row">
+          <span>{{ 'sales.invoice.totalTax' | transloco }}</span>
+          <span>{{ doc.totals.totalTax | localeMoney }}</span>
+        </div>
+      }
       <div class="thermal-invoice__summary-row">
-        <span>{{ 'sales.invoice.taxableValue' | transloco }}</span>
-        <span>{{ doc.totals.taxableValue | localeMoney }}</span>
+        <span>{{ 'sales.invoice.roundingAdjustment' | transloco }}</span>
+        <span>{{ doc.totals.roundingAdjustment | localeMoney }}</span>
       </div>
-      <div *ngIf="doc.totals.exemptValue > 0" class="thermal-invoice__summary-row">
-        <span>{{ 'sales.invoice.exemptValue' | transloco }}</span>
-        <span>{{ doc.totals.exemptValue | localeMoney }}</span>
+      <div class="thermal-invoice__summary-row thermal-invoice__summary-row--total">
+        <span>{{ 'sales.invoice.invoiceTotal' | transloco }}</span>
+        <span>{{ doc.totals.invoiceTotal | localeMoney }}</span>
       </div>
-      <div
-        *ngFor="let row of taxSummary(doc)"
-        class="thermal-invoice__summary-row thermal-invoice__tax-row"
-      >
-        <span
-          >{{ row.abbreviation }} {{ row.ratePercent }}%
-          {{
-            'sales.invoice.taxOnBase' | transloco: { amount: (row.taxableBase | localeMoney) }
-          }}</span
-        >
-        <span>{{ row.amount | localeMoney }}</span>
-      </div>
-      <div class="thermal-invoice__summary-row">
-        <span>{{ 'sales.invoice.totalTax' | transloco }}</span>
-        <span>{{ doc.totals.totalTax | localeMoney }}</span>
-      </div>
-    }
-    <div class="thermal-invoice__summary-row">
-      <span>{{ 'sales.invoice.roundingAdjustment' | transloco }}</span>
-      <span>{{ doc.totals.roundingAdjustment | localeMoney }}</span>
-    </div>
-    <div class="thermal-invoice__summary-row thermal-invoice__summary-row--total">
-      <span>{{ 'sales.invoice.invoiceTotal' | transloco }}</span>
-      <span>{{ doc.totals.invoiceTotal | localeMoney }}</span>
-    </div>
-    <div *ngIf="!sampleDocument && sale.creditNoteAppliedAmount > 0" class="thermal-invoice__summary-row">
-      <span>{{
-        getCreditNoteSettlementLabelKey()
-          | transloco: { codes: getCreditNoteSettlementCodes().join(', ') }
-      }}</span>
-      <span>-{{ sale.creditNoteAppliedAmount | localeMoney }}</span>
-    </div>
-  </section>
-
-  <ng-template #legacyTotals>
+      @if (!sampleDocument && sale.creditNoteAppliedAmount > 0) {
+        <div class="thermal-invoice__summary-row">
+          <span>{{
+            getCreditNoteSettlementLabelKey()
+              | transloco: { codes: getCreditNoteSettlementCodes().join(', ') }
+          }}</span>
+          <span>-{{ sale.creditNoteAppliedAmount | localeMoney }}</span>
+        </div>
+      }
+    </section>
+  } @else {
     <section class="thermal-invoice__section thermal-invoice__totals">
       <div class="thermal-invoice__summary-row">
         <span>{{ 'sales.invoice.totalBeforeDiscount' | transloco }}</span>
@@ -260,13 +304,15 @@
         <span>{{ 'sales.invoice.discountIncludingTax' | transloco }}</span>
         <span>-{{ legacyDiscountIncludingTax | localeMoney }}</span>
       </div>
-      <div *ngIf="!sampleDocument && sale.creditNoteAppliedAmount > 0" class="thermal-invoice__summary-row">
-        <span>{{
-          getCreditNoteSettlementLabelKey()
-            | transloco: { codes: getCreditNoteSettlementCodes().join(', ') }
-        }}</span>
-        <span>-{{ sale.creditNoteAppliedAmount | localeMoney }}</span>
-      </div>
+      @if (!sampleDocument && sale.creditNoteAppliedAmount > 0) {
+        <div class="thermal-invoice__summary-row">
+          <span>{{
+            getCreditNoteSettlementLabelKey()
+              | transloco: { codes: getCreditNoteSettlementCodes().join(', ') }
+          }}</span>
+          <span>-{{ sale.creditNoteAppliedAmount | localeMoney }}</span>
+        </div>
+      }
       <div class="thermal-invoice__summary-row">
         <span>{{ 'sales.invoice.tax' | transloco }}</span>
         <span>{{ sale.totalTaxAmount | localeMoney }}</span>
@@ -276,69 +322,93 @@
         <span>{{ sale.totalAmount | localeMoney }}</span>
       </div>
     </section>
-  </ng-template>
+  }
 
-  <section *ngIf="!sampleDocument" class="thermal-invoice__section">
-    <div class="thermal-invoice__payment-row">
-      <span>{{ 'sales.invoice.paymentMode' | transloco }}</span>
-      <span>{{ getPaymentMethodLabel(sale.paymentMethod) }}</span>
-    </div>
-    <div class="thermal-invoice__payment-row">
-      <span>{{ 'sales.invoice.paidAmount' | transloco }}</span>
-      <span>{{ sale.paidAmount | localeMoney }}</span>
-    </div>
-    <div class="thermal-invoice__payment-row">
-      <span>{{ 'sales.invoice.dueAmount' | transloco }}</span>
-      <span>{{ sale.dueAmount | localeMoney }}</span>
-    </div>
-    <div class="thermal-invoice__payment-row">
-      <span>{{ 'sales.invoice.paymentStatus' | transloco }}</span>
-      <span
-        class="thermal-invoice__status"
-        [class.thermal-invoice__status--paid]="getPaymentStatusKey() === 'sales.invoice.paid'"
-        [class.thermal-invoice__status--partial]="
-          getPaymentStatusKey() === 'sales.invoice.partiallyPaid'
-        "
-      >
-        {{ getPaymentStatus() }}
-      </span>
-    </div>
-  </section>
-
-  <section
-    *ngIf="!sampleDocument && sale.returns.length > 0"
-    class="thermal-invoice__section thermal-invoice__returns"
-  >
-    <p class="thermal-invoice__returns-title">{{ 'sales.invoice.returns' | transloco }}</p>
-    <article *ngFor="let saleReturn of sale.returns" class="thermal-invoice__return">
-      <div class="thermal-invoice__item-row">
-        <span>{{ 'sales.invoice.returnNumber' | transloco }} {{ saleReturn.returnNumber }}</span>
-        <span>{{ saleReturn.returnedAt | localeInstant }}</span>
+  @if (!sampleDocument) {
+    <section class="thermal-invoice__section">
+      <div class="thermal-invoice__payment-row">
+        <span>{{ 'sales.invoice.paymentMode' | transloco }}</span>
+        <span>{{ getPaymentMethodLabel(sale.paymentMethod) }}</span>
       </div>
-      <p class="thermal-invoice__line">
-        {{ 'sales.invoice.refundAmount' | transloco }}:
-        {{ saleReturn.totalRefundAmount | localeMoney }}
-      </p>
-      <p *ngIf="saleReturn.isVoided" class="thermal-invoice__void">
-        {{ 'sales.invoice.voided' | transloco }}
-      </p>
-      <p *ngIf="saleReturn.isVoided && saleReturn.voidReason" class="thermal-invoice__line">
-        {{ 'sales.invoice.voidReason' | transloco }}: {{ saleReturn.voidReason }}
-      </p>
-    </article>
-  </section>
+      <div class="thermal-invoice__payment-row">
+        <span>{{ 'sales.invoice.paidAmount' | transloco }}</span>
+        <span>{{ sale.paidAmount | localeMoney }}</span>
+      </div>
+      <div class="thermal-invoice__payment-row">
+        <span>{{ 'sales.invoice.dueAmount' | transloco }}</span>
+        <span>{{ sale.dueAmount | localeMoney }}</span>
+      </div>
+      <div class="thermal-invoice__payment-row">
+        <span>{{ 'sales.invoice.paymentStatus' | transloco }}</span>
+        <span
+          class="thermal-invoice__status"
+          [class.thermal-invoice__status--paid]="getPaymentStatusKey() === 'sales.invoice.paid'"
+          [class.thermal-invoice__status--partial]="
+            getPaymentStatusKey() === 'sales.invoice.partiallyPaid'
+          "
+        >
+          {{ getPaymentStatus() }}
+        </span>
+      </div>
+    </section>
+  }
 
-  <section *ngIf="document as doc" class="thermal-invoice__section thermal-invoice__signatory">
-    <p *ngFor="let declaration of doc.declarations" class="thermal-invoice__line">
-      {{ declarationKey(declaration) | transloco }}
-    </p>
-    <p *ngIf="!sampleDocument" class="thermal-invoice__signatory-for">
-      {{ 'sales.invoice.signatoryFor' | transloco: { legalName: doc.seller.legalName } }}
-    </p>
-    <p *ngIf="!sampleDocument" class="thermal-invoice__line">{{ 'sales.invoice.authorisedSignatory' | transloco }}</p>
-  </section>
+  @if (!sampleDocument && sale.returns.length > 0) {
+    <section class="thermal-invoice__section thermal-invoice__returns">
+      <p class="thermal-invoice__returns-title">
+        {{ 'sales.invoice.returns' | transloco }}
+      </p>
+      @for (saleReturn of sale.returns; track saleReturn) {
+        <article class="thermal-invoice__return">
+          <div class="thermal-invoice__item-row">
+            <span
+              >{{ 'sales.invoice.returnNumber' | transloco }} {{ saleReturn.returnNumber }}</span
+            >
+            <span>{{ saleReturn.returnedAt | localeInstant }}</span>
+          </div>
+          <p class="thermal-invoice__line">
+            {{ 'sales.invoice.refundAmount' | transloco }}:
+            {{ saleReturn.totalRefundAmount | localeMoney }}
+          </p>
+          @if (saleReturn.isVoided) {
+            <p class="thermal-invoice__void">
+              {{ 'sales.invoice.voided' | transloco }}
+            </p>
+          }
+          @if (saleReturn.isVoided && saleReturn.voidReason) {
+            <p class="thermal-invoice__line">
+              {{ 'sales.invoice.voidReason' | transloco }}:
+              {{ saleReturn.voidReason }}
+            </p>
+          }
+        </article>
+      }
+    </section>
+  }
 
-  <p *ngIf="!sampleDocument && missingDocumentNoteKey() as noteKey" class="thermal-invoice__legacy-note">
-    {{ noteKey | transloco }}
-  </p>
+  @if (document; as doc) {
+    <section class="thermal-invoice__section thermal-invoice__signatory">
+      @for (declaration of doc.declarations; track declaration) {
+        <p class="thermal-invoice__line">
+          {{ declarationKey(declaration) | transloco }}
+        </p>
+      }
+      @if (!sampleDocument) {
+        <p class="thermal-invoice__signatory-for">
+          {{ 'sales.invoice.signatoryFor' | transloco: { legalName: doc.seller.legalName } }}
+        </p>
+      }
+      @if (!sampleDocument) {
+        <p class="thermal-invoice__line">
+          {{ 'sales.invoice.authorisedSignatory' | transloco }}
+        </p>
+      }
+    </section>
+  }
+
+  @if (!sampleDocument && missingDocumentNoteKey(); as noteKey) {
+    <p class="thermal-invoice__legacy-note">
+      {{ noteKey | transloco }}
+    </p>
+  }
 </article>

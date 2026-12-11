@@ -39,9 +39,14 @@ function setup(routing: () => Promise<unknown>) {
 
 it('clears operator routing on authority loss and ignores the late original response', async () => {
   let finish!: (value: unknown) => void;
-  const routing = vi.fn(() => new Promise(resolve => { finish = resolve; }));
+  const routing = vi.fn(() => new Promise(resolve => {
+    finish = resolve;
+  }));
   const page = setup(routing);
-  await vi.waitFor(() => { page.element(); expect(routing).toHaveBeenCalledOnce(); });
+  await vi.waitFor(() => {
+    page.element();
+    expect(routing).toHaveBeenCalledOnce();
+  });
   page.capabilities.set([]);
   page.element();
   finish({ schemaVersion: 1, accountId: account, orderId: order, attemptId: 'original',
@@ -53,7 +58,9 @@ it('clears operator routing on authority loss and ignores the late original resp
 });
 
 it('shows no guessed routing identity when the server denies its read', async () => {
-  const page = setup(async () => { throw new Error('Denied'); });
+  const page = setup(async () => {
+    throw new Error('Denied');
+  });
   await vi.waitFor(() => {
     expect(page.element().querySelector('[role="alert"]')).not.toBeNull();
     expect(page.element().querySelector('[data-testid="payment-routing"]')).toBeNull();
@@ -62,9 +69,14 @@ it('shows no guessed routing identity when the server denies its read', async ()
 
 it('ignores an old account response after switching account and returning', async () => {
   let finish!: (value: unknown) => void;
-  const routing = vi.fn(() => new Promise(resolve => { finish = resolve; }));
+  const routing = vi.fn(() => new Promise(resolve => {
+    finish = resolve;
+  }));
   const page = setup(routing);
-  await vi.waitFor(() => { page.element(); expect(routing).toHaveBeenCalledOnce(); });
+  await vi.waitFor(() => {
+    page.element();
+    expect(routing).toHaveBeenCalledOnce();
+  });
   const originalFinish = finish;
   page.params.next(convertToParamMap({ account: '33333333-3333-4333-8333-333333333333', order }));
   page.element();
@@ -80,7 +92,10 @@ it('refreshes the open order following a committed payment without submitting th
     schemaVersion: 1, accountId: account, orderId: order, attemptId: 'original',
     original: null, currentSelection: { revision: 1, profileId: null, pin: null }, recoveryAvailable: true, blocker: null,
   }));
-  await vi.waitFor(() => { page.element(); expect(page.read).toHaveBeenCalledTimes(1); });
+  await vi.waitFor(() => {
+    page.element();
+    expect(page.read).toHaveBeenCalledTimes(1);
+  });
   await page.fixture.whenStable();
   page.read.mockResolvedValue({ order: { shops: [], amountPaise: 12000 },
     status: { attemptId: 'original', payment: 'Verified', access: 'Applied' }, receipts: [] });

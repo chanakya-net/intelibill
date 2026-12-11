@@ -10,6 +10,7 @@ import {
   restoreRefundSpecGlobals,
   refundRow, saveDraft, savedKey, storageKey,
 } from './refund-request.test-utils';
+import { requiredValue } from '../../../../../tests/helpers/required-value';
 
 interface ReasonVector { readonly name: string; readonly input: string; readonly normalized: string | null }
 
@@ -41,7 +42,7 @@ describe('merchant refund reason follows the V1 server contract', () => {
 
   it.each(vectors.filter(vector => vector.normalized !== null))(
     'reads a row recorded from "$name" and refuses one that was never normalized', vector => {
-      const recorded = refundRow({ amountPaise: 4500, reason: vector.normalized! });
+      const recorded = refundRow({ amountPaise: 4500, reason: requiredValue(vector.normalized) });
       expect(isValidRefundRequest(recorded, account)).toBe(true);
       if (vector.input !== vector.normalized)
         expect(isValidRefundRequest({ ...recorded, reason: vector.input }, account)).toBe(false);

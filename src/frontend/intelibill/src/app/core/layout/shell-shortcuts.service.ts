@@ -35,33 +35,7 @@ export class ShellShortcutsService {
       const globalGroup = this.t('shell.shortcutGroups.global');
       const navGroup = this.t('shell.shortcutGroups.navigation');
 
-      const shortcuts: IbShortcutEntry[] = [
-        {
-          id: 'shell-palette',
-          keys: 'Mod+K',
-          label: this.t('shell.commandPaletteTitle'),
-          group: globalGroup,
-          run: () => this.registry.togglePalette(),
-        },
-        {
-          id: 'shell-cheatsheet',
-          keys: '?',
-          displayKeys: ['?'],
-          label: this.t('shell.shortcutsOpen'),
-          group: globalGroup,
-          run: () => this.registry.toggleCheatsheet(),
-        },
-        {
-          id: 'shell-theme',
-          keys: 'Alt+Shift+M',
-          label: this.t('shell.theme.cycle'),
-          group: globalGroup,
-          run: () => {
-            this.theme.cyclePreference();
-          },
-        },
-      ];
-
+      const shortcuts = this.globalShortcuts(globalGroup);
       const commands: IbCommandItem[] = [];
 
       if (canCreateSale) {
@@ -110,29 +84,7 @@ export class ShellShortcutsService {
         }
       }
 
-      commands.push(
-        {
-          id: 'cmd-cycle-theme',
-          label: this.t('shell.theme.cycle'),
-          group: globalGroup,
-          icon: LucideMoon.icon,
-          shortcut: this.registry.formatCombo('Alt+Shift+M'),
-          keywords: ['dark', 'light', 'theme', 'appearance'],
-          run: () => {
-            this.theme.cyclePreference();
-          },
-        },
-        {
-          id: 'cmd-shortcuts',
-          label: this.t('shell.shortcutsOpen'),
-          group: globalGroup,
-          icon: LucideKeyboard.icon,
-          shortcut: ['?'],
-          keywords: ['keyboard', 'help', 'hotkeys'],
-          run: () => this.registry.openCheatsheet(),
-        },
-      );
-
+      this.addGlobalCommands(commands, globalGroup);
       this.cleanupShortcuts = this.registry.registerMany(shortcuts);
       this.cleanupCommands = this.registry.registerCommands(commands);
     });
@@ -141,6 +93,60 @@ export class ShellShortcutsService {
       this.cleanupShortcuts?.();
       this.cleanupCommands?.();
     });
+  }
+
+  private globalShortcuts(globalGroup: string): IbShortcutEntry[] {
+    return [
+      {
+        id: 'shell-palette',
+        keys: 'Mod+K',
+        label: this.t('shell.commandPaletteTitle'),
+        group: globalGroup,
+        run: () => this.registry.togglePalette(),
+      },
+      {
+        id: 'shell-cheatsheet',
+        keys: '?',
+        displayKeys: ['?'],
+        label: this.t('shell.shortcutsOpen'),
+        group: globalGroup,
+        run: () => this.registry.toggleCheatsheet(),
+      },
+      {
+        id: 'shell-theme',
+        keys: 'Alt+Shift+M',
+        label: this.t('shell.theme.cycle'),
+        group: globalGroup,
+        run: () => {
+          this.theme.cyclePreference();
+        },
+      },
+    ];
+  }
+
+  private addGlobalCommands(commands: IbCommandItem[], globalGroup: string): void {
+    commands.push(
+      {
+        id: 'cmd-cycle-theme',
+        label: this.t('shell.theme.cycle'),
+        group: globalGroup,
+        icon: LucideMoon.icon,
+        shortcut: this.registry.formatCombo('Alt+Shift+M'),
+        keywords: ['dark', 'light', 'theme', 'appearance'],
+        run: () => {
+          this.theme.cyclePreference();
+        },
+      },
+      {
+        id: 'cmd-shortcuts',
+        label: this.t('shell.shortcutsOpen'),
+        group: globalGroup,
+        icon: LucideKeyboard.icon,
+        shortcut: ['?'],
+        keywords: ['keyboard', 'help', 'hotkeys'],
+        run: () => this.registry.openCheatsheet(),
+      },
+    );
   }
 
   private t(key: string): string {

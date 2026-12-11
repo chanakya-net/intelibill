@@ -1,3 +1,4 @@
+import { requiredValue } from '../../helpers/required-value';
 import { readFileSync } from 'node:fs';
 
 import { expect, type BrowserContext, type Page } from '@playwright/test';
@@ -93,7 +94,12 @@ export async function verifyLegacyWorkerUpgrade(page: Page, origin: string): Pro
   await page.goto(`${origin}/sales/offline-reconciliation`);
   await page.locator('.reconciliation-page').waitFor({ timeout: 30_000 });
   await expect.poll(() => controlledByProtectedWorker(page), { timeout: 45_000 }).toBe(true);
-  await expect.poll(async () => (await page.evaluate(() => caches.keys())).filter((n) => isLegacyProtectedCacheName(n)), { timeout: 30_000 }).toEqual([]);
+  await expect.poll(
+    async () => (await page.evaluate(() => caches.keys())).filter((n) => isLegacyProtectedCacheName(n)),
+    { timeout: 30_000 }
+  ).toEqual(
+    []
+  );
   await expect.poll(() => readPackFlag(page), { timeout: PACK_READY_MS }).toBe('on');
   const full = readBuiltFullManifest();
   const fullHash = await angularManifestHash(full);
@@ -105,7 +111,11 @@ export async function verifyLegacyWorkerUpgrade(page: Page, origin: string): Pro
 export async function verifyLegacyOfflinePrintAndAccess(page: Page, context: BrowserContext, origin: string): Promise<void> {
   await context.setOffline(true);
   const probe = await page.evaluate(async (p) => {
-    try { return `status:${(await fetch(p)).status}`; } catch { return 'network-error'; }
+    try {
+      return `status:${(await fetch(p)).status}`;
+    } catch {
+      return 'network-error';
+    }
   }, TENANT_PROBE);
   expect(probe).toBe('network-error');
 
@@ -116,10 +126,16 @@ export async function verifyLegacyOfflinePrintAndAccess(page: Page, context: Bro
     await page.goto(`${origin}/sales/legacy-7ff1-0001/print?offline=1&template=${template}`);
     await expect(page.locator('.invoice-document')).toContainText('Legacy Rice 1kg', { timeout: 30_000 });
   }
-  await page.evaluate((s) => localStorage.setItem('inventory.auth.session.local', JSON.stringify(s)), buildSession('Staff', STAFF_ID, false));
+  await page.evaluate(
+    (s) => localStorage.setItem('inventory.auth.session.local', JSON.stringify(s)),
+    buildSession('Staff', STAFF_ID, false)
+  );
   await page.goto(`${origin}/sales/legacy-671d-0002/print?offline=1&template=a4`);
   await expect(page.locator('.print-state--error[role="alert"]')).toBeVisible({ timeout: 30_000 });
-  await page.evaluate((s) => localStorage.setItem('inventory.auth.session.local', JSON.stringify(s)), buildSession('Owner', OWNER_ID, false));
+  await page.evaluate(
+    (s) => localStorage.setItem('inventory.auth.session.local', JSON.stringify(s)),
+    buildSession('Owner', OWNER_ID, false)
+  );
 }
 
 export async function verifyLegacyRecoveryRoundTrip(page: Page, context: BrowserContext, origin: string): Promise<string> {
@@ -128,7 +144,7 @@ export async function verifyLegacyRecoveryRoundTrip(page: Page, context: Browser
   await page.locator('[data-testid="rec-tab-recovery"]').click();
   await expect(page.locator('.export-bundle-btn')).toBeEnabled({ timeout: 30_000 });
   const [download] = await Promise.all([page.waitForEvent('download'), page.locator('.export-bundle-btn').click()]);
-  const downloadedPath = (await download.path())!;
+  const downloadedPath = requiredValue((await download.path()));
   const downloadedText = readFileSync(downloadedPath, 'utf8');
   const bundle = JSON.parse(downloadedText) as { checksum: string; invoices: Record<string, unknown>[] };
   expect(sha256Hex(downloadedText.slice(downloadedText.indexOf('"invoices":') + '"invoices":'.length, -1))).toBe(bundle.checksum);

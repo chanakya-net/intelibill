@@ -367,8 +367,14 @@ function linePenalty(modules: Uint8Array, size: number, index: number, horizonta
   }
   if (runLength > 0) runs.push(runLength);
 
-  // Finder-like 1:1:3:1:1 ratio bounded by 4 light modules on either side.
-  let color = horizontal ? modules[index * size] : modules[index];
+  const initialColor = horizontal ? modules[index * size] : modules[index];
+  return score + finderPatternPenalty(runs, initialColor);
+}
+
+// Finder-like 1:1:3:1:1 ratio bounded by 4 light modules on either side.
+function finderPatternPenalty(runs: readonly number[], initialColor: number): number {
+  let score = 0;
+  let color = initialColor;
   for (let i = 0; i + 4 < runs.length; i++, color ^= 1) {
     if (color !== 1) continue;
     const n = runs[i];

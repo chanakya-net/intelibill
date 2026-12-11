@@ -9,6 +9,7 @@ import { ITEM_ENDPOINTS } from '../auth/auth.constants';
 import { ShopContextService } from '../context/shop-context.service';
 import { AppReloadService } from './app-reload.service';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('ProductCatalogSyncService - upsertEntry', () => {
   const mockShopId = 'shop-abc';
   let service: ProductCatalogSyncService;

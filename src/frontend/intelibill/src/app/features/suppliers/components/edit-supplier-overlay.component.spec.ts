@@ -7,6 +7,7 @@ import { vi } from 'vitest';
 import { EditSupplierOverlayComponent } from './edit-supplier-overlay.component';
 import { SuppliersFacade } from '../state/suppliers.facade';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('EditSupplierOverlayComponent', () => {
   const blockingMessage = signal<string | null>(null);
   const access = { blockingMessage, scope: signal(null), checking: signal(false) };

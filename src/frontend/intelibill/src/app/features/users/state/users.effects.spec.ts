@@ -1,7 +1,8 @@
 import { TestBed } from '@angular/core/testing';
-import { Action } from '@ngrx/store';
+import type { Action } from '@ngrx/store';
 import { Actions } from '@ngrx/effects';
-import { Observable, Subject, firstValueFrom, of, throwError } from 'rxjs';
+import type { Observable } from 'rxjs';
+import { Subject, firstValueFrom, of, throwError } from 'rxjs';
 import { take } from 'rxjs/operators';
 import { vi } from 'vitest';
 
@@ -11,6 +12,7 @@ import { ShopsActions } from '../../shops/state/shops.actions';
 import { UsersActions } from './users.actions';
 import { UsersEffects } from './users.effects';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('UsersEffects', () => {
   let actions$: Subject<Action>;
   let effects: UsersEffects;

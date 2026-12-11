@@ -1,3 +1,5 @@
+import { writeEvidence } from './evidence';
+import { requiredValue } from './required-value';
 import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
@@ -15,8 +17,8 @@ test('owner invites an administrator who enrolls only as far as MFA setup', asyn
   const owner = await browser.newContext();
   await owner.addCookies([{
     name: 'Intelibill.Admin.FixtureSession',
-    value: readFileSync(sessionFile!, 'utf8').trim(),
-    url: admin!,
+    value: readFileSync(requiredValue(sessionFile), 'utf8').trim(),
+    url: requiredValue(admin),
     httpOnly: true,
     sameSite: 'Strict',
   }]);
@@ -50,7 +52,9 @@ test('owner invites an administrator who enrolls only as far as MFA setup', asyn
   await invited.close();
 
   await expect(replay(browser, link, invitee)).resolves.toContain('expired or was already used');
-  console.log('AdminInvitation fixture: owner issued 201, Mailpit link accepted once in a fresh context, MFA pending, business 403, replay refused');
+  writeEvidence(
+    'AdminInvitation fixture: owner issued 201, Mailpit link accepted once in a fresh context, MFA pending, business 403, replay refused'
+  );
 });
 
 async function readInvitationLink(recipient: string): Promise<string> {
@@ -61,7 +65,7 @@ async function readInvitationLink(recipient: string): Promise<string> {
       const message = await (await fetch(`${mailpit}/api/v1/message/${messages[0].ID}`)).json() as { Text: string };
       const match = new RegExp(`${admin}/auth/invitation#token=i1_[A-Za-z0-9_-]{86}`).exec(message.Text);
       expect(match).not.toBeNull();
-      return match![0];
+      return requiredValue(match)[0];
     }
     await new Promise(resolve => setTimeout(resolve, 200));
   }

@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BankAccountsFacade } from '../state/bank-accounts.facade';
 import { ManageBankAccountOverlayComponent } from './manage-bank-account-overlay.component';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('ManageBankAccountOverlayComponent', () => {
   const submittingSignal = signal(false);
   const errorSignal = signal('');

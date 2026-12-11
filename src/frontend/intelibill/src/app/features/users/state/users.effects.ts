@@ -3,7 +3,7 @@ import { Actions, createEffect, ofType } from '@ngrx/effects';
 import { catchError, map, of, switchMap } from 'rxjs';
 
 import { MEMBER_CAPACITY_REACHED, readMemberCapacity } from '../services/member-capacity';
-import { ApiErrorPayload } from '../../../core/auth/auth.models';
+import type { ApiErrorPayload } from '../../../core/auth/auth.models';
 import { ShopsActions } from '../../shops/state/shops.actions';
 import { UserAccountService } from '../services/user-account.service';
 import { UsersActions } from './users.actions';

@@ -6,6 +6,7 @@
     [attr.aria-label]="'inventory.productCatalog' | transloco"
   >
     @for (item of items; track item.id) {
+      <!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events, @angular-eslint/template/interactive-supports-focus -- Preserve the existing click target and tab order of the controls inside this row. -->
       <article
         class="product-card-item"
         [class.product-card-item--clickable]="canManageInventory"

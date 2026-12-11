@@ -9,6 +9,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthService } from '../../../core/auth/auth.service';
 import { ForgotPasswordPageComponent } from './forgot-password-page.component';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('ForgotPasswordPageComponent', () => {
   const authService = {
     requestPasswordReset: vi.fn(),

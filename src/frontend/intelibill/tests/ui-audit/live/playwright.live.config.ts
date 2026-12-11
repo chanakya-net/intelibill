@@ -13,7 +13,7 @@ export default defineConfig({
   outputDir: '../../../.ui-audit/live-test-results',
   fullyParallel: false,
   workers: 1,
-  forbidOnly: Boolean(process.env.CI),
+  forbidOnly: Boolean(process.env['CI']),
   retries: 0,
   reporter: [['list']],
   use: {
@@ -22,7 +22,6 @@ export default defineConfig({
     colorScheme: 'light',
     locale: 'en-IN',
     timezoneId: 'Asia/Kolkata',
-    reducedMotion: 'reduce',
     serviceWorkers: 'block',
     trace: 'off',
     screenshot: 'off',

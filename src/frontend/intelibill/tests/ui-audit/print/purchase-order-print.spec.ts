@@ -1,7 +1,9 @@
+import { requiredValue } from '../../helpers/required-value';
 import { expect, test, type Page } from '@playwright/test';
 
 import {
   assertNoUnexpectedBrowserFailures,
+  type BrowserFailure,
   collectBrowserFailures,
   waitForStablePage,
 } from '../support/audit-page';
@@ -16,11 +18,12 @@ import {
 
 const ROUTE = '/inventory/purchase-orders';
 
+// eslint-disable-next-line max-lines-per-function -- Keep the suite title, hooks and project filters scoped to these tests.
 test.describe('purchase-order-print (A4 media audit)', () => {
   test('renders normal document sections, totals, deterministic fonts, and no controls', async ({
     page,
   }) => {
-    const order = PURCHASE_ORDER_STATUSES[1]!;
+    const order = requiredValue(PURCHASE_ORDER_STATUSES[1]);
     await withPrintDocument(
       page,
       createPurchaseOrdersScenario({
@@ -37,7 +40,7 @@ test.describe('purchase-order-print (A4 media audit)', () => {
   });
 
   test('keeps long supplier/address on unclipped A4 pages', async ({ page }) => {
-    const order = { ...PURCHASE_ORDER_STATUSES[1]!, purchaseOrderNumber: 'PO-2026-LONG-SUPPLIER' };
+    const order = { ...requiredValue(PURCHASE_ORDER_STATUSES[1]), purchaseOrderNumber: 'PO-2026-LONG-SUPPLIER' };
     await withPrintDocument(
       page,
       createPurchaseOrdersScenario({
@@ -57,7 +60,7 @@ test.describe('purchase-order-print (A4 media audit)', () => {
   });
 
   test('keeps long notes on at least two unclipped A4 pages', async ({ page }) => {
-    const order = { ...PURCHASE_ORDER_STATUSES[1]!, purchaseOrderNumber: 'PO-2026-LONG-NOTES' };
+    const order = { ...requiredValue(PURCHASE_ORDER_STATUSES[1]), purchaseOrderNumber: 'PO-2026-LONG-NOTES' };
     await withPrintDocument(
       page,
       createPurchaseOrdersScenario({
@@ -74,7 +77,7 @@ test.describe('purchase-order-print (A4 media audit)', () => {
   });
 
   test('keeps dense line items and totals apart across multiple pages', async ({ page }) => {
-    const order = DENSE_PURCHASE_ORDERS[0]!;
+    const order = requiredValue(DENSE_PURCHASE_ORDERS[0]);
     await withPrintDocument(
       page,
       createPurchaseOrdersScenario({
@@ -94,7 +97,7 @@ test.describe('purchase-order-print (A4 media audit)', () => {
   });
 
   test('renders receipt/status information on purchase order with receipt history', async ({ page }) => {
-    const partiallyReceivedOrder = PURCHASE_ORDER_STATUSES[2]!;
+    const partiallyReceivedOrder = requiredValue(PURCHASE_ORDER_STATUSES[2]);
     await withPrintDocument(
       page,
       createPurchaseOrdersScenario({
@@ -113,7 +116,7 @@ test.describe('purchase-order-print (A4 media audit)', () => {
 
   test('renders large currency values without clipping totals', async ({ page }) => {
     const largeValueOrder = {
-      ...PURCHASE_ORDER_STATUSES[1]!,
+      ...requiredValue(PURCHASE_ORDER_STATUSES[1]),
       purchaseOrderId: 'po-large-value',
       purchaseOrderNumber: 'PO-2026-LARGE-VALUE',
       expectedTotal: 99999.99,
@@ -135,7 +138,7 @@ test.describe('purchase-order-print (A4 media audit)', () => {
   test('renders the loading print document without document sections or controls', async ({
     page,
   }) => {
-    const order = PURCHASE_ORDER_STATUSES[1]!;
+    const order = requiredValue(PURCHASE_ORDER_STATUSES[1]);
     await withPrintState(
       page,
       createPurchaseOrdersScenario({ orders: [order], apiState: 'loading' }),
@@ -151,7 +154,7 @@ test.describe('purchase-order-print (A4 media audit)', () => {
   test('renders the declared error print document without document sections or controls', async ({
     page,
   }) => {
-    const order = PURCHASE_ORDER_STATUSES[1]!;
+    const order = requiredValue(PURCHASE_ORDER_STATUSES[1]);
     const declaredError = {
       url: `http://localhost:5277/api/purchase-orders/${order.purchaseOrderId}`,
       status: 503,
@@ -173,7 +176,7 @@ test.describe('purchase-order-print (A4 media audit)', () => {
     page,
   }) => {
     const order = {
-      ...PURCHASE_ORDER_STATUSES[1]!,
+      ...requiredValue(PURCHASE_ORDER_STATUSES[1]),
       purchaseOrderNumber: 'PO-2026-UNBROKEN-MOBILE-PREVIEW-000001',
     };
     const collector = collectBrowserFailures(page);
@@ -302,10 +305,11 @@ async function assertReceiptStatusVisible(page: Page): Promise<void> {
 }
 
 async function assertExactPrintFonts(page: Page): Promise<void> {
-  const fonts = await page.locator('.po-document').evaluate((article) => ({
-    document: getComputedStyle(article).fontFamily,
-    heading: getComputedStyle(article.querySelector('h1')!).fontFamily,
-  }));
+  const fonts = await page.locator('.po-document').evaluate((article) => {
+    const heading = article.querySelector('h1');
+    if (!heading) throw new Error('Missing document heading.');
+    return { document: getComputedStyle(article).fontFamily, heading: getComputedStyle(heading).fontFamily };
+  });
   expect(fonts.document).toBe('"IBM Plex Sans", "Segoe UI", system-ui, sans-serif');
   expect(fonts.heading).toBe(
     '"Plus Jakarta Sans", "IBM Plex Sans", "Segoe UI", system-ui, sans-serif',
@@ -329,7 +333,10 @@ async function assertA4Output(page: Page, minimumPages: number): Promise<void> {
       })
       .find((rule) => rule.cssText.includes('@page'));
     return {
-      breaks: targets.map((target) => getComputedStyle(target!).breakInside),
+      breaks: targets.map((target) => {
+        if (!target) throw new Error('Missing print section.');
+        return getComputedStyle(target).breakInside;
+      }),
       pageRule: pageRule?.cssText ?? '',
     };
   });
@@ -382,7 +389,7 @@ interface DeclaredError {
 }
 
 function assertOnlyDeclaredFailures(
-  failures: readonly { kind: string; message: string; url?: string }[],
+  failures: readonly BrowserFailure[],
   declaredError?: DeclaredError,
 ): void {
   if (!declaredError) {
@@ -399,7 +406,7 @@ function assertOnlyDeclaredFailures(
 }
 
 function isDeclaredFailure(
-  failure: { kind: string; message: string; url?: string },
+  failure: BrowserFailure,
   declaredError: DeclaredError,
 ): boolean {
   if (failure.kind === 'response')
@@ -409,6 +416,6 @@ function isDeclaredFailure(
   return (
     failure.kind === 'request' &&
     failure.message === 'net::ERR_ABORTED' &&
-    failure.url?.includes('/api/shops/')
+    failure.url?.includes('/api/shops/') === true
   );
 }

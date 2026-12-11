@@ -145,7 +145,7 @@ export class SupplierPaymentFormComponent {
   readonly allocationInputValues = computed(() => {
     const targets = this.targets();
     const entered = untracked(this.entered);
-    return Object.fromEntries(targets.map(target => [target.id, entered[target.id] ?? ''])) as Readonly<Record<string, string>>;
+    return Object.fromEntries(targets.map(target => [target.id, entered[target.id] ?? '']));
   });
   private readonly amounts = computed(() => {
     const entered = this.entered();
@@ -234,6 +234,7 @@ export class SupplierPaymentFormComponent {
     let tillFields;
     try {
       const { tenderLine: _expenseOnlyTender, ...paymentFields } = this.tillFields.fields(
+        // eslint-disable-next-line @typescript-eslint/no-non-null-assertion -- The required amount control passed form validation above.
         this.form.controls.amount.value!,
       );
       void _expenseOnlyTender;
@@ -246,6 +247,7 @@ export class SupplierPaymentFormComponent {
     this.paymentSubmitted.emit({
       ...tillFields,
       ...(this.allocations().length ? { allocations: this.allocations() } : {}),
+      // eslint-disable-next-line @typescript-eslint/no-non-null-assertion -- The required amount control passed form validation above.
       amount: this.form.controls.amount.value!,
       paymentDate: formatLocalIsoDate(paymentDate),
       notes: this.nullableTrimmed(this.form.controls.notes.value),

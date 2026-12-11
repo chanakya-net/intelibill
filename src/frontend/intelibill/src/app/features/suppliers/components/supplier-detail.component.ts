@@ -22,11 +22,11 @@ import {
   PendingFinancialOperationComponent,
 } from '../../../shared/components/pending-financial-operation/pending-financial-operation.component';
 import {
-  MakePaymentRequest,
-  SupplierLedgerEntry,
+  type MakePaymentRequest,
+  type SupplierLedgerEntry,
   supplierLedgerEntryKind,
 } from '../services/supplier-ledger.service';
-import { Supplier } from '../services/supplier.service';
+import type { Supplier } from '../services/supplier.service';
 import { SuppliersFacade } from '../state/suppliers.facade';
 import { SupplierInfoCardComponent } from './supplier-detail/supplier-info-card.component';
 import { SupplierLedgerTableComponent } from './supplier-detail/supplier-ledger-table.component';

@@ -311,7 +311,13 @@ jobs:
 
       - name: Build frontend
         working-directory: src/frontend/intelibill
-        run: bun run build
+        shell: bash
+        run: |
+          bun run build 2>&1 | tee "$RUNNER_TEMP/angular-build.log"
+          if grep -Fq '[WARNING]' "$RUNNER_TEMP/angular-build.log"; then
+            echo "::error::Angular build emitted warnings"
+            exit 1
+          fi
 
       - name: Test frontend
         working-directory: src/frontend/intelibill
@@ -345,7 +351,13 @@ jobs:
 
       - name: Build admin web
         working-directory: src/frontend/licensing
-        run: bun run build
+        shell: bash
+        run: |
+          bun run build 2>&1 | tee "$RUNNER_TEMP/angular-build.log"
+          if grep -Fq '[WARNING]' "$RUNNER_TEMP/angular-build.log"; then
+            echo "::error::Angular build emitted warnings"
+            exit 1
+          fi
 
       - name: Test admin web
         working-directory: src/frontend/licensing

@@ -1,8 +1,11 @@
-import { HttpContext, HttpErrorResponse, HttpEvent, HttpEventType, HttpRequest, HttpResponse } from '@angular/common/http';
+/* eslint-disable max-lines -- Splitting the suite changes Vitest module isolation and test execution order. */
+import type { HttpEvent } from '@angular/common/http';
+import { HttpContext, HttpErrorResponse, HttpEventType, HttpRequest, HttpResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
-import { Observable, Subject, of, throwError } from 'rxjs';
+import type { Observable } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { API_BASE_URL, AUTH_ENDPOINTS, MEMBERSHIP_ENDPOINTS, SHOP_ENDPOINTS } from '../auth/auth.constants';
@@ -11,7 +14,9 @@ import { ScopeMismatchError, StaleScopeError, scopedRequestContext } from '../co
 import { ShopContextService } from '../context/shop-context.service';
 import { AppReloadService } from '../services/app-reload.service';
 import { authInterceptor } from './auth.interceptor';
+import { requiredValue } from '../../../../tests/helpers/required-value';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('authInterceptor', () => {
   const sessionSignal = signal<{ activeShopId: string | null; user?: { id: string } } | null>(null);
   const mockAuthService = {
@@ -54,13 +59,13 @@ describe('authInterceptor', () => {
     const url = new URL(`${API_BASE_URL}/shops`, document.baseURI).href;
     runInterceptor(new HttpRequest('GET', url), () => answer).subscribe(received);
 
-    const previous = context.scope()!;
+    const previous = requiredValue(context.scope());
     context.setDataRestricted(previous, true);
     answer.next(new HttpResponse({ body: { id: 'protected' } }));
     answer.complete();
 
     expect(received).not.toHaveBeenCalled();
-    context.setDataRestricted(context.scope()!, false);
+    context.setDataRestricted(requiredValue(context.scope()), false);
   });
 
   it('keeps a dispatched owner-bound result unknown after an enforced security refusal', () => {
@@ -79,7 +84,7 @@ describe('authInterceptor', () => {
     expect(failure).toHaveBeenCalledWith(expect.any(StaleScopeError));
     expect(context.dataRestricted()).toBe(true);
     expect(mockAuthService.clearSession).not.toHaveBeenCalled();
-    context.setDataRestricted(context.scope()!, false);
+    context.setDataRestricted(requiredValue(context.scope()), false);
   });
 
   it('does not invalidate the active shop for an explicitly targeted shop refusal', () => {
@@ -147,7 +152,9 @@ describe('authInterceptor', () => {
     mockAuthService.getAccessToken.mockReturnValue('test-token');
     let decode!: (body: string) => void;
     const blob = new Blob([], { type: 'application/problem+json' });
-    Object.defineProperty(blob, 'text', { value: () => new Promise<string>((resolve) => { decode = resolve; }) });
+    Object.defineProperty(blob, 'text', { value: () => new Promise<string>((resolve) => {
+      decode = resolve;
+    }) });
 
     const completed = new Promise<void>((resolve, reject) => {
       runInterceptor(new HttpRequest('GET', `${API_BASE_URL}/exports/sales`), () =>
@@ -432,6 +439,7 @@ describe('authInterceptor', () => {
     expect(mockAuthService.clearSession).not.toHaveBeenCalled();
   });
 
+  // eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
   describe('scope changes', () => {
     const CUSTOMERS_URL = `${API_BASE_URL}/customers`;
     const SALES_URL = `${API_BASE_URL}/sales`;

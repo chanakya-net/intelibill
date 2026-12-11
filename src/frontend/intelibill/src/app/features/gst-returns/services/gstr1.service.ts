@@ -1,6 +1,6 @@
-import { HttpClient, HttpParams, HttpResponse } from '@angular/common/http';
+import { type HttpResponse, HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable, map } from 'rxjs';
+import { type Observable, map } from 'rxjs';
 
 import { GST_RETURN_ENDPOINTS } from '../../../core/auth/auth.constants';
 import type {

@@ -1,13 +1,14 @@
+import { localizedErrorSignal } from '../../../core/i18n/localized-error-signal';
 import { CommonModule } from '@angular/common';
 import {
+  type OnDestroy,
+  type OnInit,
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
   EventEmitter,
   Injector,
   Input,
-  OnDestroy,
-  OnInit,
   Output,
   effect,
   inject,
@@ -24,7 +25,6 @@ import type { Subscription } from 'rxjs';
 
 import { AuthService } from '../../../core/auth/auth.service';
 import { ShopContextService } from '../../../core/context/shop-context.service';
-import type { LocalizedError } from '../../../core/i18n/api-error-message.service';
 import { ShopPermissionsService } from '../../../core/layout/shop-permissions.service';
 import { InputValidators } from '../../../shared/forms/input-validation';
 import { supplierOptionLabel } from '../../../shared/models/party-directory.models';
@@ -33,11 +33,11 @@ import { formatLocalIsoDate } from '../../../shared/utils/date-time.util';
 import { handleComboboxKeydown } from '../../../shared/utils/combobox-navigation.util';
 import { DefinitionAccessNoticeComponent } from '../../billing/status/definition-access-notice.component';
 import { OperatingAccessHintService } from '../../billing/status/operating-access-hint.service';
-import { Supplier, SupplierService } from '../../suppliers/services/supplier.service';
+import { type Supplier, SupplierService } from '../../suppliers/services/supplier.service';
 import { PurchaseOrderLineFormComponent } from '../components/purchase-order-line-form.component';
 import { PurchaseOrderLinesTableComponent } from '../components/purchase-order-lines-table.component';
 import { PurchaseOrderDraftStateService } from '../services/purchase-order-draft-state.service';
-import { CreatePurchaseOrderLineRequest } from '../services/purchase-order.service';
+import type { CreatePurchaseOrderLineRequest } from '../services/purchase-order.service';
 import { PurchaseOrdersFacade } from '../state/purchase-orders.facade';
 
 @Component({
@@ -99,7 +99,7 @@ export class PurchaseOrderBuilderPageComponent implements OnInit, OnDestroy {
   protected readonly supplierSuggestionsOpen = signal(false);
   protected readonly activeSupplierIndex = signal(-1);
   readonly localizedError =
-    this.facade.localizedError ?? signal<LocalizedError | undefined>(undefined);
+    localizedErrorSignal(this.facade.localizedError);
 
   @Input() purchaseOrderId: string | null = null;
   @Output() readonly closeRequested = new EventEmitter<boolean>();
@@ -130,6 +130,7 @@ export class PurchaseOrderBuilderPageComponent implements OnInit, OnDestroy {
     });
   }
 
+  // eslint-disable-next-line @typescript-eslint/no-misused-promises -- Keep initialization awaitable for direct callers.
   async ngOnInit(): Promise<void> {
     if (!this.permissions.canManagePurchaseOrders()) {
       this.closeRequested.emit(false);

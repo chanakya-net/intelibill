@@ -1,3 +1,4 @@
+import { requiredValue } from './required-value';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Browser, type Page } from '@playwright/test';
@@ -82,7 +83,7 @@ test('@review desktop and mobile review the entire quote and recover the same ac
     const request = intercepted.request();
     expect(request.postDataJSON().confirmed).toBe(true);
     acceptanceRequests.push(request.postDataJSON().operationKey);
-    requestBodies.push(request.postData()!);
+    requestBodies.push(requiredValue(request.postData()));
     if (acceptanceRequests.length > 1) {
       const result = await intercepted.fetch();
       expect(result.status()).toBe(200);

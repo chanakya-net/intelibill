@@ -7,17 +7,33 @@ export function assertIntakeResponse(
   response: AddInventoryBatchResponse,
 ): void {
   const pending = new Set(chunk.rows.map(({ clientRowId }) => clientRowId));
-  if (!Array.isArray(response?.succeeded) || !Array.isArray(response?.failed) ||
-      response.requestedCount !== pending.size || response.successCount !== response.succeeded.length ||
-      response.failedCount !== response.failed.length ||
-      !response.succeeded.every(row => row?.result &&
+  if (
+    !Array.isArray(response?.succeeded) ||
+    !Array.isArray(response?.failed) ||
+    response.requestedCount !== pending.size ||
+    response.successCount !== response.succeeded.length ||
+    response.failedCount !== response.failed.length ||
+    !response.succeeded.every(
+      (row) =>
+        row?.result &&
         [row.result.itemId, row.result.inventoryBatchId, row.result.stockTransactionId].every(
-          id => typeof id === 'string' && id.length > 0,
-        ) && pending.delete(row.clientRowId)) ||
-      !response.failed.every(row => pending.delete(row?.clientRowId) && typeof row.retryable === 'boolean' &&
-        Array.isArray(row.errors) && row.errors.length > 0 &&
-        row.errors.every((error: { code?: unknown; description?: unknown }) => typeof error?.code === 'string' && typeof error.description === 'string')) ||
-      pending.size) {
+          (id) => typeof id === 'string' && id.length > 0,
+        ) &&
+        pending.delete(row.clientRowId),
+    ) ||
+    !response.failed.every(
+      (row) =>
+        pending.delete(row?.clientRowId) &&
+        typeof row.retryable === 'boolean' &&
+        Array.isArray(row.errors) &&
+        row.errors.length > 0 &&
+        row.errors.every(
+          (error: { code?: unknown; description?: unknown }) =>
+            typeof error?.code === 'string' && typeof error.description === 'string',
+        ),
+    ) ||
+    pending.size
+  ) {
     throw new Error('The stock submission response did not account for every row.');
   }
 }

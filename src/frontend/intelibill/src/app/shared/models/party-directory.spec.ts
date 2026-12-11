@@ -5,6 +5,7 @@ import { RemotePartySearch } from './remote-party-search';
 import { CustomersActions } from '../../features/customers/state/customers.actions';
 import { customersReducer } from '../../features/customers/state/customers.reducer';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('bounded party requests', () => {
   it('debounces, cancels obsolete searches and rejects an old A answer after A → B → A', () => {
     vi.useFakeTimers();

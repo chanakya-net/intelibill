@@ -48,6 +48,7 @@ function setup(
   fixture.detectChanges();
   return { fixture, component: fixture.componentInstance, update, scope, readiness, refusals };
 }
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('expiry policy operator form', () => {
   it('describes all undated lots without claiming optional dates are required', () => {
     const { component, fixture } = setup(

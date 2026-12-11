@@ -1,10 +1,11 @@
+import { localizedErrorSignal } from '../../../core/i18n/localized-error-signal';
 import { CommonModule, DOCUMENT } from '@angular/common';
 import {
+  type ElementRef,
+  type OnInit,
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
-  ElementRef,
-  OnInit,
   ViewChild,
   effect,
   inject,
@@ -37,7 +38,6 @@ import {
   LucideTrash,
 } from '@lucide/angular';
 
-import type { LocalizedError } from '../../../core/i18n/api-error-message.service';
 import { ShopPermissionsService } from '../../../core/layout/shop-permissions.service';
 import { LocaleInstantPipe } from '../../../shared/pipes/locale-instant.pipe';
 import { PageSkeletonComponent } from '../../../shared/components/page-skeleton/page-skeleton.component';
@@ -46,11 +46,11 @@ import { formatLocalIsoDate } from '../../../shared/utils/date-time.util';
 import { DefinitionAccessNoticeComponent } from '../../billing/status/definition-access-notice.component';
 import { ReceivePurchaseOrderDialogComponent } from '../components/receive-purchase-order-dialog.component';
 import {
+  type PurchaseOrderDetail,
+  type PurchaseOrderListFilters,
+  type PurchaseOrderListItem,
+  type PurchaseOrderStatus,
   DEFAULT_PURCHASE_ORDER_LIST_FILTERS,
-  PurchaseOrderDetail,
-  PurchaseOrderListFilters,
-  PurchaseOrderListItem,
-  PurchaseOrderStatus,
 } from '../services/purchase-order.service';
 import { PurchaseReceivingAccess } from '../services/purchase-receiving-access';
 import type { ReceivingCommand } from '../services/receiving.models';
@@ -93,7 +93,7 @@ import { PurchaseOrderBuilderPageComponent } from './purchase-order-builder-page
 export class PurchaseOrdersListPageComponent implements OnInit {
   protected readonly facade = inject(PurchaseOrdersFacade);
   readonly localizedError =
-    this.facade.localizedError ?? signal<LocalizedError | undefined>(undefined);
+    localizedErrorSignal(this.facade.localizedError);
   protected readonly permissions = inject(ShopPermissionsService);
   protected readonly receivingAccess = new PurchaseReceivingAccess();
   private readonly document = inject(DOCUMENT);

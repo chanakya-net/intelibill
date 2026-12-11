@@ -1,3 +1,4 @@
+import { writeEvidence } from './evidence';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
@@ -108,5 +109,5 @@ test('merchant-origin requests cross only the authenticated backend boundary', a
     direct: direct.status(), noStore: true, delegationInBrowser: false,
   };
   writeFileSync(join(setting('EVIDENCE'), 'observations.json'), JSON.stringify(summary, null, 2), { mode: 0o600 });
-  console.log(JSON.stringify(summary));
+  writeEvidence(JSON.stringify(summary));
 });

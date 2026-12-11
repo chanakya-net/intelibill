@@ -20,6 +20,7 @@ const initial: ShopTillSettings = {
   awaitingReviewCount: 0,
   pendingOfflineCount: 0,
 };
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('ShopTillSettingsComponent', () => {
   const scope = signal('owner:shop-a:1');
   const activeShop = signal('shop-a');

@@ -1,4 +1,5 @@
 import {
+  type OnInit,
   ChangeDetectionStrategy,
   ChangeDetectorRef,
   Component,
@@ -6,7 +7,6 @@ import {
   EventEmitter,
   Injector,
   Input,
-  OnInit,
   Output,
   computed,
   effect,
@@ -32,7 +32,7 @@ import { distinctUntilChanged, map, skip, startWith } from 'rxjs';
 
 import { AuthService } from '../../../core/auth/auth.service';
 import { ShopContextService } from '../../../core/context/shop-context.service';
-import { RootState } from '../../../core/state/app.state';
+import type { RootState } from '../../../core/state/app.state';
 import { inactiveGstStatusLabel } from '../../../shared/gst/party-gst-prefill';
 import {
   type ShopSetupAccess,
@@ -41,7 +41,7 @@ import {
   shopSetupStatusKey,
 } from '../services/shop-setup-access';
 import type { ShopGstLookupResult, ShopGstSetupChoice } from '../services/shop-gst-lookup.models';
-import { DeclarableTaxRegime, ShopService } from '../services/shop.service';
+import { type DeclarableTaxRegime, ShopService } from '../services/shop.service';
 import { ShopsActions } from '../state/shops.actions';
 import { selectShopsErrorMessage, selectShopsSubmitting } from '../state/shops.selectors';
 import { createShopForm, createShopPayload, discardGstPrefill, isShopTaxComplete, prefillShopFromGst } from './create-shop-form';

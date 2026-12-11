@@ -1,3 +1,4 @@
+import { requiredValue } from '../../helpers/required-value';
 import {
   chromium,
   expect,
@@ -59,6 +60,7 @@ interface Scenario {
   readonly locale?: (typeof SUPPORTED_LANGUAGES)[number];
 }
 
+// eslint-disable-next-line max-lines-per-function -- Keep the suite title, hooks and project filters scoped to these tests.
 test.describe('credit-notes-list', () => {
   test('renders every status, dense values, responsive actions, and bounded data', async ({
     page,
@@ -80,7 +82,7 @@ test.describe('credit-notes-list', () => {
         ).not.toHaveCount(0);
       }
       await expect(page.locator('.credit-note-row').first()).toHaveAttribute('tabindex', '0');
-      await assertResponsiveBounds(page, page.viewportSize()!.width);
+      await assertResponsiveBounds(page, requiredValue(page.viewportSize()).width);
       assertNoUnexpectedBrowserFailures(collector.failures);
     } finally {
       collector.dispose();
@@ -106,7 +108,7 @@ test.describe('credit-notes-list', () => {
       await search.fill('LONG-DETERMINISTIC');
       await searched;
       await expect(visibleEntries(page)).toHaveCount(1);
-      await expect(visibleEntries(page)).toContainText(LONG_NOTE.customerName!);
+      await expect(visibleEntries(page)).toContainText(requiredValue(LONG_NOTE.customerName));
 
       const resetSearch = waitForListRequest(page, (url) => !url.searchParams.has('search'));
       await search.fill('');
@@ -157,7 +159,7 @@ test.describe('credit-notes-list', () => {
   });
 
 
-  test('exercises action button in both desktop and mobile profiles', async ({ page }, testInfo) => {
+  test('exercises action button in both desktop and mobile profiles', async ({ page }) => {
     const scenario = {
       notes: [...STATUS_NOTES, ...DENSE_NOTES, LONG_NOTE],
       apiState: 'ready' as const,
@@ -168,7 +170,7 @@ test.describe('credit-notes-list', () => {
       await page.goto(ROUTE);
       await waitForStablePage(page);
 
-      const viewportWidth = page.viewportSize()!.width;
+      const viewportWidth = requiredValue(page.viewportSize()).width;
       if (viewportWidth > 720) {
         const actionButton = page.locator('td.actions-column button').first();
         await actionButton.click();
@@ -228,7 +230,7 @@ test.describe('credit-notes-list', () => {
         Object.fromEntries(
           elements.map((element) => {
             const value = element as HTMLElement;
-            return [value.dataset.auditLongValue, value.title];
+            return [value.dataset['auditLongValue'], value.title];
           }),
         ),
       );
@@ -246,6 +248,7 @@ test.describe('credit-notes-list', () => {
     }
   });
 
+  // eslint-disable-next-line no-empty-pattern -- Playwright requires destructuring before the testInfo argument.
   test('keeps cards, table scrolling, and localized values inside their profiles', async ({}, testInfo) => {
     test.skip(testInfo.project.name !== 'chromium-mobile', 'scoped browser and locale matrix');
     test.setTimeout(180_000);
@@ -437,7 +440,7 @@ function visibleEntries(page: Page) {
 function longNoteValues(): Record<string, string> {
   return {
     code: LONG_NOTE.code,
-    customer: LONG_NOTE.customerName!,
+    customer: requiredValue(LONG_NOTE.customerName),
     invoice: LONG_NOTE.invoiceNumber,
     return: LONG_NOTE.returnNumber,
   };

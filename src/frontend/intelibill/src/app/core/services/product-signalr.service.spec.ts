@@ -6,11 +6,12 @@ import { ProductSignalRService } from './product-signalr.service';
 import { ProductCatalogSyncService } from './product-catalog-sync.service';
 import { HubConnectionFactory } from './hub-connection.factory';
 import { AuthService } from '../auth/auth.service';
+import type { FakeHubConnection } from '../../../tests/realtime/fake-hub-connection.factory';
 import {
-  FakeHubConnection,
   FakeHubConnectionFactory,
 } from '../../../tests/realtime/fake-hub-connection.factory';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('ProductSignalRService', () => {
   const activeShopId = 'shop-xyz';
 

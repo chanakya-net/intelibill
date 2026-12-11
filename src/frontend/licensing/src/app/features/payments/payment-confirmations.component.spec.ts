@@ -17,7 +17,10 @@ describe('provider confirmation scope', () => {
       return rows.slice(start, start + 25);
     });
     TestBed.configureTestingModule({ imports: [adminTestI18n()], providers: [
-      { provide: AdminSessionService, useValue: { adminId: signal('admin'), sessionId: signal('session'), capabilities: signal(['billing']) } },
+      {
+        provide: AdminSessionService,
+        useValue: { adminId: signal('admin'), sessionId: signal('session'), capabilities: signal(['billing']) }
+      },
       { provide: ManualPaymentApi, useValue: { confirmations: list } },
     ] });
     const fixture = TestBed.createComponent(PaymentConfirmationsComponent);
@@ -38,7 +41,9 @@ describe('provider confirmation scope', () => {
   it('uses the live admin session and discards an attachment after it changes', async () => {
     const session = signal('session-one');
     let complete!: (blob: Blob) => void;
-    const document = vi.fn(() => new Promise<Blob>(resolve => { complete = resolve; }));
+    const document = vi.fn(() => new Promise<Blob>(resolve => {
+      complete = resolve;
+    }));
     const list = vi.fn(async () => [{ confirmationId: 'receipt', source: 'Manual' }]);
     const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
     TestBed.configureTestingModule({ imports: [adminTestI18n()], providers: [
@@ -53,7 +58,11 @@ describe('provider confirmation scope', () => {
     await fixture.whenStable();
     fixture.detectChanges();
     fixture.nativeElement.querySelector('[data-testid="admin-confirmation-download"]').click();
-    expect(document).toHaveBeenCalledWith(expect.objectContaining({ account: 'account', order: 'order', admin: 'admin' }), 'session-one', 'receipt');
+    expect(document).toHaveBeenCalledWith(
+      expect.objectContaining({ account: 'account', order: 'order', admin: 'admin' }),
+      'session-one',
+      'receipt'
+    );
     session.set('session-two');
     fixture.detectChanges();
     complete(new Blob(['private'], { type: 'text/plain' }));

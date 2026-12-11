@@ -36,10 +36,9 @@ export function watchInvoiceHistory(
   busy: Signal<boolean>,
   allowed: Signal<boolean>,
   view: WritableSignal<InvoiceList | null>,
-  predecessorChanged: () => void,
-  denied: () => void,
-  readError: (error: unknown) => void,
+  callbacks: { predecessorChanged: () => void; denied: () => void; readError: (error: unknown) => void },
 ) {
+  const { predecessorChanged, denied, readError } = callbacks;
   const updates = injectFinanceUpdates();
   const api = inject(BillingDocumentApi);
   const session = inject(AdminSessionService);
@@ -57,7 +56,9 @@ export function watchInvoiceHistory(
     const previous = untracked(view);
     if (!previous) return;
     let active = true;
-    onCleanup(() => { active = false; });
+    onCleanup(() => {
+      active = false;
+    });
     const current = () => active && scope() === owner && allowed() && !busy() && view() === previous && updates() === hint;
     void api.list({ ...owner, admin: owner.admin, session: owner.session }).then(fresh => {
       if (!current()) return;

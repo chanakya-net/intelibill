@@ -1,12 +1,13 @@
+import { requiredValue } from './required-value';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Browser, type Page } from '@playwright/test';
 
-const origin = process.env['SHOP_TRIAL_MERCHANT_WEB']!;
-const evidence = process.env['SHOP_TRIAL_EVIDENCE_DIR']!;
-const owner = process.env['SHOP_TRIAL_OWNER']!;
-const branch = process.env['SHOP_TRIAL_BRANCH']!;
-const password = process.env['SHOP_TRIAL_PASSWORD']!;
+const origin = requiredValue(process.env['SHOP_TRIAL_MERCHANT_WEB']);
+const evidence = requiredValue(process.env['SHOP_TRIAL_EVIDENCE_DIR']);
+const owner = requiredValue(process.env['SHOP_TRIAL_OWNER']);
+const branch = requiredValue(process.env['SHOP_TRIAL_BRANCH']);
+const password = requiredValue(process.env['SHOP_TRIAL_PASSWORD']);
 const timezoneId = 'America/Los_Angeles';
 const desktop = { width: 1440, height: 900 };
 const mobile = { width: 390, height: 844 };
@@ -108,19 +109,22 @@ test('@activation explicit consent, lost response recovery and a full account ca
 async function discardCommittedResponse(page: Page, start: ReturnType<Page['getByRole']>) {
   let pending: { operationKey: string; status: string; endsAt: string } | undefined;
   await page.route('**/trial', async route => {
-    if (route.request().method() !== 'POST') { await route.continue(); return; }
+    if (route.request().method() !== 'POST') {
+      await route.continue();
+      return;
+    }
     const response = await route.fetch();
     expect(response.status()).toBe(200);
     pending = await response.json();
-    expect(pending!.status).toBe('Pending');
+    expect(requiredValue(pending).status).toBe('Pending');
     expect(route.request().postDataJSON()?.termsAccepted).toBe(true);
-    expect(route.request().postDataJSON()?.operationKey).toBe(pending!.operationKey);
+    expect(route.request().postDataJSON()?.operationKey).toBe(requiredValue(pending).operationKey);
     await route.abort();
   });
   await page.getByRole('checkbox', { name: 'I accept these trial terms.' }).check();
   await start.click();
   await expect.poll(() => pending?.operationKey).toBeTruthy();
-  return pending!;
+  return requiredValue(pending);
 }
 
 test('@expired exact boundary is expired with no grace', async ({ browser }) => {

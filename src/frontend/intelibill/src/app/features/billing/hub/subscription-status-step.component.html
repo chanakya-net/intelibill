@@ -140,6 +140,7 @@
         </div>
 
         @if (isShopOwner() && !status.closedAt) {
+          @let requiresRenewal = status.state === 'Expired' || status.state === 'Grace';
           @if (!term() || status.state === 'PendingActivation') {
             <button
               ibButton
@@ -151,7 +152,7 @@
               <span>{{ 'billing.hub.status.continueSetup' | transloco }}</span>
               <svg lucideArrowRight [size]="15" aria-hidden="true" />
             </button>
-          } @else if (term()?.basis === 'Trial' || status.state === 'Expired' || status.state === 'Grace') {
+          } @else if (term()?.basis === 'Trial' || requiresRenewal) {
             <button
               ibButton
               variant="primary"

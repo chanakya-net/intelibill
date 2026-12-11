@@ -1,3 +1,4 @@
+import { requiredValue } from '../../helpers/required-value';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { expect, test, type Locator, type Page, type Route } from '@playwright/test';
@@ -23,10 +24,10 @@ const json = (route: Route, body: unknown, status = 200) =>
 test.setTimeout(25_000);
 test.use({
   serviceWorkers: 'block',
-  reducedMotion: 'reduce',
   viewport: { width: 1440, height: 900 },
 });
 
+// eslint-disable-next-line max-lines-per-function -- Keep route registration order and per-test closure state intact.
 async function fixtures(page: Page) {
   await accessibilityFixtures(page);
   const state = {
@@ -110,7 +111,7 @@ async function fixtures(page: Page) {
     return route.abort('failed');
   });
   await page.route('**/api/financial-operations/customer-payment/*', (route) => {
-    const key = new URL(route.request().url()).pathname.split('/').at(-1)!;
+    const key = requiredValue(new URL(route.request().url()).pathname.split('/').at(-1));
     const outcome = state.exposeOutcome ? outcomes.get(key) : undefined;
     lookups.push({ key, status: outcome ? 200 : 404 });
     return outcome

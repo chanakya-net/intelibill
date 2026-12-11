@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NewSalePageComponent } from '../../../app/features/sales/pages/new-sale-page.component';
 import { setupNewSalePageTestBed } from './test-helpers';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('new-sale-page: full flow', () => {
   let deps: ReturnType<typeof setupNewSalePageTestBed>['deps'];
 
@@ -18,17 +19,7 @@ describe('new-sale-page: full flow', () => {
   });
 
   // Offline-mode behavior is covered in offline-state.spec.ts.
-  it('covers lookup, quick add, cart edits, checkout details, and submit request', async () => {
-    const fixture = TestBed.createComponent(NewSalePageComponent);
-    fixture.detectChanges();
-    const vm = fixture.componentInstance.vm;
-
-    vm.searchInput.set('oreo');
-    await vm.onBarcodeSearch();
-
-    expect(vm.cart()).toHaveLength(1);
-    expect(vm.cart()[0].inventoryBatchId).toBe('batch-1');
-
+  function selectMilkshake(vm: NewSalePageComponent['vm']) {
     vm.availableBatches.set([
       {
         barcode: 'QR-2',
@@ -44,6 +35,20 @@ describe('new-sale-page: full flow', () => {
       },
     ]);
     vm.onQuickProductTileSelected(vm.availableBatches()[0]);
+  }
+
+  it('covers lookup, quick add, cart edits, checkout details, and submit request', async () => {
+    const fixture = TestBed.createComponent(NewSalePageComponent);
+    fixture.detectChanges();
+    const vm = fixture.componentInstance.vm;
+
+    vm.searchInput.set('oreo');
+    await vm.onBarcodeSearch();
+
+    expect(vm.cart()).toHaveLength(1);
+    expect(vm.cart()[0].inventoryBatchId).toBe('batch-1');
+
+    selectMilkshake(vm);
 
     expect(vm.cart()).toHaveLength(2);
     expect(vm.cart()[1].inventoryBatchId).toBe('batch-100');

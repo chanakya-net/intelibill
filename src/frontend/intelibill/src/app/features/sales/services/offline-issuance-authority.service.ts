@@ -4,10 +4,7 @@ import { Injectable, inject } from '@angular/core';
 import { AuthService } from '../../../core/auth/auth.service';
 import { ShopContextService } from '../../../core/context/shop-context.service';
 import type { ShopScope } from '../../../core/context/shop-scope';
-import {
-  InvoiceLeaseIndexedDbService,
-  type InvoiceLeaseSnapshot,
-} from '../../../core/storage/invoice-lease-indexeddb.service';
+import { InvoiceLeaseIndexedDbService, type InvoiceLeaseSnapshot } from '../../../core/storage/invoice-lease-indexeddb.service';
 import { OfflinePermitClockIndexedDbService } from '../../../core/storage/offline-permit-clock-indexeddb.service';
 import {
   isValidLeaseLicenceEvidence,
@@ -138,6 +135,7 @@ export class OfflineIssuanceAuthorityService {
     return null;
   }
 
+  // eslint-disable-next-line complexity -- Preserve the priority of permission, clock and lease refusals.
   async authorize(invocation: OfflineIssuanceInvocation, question: OfflineIssuanceQuestion): Promise<OfflineIssuanceDecision> {
     if (!this.isCurrent(invocation) || question.shopId !== invocation.shopId || !this.tillMatches(question.tillSessionId)) return INVALID;
 

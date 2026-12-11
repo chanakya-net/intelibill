@@ -1,20 +1,8 @@
-import {
-  PartyDirectoryQuery,
-  DEFAULT_DIRECTORY_QUERY,
-} from '../../../shared/models/party-directory.models';
+import { type PartyDirectoryQuery, DEFAULT_DIRECTORY_QUERY } from '../../../shared/models/party-directory.models';
 import {
   selectDirectoryQuery,
   selectDirectoryTotalCount,
   selectDirectorySummary,
-} from './suppliers.selectors';
-import { Injectable, Signal, inject } from '@angular/core';
-import { Dictionary } from '@ngrx/entity';
-import { Store } from '@ngrx/store';
-
-import { MakePaymentRequest } from '../services/supplier-ledger.service';
-import { AddSupplierRequest, EditSupplierRequest, Supplier } from '../services/supplier.service';
-import { SuppliersActions } from './suppliers.actions';
-import {
   selectLedgerEntries,
   selectLedgerErrorMessage,
   selectLedgerLoading,
@@ -26,6 +14,13 @@ import {
   selectSuppliersLoading,
   selectSuppliersSubmitting,
 } from './suppliers.selectors';
+import { type Signal, Injectable, inject } from '@angular/core';
+import type { Dictionary } from '@ngrx/entity';
+import { Store } from '@ngrx/store';
+
+import type { MakePaymentRequest } from '../services/supplier-ledger.service';
+import type { AddSupplierRequest, EditSupplierRequest, Supplier } from '../services/supplier.service';
+import { SuppliersActions } from './suppliers.actions';
 
 @Injectable({ providedIn: 'root' })
 export class SuppliersFacade {

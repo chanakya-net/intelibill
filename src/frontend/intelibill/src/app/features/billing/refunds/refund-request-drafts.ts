@@ -1,7 +1,10 @@
 import { Injectable } from '@angular/core';
 import { isUuid, type CheckoutScope } from '../checkout/checkout.models';
 import {
-  normalizeRefundReason, REFUND_MAX_PAISE, refundCommandsMatch, type CreateRefundRequest,
+  normalizeRefundReason,
+  REFUND_MAX_PAISE,
+  refundCommandsMatch,
+  type CreateRefundRequest,
 } from './refund-request.models';
 
 /**
@@ -49,12 +52,16 @@ export class RefundRequestDrafts {
       throw new InvalidRefundRequestDraft();
     }
     const c = value?.command;
-    if (value?.schemaVersion !== 1 || !c || !isUuid(c.operationKey) || c.orderId !== order ||
-      c.confirmationId !== confirmation || !isCount(value.deliveries) ||
-      !Number.isSafeInteger(c.amountPaise) || c.amountPaise <= 0 || c.amountPaise > REFUND_MAX_PAISE ||
-      typeof c.reason !== 'string' || normalizeRefundReason(c.reason) !== c.reason)
+    if (this.invalidRefundDraft(value, c, order, confirmation))
       throw new InvalidRefundRequestDraft();
     return value;
+  }
+
+  private invalidRefundDraft(value: RefundRequestDraft, c: CreateRefundRequest, order: string, confirmation: string) {
+    return value?.schemaVersion !== 1 || !c || !isUuid(c.operationKey) || c.orderId !== order ||
+      c.confirmationId !== confirmation || !isCount(value.deliveries) ||
+      !Number.isSafeInteger(c.amountPaise) || c.amountPaise <= 0 || c.amountPaise > REFUND_MAX_PAISE ||
+      typeof c.reason !== 'string' || normalizeRefundReason(c.reason) !== c.reason;
   }
 
   /** Saves the command unless one is already pending for this confirmation; flags whether an existing draft matches. */

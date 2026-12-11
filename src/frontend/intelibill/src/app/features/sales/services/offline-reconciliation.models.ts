@@ -1,3 +1,6 @@
+import type { OfflineExpiryLineEvidence } from '../../expiry/services/expiry.models';
+import type { TillPostingContext, TenderLine, TillLatePosting } from '../../tills/services/till.models';
+import type { ScopeOwner } from '../../../core/context/shop-scope';
 // Mirrors the camelCase JSON of the offline reconciliation API. Every enum travels as its name.
 
 export type ReconciliationStatusFilter = 'open' | 'escalated' | 'resolved' | 'all';
@@ -46,7 +49,7 @@ export interface ReconciliationCasePage {
 }
 
 export interface OfflineInvoiceSnapshotLine {
-  readonly expiryEvidence?: import("../../expiry/services/expiry.models").OfflineExpiryLineEvidence | null;
+  readonly expiryEvidence?: OfflineExpiryLineEvidence | null;
   readonly itemName: string;
   readonly barcode: string;
   readonly batchNumber: string | null;
@@ -58,8 +61,8 @@ export interface OfflineInvoiceSnapshotLine {
 }
 
 export interface OfflineInvoiceSnapshot {
-  readonly till?: import('../../tills/services/till.models').TillPostingContext | null;
-  readonly tenderLines?: import('../../tills/services/till.models').TenderLine[] | null;
+  readonly till?: TillPostingContext | null;
+  readonly tenderLines?: TenderLine[] | null;
   readonly tillBusinessDate?: string | null;
   readonly tillCashierId?: string | null;
   readonly invoiceNumber: string;
@@ -155,7 +158,7 @@ export interface LicenceHistoryReview {
 }
 
 export interface ReconciliationCase extends ReconciliationCaseSummary {
-  readonly tillLatePosting?: import('../../tills/services/till.models').TillLatePosting | null;
+  readonly tillLatePosting?: TillLatePosting | null;
   readonly licenceHistory?: LicenceHistoryReview | null;
   readonly itemId: string | null;
   readonly inventoryBatchId: string | null;
@@ -176,10 +179,10 @@ export interface ReconciliationCase extends ReconciliationCaseSummary {
 }
 
 export interface ResolveReconciliationCaseRequest {
-  readonly tillOwner?: import('../../../core/context/shop-scope').ScopeOwner;
+  readonly tillOwner?: ScopeOwner;
   readonly tillReconciliationEvidence?: {
     evidenceStatus: 'Recorded' | 'Unknown';
-    tenderLines: import('../../tills/services/till.models').TenderLine[];
+    tenderLines: TenderLine[];
     reason: string;
   };
   /** A fresh id per resolution intent, reused when retrying the same one. */

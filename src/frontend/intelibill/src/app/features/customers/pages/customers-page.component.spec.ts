@@ -1,10 +1,12 @@
+/* eslint-disable max-lines -- Splitting the suite changes Vitest module isolation and test execution order. */
 import { PaymentSettlementPreviewService } from '../../../core/services/payment-settlement-preview.service';
 import { OperatingAccessHintService } from '../../billing/status/operating-access-hint.service';
 import { LocalizationService } from '../../../core/i18n/localization.service';
 import { disabledTillProviders } from '../../../../tests/tills/disabled-till.providers';
 import '@angular/compiler';
 import { signal } from '@angular/core';
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import type { ComponentFixture } from '@angular/core/testing';
+import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { TranslocoTestingModule } from '@jsverse/transloco';
 import { of, throwError } from 'rxjs';
@@ -12,9 +14,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthService } from '../../../core/auth/auth.service';
 import { FinancialOperationIntentService } from '../../../core/services/financial-operation-intent.service';
-import { Customer, CustomerAccount, CustomerService } from '../services/customer.service';
+import type { Customer, CustomerAccount } from '../services/customer.service';
+import { CustomerService } from '../services/customer.service';
 import { CustomersFacade } from '../state/customers.facade';
 import { CustomersPageComponent } from './customers-page.component';
+import { requiredValue } from '../../../../../tests/helpers/required-value';
 
 const paymentIntents = {
   revision: signal(0),
@@ -114,6 +118,7 @@ beforeEach(() => {
   });
 });
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('CustomersPageComponent', () => {
   const customersSignal = signal<Customer[]>([
     {
@@ -208,74 +213,7 @@ describe('CustomersPageComponent', () => {
     await TestBed.configureTestingModule({
       imports: [
         CustomersPageComponent,
-        TranslocoTestingModule.forRoot({
-          langs: {
-            'en-IN': {
-              billing: { status: { tradingAuthority: { pending: 'Awaiting trading access' } } },
-              apiErrors: { supportReference: 'Support reference: {{reference}}' },
-              common: {
-                currencySymbol: '₹',
-                actions: 'Actions',
-                all: 'All',
-              },
-              customers: {
-                customerDirectory: 'Customer Directory',
-                title: 'Customers',
-                subtitle: 'Customers added by you are available across all your shops.',
-                addCustomer: 'Add Customer',
-                searchPlaceholder: 'Search customers by name, phone, or address...',
-                showingCount: 'Showing {{visible}} of {{total}} customers',
-                active: 'Active',
-                inactive: 'Inactive',
-                overdue: 'Overdue',
-                inCredit: 'In Credit',
-                status: 'Status',
-                usage: 'Usage',
-                newTransaction: 'New Transaction',
-                creditLimit: 'Credit Limit',
-                monthlyRevenue: 'Monthly Revenue',
-                noCustomersFound: 'No customers found',
-                noCustomersDescription: 'Start by adding your first customer.',
-                summary: {
-                  totalCustomers: 'Total Customers',
-                  outstandingBalance: 'Outstanding Balance',
-                  outstandingCount: 'Accounts With Outstanding',
-                  totalCreditIssued: 'Total Credit Issued',
-                  accountsWithCredit: 'Accounts With Credit',
-                  monthlyRevenue: 'Monthly Revenue',
-                  filteredRows: 'Filtered Rows',
-                },
-                statuses: {
-                  active: 'Active',
-                  inactive: 'Inactive',
-                  outstanding: 'Outstanding',
-                  inCredit: 'In Credit',
-                },
-                account: {
-                  recordPayment: 'Record Payment',
-                  outstandingDue: 'Outstanding Due',
-                  submitPayment: 'Submit Payment',
-                  amount: 'Amount',
-                  paymentDate: 'Payment Date',
-                  notes: 'Notes',
-                  ledger: 'Ledger',
-                  date: 'Date',
-                  type: 'Type',
-                  paymentReceived: 'Payment Received',
-                  saleDue: 'Sale Due',
-                  loadFailed: 'Unable to load customer account right now.',
-                  paymentFailed: 'Unable to record payment right now.',
-                },
-              },
-            },
-          },
-          preloadLangs: true,
-          translocoConfig: {
-            availableLangs: ['en-IN'],
-            defaultLang: 'en-IN',
-            reRenderOnLangChange: true,
-          },
-        }),
+        customerTranslations(),
       ],
       providers: [
         { provide: LocalizationService, useValue: { currentLanguage: signal('en-IN') } },
@@ -312,6 +250,77 @@ describe('CustomersPageComponent', () => {
     fixture = TestBed.createComponent(CustomersPageComponent);
     component = fixture.componentInstance;
   });
+
+  function customerTranslations() {
+    return TranslocoTestingModule.forRoot({
+      langs: {
+        'en-IN': {
+          billing: { status: { tradingAuthority: { pending: 'Awaiting trading access' } } },
+          apiErrors: { supportReference: 'Support reference: {{reference}}' },
+          common: {
+            currencySymbol: '₹',
+            actions: 'Actions',
+            all: 'All',
+          },
+          customers: {
+            customerDirectory: 'Customer Directory',
+            title: 'Customers',
+            subtitle: 'Customers added by you are available across all your shops.',
+            addCustomer: 'Add Customer',
+            searchPlaceholder: 'Search customers by name, phone, or address...',
+            showingCount: 'Showing {{visible}} of {{total}} customers',
+            active: 'Active',
+            inactive: 'Inactive',
+            overdue: 'Overdue',
+            inCredit: 'In Credit',
+            status: 'Status',
+            usage: 'Usage',
+            newTransaction: 'New Transaction',
+            creditLimit: 'Credit Limit',
+            monthlyRevenue: 'Monthly Revenue',
+            noCustomersFound: 'No customers found',
+            noCustomersDescription: 'Start by adding your first customer.',
+            summary: {
+              totalCustomers: 'Total Customers',
+              outstandingBalance: 'Outstanding Balance',
+              outstandingCount: 'Accounts With Outstanding',
+              totalCreditIssued: 'Total Credit Issued',
+              accountsWithCredit: 'Accounts With Credit',
+              monthlyRevenue: 'Monthly Revenue',
+              filteredRows: 'Filtered Rows',
+            },
+            statuses: {
+              active: 'Active',
+              inactive: 'Inactive',
+              outstanding: 'Outstanding',
+              inCredit: 'In Credit',
+            },
+            account: {
+              recordPayment: 'Record Payment',
+              outstandingDue: 'Outstanding Due',
+              submitPayment: 'Submit Payment',
+              amount: 'Amount',
+              paymentDate: 'Payment Date',
+              notes: 'Notes',
+              ledger: 'Ledger',
+              date: 'Date',
+              type: 'Type',
+              paymentReceived: 'Payment Received',
+              saleDue: 'Sale Due',
+              loadFailed: 'Unable to load customer account right now.',
+              paymentFailed: 'Unable to record payment right now.',
+            },
+          },
+        },
+      },
+      preloadLangs: true,
+      translocoConfig: {
+        availableLangs: ['en-IN'],
+        defaultLang: 'en-IN',
+        reRenderOnLangChange: true,
+      },
+    });
+  }
 
   it('shows the restriction and keeps the existing directory readable', () => {
     blockingMessage.set('billing.status.tradingAuthority.pending');
@@ -518,9 +527,9 @@ describe('CustomersPageComponent', () => {
       's-new',
     ]);
     expect(component.selectedAccountUnallocatedCredit()).toBe(20);
-    const reversal = component
+    const reversal = requiredValue(component
       .selectedAccountLedgerRows()
-      .find((row) => row.entry.entryId === 'e3')!;
+      .find((row) => row.entry.entryId === 'e3'));
     expect(reversal.debit).toBe(30);
     expect(reversal.credit).toBeNull();
     expect(reversal.labelKey).toBe('customers.account.paymentReversal');
@@ -535,7 +544,7 @@ describe('CustomersPageComponent', () => {
       owner.onOpenCustomerAccount(customersSignal()[0]);
       expect(owner.isOwner()).toBe(true);
 
-      owner.onStartReversal(account.receipts![0]);
+      owner.onStartReversal(requiredValue(account.receipts)[0]);
       owner.reversalReason.set('x');
       ownerFixture.detectChanges();
       owner.onConfirmReversal();
@@ -671,9 +680,9 @@ describe('CustomersPageComponent', () => {
       purchaseCount: 1,
     });
     fixture.detectChanges();
-    const metric = Array.from(
+    const metric = requiredValue(Array.from(
       document.querySelectorAll('.statement-metric') as NodeListOf<HTMLElement>,
-    ).find((element) => element.textContent?.includes('customers.account.lifetimeRevenue'))!;
+    ).find((element) => element.textContent?.includes('customers.account.lifetimeRevenue')));
     expect(metric.querySelector('strong')?.textContent?.trim()).toBe('₹0.00');
     expect(metric.querySelector('small')?.textContent).toContain('1');
     expect(component.selectedAccount()?.sales[0].totalAmount).toBe(200);

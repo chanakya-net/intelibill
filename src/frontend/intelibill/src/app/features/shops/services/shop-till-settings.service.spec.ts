@@ -10,7 +10,7 @@ import { ShopTillSettingsService } from './shop-till-settings.service';
 
 describe('ShopTillSettingsService', () => {
   const scope = signal({ userId: 'owner', shopId: 'shop-a', epoch: 1 });
-  const session = signal<any>({
+  const session = signal({
     user: { id: 'owner' },
     activeShopId: 'shop-a',
     shops: [{ shopId: 'shop-a', role: 'Owner' }],

@@ -1,3 +1,5 @@
+import { requiredValue } from './required-value';
+import type { BrowserContext } from '@playwright/test';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
@@ -20,8 +22,12 @@ const checkout = merchant + '/billing/accounts/' + account + '/checkout?order=' 
 const details = admin + '/payments?account=' + account + '&order=' + order;
 const secrets = JSON.parse(readFileSync(join(scratch, 'sessions.json'), 'utf8'));
 
-async function mark(name: string) { writeFileSync(join(scratch, name), ''); }
-async function wait(name: string) { await expect.poll(() => existsSync(join(scratch, name)), { timeout: 60_000 }).toBe(true); }
+async function mark(name: string) {
+  writeFileSync(join(scratch, name), '');
+}
+async function wait(name: string) {
+  await expect.poll(() => existsSync(join(scratch, name)), { timeout: 60_000 }).toBe(true);
+}
 async function capture(page: Page, name: string) {
   for (const [label, width, height] of [['desktop', 1440, 1000], ['mobile', 390, 844]] as const) {
     await page.setViewportSize({ width, height });
@@ -69,7 +75,7 @@ async function draft(page: Page) {
   return page.evaluate(({ order }) => {
     const key = Object.keys(localStorage).find(k => k.startsWith('intelibill.billing.checkout.v1:payment:') && k.includes(order));
     if (!key) return null;
-    const value = JSON.parse(localStorage.getItem(key)!);
+    const value = JSON.parse(localStorage.getItem(key) ?? 'null');
     return { operationKey: value.command?.operationKey, attempt: value.attempt };
   }, { order });
 }
@@ -91,7 +97,9 @@ async function confirmation(page: Page, adminView: boolean, name: string) {
   expect(received.headers()['cache-control']).toContain('no-store');
   expect(received.headers()['content-disposition']).toContain('attachment');
   expect(received.headers()['x-content-type-options'].split(',').map(v => v.trim()).every(v => v === 'nosniff')).toBe(true);
-  expect(attachment.suggestedFilename()).toMatch(/^payment-confirmation-(?:RCT-[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}|[\da-f-]{36})\.txt$/);
+  expect(attachment.suggestedFilename()).toMatch(
+    /^payment-confirmation-(?:RCT-[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}|[\da-f-]{36})\.txt$/
+  );
   await attachment.saveAs(join(evidence, name + '.txt'));
   const bytes = readFileSync(join(evidence, name + '.txt'));
   const text = bytes.toString('utf8');
@@ -112,7 +120,7 @@ async function applyingConfirmations(page: Page, payer: Page) {
   return original;
 }
 
-async function inspectRecovery(page: Page, payer: Page, context: import('@playwright/test').BrowserContext, originalKey: string) {
+async function inspectRecovery(page: Page, payer: Page, context: BrowserContext, originalKey: string) {
   await page.goto(details);
   const routing = page.getByTestId('payment-routing');
   await expect(routing).toContainText('simulator-a');
@@ -212,7 +220,7 @@ test('Switch preserves original identity, unknown intent and one delayed capture
     data: { profileId: 'a', operationKey: crypto.randomUUID(), expectedRevision: 2, reason: 'Billing cannot switch providers' },
   });
   expect(denied.status()).toBe(403);
-  await inspectRecovery(page, payer, merchantContext, originalKey!);
+  await inspectRecovery(page, payer, merchantContext, requiredValue(originalKey));
   expect(creates).toBe(1);
   const observations = await confirmBeforeAndAfterDelivery(page, payer);
   writeFileSync(join(evidence, 'safe-network-counts.json'), JSON.stringify({ calls, creates, originalKey, draftRetained: true }));

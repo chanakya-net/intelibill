@@ -52,9 +52,11 @@ body {
   *,
   *::before,
   *::after {
+    /* stylelint-disable declaration-no-important -- Reduced motion must override component animations and scrolling preferences. */
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+    /* stylelint-enable declaration-no-important */
   }
 }

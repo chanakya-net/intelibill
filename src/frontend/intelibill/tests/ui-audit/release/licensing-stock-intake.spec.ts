@@ -1,3 +1,4 @@
+import { requiredValue } from '../../helpers/required-value';
 import { createHash } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
 import { session, SHOP_A, startPurchaseReceivingServer } from './purchase-receiving-server';
@@ -29,6 +30,7 @@ function differentOwner() {
 }
 
 for (const width of [1440, 390]) {
+  // eslint-disable-next-line max-lines-per-function -- Keep the ordered journey in one browser session and trace.
   test(`StockIntakeGate recovers the original stock manifest at ${width}px`, async ({ page, browser }, info) => {
     const server = await startPurchaseReceivingServer(BUILD);
     const requests: { hash: string; key: string; status: number }[] = [];
@@ -52,7 +54,7 @@ for (const width of [1440, 390]) {
         });
       });
       await page.route('**/api/inventory/inbound/batch', async route => {
-        const raw = route.request().postData()!;
+        const raw = requiredValue(route.request().postData());
         const { operationKey, items } = JSON.parse(raw);
         const status = { drop: 0, unconfirmed: 503, expired: 207, verified: 200 }[phase];
         requests.push({ key: operationKey, hash: createHash('sha256').update(raw).digest('hex'), status });
@@ -69,7 +71,10 @@ for (const width of [1440, 390]) {
               stockTransactionId: 'movement-' + id, batchQuantity: 2, totalQuantity: 2 },
           });
         }
-        if (phase === 'drop') { await route.abort('connectionreset'); return; }
+        if (phase === 'drop') {
+          await route.abort('connectionreset');
+          return;
+        }
         const failed = phase === 'expired' ? [{ clientRowId: 'B', itemName: 'Fixture goods B', barcode: 'B',
           retryable: false, errors: [{ code: 'Licence.Expired', description: 'fixture raw description' }] }] : [];
         const response = { status, json: { requestedCount: 2, successCount: committed.size,
@@ -125,7 +130,9 @@ for (const width of [1440, 390]) {
       await label.getByRole('button', { name: 'Cancel', exact: true }).click();
 
       if (width === 1440) {
-        heldResponse = new Promise(resolve => { release = resolve; });
+        heldResponse = new Promise(resolve => {
+          release = resolve;
+        });
         await finish.click();
         await expect.poll(() => requests.length).toBe(4);
         const sibling = await page.context().newPage();

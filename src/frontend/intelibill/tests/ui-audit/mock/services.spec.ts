@@ -19,6 +19,7 @@ import {
   visibleServices,
 } from './services.support';
 
+// eslint-disable-next-line max-lines-per-function -- Keep the suite title, hooks and project filters scoped to these tests.
 test.describe('services', () => {
   test('renders service data as a table on desktop and cards on mobile', async ({
     page,

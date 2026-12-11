@@ -1,14 +1,14 @@
 import { DatePipe } from '@angular/common';
 import {
+  type OnChanges,
+  type OnInit,
+  type SimpleChanges,
   ChangeDetectionStrategy,
   ChangeDetectorRef,
   Component,
   EventEmitter,
   Input,
-  OnChanges,
-  OnInit,
   Output,
-  SimpleChanges,
   inject,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -18,7 +18,7 @@ import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 
 import { InputValidators } from '../../../../shared/forms/input-validation';
 import { GST_STATE_OPTIONS } from '../../../../shared/gst/gst-state-codes';
-import {
+import type {
   DeclarableTaxRegime,
   ShopDetailsDto,
   UpdateShopTaxProfileRequest,

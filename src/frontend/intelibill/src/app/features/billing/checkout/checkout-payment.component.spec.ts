@@ -1,4 +1,5 @@
-import { provideHttpClient } from '@angular/common/http';
+/* eslint-disable max-lines -- Splitting the suite changes Vitest module isolation and test execution order. */
+import { provideHttpClient, HttpErrorResponse } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
@@ -15,8 +16,8 @@ import { RAZORPAY_OPENER, type RazorpayOutcome } from './razorpay-checkout';
 import { CheckoutDrafts } from './checkout-drafts';
 import { BillingDocumentService } from '../documents/billing-document.service';
 import type { BillingDocument } from '../documents/billing-document.models';
-import { HttpErrorResponse } from '@angular/common/http';
 import { provideRouter } from '@angular/router';
+import { requiredValue } from '../../../../../tests/helpers/required-value';
 
 const id = (value: number) => '00000000-0000-4000-8000-00000000000' + value;
 const owner = { userId: id(1), shopId: id(2) };
@@ -44,7 +45,9 @@ const verified = (access: CheckoutPayment['access'], applied: number) => status(
 
 const contextScope = signal<{ userId: string; shopId: string } | null>(owner);
 let http: HttpTestingController;
-let razorpayOpener: (launch: unknown, signal?: AbortSignal) => Promise<RazorpayOutcome> = () => Promise.reject(new Error('unexpected checkout open'));
+let razorpayOpener: (launch: unknown, signal?: AbortSignal) => Promise<RazorpayOutcome> = () => Promise.reject(
+  new Error('unexpected checkout open')
+);
 
 beforeEach(() => {
   contextScope.set(owner);
@@ -58,12 +61,13 @@ beforeEach(() => {
       const run = args.pop() as (lock: { name: string } | null) => unknown;
       const ifAvailable = (args[0] as { ifAvailable?: boolean } | undefined)?.ifAvailable;
       return Promise.resolve().then(async () => {
-        if (ifAvailable && held.get(name)) return run(null);
+        if (ifAvailable && held.get(name))
+          return run(null);
         held.set(name, (held.get(name) ?? 0) + 1);
         try {
           return await run({ name });
         } finally {
-          held.set(name, held.get(name)! - 1);
+          held.set(name, requiredValue(held.get(name)) - 1);
         }
       });
     },
@@ -112,15 +116,20 @@ function mount() {
   const page = {
     root,
     text: (testId: string) => root.querySelector(`[data-testid="${testId}"]`)?.textContent?.trim() ?? null,
-    click: (testId: string) => root.querySelector<HTMLButtonElement>(`[data-testid="${testId}"]`)!.click(),
+    click: (testId: string) => requiredValue(root.querySelector<HTMLButtonElement>(`[data-testid="${testId}"]`)).click(),
     blocksNewQuote: () => fixture.componentInstance.blocksNewQuote(),
-    update: async () => { await new Promise(done => setTimeout(done, 0)); await fixture.whenStable(); fixture.detectChanges(); },
+    update: async () => {
+      await new Promise(done => setTimeout(done, 0));
+      await fixture.whenStable();
+      fixture.detectChanges();
+    },
     /** Unloads the page, as a reload or a closed tab does: its locks go with it. */
     close: () => fixture.destroy(),
   };
   return page;
 }
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('CheckoutPaymentComponent', () => {
   it('shows unverified routing review without claiming recorded funds or offering a replacement payment', async () => {
     const page = await render(status({ payment: 'PendingVerification', fulfilment: 'NeedsReview', launch: null }));
@@ -162,7 +171,13 @@ describe('CheckoutPaymentComponent', () => {
     page.click('payment-check-restoration');
     http.expectOne({ method: 'POST', url: path + '/attempts/' + attempt + '/verify' }).flush({
       ...verified('Applying', 0),
-      serviceRestoration: { count: 1, grantId: id(8), reference: 'GRT-8M7P-K9V2', startsAt: '2026-12-16T12:02:00Z', endsAt: '2026-12-17T12:02:00Z' },
+      serviceRestoration: {
+        count: 1,
+        grantId: id(8),
+        reference: 'GRT-8M7P-K9V2',
+        startsAt: '2026-12-16T12:02:00Z',
+        endsAt: '2026-12-17T12:02:00Z'
+      },
     });
     await page.update();
     expect(page.text('payment-applying')).toContain('0');
@@ -299,11 +314,16 @@ describe('CheckoutPaymentComponent', () => {
     expect(page.text('payment-problem')).toBeNull();
   });
 
+  // eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
   describe('Razorpay launcher', () => {
-    const launch = { flow: 'razorpay-standard', parameters: { keyId: 'rzp_test_fixture', orderId: 'order_abc123', amount: '27000', currency: 'INR', methods: 'upi' } };
+    const launch = {
+      flow: 'razorpay-standard',
+      parameters: { keyId: 'rzp_test_fixture', orderId: 'order_abc123', amount: '27000', currency: 'INR', methods: 'upi' }
+    };
     const proof = { razorpay_payment_id: 'pay_abc', razorpay_order_id: 'order_abc123', razorpay_signature: 'f'.repeat(64) };
 
     function open(outcome: RazorpayOutcome) {
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars -- Keep the mock call signature and arity.
       const opener = vi.fn((_launch: unknown) => Promise.resolve(outcome));
       razorpayOpener = opener;
       return opener;
@@ -315,7 +335,10 @@ describe('CheckoutPaymentComponent', () => {
       expect(page.text('payment-razorpay-notice')).toBe(t.razorpay.notice);
       page.click('payment-razorpay-pay');
       await page.update();
-      expect(opener).toHaveBeenCalledWith({ keyId: 'rzp_test_fixture', orderId: 'order_abc123', amount: 27000, currency: 'INR', methods: ['upi'] }, expect.any(AbortSignal));
+      expect(opener).toHaveBeenCalledWith(
+        { keyId: 'rzp_test_fixture', orderId: 'order_abc123', amount: 27000, currency: 'INR', methods: ['upi'] },
+        expect.any(AbortSignal)
+      );
       const verify = http.expectOne({ method: 'POST', url: `${path}/attempts/${attempt}/verify` });
       expect(verify.request.body).toEqual({ launcherOutcome: 'Success', launcherProof: proof });
       verify.flush(status({ payment: 'PendingVerification', launch: null }));
@@ -360,7 +383,9 @@ describe('CheckoutPaymentComponent', () => {
 
     it('drops a dismissal that lands after the account scope changed', async () => {
       let finish: (outcome: RazorpayOutcome) => void = () => undefined;
-      razorpayOpener = () => new Promise<RazorpayOutcome>(resolve => { finish = resolve; });
+      razorpayOpener = () => new Promise<RazorpayOutcome>(resolve => {
+        finish = resolve;
+      });
       const page = await render(status({ launch }));
       page.click('payment-razorpay-pay');
       await page.update();
@@ -421,7 +446,8 @@ describe('CheckoutPaymentComponent', () => {
         expect(drafts.readPayment(scope, order)?.state).toBe('verified');
         storage();
 
-        if (answer === 'stale') held.flush(status({ launch }));
+        if (answer === 'stale')
+          held.flush(status({ launch }));
         else held.flush({ code: 'Billing.Unavailable' }, { status: 503, statusText: 'Service Unavailable' });
         await tabB.update();
         expect(tabB.text('payment-razorpay-pay')).toBeNull();
@@ -463,7 +489,8 @@ describe('CheckoutPaymentComponent', () => {
       const reads = http.match({ method: 'GET', url: path });
       expect(reads).toHaveLength(2);
       reads[0].flush(verified('Applied', 3));
-      if (answer === 'stale') reads[1].flush(status({ launch }));
+      if (answer === 'stale')
+        reads[1].flush(status({ launch }));
       else reads[1].flush({ code: 'Billing.Unavailable' }, { status: 503, statusText: 'Service Unavailable' });
       await tabA.update();
       await tabB.update();
@@ -537,7 +564,10 @@ describe('CheckoutPaymentComponent', () => {
       const scope = { ...owner, account };
       const aborted = vi.fn();
       const opener = vi.fn((_launch: unknown, signal?: AbortSignal) => new Promise<RazorpayOutcome>(resolve => {
-        signal?.addEventListener('abort', () => { aborted(); resolve({ kind: 'cancelled' }); });
+        signal?.addEventListener('abort', () => {
+          aborted();
+          resolve({ kind: 'cancelled' });
+        });
       }));
       razorpayOpener = opener;
       const page = await render(status({ launch }));
@@ -569,7 +599,9 @@ describe('CheckoutPaymentComponent', () => {
 
     it('reopens the order once the window that held it was dismissed', async () => {
       let finish: (outcome: RazorpayOutcome) => void = () => undefined;
-      razorpayOpener = () => new Promise<RazorpayOutcome>(resolve => { finish = resolve; });
+      razorpayOpener = () => new Promise<RazorpayOutcome>(resolve => {
+        finish = resolve;
+      });
       const tabA = await render(status({ launch }));
       tabA.click('payment-razorpay-pay');
       await tabA.update();
@@ -593,7 +625,10 @@ describe('CheckoutPaymentComponent', () => {
       const drafts = TestBed.inject(CheckoutDrafts);
       const saved = () => drafts.readPayment({ ...owner, account }, order)?.state;
       const statesAtOpen: (string | undefined)[] = [];
-      razorpayOpener = () => { statesAtOpen.push(saved()); return new Promise<RazorpayOutcome>(() => undefined); };
+      razorpayOpener = () => {
+        statesAtOpen.push(saved());
+        return new Promise<RazorpayOutcome>(() => undefined);
+      };
       const page = await render(status({ launch }));
       page.click('payment-razorpay-pay');
       await vi.waitFor(() => expect(statesAtOpen).toEqual(['pending']));
@@ -638,7 +673,9 @@ describe('CheckoutPaymentComponent', () => {
 
     it('drops a callback that lands after the account scope changed', async () => {
       let finish: (outcome: RazorpayOutcome) => void = () => undefined;
-      razorpayOpener = () => new Promise<RazorpayOutcome>(resolve => { finish = resolve; });
+      razorpayOpener = () => new Promise<RazorpayOutcome>(resolve => {
+        finish = resolve;
+      });
       const page = await render(status({ launch }));
       page.click('payment-razorpay-pay');
       await page.update();
@@ -653,7 +690,9 @@ describe('CheckoutPaymentComponent', () => {
 
     it('holds a callback that arrives while another request runs and verifies the original attempt', async () => {
       let finish: (outcome: RazorpayOutcome) => void = () => undefined;
-      razorpayOpener = () => new Promise<RazorpayOutcome>(resolve => { finish = resolve; });
+      razorpayOpener = () => new Promise<RazorpayOutcome>(resolve => {
+        finish = resolve;
+      });
       const page = await render(status({ launch }));
       page.click('payment-razorpay-pay');
       await page.update();
@@ -711,13 +750,16 @@ describe('CheckoutPaymentComponent', () => {
       tabB.click('payment-razorpay-pay');
       await tabB.update();
       expect(opener).toHaveBeenLastCalledWith(expect.objectContaining({ orderId: 'order_abc123' }), expect.any(AbortSignal));
-      http.expectOne({ method: 'POST', url: `${path}/attempts/${attempt}/verify` }).flush(status({ payment: 'PendingVerification', launch: null }));
+      http.expectOne({ method: 'POST', url: `${path}/attempts/${attempt}/verify` })
+        .flush(status({ payment: 'PendingVerification', launch: null }));
       await tabB.update();
     });
 
     it('keeps a newer callback on an already-pending draft against a recheck held across tabs', async () => {
       let complete: (outcome: RazorpayOutcome) => void = () => undefined;
-      razorpayOpener = () => new Promise<RazorpayOutcome>(done => { complete = done; });
+      razorpayOpener = () => new Promise<RazorpayOutcome>(done => {
+        complete = done;
+      });
       const drafts = TestBed.inject(CheckoutDrafts);
       const saved = () => drafts.readPayment({ ...owner, account }, order);
       const tabB = await render(status({ launch }));
@@ -736,7 +778,7 @@ describe('CheckoutPaymentComponent', () => {
       complete({ kind: 'success', proof });
       const claim = await vi.waitFor(() => http.expectOne({ method: 'POST', url: `${path}/attempts/${attempt}/verify` }));
       expect(claim.request.body).toEqual({ launcherOutcome: 'Success', launcherProof: proof });
-      expect(saved()?.revision).toBeGreaterThan(before!);
+      expect(saved()?.revision).toBeGreaterThan(requiredValue(before));
       claim.flush(status({ payment: 'PendingVerification', launch: null }));
       await tabB.update();
 
@@ -778,7 +820,9 @@ describe('CheckoutPaymentComponent', () => {
       const drafts = TestBed.inject(CheckoutDrafts);
       const scope = { ...owner, account };
       let fail: (error: Error) => void = () => undefined;
-      const opener = vi.fn(() => new Promise<RazorpayOutcome>((_, reject) => { fail = reject; }));
+      const opener = vi.fn(() => new Promise<RazorpayOutcome>((_, reject) => {
+        fail = reject;
+      }));
       razorpayOpener = opener;
       const tabA = await render(status({ launch }));
       tabA.click('payment-razorpay-pay');
@@ -817,7 +861,9 @@ describe('CheckoutPaymentComponent', () => {
     it('never lets a stale scope\'s failed launch release a newer window hold', async () => {
       const drafts = TestBed.inject(CheckoutDrafts);
       let fail: (error: Error) => void = () => undefined;
-      razorpayOpener = () => new Promise<RazorpayOutcome>((_, reject) => { fail = reject; });
+      razorpayOpener = () => new Promise<RazorpayOutcome>((_, reject) => {
+        fail = reject;
+      });
       const page = await render(status({ launch }));
       page.click('payment-razorpay-pay');
       await page.update();
@@ -863,6 +909,7 @@ describe('CheckoutPaymentComponent', () => {
   });
 });
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('payment confirmation availability', () => {
   it('offers confirmations and accounting documents separately only after verified receipt facts exist', async () => {
     const before = await render(notStarted);
@@ -876,10 +923,12 @@ describe('payment confirmation availability', () => {
     after.close();
   });
 
-  it('announces access application transitions and restoration hold in a dedicated live status region without repeating payment confirmation', async () => {
+  it('announces access application transitions and restoration hold in a dedicated live status region ' +
+    'without repeating payment confirmation',
+    async () => {
     const page = await render(verified('Applying', 0));
-    const confirmed = page.root.querySelector('[data-testid="payment-confirmed"]')!;
-    const accessLive = page.root.querySelector('[data-testid="payment-access-status"]')!;
+    const confirmed = requiredValue(page.root.querySelector('[data-testid="payment-confirmed"]'));
+    const accessLive = requiredValue(page.root.querySelector('[data-testid="payment-access-status"]'));
     expect(confirmed.getAttribute('role')).toBe('status');
     expect(accessLive).not.toBeNull();
     expect(accessLive.getAttribute('role')).toBe('status');
@@ -894,7 +943,7 @@ describe('payment confirmation availability', () => {
     page.close();
 
     const review = await render(verified('Applying', 1));
-    const reviewLive = review.root.querySelector('[data-testid="payment-access-status"]')!;
+    const reviewLive = requiredValue(review.root.querySelector('[data-testid="payment-access-status"]'));
     await vi.advanceTimersByTimeAsync(5000);
     http.expectOne({ method: 'GET', url: path }).flush(verified('NeedsReview', 1));
     await review.update();
@@ -905,14 +954,16 @@ describe('payment confirmation availability', () => {
       payment: 'Verified', fulfilment: 'NeedsReview', restorationHeld: true,
       verifiedAt: '2026-11-16T12:02:00Z', launch: null,
     }));
-    const heldLive = held.root.querySelector('[data-testid="payment-access-status"]')!;
+    const heldLive = requiredValue(held.root.querySelector('[data-testid="payment-access-status"]'));
     expect(heldLive.getAttribute('role')).toBe('status');
     expect(heldLive.textContent?.trim()).toBe(t.restorationHeld);
     expect(heldLive.querySelector('button')).toBeNull();
     held.close();
   });
 
-  it('propagates account-wide denial in either direction between confirmation and invoice panels mounted together and drops late sibling replies', async () => {
+  it('propagates account-wide denial in either direction between confirmation and invoice panels mounted ' +
+    'together and drops late sibling replies',
+    async () => {
     const confirmationsPath = `${path}/confirmations`;
     const confirmationRow = {
       confirmationId: id(9), accountId: account, orderId: order, source: 'Online' as const,
@@ -961,7 +1012,9 @@ describe('payment confirmation availability', () => {
     let resolveLateDocs!: (docs: readonly BillingDocument[]) => void;
     docsApi.list
       .mockResolvedValueOnce([invoiceRow])
-      .mockImplementationOnce(() => new Promise<readonly BillingDocument[]>(resolve => { resolveLateDocs = resolve; }));
+      .mockImplementationOnce(() => new Promise<readonly BillingDocument[]>(resolve => {
+        resolveLateDocs = resolve;
+      }));
     page.click('confirmation-list');
     http.expectOne(confirmationsPath).flush([confirmationRow]);
     page.click('billing-documents-list');

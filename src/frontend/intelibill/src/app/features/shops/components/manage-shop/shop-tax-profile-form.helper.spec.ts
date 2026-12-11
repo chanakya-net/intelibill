@@ -7,6 +7,7 @@ import {
   toCreateShopTaxProfileRequest,
 } from './shop-tax-profile-form.helper';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('shop tax profile form helper', () => {
   function form() {
     return new FormBuilder().nonNullable.group(

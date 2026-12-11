@@ -1,12 +1,12 @@
 import {
-  PartyDirectoryQuery,
-  SupplierDirectoryPage,
+  type PartyDirectoryQuery,
+  type SupplierDirectoryPage,
   directoryParams,
 } from '../../../shared/models/party-directory.models';
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 
-import { Observable } from 'rxjs';
+import type { Observable } from 'rxjs';
 
 import { SUPPLIER_ENDPOINTS } from '../../../core/auth/auth.constants';
 

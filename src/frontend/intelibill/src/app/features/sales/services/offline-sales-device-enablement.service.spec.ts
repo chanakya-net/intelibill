@@ -16,6 +16,7 @@ import { OfflineSalesDeviceEnablementService } from './offline-sales-device-enab
 import { SaleService } from './sale.service';
 import { OfflinePackService } from '../../../core/service-worker/offline-pack.service';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('OfflineSalesDeviceEnablementService', () => {
   const session: AuthSession = {
     accessToken: 'token',
@@ -46,9 +47,11 @@ describe('OfflineSalesDeviceEnablementService', () => {
   } satisfies Partial<NetworkStatusService>;
 
   const settingsStorage = {
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars -- Keep the mock call signature and arity.
     getOrCreateDeviceId: vi.fn((_shopId: string) => 'device-1'),
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars -- Keep the mock call signature and arity.
     loadSettings: vi.fn((_shopId: string) => lastSavedSettings),
-    updateSettings: vi.fn((_shopId: string, update: (current: any) => any) => {
+    updateSettings: vi.fn((_shopId: string, update: Parameters<OfflineSalesDeviceSettingsStorage['updateSettings']>[1]) => {
       lastSavedSettings = update(
         lastSavedSettings ?? {
           shopId: 'shop-1',
@@ -68,10 +71,14 @@ describe('OfflineSalesDeviceEnablementService', () => {
       return lastSavedSettings;
     }),
   } satisfies Partial<OfflineSalesDeviceSettingsStorage>;
-  let lastSavedSettings: any = null;
+  let lastSavedSettings: Awaited<ReturnType<OfflineSalesDeviceSettingsStorage['loadSettings']>> = null;
 
-  const snapshotSync = { syncForShop: vi.fn(async (_shopId: string, _binding?: any) => {}) } satisfies Partial<OfflineSalesSnapshotSyncService>;
+  const snapshotSync = {
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars -- Keep the mock call signature and arity.
+    syncForShop: vi.fn(async (_shopId: string, _binding?: unknown) => {})
+  } satisfies Partial<OfflineSalesSnapshotSyncService>;
   const snapshotDb = {
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars -- Keep the mock call signature and arity.
     getUsableSnapshotInfo: vi.fn(async (_shopId: string) => ({ snapshotId: 'snap-1', completedAt: '2026-05-21T00:00:00.000Z' })),
   } satisfies Partial<OfflineSalesSnapshotIndexedDbService>;
 
@@ -93,14 +100,19 @@ describe('OfflineSalesDeviceEnablementService', () => {
   } satisfies Partial<SaleService>;
 
   const leaseDb = {
-    saveLease: vi.fn(async (lease: any) => {
+    saveLease: vi.fn(async (lease: Parameters<InvoiceLeaseIndexedDbService['saveLease']>[0]) => {
       savedLease = lease;
     }),
     loadLease: vi.fn(async () => savedLease),
   } satisfies Partial<InvoiceLeaseIndexedDbService>;
-  let savedLease: any = null;
+  let savedLease: Parameters<InvoiceLeaseIndexedDbService['saveLease']>[0] | null = null;
   const permitService = {
-    bindingForLease: vi.fn((lease: any, shopId: string, userId: string, deviceId: string) =>
+    bindingForLease: vi.fn((
+      lease: Parameters<InvoiceLeaseIndexedDbService['saveLease']>[0],
+      shopId: string,
+      userId: string,
+      deviceId: string
+    ) =>
       lease?.licenceEvidence?.version === 1
         ? {
             shopId,
@@ -116,6 +128,7 @@ describe('OfflineSalesDeviceEnablementService', () => {
         : null,
     ),
   };
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- Keep the mock call signature and arity.
   const queueSync = { syncForShop: vi.fn(async (_shopId: string, _deviceId: string) => ({
     attemptedCount: 0,
     syncedCount: 0,
@@ -266,6 +279,7 @@ describe('OfflineSalesDeviceEnablementService', () => {
     expect(queueSync.syncForShop).toHaveBeenCalledWith('shop-1', 'device-1');
   });
 
+  // eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
   describe('offline pack step', () => {
     const pack = {
       prepare: vi.fn(),

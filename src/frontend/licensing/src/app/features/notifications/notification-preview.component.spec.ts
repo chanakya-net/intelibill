@@ -16,6 +16,7 @@ import {
   type ProviderNotificationsPage,
 } from './notification-preview-api.service';
 import { NotificationPreviewComponent } from './notification-preview.component';
+import { requiredValue } from '../../../../tests/helpers/required-value';
 
 const accountA = '33333333-3333-4333-8333-333333333333';
 const accountB = '55555555-5555-4555-8555-555555555555';
@@ -37,7 +38,7 @@ function makePage(
   const deadline = options.effectiveDeadlineAt ?? '2028-02-29T04:30:00Z';
   const names = options.coveredShopNames ?? ['North Shop', 'South Shop'];
   const count = options.coveredShopCount ?? names.length;
-  const first = scheduledRow(accountId, prefix, dueAt, deadline, names, count, commercialIncluded);
+  const first = scheduledRow(accountId, prefix, { dueAt, deadline }, names, count, commercialIncluded);
   const second: ProviderNotificationItem = {
     ...first,
     jobId: `${prefix}-2`,
@@ -47,11 +48,23 @@ function makePage(
     templateKey: 'notice.paid.minus1',
     commercial: null,
   };
-  return { schemaVersion: 1, accountId, evaluatedAt: dueAt, commercialIncluded, items: [first, second], nextCursor: options.nextCursor ?? null };
+  return {
+    schemaVersion: 1,
+    accountId,
+    evaluatedAt: dueAt,
+    commercialIncluded,
+    items: [first, second],
+    nextCursor: options.nextCursor ?? null
+  };
 }
 
 function scheduledRow(
-  accountId: string, prefix: string, dueAt: string, deadline: string, names: string[], count: number, commercialIncluded: boolean,
+  accountId: string,
+  prefix: string,
+  { dueAt, deadline }: { dueAt: string; deadline: string },
+  names: string[],
+  count: number,
+  commercialIncluded: boolean,
 ): ProviderNotificationItem {
   return {
     jobId: `${prefix}-1`,
@@ -114,6 +127,7 @@ function setup(read: NotificationPreviewApi['read'], grants: string[] = ['billin
 
 afterEach(() => TestBed.resetTestingModule());
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('NotificationPreviewComponent', () => {
   it.each([
     ['SourceNoLongerCurrent', 'The agreement changed.'],
@@ -267,7 +281,7 @@ describe('NotificationPreviewComponent', () => {
       await fixture.whenStable();
       fixture.detectChanges();
 
-      el.querySelector<HTMLButtonElement>('[data-testid="provider-notifications-more"]')!.click();
+      requiredValue(el.querySelector<HTMLButtonElement>('[data-testid="provider-notifications-more"]')).click();
       window.dispatchEvent(new Event('focus'));
 
       focusDenied.error(new HttpErrorResponse({ status: 403 }));
@@ -299,7 +313,7 @@ describe('NotificationPreviewComponent', () => {
     downgraded.fixture.detectChanges();
     expect(downgraded.el.querySelector('[data-testid="provider-notification-commercial"]')).not.toBeNull();
 
-    downgraded.el.querySelector<HTMLButtonElement>('[data-testid="provider-notifications-more"]')!.click();
+    requiredValue(downgraded.el.querySelector<HTMLButtonElement>('[data-testid="provider-notifications-more"]')).click();
     await downgraded.fixture.whenStable();
     downgraded.fixture.detectChanges();
     expect(downgradeRead).toHaveBeenCalledTimes(3);

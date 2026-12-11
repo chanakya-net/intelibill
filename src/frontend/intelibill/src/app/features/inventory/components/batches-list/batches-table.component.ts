@@ -102,9 +102,9 @@ export class BatchesTableComponent {
     return this._selectedBatchIds;
   }
 
-  @Output() batchClicked = new EventEmitter<string>();
-  @Output() batchAction = new EventEmitter<BatchTableAction>();
-  @Output() selectionChange = new EventEmitter<readonly string[]>();
+  @Output() readonly batchClicked = new EventEmitter<string>();
+  @Output() readonly batchAction = new EventEmitter<BatchTableAction>();
+  @Output() readonly selectionChange = new EventEmitter<readonly string[]>();
 
   readonly pageChange = output<number>();
   readonly pageSizeChange = output<number>();

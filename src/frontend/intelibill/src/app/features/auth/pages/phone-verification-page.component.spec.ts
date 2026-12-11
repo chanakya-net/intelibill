@@ -4,9 +4,10 @@ import { Store } from '@ngrx/store';
 import { TranslocoTestingModule } from '@jsverse/transloco';
 import { of, throwError } from 'rxjs';
 import { AuthService } from '../../../core/auth/auth.service';
-import { PhoneChallengeReceipt } from '../../../core/auth/auth.models';
+import type { PhoneChallengeReceipt } from '../../../core/auth/auth.models';
 import { PhoneVerificationPageComponent } from './phone-verification-page.component';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('PhoneVerificationPageComponent', () => {
   const auth = {
     getPhoneAuthAvailability: vi.fn(),

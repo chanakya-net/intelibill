@@ -12,7 +12,7 @@ import { ProductCatalogSyncService } from '../../../core/services/product-catalo
 import { ShopUpdatesSignalRService } from '../../../core/services/shop-updates-signalr.service';
 import { CustomerService } from '../../customers/services/customer.service';
 import { customerOptionLabel } from '../../../shared/models/party-directory.models';
-import { Customer } from '../../customers/services/customer.service';
+import type { Customer } from '../../customers/services/customer.service';
 import { CustomersFacade } from '../../customers/state/customers.facade';
 import { TranslocoService } from '@jsverse/transloco';
 import { InventoryService } from '../../inventory/services/inventory.service';
@@ -113,8 +113,8 @@ class TestNewSalePageSearchCustomerService extends NewSalePageSearchCustomerServ
   override getCartItemTaxError(): string {
     return '';
   }
-  override getPaymentMethodLabel(): any {
-    return 'Cash';
+  override getPaymentMethodLabel() {
+    return 'Cash' as const;
   }
   override onCartItemDiscountTypeChange(): void {}
   override onCartItemDiscountValueChange(): void {}
@@ -167,6 +167,7 @@ class TestNewSalePageSearchCustomerService extends NewSalePageSearchCustomerServ
   override printOfflineThermal(): void {}
 }
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('NewSalePageSearchCustomerService', () => {
   function buildService(routeCustomerId: string | null) {
     TestBed.resetTestingModule();
@@ -236,44 +237,52 @@ describe('NewSalePageSearchCustomerService', () => {
             getServiceLineTotal: vi.fn(() => 0),
           },
         },
-        {
-          provide: SalePreviewService,
-          useValue: {
-            checkoutPreview: signal(null),
-            isPreviewLoading: signal(false),
-            previewError: signal(''),
-            beginPreviewRequest: vi.fn(() => 1),
-            finishPreviewRequest: vi.fn(),
-            refreshOnlinePreview: vi.fn(),
-            refreshOnServerUpdate: vi.fn(),
-            clearPreviewState: vi.fn(),
-            triggerServerUpdateRefresh: vi.fn(),
-            clearPreviewError: vi.fn(),
-            markPreviewInvalid: vi.fn(),
-          },
-        },
-        {
-          provide: OfflineSaleStateService,
-          useValue: {
-            offlineDeviceSettings: signal(null),
-            snapshotCompletedAt: signal(null),
-            offlinePendingCount: signal(0),
-            offlineNeedsReviewCount: signal(0),
-            offlineInvoiceRemaining: signal(0),
-            offlineCatalog: signal([]),
-            offlineCustomers: signal([]),
-            searchOfflineCatalog: vi.fn(),
-            buildOfflinePreview: vi.fn(),
-            submitOfflineSale: vi.fn(),
-            refreshSnapshot: vi.fn(),
-          },
-        },
+        salePreviewProvider(),
+        offlineSalesProvider(),
         { provide: SaleService, useValue: {} },
       ],
     });
 
     const service = TestBed.inject(TestNewSalePageSearchCustomerService);
     return { customers, loadingCustomers, service, directory, byId, reachable };
+  }
+
+  function offlineSalesProvider() {
+    return {
+      provide: OfflineSaleStateService,
+      useValue: {
+        offlineDeviceSettings: signal(null),
+        snapshotCompletedAt: signal(null),
+        offlinePendingCount: signal(0),
+        offlineNeedsReviewCount: signal(0),
+        offlineInvoiceRemaining: signal(0),
+        offlineCatalog: signal([]),
+        offlineCustomers: signal([]),
+        searchOfflineCatalog: vi.fn(),
+        buildOfflinePreview: vi.fn(),
+        submitOfflineSale: vi.fn(),
+        refreshSnapshot: vi.fn(),
+      },
+    };
+  }
+
+  function salePreviewProvider() {
+    return {
+      provide: SalePreviewService,
+      useValue: {
+        checkoutPreview: signal(null),
+        isPreviewLoading: signal(false),
+        previewError: signal(''),
+        beginPreviewRequest: vi.fn(() => 1),
+        finishPreviewRequest: vi.fn(),
+        refreshOnlinePreview: vi.fn(),
+        refreshOnServerUpdate: vi.fn(),
+        clearPreviewState: vi.fn(),
+        triggerServerUpdateRefresh: vi.fn(),
+        clearPreviewError: vi.fn(),
+        markPreviewInvalid: vi.fn(),
+      },
+    };
   }
 
   it('restores a route customer by exact ID without loading any directory page', () => {
@@ -312,7 +321,7 @@ describe('NewSalePageSearchCustomerService', () => {
       customerOptionLabel({ ...customer('late-2'), name: 'Same' }),
     );
     expect(service.selectedCustomerId()).toBe('late-2');
-    (service as any).onCustomerNameEdited('Different name');
+    service['onCustomerNameEdited']('Different name');
     expect(service.selectedCustomerId()).toBeNull();
     service.onCustomerSuggestionSelected('Same');
     expect(service.selectedCustomerId()).toBeNull();
@@ -336,7 +345,7 @@ describe('NewSalePageSearchCustomerService', () => {
   it('searches the owned snapshot offline without any directory or ID request', () => {
     const { service, directory, byId } = buildService('c1');
     vi.spyOn(service, 'isOfflineMode').mockReturnValue(true);
-    (TestBed.inject(OfflineSaleStateService).offlineCustomers as any).set([
+    (TestBed.inject(OfflineSaleStateService).offlineCustomers).set([
       { customerId: 'offline-id', name: 'Same', phoneNumber: '123' },
     ]);
     service.applyRouteCustomerPreselection();

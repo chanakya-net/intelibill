@@ -2,7 +2,7 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { sameOwner } from '../../../core/context/shop-scope';
 import { TillContextService } from './till-context.service';
-import { TillSessionDetail } from './till.models';
+import type { TillSessionDetail } from './till.models';
 import { TillService } from './till.service';
 
 type AuditTab = 'movements' | 'sources';

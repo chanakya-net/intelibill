@@ -1,5 +1,5 @@
 import type { LocalizedError } from '../../../core/i18n/api-error-message.service';
-import { createEntityAdapter, EntityState } from '@ngrx/entity';
+import { type EntityState, createEntityAdapter } from '@ngrx/entity';
 import { createFeature, createReducer, on } from '@ngrx/store';
 
 import type {
@@ -13,7 +13,7 @@ import type {
 } from '../services/sale.models';
 import { SALE_LICENCE_ERROR_KEYS } from '../services/sale-licence-gate.service';
 import { requiresSaleReturnSourceRefresh } from '../utils/sale-return-source-errors';
-import { SaleMutationType, SalesActions } from './sales.actions';
+import { type SaleMutationType, SalesActions } from './sales.actions';
 
 export const salesFeatureKey = 'sales';
 
@@ -183,7 +183,7 @@ export const salesReducer = createReducer(
     errorMessage: '',
     returnPreviewLocalizedError: undefined,
     returnPreviewErrorMessage: '',
-    lastMutationType: 'record-return' as SaleMutationType,
+    lastMutationType: 'record-return',
     lastMutationSucceeded: false,
   })),
   on(SalesActions.recordSaleReturnSucceeded, (state, { sale }) => ({
@@ -193,7 +193,7 @@ export const salesReducer = createReducer(
     returnPreview: null,
     returnPreviewLocalizedError: undefined,
     returnPreviewErrorMessage: '',
-    lastMutationType: 'record-return' as SaleMutationType,
+    lastMutationType: 'record-return',
     lastMutationSucceeded: true,
   })),
   on(SalesActions.recordSaleReturnFailed, (state, { errorMessage, localizedError }) => ({
@@ -203,7 +203,7 @@ export const salesReducer = createReducer(
       errorMessage === SALE_LICENCE_ERROR_KEYS['Licence.SecuritySuspended'] ? null : state.returnPreview,
     returnPreviewLocalizedError: localizedError,
     returnPreviewErrorMessage: errorMessage,
-    lastMutationType: 'record-return' as SaleMutationType,
+    lastMutationType: 'record-return',
     lastMutationSucceeded: false,
   })),
 
@@ -214,7 +214,7 @@ export const salesReducer = createReducer(
     errorMessage: '',
     returnPreviewLocalizedError: undefined,
     returnPreviewErrorMessage: '',
-    lastMutationType: 'void-return' as SaleMutationType,
+    lastMutationType: 'void-return',
     lastMutationSucceeded: false,
   })),
   on(SalesActions.voidSaleReturnSucceeded, (state, { sale }) => ({
@@ -223,7 +223,7 @@ export const salesReducer = createReducer(
     selectedSale: sale,
     returnPreviewLocalizedError: undefined,
     returnPreviewErrorMessage: '',
-    lastMutationType: 'void-return' as SaleMutationType,
+    lastMutationType: 'void-return',
     lastMutationSucceeded: true,
   })),
   on(SalesActions.voidSaleReturnFailed, (state, { errorMessage, localizedError }) => ({
@@ -231,7 +231,7 @@ export const salesReducer = createReducer(
     submitting: false,
     returnPreviewLocalizedError: localizedError,
     returnPreviewErrorMessage: errorMessage,
-    lastMutationType: 'void-return' as SaleMutationType,
+    lastMutationType: 'void-return',
     lastMutationSucceeded: false,
   })),
 
@@ -240,7 +240,7 @@ export const salesReducer = createReducer(
     submitting: true,
     localizedError: undefined,
     errorMessage: '',
-    lastMutationType: 'record-sale' as SaleMutationType,
+    lastMutationType: 'record-sale',
     lastMutationSucceeded: false,
   })),
   on(SalesActions.recordSaleSucceeded, (state, { sale, intentId }) => ({
@@ -248,7 +248,7 @@ export const salesReducer = createReducer(
     submitting: false,
     localizedError: undefined,
     errorMessage: '',
-    lastMutationType: 'record-sale' as SaleMutationType,
+    lastMutationType: 'record-sale',
     lastMutationSucceeded: true,
     lastRecordedSale: sale,
     lastRecordedIntentId: intentId ?? null,
@@ -258,7 +258,7 @@ export const salesReducer = createReducer(
     submitting: false,
     localizedError,
     errorMessage,
-    lastMutationType: 'record-sale' as SaleMutationType,
+    lastMutationType: 'record-sale',
     lastMutationSucceeded: false,
   })),
   on(SalesActions.recordSaleFailed, (state, { errorMessage, localizedError }) => ({
@@ -266,7 +266,7 @@ export const salesReducer = createReducer(
     submitting: false,
     localizedError,
     errorMessage,
-    lastMutationType: 'record-sale' as SaleMutationType,
+    lastMutationType: 'record-sale',
     lastMutationSucceeded: false,
   })),
 

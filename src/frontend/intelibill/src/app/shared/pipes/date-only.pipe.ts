@@ -1,5 +1,5 @@
 import { formatDate } from '@angular/common';
-import { LOCALE_ID, Pipe, PipeTransform, inject } from '@angular/core';
+import { type PipeTransform, LOCALE_ID, Pipe, inject } from '@angular/core';
 
 import { parseDateOnlyAsLocalDate } from '../utils/date-time.util';
 

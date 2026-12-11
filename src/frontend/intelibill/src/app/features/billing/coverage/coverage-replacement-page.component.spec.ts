@@ -11,6 +11,7 @@ import { ShopContextService } from '../../../core/context/shop-context.service';
 import { LocalizationService } from '../../../core/i18n/localization.service';
 import { stubMemoryStorage } from '../billing.test-utils';
 import { CoverageReplacementPageComponent } from './coverage-replacement-page.component';
+import { requiredValue } from '../../../../../tests/helpers/required-value';
 
 const accountId = '33333333-3333-4333-8333-333333333333';
 const termId = '44444444-4444-4444-8444-444444444444';
@@ -64,7 +65,7 @@ describe('CoverageReplacementPageComponent cross-tab recovery, deadline reset an
     await flush(fixture);
     const el: HTMLElement = fixture.nativeElement;
     for (const [label, id] of [['outgoing', northId], ['incoming', southId]]) {
-      const choice = el.querySelector<HTMLSelectElement>(`[data-testid="replacement-${label}"]`)!;
+      const choice = requiredValue(el.querySelector<HTMLSelectElement>(`[data-testid="replacement-${label}"]`));
       choice.value = id;
       choice.dispatchEvent(new Event('change'));
       fixture.detectChanges();
@@ -74,7 +75,7 @@ describe('CoverageReplacementPageComponent cross-tab recovery, deadline reset an
       box.dispatchEvent(new Event('change'));
     }
     fixture.detectChanges();
-    el.querySelector<HTMLButtonElement>('[data-testid="replacement-confirm"]')!.click();
+    requiredValue(el.querySelector<HTMLButtonElement>('[data-testid="replacement-confirm"]')).click();
     await flush(fixture);
     const pending = http.expectOne(r => r.method === 'POST');
     const original = pending.request.body;

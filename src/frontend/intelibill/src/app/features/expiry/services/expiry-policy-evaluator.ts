@@ -14,6 +14,7 @@ export function shopBusinessDate(instant: string | number | Date, timeZone: stri
     month: '2-digit',
     day: '2-digit',
   }).formatToParts(new Date(instant));
+  // eslint-disable-next-line @typescript-eslint/no-non-null-assertion -- The date formatter requests each part used below.
   const part = (type: string) => parts.find((p) => p.type === type)!.value;
   return `${part('year')}-${part('month')}-${part('day')}`;
 }
@@ -50,10 +51,7 @@ export function evaluateExpiry(
   if (!batch.itemActive) return result(false, 'Item.Inactive');
   if (batch.isVoided) return result(false, 'InventoryBatch.Voided');
   if (
-    !Number.isFinite(available) ||
-    batch.quarantinedQuantity < 0 ||
-    batch.physicalQuantity < 0 ||
-    available <= 0
+    hasInvalidQuantities(available, batch)
   )
     return result(false, 'InventoryBatch.InsufficientStock');
   if (!batch.expiryDate)
@@ -73,6 +71,13 @@ export function evaluateExpiry(
     86400000;
   return days <= policy.warningDays ? result(true, 'Expiry.ExpiringSoon', true) : result(true);
 }
+function hasInvalidQuantities(available: number, batch: ExpiryBatchFacts) {
+  return !Number.isFinite(available) ||
+    batch.quarantinedQuantity < 0 ||
+    batch.physicalQuantity < 0 ||
+    available <= 0;
+}
+
 export function expiryStatusKey(decision?: SellabilityDecision | null): string {
   if (!decision) return 'expiry.status.refresh';
   if (decision.reasonCode === 'Expiry.OfflineRefreshRequired') return 'expiry.offline.refresh';

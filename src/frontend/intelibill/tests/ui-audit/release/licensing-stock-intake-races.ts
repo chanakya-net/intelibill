@@ -1,3 +1,4 @@
+import { requiredValue } from '../../helpers/required-value';
 import { expect, test, type Page } from '@playwright/test';
 import {
   add, count, endpoint, enterRow, finish, form, frozen, intakeResult, name, openSibling, records, save, seedRows,
@@ -10,7 +11,7 @@ test('R001 Finish save cannot send a replacement manifest seen only in another t
     const posts: string[] = [];
     let drop = true;
     await page.context().route(endpoint, async route => {
-      posts.push(route.request().postData()!);
+      posts.push(requiredValue(route.request().postData()));
       if (drop) await route.abort('connectionreset');
       else await route.fulfill({ json: intakeResult(route) });
     });
@@ -54,7 +55,7 @@ for (const editSibling of [false, true]) {
     await withIntake(page, async origin => {
       const posts: string[] = [];
       await page.context().route(endpoint, async route => {
-        posts.push(route.request().postData()!);
+        posts.push(requiredValue(route.request().postData()));
         await route.fulfill({ json: intakeResult(route) });
       });
       await seedRows(page, ['A']);
@@ -106,7 +107,10 @@ async function seedSnapshots(page: Page) {
         tx.objectStore('snapshot-attempts').put({ snapshotId: shopId, shopId, schemaVersion: 4,
           status: 'complete', startedAt: completedAt, completedAt, catalogVersion: 1, businessTimeZoneId: 'Asia/Kolkata' });
       }
-      tx.oncomplete = () => { request.result.close(); resolve(); };
+      tx.oncomplete = () => {
+        request.result.close();
+        resolve();
+      };
       tx.onabort = () => reject(tx.error);
     };
   }), { shops: [SHOP_A, SHOP_B], dbName: snapshotDb, pointers });
@@ -114,9 +118,9 @@ async function seedSnapshots(page: Page) {
 
 test('R003 a dropped partial response invalidates the original shop snapshot across tabs', async ({ page }) => {
   await withIntake(page, async origin => {
-    let committed: ReturnType<typeof intakeResult> | null = null;
+    const intake: { committed: ReturnType<typeof intakeResult> | null } = { committed: null };
     await page.route(endpoint, async route => {
-      committed = intakeResult(route, 1);
+      intake.committed = intakeResult(route, 1);
       await route.abort('connectionreset');
     });
     await seedRows(page);
@@ -132,7 +136,7 @@ test('R003 a dropped partial response invalidates the original shop snapshot acr
     await seedSnapshots(page);
     await save(page).click();
     await expect(finish(page)).toBeEnabled();
-    expect(committed?.succeeded.map((row: { clientRowId: string }) => row.clientRowId)).toEqual(['A']);
+    expect(intake.committed?.succeeded.map(row => row.clientRowId)).toEqual(['A']);
     const original = await frozen(page);
     expect(original).toHaveLength(1);
     await expect.poll(() => broadcasts).toContain(SHOP_A);

@@ -1,13 +1,13 @@
 import { CurrencyPipe, JsonPipe } from '@angular/common';
 import {
+  type OnChanges,
+  type OnInit,
+  type SimpleChanges,
   ChangeDetectionStrategy,
   Component,
   EventEmitter,
   Input,
-  OnChanges,
-  OnInit,
   Output,
-  SimpleChanges,
   inject,
   signal,
 } from '@angular/core';
@@ -18,13 +18,10 @@ import { LucideCircleCheck, LucideRotateCcw, LucideTriangleAlert } from '@lucide
 import { firstValueFrom } from 'rxjs';
 
 import { sameOwner } from '../../../core/context/shop-scope';
-import {
-  OperatingAccessHintService,
-  operatingAccessErrorKey,
-} from '../../billing/status/operating-access-hint.service';
+import { OperatingAccessHintService, operatingAccessErrorKey } from '../../billing/status/operating-access-hint.service';
 import { TillContextService } from '../services/till-context.service';
 import { TillDraftService } from '../services/till-draft.service';
-import { TillDraftRecord } from '../services/till.models';
+import type { PendingTillDraftRecord, TillDraftRecord } from '../services/till.models';
 import { TillService } from '../services/till.service';
 
 @Component({
@@ -52,7 +49,7 @@ export class TillPendingActionsComponent implements OnChanges, OnInit {
   @Output() readonly pendingTargetsChange = new EventEmitter<readonly string[]>();
   @Output() readonly confirmed = new EventEmitter<void>();
 
-  readonly records = signal<TillDraftRecord[]>([]);
+  readonly records = signal<PendingTillDraftRecord[]>([]);
   readonly busy = signal(false);
   readonly error = signal(false);
   readonly errorMessage = signal('tills.unknown');
@@ -71,10 +68,10 @@ export class TillPendingActionsComponent implements OnChanges, OnInit {
       .subscribe(() => void this.refresh());
   }
 
-  actionLabel(r: TillDraftRecord): string {
+  actionLabel(r: PendingTillDraftRecord): string {
     const action = r.targetId.split(':')[0];
     if (action === 'cash-movement') {
-      return r.pending!.payload['direction'] === 1 ? 'tills.cashIn' : 'tills.cashOut';
+      return r.pending.payload['direction'] === 1 ? 'tills.cashIn' : 'tills.cashOut';
     }
     const labelMap: Record<string, string> = {
       create: 'tills.create',
@@ -85,8 +82,8 @@ export class TillPendingActionsComponent implements OnChanges, OnInit {
     return labelMap[action] ?? `tills.sourceActions.${action}`;
   }
 
-  amount(r: TillDraftRecord): number | null {
-    const p = r.pending!.payload;
+  amount(r: PendingTillDraftRecord): number | null {
+    const p = r.pending.payload;
     const refund = p['refundTender'] as { appliedAmount?: number } | undefined;
     const settlement = p['settlementEvidence'] as
       | { tender?: { appliedAmount?: number } }
@@ -100,8 +97,8 @@ export class TillPendingActionsComponent implements OnChanges, OnInit {
     return typeof value === 'number' ? value : null;
   }
 
-  sessionLabel(r: TillDraftRecord): string {
-    const till = r.pending!.payload['till'] as { sessionId?: string } | undefined;
+  sessionLabel(r: PendingTillDraftRecord): string {
+    const till = r.pending.payload['till'] as { sessionId?: string } | undefined;
     const id = till?.sessionId ?? r.targetId.split(':')[1];
     const session = this.context.sessions().find((x) => x.id === id);
     return session ? `${session.tillName} · ${session.cashierName} · ${session.businessDate}` : id;
@@ -129,8 +126,8 @@ export class TillPendingActionsComponent implements OnChanges, OnInit {
         return;
       }
       const records = all.filter(
-        (x) =>
-          x.pending &&
+        (x): x is PendingTillDraftRecord =>
+          !!x.pending &&
           (!this.targets || this.targets.includes(x.targetId.split(':')[1])) &&
           (!this.action ||
             x.targetId.startsWith(

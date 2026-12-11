@@ -1,13 +1,13 @@
 import {
+  type OnChanges,
+  type OnDestroy,
+  type OnInit,
+  type SimpleChanges,
   ChangeDetectionStrategy,
   Component,
   EventEmitter,
   Input,
-  OnChanges,
-  OnDestroy,
-  OnInit,
   Output,
-  SimpleChanges,
   signal,
 } from '@angular/core';
 import { IbButtonDirective } from '@intelibill/ui';

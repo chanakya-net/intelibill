@@ -3,13 +3,16 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 
 import { EXPENSE_ENDPOINTS } from '../../../core/auth/auth.constants';
-import {
-  ExpenseService,
+import type {
   ExpenseDto,
   ExpenseListItemDto,
   PaginatedExpenses,
 } from './expense.service';
+import {
+  ExpenseService
+} from './expense.service';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('ExpenseService', () => {
   function setup(): { service: ExpenseService; http: HttpTestingController } {
     TestBed.configureTestingModule({

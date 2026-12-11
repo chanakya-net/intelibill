@@ -1,8 +1,10 @@
+/* eslint-disable max-lines -- Splitting the suite changes Vitest module isolation and test execution order. */
 import { signal } from '@angular/core';
 import { LocalizationService } from '../../../core/i18n/localization.service';
 import { cancellationFixture } from '../services/sale-cancellation.test-fixture';
 import { CommonModule } from '@angular/common';
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import type { ComponentFixture } from '@angular/core/testing';
+import { TestBed } from '@angular/core/testing';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { TranslocoTestingModule } from '@jsverse/transloco';
@@ -15,7 +17,7 @@ import type {
   SaleItemDto,
 } from '../services/sale.models';
 import { buildOfflineInvoiceDocument } from '../services/offline-invoice-document.builder';
-import { ShopDetails } from '../../shops/services/shop.service';
+import type { ShopDetails } from '../../shops/services/shop.service';
 
 const enIN = JSON.parse(
   readFileSync(join(process.cwd(), 'public/assets/i18n/en-IN.json'), 'utf-8') as string,
@@ -28,6 +30,7 @@ function cellText(row: HTMLElement): string {
     .join(' ');
 }
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('SaleInvoiceThermalComponent', () => {
   const makeSaleItem = (overrides: Partial<SaleItemDto> = {}): SaleItemDto => ({
     saleItemId: 'item-1',
@@ -569,6 +572,7 @@ describe('SaleInvoiceThermalComponent', () => {
     });
   });
 
+  // eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
   describe('credit note settlement', () => {
     it('renders credit note settlement line when applied amount > 0', () => {
       const sale = makeSale({ creditNoteAppliedAmount: 100 });
@@ -681,6 +685,7 @@ describe('SaleInvoiceThermalComponent', () => {
     });
   });
 
+  // eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
   describe('issued GST document', () => {
     function render(
       document: InvoiceDocument,
@@ -824,7 +829,8 @@ describe('SaleInvoiceThermalComponent', () => {
           legalName: 'Main Shop Pvt Ltd',
           tradeName: 'Main Shop',
           address:
-            'Shop No. 14, Ground Floor, Sri Venkateshwara Commercial Complex, 3rd Cross, 80 Feet Road, Koramangala 4th Block, Bengaluru, Karnataka 560034',
+            'Shop No. 14, Ground Floor, Sri Venkateshwara Commercial Complex, 3rd Cross, 80 Feet Road, ' +
+              'Koramangala 4th Block, Bengaluru, Karnataka 560034',
           stateCode: '29',
           stateName: 'Karnataka',
           gstin: '29AAPFU0939F1ZR',
@@ -877,7 +883,8 @@ describe('SaleInvoiceThermalComponent', () => {
         },
       },
     });
-    if (!built.ok) throw new Error(built.errorCode);
+    if (!built.ok)
+      throw new Error(built.errorCode);
     return { ...built.draft, number: 'A/2627/000042' };
   }
 

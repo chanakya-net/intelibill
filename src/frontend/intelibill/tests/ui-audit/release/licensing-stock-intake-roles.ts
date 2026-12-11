@@ -1,3 +1,4 @@
+import { requiredValue } from '../../helpers/required-value';
 import { expect, test, type Page } from '@playwright/test';
 import {
   STORAGE, count, endpoint, finish, frozen, intakeResult, records, seedRows, withIntake,
@@ -17,7 +18,10 @@ async function seedLegacySubmission(page: Page) {
           ...(row as object), performedAt: createdAt,
         })) }],
       });
-      tx.oncomplete = () => { db.result.close(); resolve(); };
+      tx.oncomplete = () => {
+        db.result.close();
+        resolve();
+      };
       tx.onabort = () => reject(tx.error);
     };
   }), { rows: legacy[0].rows, createdAt, shopId: SHOP_A });
@@ -43,7 +47,7 @@ test('R005 Staff cannot see the legacy draft', async ({ page }) => {
 
 const heading = (page: Page) => page.getByRole('heading', { level: 1, name: 'Add Inventory' });
 const cachedRole = (page: Page) => page.evaluate(key =>
-  JSON.parse(localStorage.getItem(key)!).shops[0].role as string, STORAGE);
+  JSON.parse(localStorage.getItem(key) ?? 'null').shops[0].role as string, STORAGE);
 
 async function expectWithheld(page: Page) {
   await expect(heading(page)).toBeVisible();
@@ -72,7 +76,7 @@ test('R005 a role refusal hides the legacy draft until membership is confirmed a
     await expect(finish(page)).toBeEnabled();
     const posts: string[] = [];
     await page.route(endpoint, async route => {
-      posts.push(route.request().postData()!);
+      posts.push(requiredValue(route.request().postData()));
       if (posts.length === 1) await route.fulfill({ status: 403, json: { code: 'Inventory.UserIsNotOwnerOrManager' } });
       else await route.fulfill({ json: intakeResult(route) });
     });

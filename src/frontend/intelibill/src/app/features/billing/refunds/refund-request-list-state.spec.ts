@@ -9,6 +9,7 @@ import {
   restoreRefundSpecGlobals,
   saveDraft, storageKey,
 } from './refund-request.test-utils';
+import { requiredValue } from '../../../../../tests/helpers/required-value';
 
 const otherAccount = '22222222-2222-4222-8222-222222222222';
 
@@ -24,7 +25,7 @@ function rowIds(rows: NodeListOf<Element>): string[] {
 async function mountPendingWithDeferredPages(reason: string, pageTwoRows: readonly RefundRequestItem[] = []) {
   saveDraft(reason);
   const first25 = makePageRows(REFUND_PAGE_SIZE);
-  const cursor = first25.at(-1)!.refundRequestId;
+  const cursor = requiredValue(first25.at(-1)).refundRequestId;
   const originalPage = deferred<RefundRequestPage>();
   const refreshPage = deferred<RefundRequestPage>();
   let firstPageCalls = 0;
@@ -44,7 +45,7 @@ async function mountPendingWithDeferredPages(reason: string, pageTwoRows: readon
 
 async function triggerCrossTabRefresh(tab: ReturnType<typeof mountRefundPage>) {
   localStorage.removeItem(storageKey);
-  tab.find<HTMLButtonElement>('refund-request-retry')!.click();
+  requiredValue(tab.find<HTMLButtonElement>('refund-request-retry')).click();
   await tab.settle();
 }
 
@@ -58,6 +59,7 @@ afterEach(() => {
   TestBed.resetTestingModule();
 });
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('merchant refund request list-read sequencing', () => {
   it('keeps the newer refresh cursor when an older 25-row initial page arrives last with a null cursor', async () => {
     const settled = refundRow({ amountPaise: 4500, reason: 'Settled in another tab' }, 26);
@@ -78,7 +80,7 @@ describe('merchant refund request list-read sequencing', () => {
     expect(tab.find('refund-request-more')).not.toBeNull();
     expect(tab.find('refund-request-error')).toBeNull();
 
-    tab.find<HTMLButtonElement>('refund-request-more')!.click();
+    requiredValue(tab.find<HTMLButtonElement>('refund-request-more')).click();
     await tab.settle();
 
     const ids = rowIds(tab.rows());
@@ -105,9 +107,9 @@ describe('merchant refund request list-read sequencing', () => {
     refreshPage.resolve(refundPage(first25, cursor));
     await tab.settle();
     expect(tab.rows()).toHaveLength(REFUND_PAGE_SIZE);
-    expect(tab.find<HTMLButtonElement>('refund-request-more')!.disabled).toBe(false);
+    expect(requiredValue(tab.find<HTMLButtonElement>('refund-request-more')).disabled).toBe(false);
 
-    tab.find<HTMLButtonElement>('refund-request-more')!.click();
+    requiredValue(tab.find<HTMLButtonElement>('refund-request-more')).click();
     await tab.settle();
     expect(rowIds(tab.rows()).filter(id => id === settled.refundRequestId)).toHaveLength(1);
     expect(create).toHaveBeenCalledTimes(1);
@@ -174,7 +176,7 @@ describe('merchant refund request list-read sequencing', () => {
   ])('supersedes in-flight pagination on settlement refresh ($label)', async ({ refreshFirst }) => {
     saveDraft('Settled during pagination');
     const first25 = makePageRows(REFUND_PAGE_SIZE);
-    const oldCursor = first25.at(-1)!.refundRequestId;
+    const oldCursor = requiredValue(first25.at(-1)).refundRequestId;
     const freshCursor = '55555555-5555-4555-8555-000000000090';
     const staleRow = refundRow({ amountPaise: 1500, reason: 'Stale page two row' }, 27);
     const settled = refundRow({ amountPaise: 4500, reason: 'Settled during pagination' }, 28);
@@ -193,7 +195,7 @@ describe('merchant refund request list-read sequencing', () => {
 
     const tab = mountRefundPage();
     await tab.settle();
-    tab.find<HTMLButtonElement>('refund-request-more')!.click();
+    requiredValue(tab.find<HTMLButtonElement>('refund-request-more')).click();
     await tab.settle();
     await triggerCrossTabRefresh(tab);
 
@@ -205,13 +207,13 @@ describe('merchant refund request list-read sequencing', () => {
     } else {
       staleMore.resolve(refundPage([staleRow], null));
       await tab.settle();
-      expect(tab.find<HTMLButtonElement>('refund-request-more')!.disabled).toBe(true);
+      expect(requiredValue(tab.find<HTMLButtonElement>('refund-request-more')).disabled).toBe(true);
       refreshPage.resolve(refundPage(first25, freshCursor));
       await tab.settle();
     }
 
     expect(rowIds(tab.rows())).not.toContain(staleRow.refundRequestId);
-    tab.find<HTMLButtonElement>('refund-request-more')!.click();
+    requiredValue(tab.find<HTMLButtonElement>('refund-request-more')).click();
     await tab.settle();
     expect(rowIds(tab.rows()).filter(id => id === settled.refundRequestId)).toHaveLength(1);
     expect(list.mock.calls.at(-1)?.[1]).toBe(freshCursor);
@@ -220,7 +222,7 @@ describe('merchant refund request list-read sequencing', () => {
 
   it('preserves a locally acknowledged row across refresh and deduplicates it when Load more reaches it', async () => {
     const first25 = makePageRows(REFUND_PAGE_SIZE);
-    const cursor = first25.at(-1)!.refundRequestId;
+    const cursor = requiredValue(first25.at(-1)).refundRequestId;
     const acknowledged = refundRow({ amountPaise: 4500, reason: 'Locally acknowledged first' }, 26);
     const settledElsewhere = refundRow({ amountPaise: 3000, reason: 'Settled in another tab' }, 27);
     let createCalls = 0;
@@ -246,7 +248,7 @@ describe('merchant refund request list-read sequencing', () => {
     await triggerCrossTabRefresh(tab);
 
     expect(rowIds(tab.rows()).filter(id => id === acknowledged.refundRequestId)).toHaveLength(1);
-    tab.find<HTMLButtonElement>('refund-request-more')!.click();
+    requiredValue(tab.find<HTMLButtonElement>('refund-request-more')).click();
     await tab.settle();
 
     const ids = rowIds(tab.rows());

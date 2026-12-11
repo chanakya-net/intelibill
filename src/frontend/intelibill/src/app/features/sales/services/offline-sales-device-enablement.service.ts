@@ -4,7 +4,10 @@ import { firstValueFrom } from 'rxjs';
 import { AuthService } from '../../../core/auth/auth.service';
 import { NetworkStatusService } from '../../../core/services/network-status.service';
 import { OfflinePackService, type OfflinePackFailure } from '../../../core/service-worker/offline-pack.service';
-import { OfflineSalesDeviceSettings, OfflineSalesDeviceSettingsStorage } from '../../../core/storage/offline-sales-device-settings.storage';
+import {
+  type OfflineSalesDeviceSettings,
+  OfflineSalesDeviceSettingsStorage,
+} from '../../../core/storage/offline-sales-device-settings.storage';
 import { InvoiceLeaseIndexedDbService, type InvoiceLeaseSnapshot } from '../../../core/storage/invoice-lease-indexeddb.service';
 import { OfflineSalesSnapshotIndexedDbService } from '../../../core/storage/offline-sales-snapshot-indexeddb.service';
 import { OfflineSalesQueueSyncService } from './offline-sales-queue-sync.service';
@@ -80,6 +83,7 @@ export class OfflineSalesDeviceEnablementService {
     }
   }
 
+  // eslint-disable-next-line complexity, max-lines-per-function -- Keep lease, pack and device changes ordered with their recovery guards.
   private async enable(shopId: string, label: string, onPackRequested: () => void): Promise<OfflineSalesEnablementResult> {
     const session = this.auth.session();
     if (!session || !shopId) {

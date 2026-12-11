@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Splitting the suite changes Vitest module isolation and test execution order. */
 import { ChangeDetectionStrategy, Component, type ValueProvider, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, ROUTES, provideRouter } from '@angular/router';
@@ -20,6 +21,7 @@ import { consoleNavGroups } from './console-navigation';
 import { ADMIN_SUPPORTED_LANGUAGE_CODES } from './core/i18n/admin-languages';
 import { AdminSessionService } from './features/auth/admin-session.service';
 import { requireAdminSession } from './features/auth/require-admin-session';
+import { requiredValue } from '../../tests/helpers/required-value';
 
 @Component({
   selector: 'adm-overview-stub',
@@ -198,7 +200,7 @@ async function pickPalette(
   optionLabel: string,
 ) {
   const swatch = container.querySelector<HTMLButtonElement>(`.ib-palette-bar button[aria-label="${optionLabel}"]`);
-  swatch!.click();
+  requiredValue(swatch).click();
   await settle(fixture);
 }
 
@@ -208,7 +210,7 @@ async function assertLocalizedAppearanceLabels(
   expectedPaletteName: string,
 ) {
   const transloco = TestBed.inject(TranslocoService);
-  const profileBtn = el.querySelector<HTMLButtonElement>('[data-testid="sidebar-profile-trigger"]')!;
+  const profileBtn = requiredValue(el.querySelector<HTMLButtonElement>('[data-testid="sidebar-profile-trigger"]'));
   profileBtn.click();
   await settle(fixture);
   for (const code of ADMIN_SUPPORTED_LANGUAGE_CODES) {
@@ -216,7 +218,9 @@ async function assertLocalizedAppearanceLabels(
     await settle(fixture);
     const shell = LOCALE_DICTS[code].console.shell;
     expect(el.querySelector('.adm-topbar button.ib-theme-trigger')?.getAttribute('aria-label')).toBe(shell.themeAppearance);
-    const profileToggle = document.querySelector<HTMLElement>('[data-testid="sidebar-profile-popover"] ib-theme-toggle.is-inline')!;
+    const profileToggle = requiredValue(
+      document.querySelector<HTMLElement>('[data-testid="sidebar-profile-popover"] ib-theme-toggle.is-inline')
+    );
     expect(profileToggle.querySelector('.ib-segmented')?.getAttribute('aria-label')).toBe(shell.themeLabel);
     expect(profileToggle.querySelector('.ib-palette-bar')?.getAttribute('aria-label')).toBe(shell.themePalette);
     expect(profileToggle.querySelector('.ib-theme-field__value')?.textContent?.trim()).toBe(expectedPaletteName);
@@ -254,6 +258,7 @@ afterEach(() => {
   document.documentElement.lang = '';
 });
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('provider console navigation', () => {
   it('opens a Spartan BrnSheet drawer, restores focus on Escape, and focuses destination on navigation', async () => {
     const { fixture, el } = await render();
@@ -265,10 +270,10 @@ describe('provider console navigation', () => {
     await settle(fixture);
     expect(sheetDialog()?.getAttribute('aria-modal')).toBe('true');
     expect(sidebar()).toBeTruthy();
-    expect(sidebar()!.contains(document.activeElement)).toBe(true);
+    expect(requiredValue(sidebar()).contains(document.activeElement)).toBe(true);
     expect(toggle(el).getAttribute('aria-expanded')).toBe('true');
 
-    key(document.activeElement!, 'Escape');
+    key(requiredValue(document.activeElement), 'Escape');
     await settle(fixture);
     await settle(fixture);
     expect(sidebar()).toBeNull();
@@ -277,7 +282,7 @@ describe('provider console navigation', () => {
 
     toggle(el).click();
     await settle(fixture);
-    const finance = sidebar()!.querySelector('a[href="/attention/finance"]') as HTMLAnchorElement;
+    const finance = requiredValue(sidebar()).querySelector('a[href="/attention/finance"]') as HTMLAnchorElement;
     expect(finance.textContent).toContain('Work queue');
     finance.click();
     await settle(fixture);
@@ -294,10 +299,10 @@ describe('provider console navigation', () => {
 
     const dialog = sheetDialog();
     expect(dialog).toBeTruthy();
-    const pane = dialog!.closest('.cdk-overlay-pane') as HTMLElement;
+    const pane = requiredValue(dialog).closest('.cdk-overlay-pane') as HTMLElement;
     expect(pane.querySelectorAll('.cdk-focus-trap-anchor').length).toBe(2);
 
-    const closeBtn = sidebar()!.querySelector('button[brnSheetClose]') as HTMLButtonElement;
+    const closeBtn = requiredValue(sidebar()).querySelector('button[brnSheetClose]') as HTMLButtonElement;
     expect(closeBtn).toBeTruthy();
     expect(document.activeElement).toBe(closeBtn);
 
@@ -329,8 +334,8 @@ describe('provider console navigation', () => {
   it('collapses the desktop sidebar cleanly and persists collapse preference', async () => {
     stubViewport(false);
     const { fixture, el } = await render(['billing', 'support']);
-    const desktopSidebar = el.querySelector<HTMLElement>('aside.adm-sidebar--desktop')!;
-    const collapseBtn = el.querySelector<HTMLButtonElement>('[data-testid="sidebar-collapse-toggle"]')!;
+    const desktopSidebar = requiredValue(el.querySelector<HTMLElement>('aside.adm-sidebar--desktop'));
+    const collapseBtn = requiredValue(el.querySelector<HTMLButtonElement>('[data-testid="sidebar-collapse-toggle"]'));
 
     expect(desktopSidebar.classList.contains('is-collapsed')).toBe(false);
     expect(collapseBtn.getAttribute('aria-expanded')).toBe('true');
@@ -425,10 +430,10 @@ describe('provider console navigation', () => {
 
     trigger.click();
     await settle(fixture);
-    const hindiOption = Array.from(langPopover()!.querySelectorAll<HTMLButtonElement>('button.adm-lang-option'))
+    const hindiOption = Array.from(requiredValue(langPopover()).querySelectorAll<HTMLButtonElement>('button.adm-lang-option'))
       .find((btn) => btn.textContent?.includes('हिंदी'));
     expect(hindiOption).toBeTruthy();
-    hindiOption!.click();
+    requiredValue(hindiOption).click();
     await settle(fixture);
     await settle(fixture);
     expect(langPopover()).toBeNull();
@@ -476,21 +481,21 @@ describe('provider console navigation', () => {
 
     const trigger = el.querySelector<HTMLButtonElement>('button[aria-label="Appearance"]');
     expect(trigger).toBeTruthy();
-    trigger!.click();
+    requiredValue(trigger).click();
     await settle(fixture);
 
     const dialog = document.querySelector<HTMLElement>('[role="dialog"][aria-label="Appearance"]');
     expect(dialog).toBeTruthy();
-    const darkBtn = Array.from(dialog!.querySelectorAll<HTMLButtonElement>('[aria-label="Theme"] button'))
+    const darkBtn = Array.from(requiredValue(dialog).querySelectorAll<HTMLButtonElement>('[aria-label="Theme"] button'))
       .find((button) => button.textContent?.trim() === 'Dark');
     expect(darkBtn?.getAttribute('aria-pressed')).toBe('true');
 
-    const paletteBar = dialog!.querySelector<HTMLElement>('.ib-palette-bar');
+    const paletteBar = requiredValue(dialog).querySelector<HTMLElement>('.ib-palette-bar');
     expect(paletteBar?.getAttribute('aria-label')).toBe('Palette');
-    const swatches = Array.from(paletteBar!.querySelectorAll<HTMLButtonElement>('button'));
+    const swatches = Array.from(requiredValue(paletteBar).querySelectorAll<HTMLButtonElement>('button'));
     expect(swatches.map((btn) => btn.getAttribute('aria-label'))).toEqual([...CANONICAL_PALETTES]);
     expect(swatches[0]?.getAttribute('aria-pressed')).toBe('true');
-    swatches.find((btn) => btn.getAttribute('aria-label') === 'Lagoon')!.click();
+    requiredValue(swatches.find((btn) => btn.getAttribute('aria-label') === 'Lagoon')).click();
     await settle(fixture);
 
     expect(document.documentElement.dataset['theme']).toBe('dark');
@@ -517,19 +522,19 @@ describe('provider console navigation', () => {
     expect(el.querySelector('aside.adm-sidebar--desktop ib-theme-toggle.is-inline')).toBeNull();
     profileTrigger(el).click();
     await settle(fixture);
-    const popover = profilePopover()!;
+    const popover = requiredValue(profilePopover());
     expect(popover).toBeTruthy();
-    const profileInline = popover.querySelector<HTMLElement>('ib-theme-toggle.is-inline')!;
+    const profileInline = requiredValue(popover.querySelector<HTMLElement>('ib-theme-toggle.is-inline'));
     expect(profileInline.querySelector('.ib-theme-field__value')?.textContent?.trim()).toBe('IB-Default');
     await pickPalette(fixture, profileInline, 'Cobalt');
     expect(document.documentElement.dataset['palette']).toBe('cobalt');
     key(document.body, 'Escape');
     await settle(fixture);
 
-    const compactTrigger = el.querySelector<HTMLButtonElement>('.adm-topbar button[aria-label="Appearance"]')!;
+    const compactTrigger = requiredValue(el.querySelector<HTMLButtonElement>('.adm-topbar button[aria-label="Appearance"]'));
     compactTrigger.click();
     await settle(fixture);
-    const dialog = document.querySelector<HTMLElement>('[role="dialog"][aria-label="Appearance"]')!;
+    const dialog = requiredValue(document.querySelector<HTMLElement>('[role="dialog"][aria-label="Appearance"]'));
     expect(dialog.querySelector('.ib-theme-field__value')?.textContent?.trim()).toBe('Cobalt');
     await pickPalette(fixture, dialog, 'Lagoon');
     key(document.body, 'Escape');
@@ -547,7 +552,7 @@ describe('provider console navigation', () => {
 
     const themeCmd = TestBed.inject(IbShortcutRegistryService).commands().find((cmd) => cmd.id === 'adm-cmd-theme');
     expect(themeCmd).toBeTruthy();
-    themeCmd!.run();
+    requiredValue(themeCmd).run();
     await settle(fixture);
     expect(document.documentElement.dataset['theme']).toBe('light');
     expect(localStorage.getItem(IB_THEME_STORAGE_KEY)).toBe('system');
@@ -557,12 +562,12 @@ describe('provider console navigation', () => {
     await settle(fixture);
     toggle(el).click();
     await settle(fixture);
-    const sheetInline = sidebar()!.querySelector<HTMLElement>('ib-theme-toggle.is-inline');
+    const sheetInline = requiredValue(sidebar()).querySelector<HTMLElement>('ib-theme-toggle.is-inline');
     expect(sheetInline?.querySelector('.ib-theme-field__value')?.textContent?.trim()).toBe('Lagoon');
     expect(
       sheetInline?.querySelector('.ib-palette-bar button[aria-label="Lagoon"]')?.getAttribute('aria-pressed'),
     ).toBe('true');
-    key(document.activeElement!, 'Escape');
+    key(requiredValue(document.activeElement), 'Escape');
     await settle(fixture);
     resize(false);
     await settle(fixture);
@@ -571,7 +576,9 @@ describe('provider console navigation', () => {
 
     profileTrigger(el).click();
     await settle(fixture);
-    const signOutBtn = profilePopover()!.querySelector<HTMLButtonElement>('.adm-profile-popover__item.is-danger')!;
+    const signOutBtn = requiredValue(
+      requiredValue(profilePopover()).querySelector<HTMLButtonElement>('.adm-profile-popover__item.is-danger')
+    );
     signOutBtn.click();
     await settle(fixture);
     expect(signOut).toHaveBeenCalledOnce();

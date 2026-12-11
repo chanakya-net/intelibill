@@ -1,5 +1,6 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, TemplateRef, computed, input, output, signal } from '@angular/core';
+import type { TemplateRef } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
 import { LucideArrowDown, LucideArrowUp, LucideArrowUpDown } from '@lucide/angular';
 
 export type IbSortDirection = 'asc' | 'desc' | null;

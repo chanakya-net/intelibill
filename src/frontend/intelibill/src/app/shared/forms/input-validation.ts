@@ -1,4 +1,4 @@
-import { AbstractControl, ValidationErrors, ValidatorFn, Validators } from '@angular/forms';
+import { type AbstractControl, type ValidationErrors, type ValidatorFn, Validators } from '@angular/forms';
 import { isKnownGstStateCode } from '../gst/gst-state-codes';
 
 const PHONE_NUMBER_PATTERN = /^\+?[0-9]{7,15}$/;

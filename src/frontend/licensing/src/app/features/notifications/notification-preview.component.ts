@@ -226,9 +226,7 @@ export class NotificationPreviewComponent {
 
       const code = error instanceof HttpErrorResponse ? error.status : 0;
       this.clearData();
-      this.outcome.set(
-        code === 401 ? 'session' : code === 403 ? 'denied' : code === 404 ? 'missing' : 'unavailable',
-      );
+      this.outcome.set(failureOutcome(code));
     } finally {
       if (seq === this.requestSeq) {
         this.inFlight = false;
@@ -236,4 +234,8 @@ export class NotificationPreviewComponent {
       }
     }
   }
+}
+
+function failureOutcome(code: number): 'session' | 'denied' | 'missing' | 'unavailable' {
+  return code === 401 ? 'session' : code === 403 ? 'denied' : code === 404 ? 'missing' : 'unavailable';
 }

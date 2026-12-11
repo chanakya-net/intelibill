@@ -1,9 +1,9 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { EMPTY, Observable, expand, map, reduce } from 'rxjs';
+import { type Observable, EMPTY, expand, map, reduce } from 'rxjs';
 
 import { API_BASE_URL } from '../../../core/auth/auth.constants';
-import {
+import type {
   BillingAccount,
   CreateBillingAccountRequest,
   CreatedBillingAccount,

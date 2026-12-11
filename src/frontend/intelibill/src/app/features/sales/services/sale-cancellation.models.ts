@@ -1,6 +1,7 @@
+import type { TillPostingContext } from '../../tills/services/till.models';
 import type { InvoiceDocument, InvoiceDocumentSeller, InvoiceDocumentBuyer } from './sale.models';
 export interface CancelSaleRequest {
-  till?: import('../../tills/services/till.models').TillPostingContext;
+  till?: TillPostingContext;
   operationKey: string;
   expectedVersion: number;
   reason: string;

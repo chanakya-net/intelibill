@@ -1,5 +1,7 @@
 import { TestBed } from '@angular/core/testing';
-import { ActivatedRouteSnapshot, Router, RouterStateSnapshot } from '@angular/router';
+import type { ActivatedRouteSnapshot, RouterStateSnapshot } from '@angular/router';
+import { Router } from '@angular/router';
+import type { Observable } from 'rxjs';
 import { firstValueFrom, of } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -23,6 +25,7 @@ import {
   flattenRouteDestinations,
 } from '../../tests/ui-audit/route-manifest';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('app routes', () => {
   const authService = {
     isAuthenticated: vi.fn(),
@@ -117,13 +120,13 @@ describe('app routes', () => {
     const result = await TestBed.runInInjectionContext(async () => {
       const route = { data: shellRoute?.data ?? {} } as ActivatedRouteSnapshot;
       const state = { url: '/sales/new' } as RouterStateSnapshot;
-      const guardResult = authGuard(route, state) as any;
+      const guardResult = authGuard(route, state);
 
       if (typeof guardResult === 'boolean') {
         return guardResult;
       }
 
-      return firstValueFrom(guardResult);
+      return firstValueFrom(guardResult as Observable<unknown>);
     });
 
     expect(result).toBe(true);
@@ -165,13 +168,13 @@ describe('app routes', () => {
     const result = await TestBed.runInInjectionContext(async () => {
       const route = { data: shellRoute?.data ?? {} } as ActivatedRouteSnapshot;
       const state = { url: '/dashboard' } as RouterStateSnapshot;
-      const guardResult = authGuard(route, state) as any;
+      const guardResult = authGuard(route, state);
 
       if (typeof guardResult === 'boolean') {
         return guardResult;
       }
 
-      return firstValueFrom(guardResult);
+      return firstValueFrom(guardResult as Observable<unknown>);
     });
 
     expect(result).toEqual({ redirected: true });
@@ -224,7 +227,7 @@ describe('app routes', () => {
         authGuard(
           { data: shellRoute?.data ?? {} } as ActivatedRouteSnapshot,
           { url: '/account/security' } as RouterStateSnapshot,
-        ) as any,
+        ) as Observable<unknown>,
       ),
     );
     expect(result).toEqual({ redirected: true });

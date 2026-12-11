@@ -14,10 +14,7 @@ export function buildExpiryApprovals(
   for (const row of required) {
     const current = groups.get(row.inventoryBatchId);
     if (
-      current &&
-      (current.row.batchVersion !== row.batchVersion ||
-        current.row.decision.policyVersion !== row.decision.policyVersion ||
-        current.row.decision.catalogVersion !== row.decision.catalogVersion)
+      conflictingBatch(current, row)
     )
       return null;
     groups.set(row.inventoryBatchId, {
@@ -41,4 +38,11 @@ export function buildExpiryApprovals(
     });
   }
   return approvals;
+}
+
+function conflictingBatch(current: { units: number; row: SaleExpiryLineDecision; } | undefined, row: SaleExpiryLineDecision) {
+  return current &&
+    (current.row.batchVersion !== row.batchVersion ||
+      current.row.decision.policyVersion !== row.decision.policyVersion ||
+      current.row.decision.catalogVersion !== row.decision.catalogVersion);
 }

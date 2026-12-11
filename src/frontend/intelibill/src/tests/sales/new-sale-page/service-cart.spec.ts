@@ -5,6 +5,7 @@ import { of } from 'rxjs';
 import { NewSalePageComponent } from '../../../app/features/sales/pages/new-sale-page.component';
 import { setupNewSalePageTestBed } from './test-helpers';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('new-sale-page: service lines', () => {
   beforeEach(() => {
     vi.useFakeTimers();

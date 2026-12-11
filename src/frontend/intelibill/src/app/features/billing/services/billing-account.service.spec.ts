@@ -3,7 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 
 import { API_BASE_URL } from '../../../core/auth/auth.constants';
-import { BillingAccount, CreatedBillingAccount } from './billing-account.models';
+import type { BillingAccount, CreatedBillingAccount } from './billing-account.models';
 import { BillingAccountService } from './billing-account.service';
 
 describe('BillingAccountService', () => {

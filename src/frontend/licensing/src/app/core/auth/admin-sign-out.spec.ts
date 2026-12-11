@@ -4,7 +4,11 @@ import { TestBed } from '@angular/core/testing';
 import { firstValueFrom } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AdminSessionService } from '../../features/auth/admin-session.service';
-import { restoreAdminBrowserCoordination, stubAdminBrowserCoordination, stubQueuedAdminBrowserLock } from './admin-browser-coordination.testing';
+import {
+  restoreAdminBrowserCoordination,
+  stubAdminBrowserCoordination,
+  stubQueuedAdminBrowserLock
+} from './admin-browser-coordination.testing';
 import { AdminRefreshCoordinator } from './admin-refresh-coordinator';
 import { adminSessionInterceptor } from './admin-session.interceptor';
 
@@ -34,6 +38,7 @@ async function signIn(backend: HttpTestingController, service: AdminSessionServi
   expect(await checked).toBe('active');
 }
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('admin sign-out coordination', () => {
   beforeEach(stubAdminBrowserCoordination);
   afterEach(() => {

@@ -1,7 +1,7 @@
-import { TillSourceService, TillSourceFields } from '../../tills/services/till-source.service';
+import { type TillSourceFields, TillSourceService } from '../../tills/services/till-source.service';
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Observable } from 'rxjs';
+import type { Observable } from 'rxjs';
 import { SUPPLIER_ENDPOINTS } from '../../../core/auth/auth.constants';
 
 export type SupplierLedgerEntryKind =
@@ -35,7 +35,11 @@ export interface MakePaymentRequest extends TillSourceFields {
   readonly method?: 'Cash' | 'Upi' | 'Card' | 'BankTransfer' | 'Cheque' | null;
   readonly externalReference?: string | null;
   /** Purchase receipts (`purchaseReceiptValueId`) this payment settles. */
-  readonly allocations?: readonly { readonly targetId: string; readonly amount: number; readonly targetType?: 'SupplierReceipt' | 'SupplierBill' }[];
+  readonly allocations?: readonly {
+    readonly targetId: string;
+    readonly amount: number;
+    readonly targetType?: 'SupplierReceipt' | 'SupplierBill';
+  }[];
 }
 
 export interface KeyedMakePaymentRequest extends MakePaymentRequest {

@@ -96,7 +96,7 @@
                     payment: money(item.paymentAmountPaise)
                   }
                 }}
-                @if (item.approvedAmountPaise != null) {
+                @if (item.approvedAmountPaise !== null && item.approvedAmountPaise !== undefined) {
                   · {{ approvedLabel(item) }} {{ money(item.approvedAmountPaise) }}
                 }
                 · {{ instant(item.requestedAt) }}
@@ -112,7 +112,7 @@
                     }
                   }}
                 </dd>
-                @if (item.approvedAmountPaise != null) {
+                @if (item.approvedAmountPaise !== null && item.approvedAmountPaise !== undefined) {
                   <dt>{{ approvedLabel(item) }}</dt>
                   <dd data-testid="refund-intake-approved-amount">{{ money(item.approvedAmountPaise) }}</dd>
                   <dt>{{ 'resolution.refunds.accessDecision' | transloco }}</dt>

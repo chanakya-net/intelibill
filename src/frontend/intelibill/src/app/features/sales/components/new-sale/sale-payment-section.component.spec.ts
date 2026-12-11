@@ -5,7 +5,9 @@ import { TranslocoTestingModule } from '@jsverse/transloco';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { AppliedCreditNote } from '../../services/sale.models';
-import { PaymentMethodOption, SalePaymentSectionComponent } from './sale-payment-section.component';
+import type { PaymentMethodOption } from './sale-payment-section.component';
+import { SalePaymentSectionComponent } from './sale-payment-section.component';
+import { requiredValue } from '../../../../../../tests/helpers/required-value';
 
 const methods: PaymentMethodOption[] = [
   { value: 1, label: 'Cash' },
@@ -39,6 +41,7 @@ beforeEach(() => {
   });
 });
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('SalePaymentSectionComponent', () => {
   it('associates safe server validation with paid amount while retaining split descriptions', () => {
     TestBed.configureTestingModule({
@@ -77,25 +80,7 @@ describe('SalePaymentSectionComponent', () => {
       providers: disabledTillProviders(),
       imports: [
         SalePaymentSectionComponent,
-        TranslocoTestingModule.forRoot({
-          langs: {
-            en: {
-              sales: {
-                newSale: {
-                  paymentMethod: 'Payment method',
-                  paidAmount: 'Paid amount',
-                  dueAmount: 'Due amount',
-                  creditNote: {
-                    codeLabel: 'Credit note code',
-                    amountLabel: 'Credit note {{code}} amount',
-                  },
-                },
-              },
-            },
-          },
-          preloadLangs: true,
-          translocoConfig: { availableLangs: ['en'], defaultLang: 'en' },
-        }),
+        paymentTranslations(),
       ],
     });
 
@@ -143,7 +128,7 @@ describe('SalePaymentSectionComponent', () => {
       ).toContain('invalidSplit');
       expect(inputs[0].getAttribute('aria-invalid')).toBe('true');
       expect(inputs[1].getAttribute('aria-invalid')).toBe('true');
-      return [methodGroup!.id, ...inputs.map((input) => input.id)];
+      return [requiredValue(methodGroup).id, ...inputs.map((input) => input.id)];
     });
     expect(new Set(controls.flat()).size).toBe(10);
     second.componentRef.setInput('isSubmitting', true);
@@ -156,6 +141,28 @@ describe('SalePaymentSectionComponent', () => {
       (second.nativeElement.querySelector('.payment-mode-pill') as HTMLButtonElement).disabled,
     ).toBe(true);
   });
+
+  function paymentTranslations() {
+    return TranslocoTestingModule.forRoot({
+      langs: {
+        en: {
+          sales: {
+            newSale: {
+              paymentMethod: 'Payment method',
+              paidAmount: 'Paid amount',
+              dueAmount: 'Due amount',
+              creditNote: {
+                codeLabel: 'Credit note code',
+                amountLabel: 'Credit note {{code}} amount',
+              },
+            },
+          },
+        },
+      },
+      preloadLangs: true,
+      translocoConfig: { availableLangs: ['en'], defaultLang: 'en' },
+    });
+  }
 
   it('emits payment method updates', () => {
     TestBed.configureTestingModule({

@@ -1,3 +1,4 @@
+import { requiredValue } from '../../helpers/required-value';
 import { readFileSync } from 'node:fs';
 
 import type { APIRequestContext, Page } from '@playwright/test';
@@ -88,8 +89,8 @@ export function buildLiveConfig(environment: LiveEnvironment = process.env): Liv
     config: {
       apiBaseUrl: trimTrailingSlash(environment['INTELIBILL_LIVE_API_URL'] ?? DEFAULT_API_BASE_URL),
       appBaseUrl: trimTrailingSlash(environment['INTELIBILL_LIVE_APP_URL'] ?? DEFAULT_APP_BASE_URL),
-      username: environment['INTELIBILL_LIVE_USERNAME']!.trim(),
-      password: environment['INTELIBILL_LIVE_PASSWORD']!,
+      username: requiredValue(environment['INTELIBILL_LIVE_USERNAME']).trim(),
+      password: requiredValue(environment['INTELIBILL_LIVE_PASSWORD']),
     },
   };
 }

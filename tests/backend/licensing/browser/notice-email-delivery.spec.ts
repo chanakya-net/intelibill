@@ -1,3 +1,4 @@
+import { requiredValue } from './required-value';
 import { chooseRecord } from './record-picker';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -94,7 +95,7 @@ async function inspectCapture(page: Page) {
   await tab.waitForLoadState();
   const url = new URL(tab.url());
   expect(url.origin).toBe(mailpit);
-  const query = url.searchParams.get('q')!;
+  const query = requiredValue(url.searchParams.get('q'));
   expect(query).toMatch(/^message-id:[0-9a-f]{32}@notices\.intelibill\.invalid$/);
   const messages = await captures(query);
   expect(messages).toHaveLength(1);

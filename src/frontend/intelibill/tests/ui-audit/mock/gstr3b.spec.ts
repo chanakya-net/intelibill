@@ -58,7 +58,7 @@ test('records offset provenance and appends a reversal', async ({ page }) => {
     row: 'R4A3', basis: 'RcmOffset', igst: 18, reason: 'Portal offset ARN and bill 001',
     rcmDocumentId: id, offsetReference: 'RCM-ARN-001',
   });
-  expect(requests.writes[0].operationId).toMatch(/^[0-9a-f-]{36}$/);
+  expect(requests.writes[0]['operationId']).toMatch(/^[0-9a-f-]{36}$/);
 
   await page.getByRole('button', { name: 'Reverse adjustment' }).click();
   await dialog.getByLabel('Reason').fill('Incorrect bill reference');

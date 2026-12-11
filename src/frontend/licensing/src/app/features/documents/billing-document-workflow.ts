@@ -1,13 +1,14 @@
 import { type Signal } from '@angular/core';
+import type { BillingDocumentApi } from './billing-document-api.service';
 import {
-  BillingDocumentApi,
   type InvoiceList,
   type InvoicePreview,
   type InvoiceScope,
   type InvoiceSupersessionPreview,
   type InvoiceVersion,
 } from './billing-document-api.service';
-import { BillingDocumentDrafts, type CleanupState } from './billing-document-drafts';
+import type { BillingDocumentDrafts } from './billing-document-drafts';
+import { type CleanupState } from './billing-document-drafts';
 import {
   CLEANUP_FAILED_KEY,
   classifyAuthorityLoss,

@@ -1,9 +1,9 @@
 import {
+  type OnInit,
   ChangeDetectionStrategy,
   ChangeDetectorRef,
   Component,
   EventEmitter,
-  OnInit,
   Output,
   computed,
   inject,
@@ -16,7 +16,7 @@ import { LucideSend } from '@lucide/angular';
 import { Store } from '@ngrx/store';
 
 import { AuthService } from '../../../core/auth/auth.service';
-import { RootState } from '../../../core/state/app.state';
+import type { RootState } from '../../../core/state/app.state';
 import { InputValidators } from '../../../shared/forms/input-validation';
 import { UsersActions } from '../state/users.actions';
 import { selectUsersErrorMessage, selectUsersSubmitting } from '../state/users.selectors';

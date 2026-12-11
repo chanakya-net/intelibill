@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Adjustment and receipt recovery must detach with the same page and shop scope. */
 import { ShopGstCatalogueContextService } from '../../../../shared/gst/shop-gst-catalogue-context.service';
 import { DecimalPipe, formatNumber } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -14,7 +15,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import { FormBuilder, ReactiveFormsModule, ValidatorFn, Validators } from '@angular/forms';
+import { type ValidatorFn, FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { problemCode } from '@intelibill/api';
 import {
@@ -31,7 +32,7 @@ import { LucideCheck, LucidePrinter, LucideRefreshCw } from '@lucide/angular';
 import { finalize } from 'rxjs';
 
 import { ExpiryPolicyService } from '../../../expiry/services/expiry-policy.service';
-import {
+import type {
   AdjustInventoryBatchRequest,
   BarcodeLabelPrintRequest,
   BatchFilters,
@@ -62,14 +63,8 @@ import {
   type ReceiptCostOutcome,
 } from '../../services/receipt-cost-correction.service';
 import { BatchesFilterBarComponent } from '../../components/batches-list/batches-filter-bar.component';
-import {
-  BatchesTableComponent,
-  BatchTableAction,
-} from '../../components/batches-list/batches-table.component';
-import {
-  BarcodeLabelPrintDialogComponent,
-  type BarcodeLabelPrintCandidate,
-} from '../../components/barcode-label-print-dialog.component';
+import { type BatchTableAction, BatchesTableComponent } from '../../components/batches-list/batches-table.component';
+import { BarcodeLabelPrintDialogComponent, type BarcodeLabelPrintCandidate } from '../../components/barcode-label-print-dialog.component';
 import { ShopPermissionsService } from '../../../../core/layout/shop-permissions.service';
 import {
   formatLocalIsoDate,
@@ -80,7 +75,7 @@ import { downloadBlob, openPdfBlobInNewTab } from '../../../../shared/utils/blob
 import { InputValidators } from '../../../../shared/forms/input-validation';
 import { hasProblemCode } from '../../../../shared/utils/problem-code.util';
 import {
-  QuantityMessage,
+  type QuantityMessage,
   entryScaleOf,
   quantityPrecisionMessage,
 } from '../../../../shared/quantity/quantity-messages';
@@ -232,8 +227,8 @@ export class InventoryBatchesListPageComponent {
   );
 
   private readonly adjustmentFormValue = signal({
-    direction: 'Decrease' as InventoryAdjustmentDirection,
-    reason: 'Damaged' as InventoryAdjustmentReason,
+    direction: 'Decrease',
+    reason: 'Damaged',
     quantity: 1,
     performedAt: null as Date | null,
     notes: '',
@@ -364,6 +359,8 @@ export class InventoryBatchesListPageComponent {
     const currentTotal = batch.receiptTotalCost ?? 0;
     const revised = this.revisedTotalCostValue();
     const revisedPaise = receiptCostPaise(revised);
+    // The cost correction guard has already validated the stored amount.
+    // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
     const priorPaise = receiptCostPaise(currentTotal)!;
     const delta = revisedPaise === null ? null : (revisedPaise - priorPaise) / 100;
     return {
@@ -394,48 +391,7 @@ export class InventoryBatchesListPageComponent {
       else rate.enable({ emitEvent: false });
     });
 
-    this.adjustmentForm.valueChanges
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(() => this.adjustmentFormValue.set(this.adjustmentForm.getRawValue()));
-
-    this.adjustmentForm.controls.direction.valueChanges
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((direction) => {
-        const options =
-          direction === 'Increase' ? this.increaseReasonOptions() : this.decreaseReasonOptions();
-        const currentReason = this.adjustmentForm.controls.reason.value;
-        if (!options.some((option) => option.value === currentReason)) {
-          this.adjustmentForm.controls.reason.setValue(options[0].value);
-        }
-        this.updateAdjustmentQuantityValidators();
-      });
-
-    this.adjustmentForm.controls.reason.valueChanges
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(() => this.updateAdjustmentNotesValidators());
-
-    this.countForm.controls.countedQuantity.valueChanges
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((value) => this.countedQuantityValue.set(value));
-
-    this.costCorrectionForm.controls.revisedTotalCost.valueChanges
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((value) => this.revisedTotalCostValue.set(value));
-
-    for (const form of [
-      this.editForm,
-      this.adjustmentForm,
-      this.countForm,
-      this.costCorrectionForm,
-    ]) {
-      form.events.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.cdr.markForCheck());
-    }
-
-    this.receiptCostDrafts
-      .watch()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(() => void this.refreshCostDrafts());
-
+    this.observeAdjustmentForms();
     const screenGroup = this.translocoService.translate('shell.shortcutGroups.screen');
     this.shortcuts.registerMany(
       [
@@ -478,6 +434,50 @@ export class InventoryBatchesListPageComponent {
     });
 
     this.loadBatches();
+  }
+
+  private observeAdjustmentForms(): void {
+    this.adjustmentForm.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.adjustmentFormValue.set(this.adjustmentForm.getRawValue()));
+
+    this.adjustmentForm.controls.direction.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((direction) => {
+        const options =
+          direction === 'Increase' ? this.increaseReasonOptions() : this.decreaseReasonOptions();
+        const currentReason = this.adjustmentForm.controls.reason.value;
+        if (!options.some((option) => option.value === currentReason)) {
+          this.adjustmentForm.controls.reason.setValue(options[0].value);
+        }
+        this.updateAdjustmentQuantityValidators();
+      });
+
+    this.adjustmentForm.controls.reason.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.updateAdjustmentNotesValidators());
+
+    this.countForm.controls.countedQuantity.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((value) => this.countedQuantityValue.set(value));
+
+    this.costCorrectionForm.controls.revisedTotalCost.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((value) => this.revisedTotalCostValue.set(value));
+
+    for (const form of [
+      this.editForm,
+      this.adjustmentForm,
+      this.countForm,
+      this.costCorrectionForm,
+    ]) {
+      form.events.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.cdr.markForCheck());
+    }
+
+    this.receiptCostDrafts
+      .watch()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => void this.refreshCostDrafts());
   }
 
   onFiltersChange(filters: BatchFilters): void {
@@ -734,16 +734,18 @@ export class InventoryBatchesListPageComponent {
     }
 
     const { revisedTotalCost, reason } = this.costCorrectionForm.getRawValue();
+    const { receiptValueId, receiptVersion } = batch;
+    const { originalTotal } = preview;
     await this.runCostCorrection(scope, () =>
       this.receiptCostService.submit(
         scope,
         {
-          receiptValueId: batch.receiptValueId!,
+          receiptValueId,
           batchId: batch.id,
           batchNumber: batch.batchNumber,
-          originalTotal: preview.originalTotal!,
+          originalTotal,
           priorTotal: preview.currentTotal,
-          request: { expectedVersion: batch.receiptVersion!, revisedTotalCost, reason: reason.trim() },
+          request: { expectedVersion: receiptVersion, revisedTotalCost, reason: reason.trim() },
         },
         current,
       ),

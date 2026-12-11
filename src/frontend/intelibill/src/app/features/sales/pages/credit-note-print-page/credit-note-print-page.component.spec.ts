@@ -1,5 +1,6 @@
 import { CommonModule } from '@angular/common';
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import type { ComponentFixture } from '@angular/core/testing';
+import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap } from '@angular/router';
 import { TranslocoTestingModule } from '@jsverse/transloco';
 import { readFileSync } from 'node:fs';
@@ -9,11 +10,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { ShopService } from '../../../shops/services/shop.service';
-import { CreditNotePrintDto, SaleService } from '../../services/sale.service';
+import type { CreditNotePrintDto } from '../../services/sale.service';
+import { SaleService } from '../../services/sale.service';
 import { CreditNotePrintPageComponent } from './credit-note-print-page.component';
 
 const enIN = JSON.parse(readFileSync(join(process.cwd(), 'public/assets/i18n/en-IN.json'), 'utf-8') as string) as Record<string, unknown>;
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('CreditNotePrintPageComponent', () => {
   const shop = {
     shopId: 'shop-1',

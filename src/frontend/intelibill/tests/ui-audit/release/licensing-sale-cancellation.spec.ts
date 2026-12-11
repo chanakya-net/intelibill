@@ -1,3 +1,4 @@
+import { requiredValue } from '../../helpers/required-value';
 import { writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { expect, test, type Page, type Route } from '@playwright/test';
@@ -12,12 +13,12 @@ const HINT = 'Only eligible prior receipts can be cancelled while trading is res
 const SECURITY = 'Security suspension is enforced for this shop.';
 const original = {
   ...CANCELLATION_SALE,
-  soldAt: CANCELLATION_SALE.document!.issuedAt,
-  businessDate: CANCELLATION_SALE.document!.businessDate,
+  soldAt: requiredValue(CANCELLATION_SALE.document).issuedAt,
+  businessDate: requiredValue(CANCELLATION_SALE.document).businessDate,
 };
 const external = {
   ...original, saleId: 'sale-card', invoiceNumber: 'A/2627/000043', paymentMethod: 3,
-  document: { ...original.document!, number: 'A/2627/000043' },
+  document: { ...requiredValue(original.document), number: 'A/2627/000043' },
 };
 const refusal = {
   code: 'SaleCancellation.ExternalRefundWorkflowRequired',
@@ -28,7 +29,6 @@ const recoveryPath = '/api/financial-operations/sale-cancellation/';
 
 test.use({
   serviceWorkers: 'block',
-  reducedMotion: 'reduce',
   viewport: { width: 1440, height: 1000 },
   actionTimeout: 10_000,
 });
@@ -88,7 +88,7 @@ async function installFixtures(page: Page) {
   }, session());
 
   const state = { security: false, writes: 0 };
-  let cancelled: typeof CANCELLED_SALE | null = null;
+  let cancelled: (typeof CANCELLED_SALE & Pick<typeof original, 'businessDate'>) | null = null;
   const requests: FixtureRequest[] = [];
   const log = (route: Route, outcome: FixtureRequest['outcome'], payload?: CancelSaleRequest) => {
     requests.push({ method: route.request().method(), path: new URL(route.request().url()).pathname, outcome, payload });
@@ -122,7 +122,7 @@ async function installFixtures(page: Page) {
       ...CANCELLED_SALE,
       soldAt: original.soldAt,
       businessDate: original.businessDate,
-      cancellation: { ...CANCELLED_SALE.cancellation!, reason: payload.reason },
+      cancellation: { ...requiredValue(CANCELLED_SALE.cancellation), reason: payload.reason },
     };
     return json(route, cancelled.cancellation);
   });

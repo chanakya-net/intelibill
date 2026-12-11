@@ -53,23 +53,7 @@ function createSut(
   } = {},
 ) {
   const role = options.role ?? 'Owner';
-  const session = signal<AuthSession | null>({
-    accessToken: 'tok',
-    refreshToken: 'ref',
-    accessTokenExpiresAt: '2099-01-01T00:00:00Z',
-    refreshTokenExpiresAt: '2099-01-02T00:00:00Z',
-    rememberMe: true,
-    user: {
-      id: 'user-1',
-      email: 'owner@test.example',
-      phoneNumber: null,
-      firstName: 'Owner',
-      lastName: 'Test',
-      language: 'en-IN',
-    },
-    activeShopId: 'shop-1',
-    shops: [{ shopId: 'shop-1', shopName: 'Main', role, isDefault: true, lastUsedAt: null }],
-  });
+  const session = createSession(role);
   const transitioning = signal(false);
   const dataRestricted = signal(false);
   const detachHooks: Array<() => void> = [];
@@ -137,6 +121,27 @@ function createSut(
   };
 }
 
+function createSession(role: 'Owner' | 'Manager' | 'Staff') {
+  return signal<AuthSession | null>({
+    accessToken: 'tok',
+    refreshToken: 'ref',
+    accessTokenExpiresAt: '2099-01-01T00:00:00Z',
+    refreshTokenExpiresAt: '2099-01-02T00:00:00Z',
+    rememberMe: true,
+    user: {
+      id: 'user-1',
+      email: 'owner@test.example',
+      phoneNumber: null,
+      firstName: 'Owner',
+      lastName: 'Test',
+      language: 'en-IN',
+    },
+    activeShopId: 'shop-1',
+    shops: [{ shopId: 'shop-1', shopName: 'Main', role, isDefault: true, lastUsedAt: null }],
+  });
+}
+
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('ExportJobsNotificationSource', () => {
   afterEach(() => {
     TestBed.resetTestingModule();

@@ -20,14 +20,14 @@ import { SuppliersEffects } from '../../suppliers/state/suppliers.effects';
 import { suppliersReducer } from '../../suppliers/state/suppliers.reducer';
 import { MakePaymentOverlayComponent } from '../../suppliers/components/make-payment-overlay.component';
 import { SupplierDetailComponent } from '../../suppliers/components/supplier-detail.component';
+import type { FinancialOperationType } from '../../../core/services/financial-operation-intent.service';
 import {
-  FinancialOperationIntentService,
-  FinancialOperationType,
+  FinancialOperationIntentService
 } from '../../../core/services/financial-operation-intent.service';
 import { CustomerService } from '../../customers/services/customer.service';
 import { SupplierLedgerService } from '../../suppliers/services/supplier-ledger.service';
-import { TillService } from './till.service';
 import { TillDraftService } from './till-draft.service';
+import { requiredValue } from '../../../../../tests/helpers/required-value';
 const owner = { userId: 'user', shopId: 'shop' };
 const body = {
   amount: 25,
@@ -38,6 +38,7 @@ const body = {
   tenderLine: { method: 'Cash', appliedAmount: 25 },
   futureField: { keep: true },
 };
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('Real payment intent and IndexedDB recovery', () => {
   let http: HttpTestingController;
   let intents: FinancialOperationIntentService;
@@ -184,7 +185,7 @@ describe('Real payment intent and IndexedDB recovery', () => {
     const page = createPage();
     page.onRecordPayment();
     const post = await vi.waitFor(() => http.expectOne((r) => r.method === 'POST'));
-    const intent = intents.pending(owner, 'customer-payment', 'party')!;
+    const intent = requiredValue(intents.pending(owner, 'customer-payment', 'party'));
     expect(post.request.body.operationKey).toBe(intent.operationKey);
     post.error(new ProgressEvent('lost'));
     await vi.waitFor(() => expect(page.submittingPayment()).toBe(false));
@@ -226,18 +227,24 @@ describe('Real payment intent and IndexedDB recovery', () => {
       else component.currentSupplierId.set('party');
       component.onPaymentSubmitted(body as never);
       const post = await vi.waitFor(() => http.expectOne((r) => r.method === 'POST'));
-      const original = intents.pending(owner, 'supplier-payment', 'party')!;
+      const original = requiredValue(intents.pending(owner, 'supplier-payment', 'party'));
       expect(post.request.body.operationKey).toBe(original.operationKey);
       post.error(new ProgressEvent('lost'));
       await vi.waitFor(() =>
         expect(intents.pending(owner, 'supplier-payment', 'party')?.status).toBe('unknown'),
       );
-      if (component instanceof SupplierDetailComponent) component.currentSupplierId.set(null);
+      if (component instanceof SupplierDetailComponent)
+        component.currentSupplierId.set(null);
       const pending = (await new TillDraftService().list(owner))[0];
       const panel = TestBed.runInInjectionContext(() => new TillPendingActionsComponent());
       const recovering = panel.retry(pending);
       const lookup = await vi.waitFor(() => http.expectOne((r) => r.method === 'GET'));
-      lookup.flush({ operationType: 'supplier-payment', targetId: 'party', operationKey: original.operationKey, response: { id: 'entry', amount: 25 } });
+      lookup.flush({
+        operationType: 'supplier-payment',
+        targetId: 'party',
+        operationKey: original.operationKey,
+        response: { id: 'entry', amount: 25 }
+      });
       await recovering;
       expect(panel.error()).toBe(false);
       expect(intents.pending(owner, 'supplier-payment', 'party')).toBeNull();
@@ -252,7 +259,8 @@ describe('Real payment intent and IndexedDB recovery', () => {
       next.onPaymentSubmitted({ ...body, amount: 30 } as never);
       const nextPost = await vi.waitFor(() => http.expectOne((r) => r.method === 'POST'));
       expect(nextPost.request.body.operationKey).not.toBe(original.operationKey);
-      if (next instanceof SupplierDetailComponent) next.currentSupplierId.set(null);
+      if (next instanceof SupplierDetailComponent)
+        next.currentSupplierId.set(null);
       nextPost.flush({ id: 'new-entry', amount: 30 });
       await vi.waitFor(() =>
         expect(intents.pending(owner, 'supplier-payment', 'party')).toBeNull(),
@@ -422,7 +430,8 @@ describe('Real payment intent and IndexedDB recovery', () => {
           ledgerEntries: [],
         });
       await vi.waitFor(() => expect(intents.pending(owner, type, 'party')).toBeNull());
-      if (entrypoint !== 'customer') await flushSupplierDirectoryRefresh();
+      if (entrypoint !== 'customer')
+        await flushSupplierDirectoryRefresh();
     },
   );
   it('refreshes outer pending state when another tab confirms through storage', () => {
@@ -464,7 +473,7 @@ describe('Real payment intent and IndexedDB recovery', () => {
     storage.setItem = real;
     const drafts = new TillDraftService();
     const row = (await drafts.list(owner))[0];
-    await drafts.clearConfirmed(owner, row.targetId, row.confirmedOperationKey!);
+    await drafts.clearConfirmed(owner, row.targetId, requiredValue(row.confirmedOperationKey));
     expect(await send('supplier-payment', original)).toEqual({ entryId: 'confirmed', amount: 25 });
     http.expectNone(() => true);
     expect(intents.pending(owner, 'supplier-payment', 'party')).toBeNull();

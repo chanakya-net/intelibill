@@ -1,9 +1,9 @@
-import { createEntityAdapter, EntityState } from '@ngrx/entity';
+import { type EntityState, createEntityAdapter } from '@ngrx/entity';
 import { createFeature, createReducer, on } from '@ngrx/store';
 
-import { MemberCapacity } from '../services/member-capacity';
-import { ShopInvitation, ShopUser } from '../services/user-account.service';
-import { UserMutationType, UsersActions } from './users.actions';
+import type { MemberCapacity } from '../services/member-capacity';
+import type { ShopInvitation, ShopUser } from '../services/user-account.service';
+import { type UserMutationType, UsersActions } from './users.actions';
 
 export const usersFeatureKey = 'users';
 

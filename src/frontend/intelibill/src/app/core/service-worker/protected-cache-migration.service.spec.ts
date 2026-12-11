@@ -2,15 +2,16 @@ import { TestBed } from '@angular/core/testing';
 import { SwRegistrationOptions } from '@angular/service-worker';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import type { ProtectedCacheEnvironment } from './protected-cache-migration.service';
 import {
   PROTECTED_CACHE_ENVIRONMENT,
-  ProtectedCacheEnvironment,
   ProtectedCacheMigrationService,
   WORKER_HANDOVER_TIMEOUT_MS,
   WORKER_QUERY_TIMEOUT_MS,
   WORKER_UPDATE_TIMEOUT_MS,
 } from './protected-cache-migration.service';
 import { PROTECTED_WORKER_PROTOCOL, PROTECTED_WORKER_QUERY } from './service-worker-registration';
+import { requiredValue } from '../../../../tests/helpers/required-value';
 
 const LEGACY = [
   'ngsw:/:1:data:api-fresh:cache',
@@ -139,6 +140,7 @@ function asContainer(container: FakeContainer): ServiceWorkerContainer {
   return container as unknown as ServiceWorkerContainer;
 }
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('ProtectedCacheMigrationService', () => {
   afterEach(() => {
     vi.useRealTimers();
@@ -153,7 +155,7 @@ describe('ProtectedCacheMigrationService', () => {
 
     it('purges_only_legacy_entries: protected answers go, everything else stays', async () => {
       const storage = new FakeCacheStorage([...LEGACY, ...KEPT]);
-      const handles = LEGACY.map((name) => storage.stores.get(name)!);
+      const handles = LEGACY.map((name) => requiredValue(storage.stores.get(name)));
 
       await expect(createService({ caches: asCaches(storage) }).ensureSafeVersion()).resolves.toBe('safe');
 
@@ -162,7 +164,7 @@ describe('ProtectedCacheMigrationService', () => {
         expect(handle.entries.size).toBe(0);
       }
       for (const name of KEPT) {
-        expect(storage.stores.get(name)!.entries.size).toBe(1);
+        expect(requiredValue(storage.stores.get(name)).entries.size).toBe(1);
       }
     });
 
@@ -202,7 +204,7 @@ describe('ProtectedCacheMigrationService', () => {
 
     it('delete_throws_midway_is_blocked_then_retry_succeeds: interrupted cleanup is repeatable', async () => {
       const storage = new FakeCacheStorage([...LEGACY, ...KEPT]);
-      storage.stores.get('ngsw:/:db:1:data:api-fresh:age')!.failDelete = true;
+      requiredValue(storage.stores.get('ngsw:/:db:1:data:api-fresh:age')).failDelete = true;
       const service = createService({ caches: asCaches(storage) });
 
       await expect(service.ensureSafeVersion()).resolves.toBe('blocked');
@@ -211,13 +213,14 @@ describe('ProtectedCacheMigrationService', () => {
         expect(storage.stores.has(name)).toBe(true);
       }
 
-      storage.stores.get('ngsw:/:db:1:data:api-fresh:age')!.failDelete = false;
+      requiredValue(storage.stores.get('ngsw:/:db:1:data:api-fresh:age')).failDelete = false;
 
       await expect(service.ensureSafeVersion()).resolves.toBe('safe');
       expect([...storage.stores.keys()].sort()).toEqual([...KEPT].sort());
     });
   });
 
+  // eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
   describe('the worker serving this origin', () => {
     it('leaves Intelibill’s worker alone', async () => {
       const registration = new FakeRegistration(new FakeWorker(true));

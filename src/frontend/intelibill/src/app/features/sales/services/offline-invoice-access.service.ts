@@ -31,6 +31,7 @@ export class OfflineInvoiceAccessService {
   private readonly deviceSettings = inject(OfflineSalesDeviceSettingsStorage);
   private readonly queueDb = inject(OfflineSalesQueueIndexedDbService);
 
+  // eslint-disable-next-line complexity -- Keep device and issuer checks before returning an offline invoice.
   async read(clientSaleId: string): Promise<OfflineInvoiceReadResult> {
     const session = this.auth.session();
     const userId = session?.user.id ?? '';

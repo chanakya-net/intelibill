@@ -8,6 +8,7 @@ import { AdminSessionService } from '../auth/admin-session.service';
 import { TrialExtensionApi, exactIstInstant, type TrialExtensionPreview } from './trial-extension-api.service';
 import { TrialExtensionDrafts, type PendingTrialExtension } from './trial-extension-drafts';
 import { TrialExtensionComponent } from './trial-extension.component';
+import { requiredValue } from '../../../../tests/helpers/required-value';
 
 const account = 'account-1';
 const shop = 'shop-1';
@@ -39,13 +40,13 @@ function render(api: Partial<TrialExtensionApi>, drafts: Partial<TrialExtensionD
     fixture.detectChanges();
   };
   const type = (selector: string, value: string, event = 'input') => {
-    const field = page.querySelector<HTMLInputElement>(selector)!;
+    const field = requiredValue(page.querySelector<HTMLInputElement>(selector));
     field.value = value;
     field.dispatchEvent(new Event(event));
     fixture.detectChanges();
   };
   const click = (name: string) => {
-    const button = [...page.querySelectorAll('button')].find(item => item.textContent?.trim() === name)!;
+    const button = requiredValue([...page.querySelectorAll('button')].find(item => item.textContent?.trim() === name));
     button.click();
   };
   const prepare = async () => {
@@ -54,7 +55,7 @@ function render(api: Partial<TrialExtensionApi>, drafts: Partial<TrialExtensionD
     type('#extension-end', '2027-03-10T18:45:30');
     type('#extension-reason', preview.reason);
     type('#extension-reference', preview.reviewReference);
-    page.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }));
+    requiredValue(page.querySelector('form')).dispatchEvent(new Event('submit', { cancelable: true }));
     await renderChanges();
   };
   return { page, type, click, prepare, renderChanges };
@@ -72,7 +73,7 @@ describe('trial extension', () => {
       reason: preview.reason,
       reviewReference: preview.reviewReference,
     }, sessionId);
-    const panel = view.page.querySelector('[data-testid="trial-extension-preview"]')!;
+    const panel = requiredValue(view.page.querySelector('[data-testid="trial-extension-preview"]'));
     expect(panel.textContent).toContain('10 Mar 2027, 18:45:30.123456 IST');
     expect(panel.textContent).toContain(preview.reviewReference);
     expect(panel.textContent).toContain('exceeds the account’s cap of 1');
@@ -97,11 +98,14 @@ describe('trial extension', () => {
     const failed = vi.fn(() => throwError(() => new HttpErrorResponse({ status: 0 })));
     const drafts = {
       read: async () => saved,
-      claim: async (pending: PendingTrialExtension) => { saved = pending; return pending; },
+      claim: async (pending: PendingTrialExtension) => {
+        saved = pending;
+        return pending;
+      },
     };
     const first = render({ preview: () => of(preview), confirm: failed }, drafts);
     await first.prepare();
-    const approval = first.page.querySelector<HTMLInputElement>('[type=checkbox]')!;
+    const approval = requiredValue(first.page.querySelector<HTMLInputElement>('[type=checkbox]'));
     approval.checked = true;
     approval.dispatchEvent(new Event('change'));
     await first.renderChanges();

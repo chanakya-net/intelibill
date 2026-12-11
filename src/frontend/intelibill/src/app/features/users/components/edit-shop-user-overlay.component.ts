@@ -1,13 +1,13 @@
 import {
+  type OnChanges,
+  type OnInit,
+  type SimpleChanges,
   ChangeDetectionStrategy,
   ChangeDetectorRef,
   Component,
   EventEmitter,
   Input,
-  OnChanges,
-  OnInit,
   Output,
-  SimpleChanges,
   computed,
   inject,
   signal,
@@ -20,8 +20,8 @@ import { LucideCheck } from '@lucide/angular';
 import { Store } from '@ngrx/store';
 
 import { AuthService } from '../../../core/auth/auth.service';
-import { RootState } from '../../../core/state/app.state';
-import { MembershipRole, MembershipStatus, ShopUser } from '../services/user-account.service';
+import type { RootState } from '../../../core/state/app.state';
+import type { MembershipRole, MembershipStatus, ShopUser } from '../services/user-account.service';
 import { UsersActions } from '../state/users.actions';
 import {
   selectUsersErrorMessage,

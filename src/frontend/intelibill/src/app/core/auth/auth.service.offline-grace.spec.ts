@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { createAuthServiceTestHarness, buildSession } from './auth.service.test-utils';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('AuthService (offline auth grace)', () => {
   const t = createAuthServiceTestHarness();
 

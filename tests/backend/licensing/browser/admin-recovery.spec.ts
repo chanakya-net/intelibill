@@ -1,3 +1,5 @@
+import { writeEvidence } from './evidence';
+import { requiredValue } from './required-value';
 import { expect, test, type Page } from '@playwright/test';
 import {
   accessPath, adminPost, createOperator, createOwner, enrollInBrowser, fillSecret, mail, origin, proofFile,
@@ -29,7 +31,7 @@ test('recovery code and reviewed reset end sessions and require enrollment on so
       operatorAccount = await signIn(recovering, operatorAccount);
       expect((await adminPost(await page(), '/api/admin/auth/recovery/reset',
         { email: operatorAccount.email, password: operatorAccount.password, resetToken: resetCode })).status()).toBe(401);
-      console.log('Reviewed reset: stale access/refresh 401, enrollment-only 403, re-enrollment signed in, replay 401.');
+      writeEvidence('Reviewed reset: stale access/refresh 401, enrollment-only 403, re-enrollment signed in, replay 401.');
 
       const ownerRecovering = await page();
       const [usedCode] = ownerAccount.codes;
@@ -38,7 +40,7 @@ test('recovery code and reviewed reset end sessions and require enrollment on so
       ownerAccount = await signIn(ownerRecovering, ownerAccount);
       expect((await adminPost(await page(), '/api/admin/auth/recovery/code',
         { email: ownerAccount.email, password: ownerAccount.password, recoveryCode: usedCode })).status()).toBe(401);
-      console.log('Recovery code: stale access/refresh 401, enrollment-only 403, re-enrollment signed in, replay 401.');
+      writeEvidence('Recovery code: stale access/refresh 401, enrollment-only 403, re-enrollment signed in, replay 401.');
 
       await assertSafeAudit(ownerRecovering, [resetCode, usedCode, ownerAccount.password, operatorAccount.password,
         evidenceReference, ownerAccount.email, operatorAccount.email]);
@@ -60,7 +62,7 @@ async function reviewReset(owner: Page, email: string) {
   await evidence.fill(evidenceReference);
   await owner.getByLabel('I verified this person out of band and reviewed this reset.').check();
   await owner.getByRole('button', { name: 'Reset authenticator' }).click();
-  const code = (await owner.getByTestId('reset-code').textContent())!.trim();
+  const code = requiredValue((await owner.getByTestId('reset-code').textContent())).trim();
   expect(code).toMatch(/^k1_[A-Za-z0-9_-]{86}$/);
   await owner.getByRole('button', { name: 'I handed over the code' }).click();
   await expect(owner.getByTestId('reset-code')).toHaveCount(0);

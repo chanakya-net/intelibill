@@ -1,9 +1,12 @@
+/* eslint-disable max-lines -- Splitting the suite changes Vitest module isolation and test execution order. */
 import { LocalizationService } from '../../../../core/i18n/localization.service';
 import { TestBed } from '@angular/core/testing';
 import { TranslocoService, TranslocoTestingModule } from '@jsverse/transloco';
 import { describe, expect, it, vi } from 'vitest';
 
-import { CartQuantityChangedEvent, CartTableComponent } from './cart-table.component';
+import type { CartQuantityChangedEvent } from './cart-table.component';
+import { CartTableComponent } from './cart-table.component';
+import { requiredValue } from '../../../../../../tests/helpers/required-value';
 
 const item = {
   clientLineKey: 'line-1',
@@ -62,45 +65,14 @@ beforeEach(() => {
   });
 });
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('CartTableComponent', () => {
   it('duplicate_product_lots_have_distinct_control_names', async () => {
     TestBed.configureTestingModule({
       providers: [{ provide: LocalizationService, useValue: { currentLanguage: () => 'en-IN' } }],
       imports: [
         CartTableComponent,
-        TranslocoTestingModule.forRoot({
-          langs: {
-            en: {
-              sales: {
-                newSale: {
-                  lineContextGoods: '{{item}}, lot {{lot}}, line {{line}}, cart {{cart}}',
-                  lineContextService: '{{item}}, line {{line}}, cart {{cart}}',
-                  quantityOf: 'Quantity of {{item}}',
-                  removeLine: 'Remove {{item}}',
-                  servicePriceOf: 'Price of {{item}}',
-                  discounts: {
-                    typeOf: 'Discount type for {{item}}',
-                    valueOf: 'Discount value for {{item}}',
-                  },
-                },
-              },
-            },
-            'hi-IN': {
-              sales: {
-                newSale: {
-                  lineContextGoods: '{{item}}, लॉट {{lot}}, पंक्ति {{line}}, कार्ट {{cart}}',
-                  quantityOf: '{{item}} की मात्रा',
-                },
-              },
-            },
-          },
-          preloadLangs: true,
-          translocoConfig: {
-            availableLangs: ['en', 'hi-IN'],
-            defaultLang: 'en',
-            reRenderOnLangChange: true,
-          },
-        }),
+        cartTranslations(),
       ],
     });
 
@@ -132,9 +104,9 @@ describe('CartTableComponent', () => {
     const other = TestBed.createComponent(CartTableComponent);
     other.componentInstance.cartItems = [item as never];
     other.detectChanges();
-    const otherQuantity = (other.nativeElement as HTMLElement).querySelector<HTMLInputElement>(
+    const otherQuantity = requiredValue((other.nativeElement as HTMLElement).querySelector<HTMLInputElement>(
       'app-quantity-field input',
-    )!;
+    ));
     expect(otherQuantity.id).not.toBe(quantity[0].id);
     expect(otherQuantity.getAttribute('aria-label')).not.toBe(
       quantity[0].getAttribute('aria-label'),
@@ -170,6 +142,42 @@ describe('CartTableComponent', () => {
         ?.getAttribute('aria-label'),
     ).toContain('Repair');
   });
+
+  function cartTranslations() {
+    return TranslocoTestingModule.forRoot({
+      langs: {
+        en: {
+          sales: {
+            newSale: {
+              lineContextGoods: '{{item}}, lot {{lot}}, line {{line}}, cart {{cart}}',
+              lineContextService: '{{item}}, line {{line}}, cart {{cart}}',
+              quantityOf: 'Quantity of {{item}}',
+              removeLine: 'Remove {{item}}',
+              servicePriceOf: 'Price of {{item}}',
+              discounts: {
+                typeOf: 'Discount type for {{item}}',
+                valueOf: 'Discount value for {{item}}',
+              },
+            },
+          },
+        },
+        'hi-IN': {
+          sales: {
+            newSale: {
+              lineContextGoods: '{{item}}, लॉट {{lot}}, पंक्ति {{line}}, कार्ट {{cart}}',
+              quantityOf: '{{item}} की मात्रा',
+            },
+          },
+        },
+      },
+      preloadLangs: true,
+      translocoConfig: {
+        availableLangs: ['en', 'hi-IN'],
+        defaultLang: 'en',
+        reRenderOnLangChange: true,
+      },
+    });
+  }
 
   it('renders empty cart state when no rows are present', () => {
     TestBed.configureTestingModule({

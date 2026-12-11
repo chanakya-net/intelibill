@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { bytes, confirm, draftKey, open, openCorrectionPreview, other, path, savedVersion, session,
   v2Bytes, v2Metadata, v2VersionId, view } from './billing-document-page.test-utils';
 import { type InvoiceIntent } from './billing-document-file';
+import { requiredValue } from '../../../../tests/helpers/required-value';
 
 describe('open provider invoice history', () => {
   afterEach(() => vi.unstubAllGlobals());
@@ -9,8 +10,15 @@ describe('open provider invoice history', () => {
   it('keeps an entered correction and discards its approval after another operator supersedes the reviewed version', async () => {
     const original = savedVersion(session);
     const h = await open(['billing'], [original]);
-    await openCorrectionPreview(h, other, 1, [original], v2Metadata, v2Bytes, 'Corrected tax', 'b'.repeat(64));
-    h.page().querySelector<HTMLInputElement>('input[type=checkbox]')!.click();
+    await openCorrectionPreview(
+      h,
+      { predecessorId: other, predecessorVersion: 1, docs: [original] },
+      v2Metadata,
+      v2Bytes,
+      'Corrected tax',
+      'b'.repeat(64),
+    );
+    requiredValue(h.page().querySelector<HTMLInputElement>('input[type=checkbox]')).click();
     h.liveHint();
     const external = savedVersion(v2VersionId, { ...v2Metadata, issuerName: 'Other issuer',
       version: 2, versionId: v2VersionId, supersedesVersionId: other, supersessionReason: 'Other change' });
@@ -27,7 +35,7 @@ describe('open provider invoice history', () => {
 
   it('preserves a typed first attachment when another operator attaches an invoice first', async () => {
     const h = await open();
-    const issuer = h.page().querySelector<HTMLInputElement>('[name=issuerName]')!;
+    const issuer = requiredValue(h.page().querySelector<HTMLInputElement>('[name=issuerName]'));
     issuer.value = 'Draft issuer';
     issuer.dispatchEvent(new Event('input', { bubbles: true }));
     const pdf = h.page().querySelector('input[type=file]');

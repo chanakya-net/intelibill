@@ -3,10 +3,7 @@ import { Injectable, inject } from '@angular/core';
 
 import { AuthService } from '../../../core/auth/auth.service';
 import { ShopContextService } from '../../../core/context/shop-context.service';
-import {
-  InvoiceLeaseIndexedDbService,
-  type InvoiceNumberClaim,
-} from '../../../core/storage/invoice-lease-indexeddb.service';
+import { InvoiceLeaseIndexedDbService, type InvoiceNumberClaim } from '../../../core/storage/invoice-lease-indexeddb.service';
 import { OfflineIssuanceLock } from '../../../core/storage/offline-issuance-lock';
 import {
   OfflineIssuanceAuthorityService,
@@ -28,12 +25,16 @@ import { prepareInventory, pricePreparedSale } from './offline-sale-preparation'
 import type { FinalizeFailure, OfflineFinalizeRequest, OfflineFinalizeResult } from './offline-sale-finalization.types';
 export type { OfflineFinalizeRequest, OfflineFinalizeResult } from './offline-sale-finalization.types';
 import { MONEY_SCALE, toScaled } from './offline-money.math';
-import {
-  OfflineFrozenSalePricing,
-  OfflineQueuedSalePayload,
-} from './offline-sale-core.types';
+import type { OfflineFrozenSalePricing, OfflineQueuedSalePayload } from './offline-sale-core.types';
 import { OfflineQueueWriteRefusedError, OfflineSalesQueueIndexedDbService } from './offline-sales-queue-indexeddb.service';
 import { OfflineSalesShadowStockIndexedDbService } from './offline-sales-shadow-stock-indexeddb.service';
+
+interface IssuanceContext {
+  readonly invocation: OfflineIssuanceInvocation;
+  readonly permission: OfflineIssuanceGrant;
+  readonly question: OfflineIssuanceQuestion;
+  readonly detached: AbortSignal;
+}
 
 interface OfflinePreparedSale {
   readonly ok: true;
@@ -74,6 +75,7 @@ export class OfflineSaleFinalizationService {
     }
   }
 
+  // eslint-disable-next-line complexity -- Preserve issue, replay and refusal order under the issuance lock.
   private async finalizeExclusive(
     request: OfflineFinalizeRequest,
     invocation: OfflineIssuanceInvocation | null,
@@ -137,18 +139,16 @@ export class OfflineSaleFinalizationService {
     const prepared = await this.prepareSale(request, permission, snapshot);
     if (!prepared.ok) return prepared;
 
-    return this.commitPreparedSale(request, invocation, permission, question, prepared, frozenTill, detached);
+    return this.commitPreparedSale(request, { invocation, permission, question, detached }, prepared, frozenTill);
   }
 
   private async commitPreparedSale(
     request: OfflineFinalizeRequest,
-    invocation: OfflineIssuanceInvocation,
-    permission: OfflineIssuanceGrant,
-    question: OfflineIssuanceQuestion,
+    issuance: IssuanceContext,
     prepared: OfflinePreparedSale,
     frozenTill: NonNullable<OfflineFinalizeRequest['tillEvidence']>,
-    detached: AbortSignal,
   ): Promise<OfflineFinalizeResult> {
+    const { invocation, permission, question, detached } = issuance;
     const { shopId, deviceId, fiscalYear, clientSaleId } = request;
     const { pricingInput } = request;
     const refusal = this.authority.refusalNow(invocation, permission, question.soldAt);
@@ -190,7 +190,7 @@ export class OfflineSaleFinalizationService {
       licenceEvidence: permission.evidence,
     };
 
-    const saved = await this.saveIssuedSale(request, invocation, permission, question, payload, claim, consumedLeaseNextNumber, detached);
+    const saved = await this.saveIssuedSale(request, issuance, payload, claim, consumedLeaseNextNumber);
     if (saved) return saved;
 
     // Once queued, this checkout always replays the row. A shadow write can never cause a second issue.
@@ -200,14 +200,12 @@ export class OfflineSaleFinalizationService {
 
   private async saveIssuedSale(
     request: OfflineFinalizeRequest,
-    invocation: OfflineIssuanceInvocation,
-    permission: OfflineIssuanceGrant,
-    question: OfflineIssuanceQuestion,
+    issuance: IssuanceContext,
     payload: OfflineQueuedSalePayload,
     claim: InvoiceNumberClaim,
     consumedLeaseNextNumber: number,
-    detached: AbortSignal,
   ): Promise<FinalizeFailure | null> {
+    const { invocation, permission, question, detached } = issuance;
     // Second guard: everything is read and verified again, against the very lease the number came from.
     const current = await this.snapshotDb.getUsableSnapshotInfo(request.shopId);
     const recheck =
@@ -272,6 +270,7 @@ export class OfflineSaleFinalizationService {
     }
   }
 
+  // eslint-disable-next-line complexity -- Keep inventory and pricing refusals in the same order.
   private async prepareSale(
     request: OfflineFinalizeRequest,
     permission: OfflineIssuanceGrant,

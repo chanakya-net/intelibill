@@ -8,6 +8,7 @@ import { AddSupplierOverlayComponent } from './add-supplier-overlay.component';
 import { PartyGstLookupService } from '../../../core/services/party-gst-lookup.service';
 import { SuppliersFacade } from '../state/suppliers.facade';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('AddSupplierOverlayComponent', () => {
   const blockingMessage = signal<string | null>(null);
   const access = { blockingMessage, scope: signal(null), checking: signal(false) };

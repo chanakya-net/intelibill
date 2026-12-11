@@ -10,6 +10,7 @@ import { InventoryService } from '../../inventory/services/inventory.service';
 import { ServiceService } from '../services/service.service';
 import { AddServiceOverlayComponent } from './add-service-overlay.component';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('AddServiceOverlayComponent', () => {
   const noGst = signal(false);
   const lookupProfile = signal<object | null>({});

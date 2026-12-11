@@ -1,13 +1,13 @@
 import { CommonModule } from '@angular/common';
 import {
+  type OnChanges,
+  type SimpleChanges,
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
   EventEmitter,
   Input,
-  OnChanges,
   Output,
-  SimpleChanges,
   computed,
   inject,
   signal,
@@ -15,15 +15,12 @@ import {
 import { FormsModule } from '@angular/forms';
 import { IbButtonDirective } from '@intelibill/ui';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { Subscription } from 'rxjs';
+import type { Subscription } from 'rxjs';
 
 import { LocaleMoneyPipe } from '../../../../shared/pipes/locale-money.pipe';
-import {
-  CustomerCreditStatus,
-  CustomerService,
-} from '../../../customers/services/customer.service';
+import { type CustomerCreditStatus, CustomerService } from '../../../customers/services/customer.service';
 import { creditPolicyLabelKey } from '../../../customers/utils/credit-policy.util';
-import { SaleCreditOverride } from '../../services/sale.models';
+import type { SaleCreditOverride } from '../../services/sale.models';
 
 const CREDIT_ERROR_PREFIX = 'sales.newSale.credit.errors.';
 

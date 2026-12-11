@@ -35,6 +35,7 @@ import {
 } from './new-sale-pos.fixture';
 import { seedOfflinePosSnapshot } from './new-sale-pos.offline-fixture';
 
+// eslint-disable-next-line max-lines-per-function -- Keep the suite title, hooks and project filters scoped to these tests.
 test.describe('new-sale-pos', () => {
   test('keeps the cart total visible while scrolling a long cart', async ({ page }) => {
     await installPosScenario(page);

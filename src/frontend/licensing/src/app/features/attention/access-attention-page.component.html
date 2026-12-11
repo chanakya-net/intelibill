@@ -139,13 +139,13 @@
     @case ('restart') {
       <div class="adm-callout adm-callout--warn attention-inline-alert" role="alert" tabindex="-1" data-testid="access-attention-restart">
         <span>{{ t('restart') }}</span>
-        <button
+        <button #restartButton
           ibButton
           variant="secondary"
           size="sm"
           type="button"
           data-testid="access-attention-retry"
-          (click)="retry($any($event.currentTarget))"
+          (click)="retry(restartButton)"
         >
           {{ t('retry') }}
         </button>
@@ -154,13 +154,13 @@
     @case ('unavailable') {
       <div class="ib-error-banner attention-inline-alert" role="alert" tabindex="-1" data-testid="access-attention-unavailable">
         <span>{{ t('unavailable') }}</span>
-        <button
+        <button #retryButton
           ibButton
           variant="secondary"
           size="sm"
           type="button"
           data-testid="access-attention-retry"
-          (click)="retry($any($event.currentTarget))"
+          (click)="retry(retryButton)"
         >
           {{ t('retry') }}
         </button>
@@ -354,7 +354,7 @@
           {{ t(page.scope === 'Provider' ? 'scopeProvider' : 'scopeAccount') }}
         </span>
         @if (page.nextCursor) {
-          <button
+          <button #moreButton
             ibButton
             variant="secondary"
             size="sm"
@@ -362,7 +362,7 @@
             data-testid="access-attention-more"
             [disabled]="loadingMore()"
             [attr.aria-busy]="loadingMore()"
-            (click)="more($any($event.currentTarget))"
+            (click)="more(moreButton)"
           >
             {{ loadingMore() ? t('loadingMore') : t('more') }}
           </button>

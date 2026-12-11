@@ -4,7 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { IbButtonDirective, IbEmptyStateComponent, IbPaginationComponent, IbTagComponent } from '@intelibill/ui';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { LucideCalendar, LucideUser, LucideWallet } from '@lucide/angular';
-import { Till, TillSession } from '../services/till.models';
+import type { Till, TillSession } from '../services/till.models';
 
 @Component({
   selector: 'app-till-session-history',

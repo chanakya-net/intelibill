@@ -319,6 +319,7 @@ function formatPlaceholderDiff(locale: string, mismatches: PlaceholderMismatch[]
   ].join('\n');
 }
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('Global i18n coverage', () => {
   const enLocale = flattenLeaves(loadJson(DEFAULT_LOCALE));
   const enKeys = sortedKeys(enLocale);

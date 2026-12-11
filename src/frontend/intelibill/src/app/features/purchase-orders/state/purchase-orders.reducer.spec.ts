@@ -1,13 +1,15 @@
+import type { PurchaseOrdersState } from './purchase-orders.reducer';
 import {
   purchaseOrdersReducer,
-  PurchaseOrdersState,
   purchaseOrdersAdapter,
 } from './purchase-orders.reducer';
 import { PurchaseOrdersActions } from './purchase-orders.actions';
-import {
-  DEFAULT_PURCHASE_ORDER_LIST_FILTERS,
+import type {
   PurchaseOrderDetail,
   PurchaseOrderListItem,
+} from '../services/purchase-order.service';
+import {
+  DEFAULT_PURCHASE_ORDER_LIST_FILTERS
 } from '../services/purchase-order.service';
 
 const initialState: PurchaseOrdersState = purchaseOrdersAdapter.getInitialState({
@@ -57,6 +59,7 @@ const mockDetail: PurchaseOrderDetail = {
   cancellationReason: null,
 };
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('purchaseOrdersReducer', () => {
   it('sets loadingList on load requested', () => {
     const next = purchaseOrdersReducer(

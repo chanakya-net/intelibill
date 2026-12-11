@@ -1,3 +1,4 @@
+import { requiredValue } from '../../helpers/required-value';
 import { createHash } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -15,7 +16,7 @@ const SERVICE = {
   description: null, price: 50, hsnCode: null, taxRatePercent: 0, taxIncluded: false,
 };
 
-test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
+test.use({ serviceWorkers: 'block' });
 
 type Phase = 'verified' | 'expired' | 'outage' | 'observe-only';
 type PostMode = 'normal' | 'drop-before-commit' | 'drop-after-commit';
@@ -52,7 +53,7 @@ async function installFixture(page: Page) {
     return query?.toUpperCase() === 'REPAIR' ? json(route, [SERVICE]) : route.fallback();
   });
   await page.route('**/api/sales/by-idempotency-key/*', (route) => {
-    const key = decodeURIComponent(new URL(route.request().url()).pathname.split('/').at(-1)!);
+    const key = decodeURIComponent(requiredValue(new URL(route.request().url()).pathname.split('/').at(-1)));
     const found = committed.has(key);
     log.push({ method: 'lookup', key, status: found ? 200 : 404 });
     return json(route, found ? SALE : { code: 'Sale.IdempotencyKeyNotFound' }, found ? 200 : 404);
@@ -61,7 +62,7 @@ async function installFixture(page: Page) {
     if (route.request().method() !== 'POST') return route.fallback();
     const body = route.request().postDataJSON() as { idempotencyKey: string; items: { lineType: string }[] };
     const key = body.idempotencyKey;
-    const hash = createHash('sha256').update(route.request().postData()!).digest('hex');
+    const hash = createHash('sha256').update(requiredValue(route.request().postData())).digest('hex');
     const event = { method: 'sale', key, hash, lineTypes: body.items.map((line) => line.lineType) };
     if (state.membershipDenied) {
       const denied = { status: 403, code: 'Till.Forbidden' };
@@ -153,7 +154,8 @@ test('SalePostingGate stale mixed checkout keeps its cart when trading ends', as
 });
 
 for (const committed of [true, false]) {
-  test(`SalePostingGate pending owner checkout retries the same key when the first sale ${committed ? 'committed' : 'never committed'}`, async ({ page }, info) => {
+  test(`SalePostingGate pending owner checkout retries the same key when the first sale ${committed ? 'committed' : 'never committed'}`,
+    async ({ page }, info) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(server.origin + '/sales/new');
     await addLine(page, 'A11Y');

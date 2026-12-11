@@ -1,10 +1,12 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import type { ComponentFixture } from '@angular/core/testing';
+import { TestBed } from '@angular/core/testing';
 import { TranslocoTestingModule } from '@jsverse/transloco';
 import { describe, expect, it, vi } from 'vitest';
 
 import { InventoryTableComponent } from './inventory-table.component';
-import { Item } from '../services/inventory.models';
+import type { Item } from '../services/inventory.models';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('InventoryTableComponent', () => {
   let fixture: ComponentFixture<InventoryTableComponent>;
   let component: InventoryTableComponent;

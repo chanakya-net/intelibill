@@ -30,6 +30,7 @@ interface State {
   failBatch: number;
 }
 
+// eslint-disable-next-line max-lines-per-function -- Keep the suite title, hooks and project filters scoped to these tests.
 test.describe('discounts', () => {
   test('guards management access and renders list response states', async ({ browser }, testInfo) => {
     for (const role of ['Owner', 'Manager', 'Staff'] as const) {

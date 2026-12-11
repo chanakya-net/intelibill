@@ -12,6 +12,7 @@ const enIN = JSON.parse(
   readFileSync(join(process.cwd(), 'public/assets/i18n/en-IN.json'), 'utf-8'),
 ) as Record<string, unknown>;
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('BarcodeScannerDialogComponent', () => {
   const stopHandler = vi.fn();
   let onDetectedCallback: (
@@ -128,13 +129,20 @@ describe('BarcodeScannerDialogComponent', () => {
 describe('scanner accessibility', () => {
   it('announces initialization and a safe localized camera failure once', async () => {
     let reject!: (reason: unknown) => void;
-    const camera = { startPreferredCamera: () => new Promise<MediaStream>((_resolve, failure) => { reject = failure; }), detachVideo: vi.fn(), stopCurrentStream: vi.fn() };
-    TestBed.configureTestingModule({ imports: [BarcodeScannerDialogComponent, TranslocoTestingModule.forRoot({ langs: { en: {} }, preloadLangs: true })], providers: [
+    const camera = { startPreferredCamera: () => new Promise<MediaStream>((_resolve, failure) => {
+      reject = failure;
+    }), detachVideo: vi.fn(), stopCurrentStream: vi.fn() };
+    TestBed.configureTestingModule({ imports: [
+      BarcodeScannerDialogComponent,
+      TranslocoTestingModule.forRoot({ langs: { en: {} }, preloadLangs: true })
+    ], providers: [
       { provide: CameraStreamService, useValue: camera }, { provide: BarcodeDetectorService, useValue: {} },
     ] });
     const fixture = TestBed.createComponent(BarcodeScannerDialogComponent);
-    fixture.componentRef.setInput('visible', true); fixture.detectChanges();
-    await Promise.resolve(); fixture.detectChanges();
+    fixture.componentRef.setInput('visible', true);
+    fixture.detectChanges();
+    await Promise.resolve();
+    fixture.detectChanges();
     expect(document.querySelector('[role="dialog"] [role="status"]')?.textContent).toContain('inventory.scannerStarting');
     reject(new Error('private camera diagnostics'));
     await vi.waitFor(() => expect(fixture.componentInstance.scannerError()).toBe('inventory.scannerOpenError'));

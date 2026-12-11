@@ -75,7 +75,7 @@ export class ReceivingDraftService {
         updatedAt: new Date().toISOString(),
       };
     });
-    return record!;
+    return record;
   }
   /** Release only this tab's new reservation before dispatch, while its claim is still exclusive. */
   releaseUnsent(
@@ -124,7 +124,7 @@ export class ReceivingDraftService {
         updatedAt: new Date().toISOString(),
       };
     });
-    return claimed!;
+    return claimed;
   }
 
   async markUnknown(scope: ScopeOwner, poId: string, operationId: string): Promise<void> {
@@ -231,6 +231,24 @@ export class ReceivingDraftService {
       })) as ReceivePurchaseOrderRequest['lines'],
     };
   }
+  private transact(
+    scope: ScopeOwner,
+    poId: string,
+    mode: IDBTransactionMode,
+    update: (
+      current: ReceivingDraftRecord | null,
+      proofs: IDBObjectStore,
+    ) => ReceivingDraftRecord,
+  ): Promise<ReceivingDraftRecord>;
+  private transact(
+    scope: ScopeOwner,
+    poId: string,
+    mode: IDBTransactionMode,
+    update: (
+      current: ReceivingDraftRecord | null,
+      proofs: IDBObjectStore,
+    ) => ReceivingDraftRecord | null,
+  ): Promise<ReceivingDraftRecord | null>;
   private async transact(
     scope: ScopeOwner,
     poId: string,

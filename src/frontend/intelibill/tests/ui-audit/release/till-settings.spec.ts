@@ -35,6 +35,7 @@ test.afterEach(async () => {
   await server?.close();
   expect(pageErrors).toEqual([]);
 });
+// eslint-disable-next-line max-lines-per-function -- Keep route registration order and per-test closure state intact.
 async function setup(
   page: Page,
   language: string,

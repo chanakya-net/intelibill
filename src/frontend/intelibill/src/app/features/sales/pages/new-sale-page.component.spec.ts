@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { setupNewSalePageTestBed } from '../../../../tests/sales/new-sale-page/test-helpers';
 import { NewSalePageComponent } from './new-sale-page.component';
+import { requiredValue } from '../../../../../tests/helpers/required-value';
 
 beforeEach(() => {
   TestBed.configureTestingModule({
@@ -10,6 +11,7 @@ beforeEach(() => {
   });
 });
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('checkout keyboard feedback', () => {
   afterEach(() => {
     vi.useRealTimers();
@@ -49,7 +51,7 @@ describe('checkout keyboard feedback', () => {
       ).filter((node) => node.textContent?.includes('sales.newSale.invalidPaymentSplit')),
     ).toHaveLength(1);
     expect(document.activeElement).toBe(summary);
-    const link = summary.querySelector<HTMLAnchorElement>('a')!;
+    const link = requiredValue(summary.querySelector<HTMLAnchorElement>('a'));
     expect(document.getElementById(link.hash.slice(1))?.getAttribute('aria-invalid')).toBe('true');
     expect(deps.salesFacade.recordSale).not.toHaveBeenCalled();
   });
@@ -79,7 +81,7 @@ describe('checkout keyboard feedback', () => {
     expect(serverError?.textContent).toContain('errors.invoice.hsnRequired');
     expect(recordBtn).toBeTruthy();
     expect(
-      serverError!.compareDocumentPosition(recordBtn!) & Node.DOCUMENT_POSITION_FOLLOWING,
+      requiredValue(serverError).compareDocumentPosition(requiredValue(recordBtn)) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
   });
 

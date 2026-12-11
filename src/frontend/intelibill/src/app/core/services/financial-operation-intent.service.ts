@@ -1,6 +1,6 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { DestroyRef, Injectable, inject, signal } from '@angular/core';
-import { Observable, catchError, defer, map, of, switchMap, tap, throwError } from 'rxjs';
+import { type Observable, catchError, defer, map, of, switchMap, tap, throwError } from 'rxjs';
 
 import { FINANCIAL_OPERATION_ENDPOINTS } from '../auth/auth.constants';
 import { scopedRequestContext } from '../context/scoped-request';

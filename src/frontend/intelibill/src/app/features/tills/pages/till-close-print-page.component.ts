@@ -8,7 +8,7 @@ import { LucideArrowLeft, LucidePrinter } from '@lucide/angular';
 
 import { injectScopedPrint } from '../../../core/context/scoped-print';
 import { tillEvidenceLabel, tillPurposeLabel } from '../services/till-labels';
-import { TillSession } from '../services/till.models';
+import type { TillSession } from '../services/till.models';
 import { TillService } from '../services/till.service';
 import { UiKitStylesComponent } from '../../../shared/styles/ui-kit/ui-kit-styles.component';
 

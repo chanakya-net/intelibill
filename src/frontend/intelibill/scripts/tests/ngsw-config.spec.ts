@@ -84,6 +84,7 @@ function isNavigationUrl(manifest: GeneratedManifest, path: string): boolean {
   return include.some((regex) => regex.test(bare)) && !exclude.some((regex) => regex.test(bare));
 }
 
+// eslint-disable-next-line max-lines-per-function -- Keep test registration order and the shared suite scope intact.
 describe('ngsw-config.json', () => {
   it('protected_api_not_in_generated_data_groups', async () => {
     const manifest = await generate();
@@ -144,7 +145,8 @@ describe('ngsw-config.json', () => {
     expect(isNavigationUrl(manifest, '/__harness')).toBe(false);
   });
 
-  it('prefetches everything an offline device needs in the full manifest (src/frontend/intelibill/architecture_doc/architecture.md § Offline Pack)', async () => {
+  it('prefetches everything an offline device needs in the full manifest ' +
+    '(src/frontend/intelibill/architecture_doc/architecture.md § Offline Pack)', async () => {
     const manifest = await generate();
     const prefetched = manifest.assetGroups.filter((group) => group.installMode === 'prefetch').flatMap((group) => group.urls);
 

@@ -40,6 +40,7 @@ function makePeriod(overrides: Partial<GstReturnPeriodSummaryDto> = {}): GstRetu
   };
 }
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('GstReturnsOverviewPageComponent', () => {
   const isOwner = signal(true);
   const selectedFiscalYear = signal(2026);

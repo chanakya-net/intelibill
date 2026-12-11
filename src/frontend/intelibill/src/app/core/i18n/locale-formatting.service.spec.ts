@@ -6,6 +6,7 @@ import { LocalizationService } from './localization.service';
 import { SUPPORTED_LANGUAGES } from './language.constants';
 import { LocaleFormattingService } from './locale-formatting.service';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('LocaleFormattingService', () => {
   const language = signal<string>('en-IN');
   let service: LocaleFormattingService;

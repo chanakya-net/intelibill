@@ -16,7 +16,7 @@ import { RouterLink } from '@angular/router';
 import { IbButtonDirective, IbErrorBannerComponent, IbTagComponent, type IbTagTone } from '@intelibill/ui';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { LucideCoins, LucideExternalLink, LucideLock, LucideRefreshCw } from '@lucide/angular';
-import { Subscription } from 'rxjs';
+import type { Subscription } from 'rxjs';
 
 import { type ShopLicenceRefusal, shopLicenceRefusal, shopSecurityRefusal } from '../../services/shop-setup-access';
 import {

@@ -178,7 +178,9 @@
           </dd>
           @if (view.references.verifiedAt; as verified) {
             <dt>{{ 'resolution.paymentReview.verifiedReceipt' | transloco }}</dt>
+            <!-- eslint-disable @angular-eslint/template/no-non-null-assertion -- Verified receipts include both the amount and currency. -->
             <dd>{{ money(view.references.verifiedAmountPaise!, view.references.verifiedCurrency!) }}</dd>
+            <!-- eslint-enable @angular-eslint/template/no-non-null-assertion -->
             <dt>{{ 'resolution.paymentReview.verifiedAt' | transloco }}</dt>
             <dd>{{ instant(verified) }}</dd>
           }

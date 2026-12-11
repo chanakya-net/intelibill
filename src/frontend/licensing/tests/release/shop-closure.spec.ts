@@ -17,7 +17,9 @@ for (const width of [1440, 390]) {
     let applied = false;
     let hold = false;
     let release: () => void = () => {};
-    const held = new Promise<void>(done => { release = done; });
+    const held = new Promise<void>(done => {
+      release = done;
+    });
     try {
       await page.setViewportSize({ width, height: 860 });
       await page.route('**/api/admin/auth/session', route => route.fulfill({ json: {

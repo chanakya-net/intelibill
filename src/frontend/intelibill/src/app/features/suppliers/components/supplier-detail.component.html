@@ -82,8 +82,8 @@
         </div>
       }
 
-      @if (currentSupplier()) {
-        <app-supplier-info-card [supplier]="currentSupplier()!" />
+      @if (currentSupplier(); as loadedSupplier) {
+        <app-supplier-info-card [supplier]="loadedSupplier" />
       }
 
       @if (!facade.ledgerErrorMessage() && canMakePayment) {

@@ -1,14 +1,11 @@
-import { receiptBillEntry } from '../services/receiving.models';
+import { receiptBillEntry, type ReceivingCommand, type ReceivingCorrelation, receivingKey } from '../services/receiving.models';
 import {
   OPERATING_ACCESS_ERROR_KEYS,
   OperatingAccessHintService,
   operatingAccessErrorKey,
 } from '../../billing/status/operating-access-hint.service';
 import type { ShopScope } from '../../../core/context/shop-scope';
-import {
-  ApiErrorMessageService,
-  type LocalizedError,
-} from '../../../core/i18n/api-error-message.service';
+import { ApiErrorMessageService, type LocalizedError } from '../../../core/i18n/api-error-message.service';
 import { Store } from '@ngrx/store';
 import { selectPurchaseOrdersState } from './purchase-orders.selectors';
 import { inject, Injectable } from '@angular/core';
@@ -19,18 +16,14 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ShopContextService } from '../../../core/context/shop-context.service';
 import { ScopeMismatchError } from '../../../core/context/scoped-request';
 import { ReceivingDraftService } from '../services/receiving-draft.service';
-import { ReceivingCommand, ReceivingCorrelation, receivingKey } from '../services/receiving.models';
 import {
   normalizeReceivingErrors,
   receivingMessage,
   receivingProblem,
 } from '../services/receiving-errors';
 
-import { ApiErrorPayload } from '../../../core/auth/auth.models';
-import {
-  DEFAULT_PURCHASE_ORDER_LIST_FILTERS,
-  PurchaseOrderService,
-} from '../services/purchase-order.service';
+import type { ApiErrorPayload } from '../../../core/auth/auth.models';
+import { DEFAULT_PURCHASE_ORDER_LIST_FILTERS, PurchaseOrderService } from '../services/purchase-order.service';
 import { PurchaseOrdersActions } from './purchase-orders.actions';
 
 @Injectable()
@@ -261,6 +254,7 @@ export class PurchaseOrdersEffects {
     );
   }
 
+  // eslint-disable-next-line complexity -- Keep receipt submission and uncertainty recovery in the same sequence.
   private async sendReceipt(command: ReceivingCommand) {
     const { correlation, payload } = command;
     try {
@@ -322,12 +316,7 @@ export class PurchaseOrdersEffects {
       const code = receivingProblem(error).code ?? receivingProblem(error).title ?? '';
       const licenceMessage = operatingAccessErrorKey(error);
       if (this.isCurrent(correlation)) this.access.reportRefusal(error, correlation.scope);
-      const errorMessage = storageFailed
-        ? 'purchaseOrders.receiving.storageError'
-        : (licenceMessage ??
-          (outcome === 'unknown' && code !== 'Operation.PayloadMismatch'
-            ? 'purchaseOrders.receiving.unknown'
-            : receivingMessage(code)));
+      const errorMessage = this.receiptFailureMessage(storageFailed, licenceMessage, outcome, code);
       return PurchaseOrdersActions.receiveOrderFailed({
         correlation,
         outcome,
@@ -336,6 +325,15 @@ export class PurchaseOrdersEffects {
         rowErrors: normalizeReceivingErrors(receivingProblem(error), payload),
       });
     }
+  }
+
+  private receiptFailureMessage(storageFailed: boolean, licenceMessage: string | null, outcome: string, code: string) {
+    return storageFailed
+      ? 'purchaseOrders.receiving.storageError'
+      : (licenceMessage ??
+        (outcome === 'unknown' && code !== 'Operation.PayloadMismatch'
+          ? 'purchaseOrders.receiving.unknown'
+          : receivingMessage(code)));
   }
 
   private async confirmReceipt(correlation: ReceivingCorrelation): Promise<boolean> {
@@ -358,6 +356,7 @@ export class PurchaseOrdersEffects {
     );
   }
 
+  // eslint-disable-next-line complexity -- Keep receipt identity checks around asynchronous lookup.
   private async lookupReceipt(correlation: ReceivingCorrelation) {
     try {
       const stored = await this.drafts.load(correlation.scope, correlation.purchaseOrderId);

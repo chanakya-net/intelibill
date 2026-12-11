@@ -1,4 +1,4 @@
-import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
+import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
@@ -12,6 +12,7 @@ import { LocalizationService } from '../../../core/i18n/localization.service';
 import { stubMemoryStorage } from '../billing.test-utils';
 import { CoverageSlotPageComponent } from './coverage-slot-page.component';
 import type { Assignment, OwnerConsent, SlotTerm } from './coverage-slot.service';
+import { requiredValue } from '../../../../../tests/helpers/required-value';
 
 const accountId = '33333333-3333-4333-8333-333333333333';
 const termId = '44444444-4444-4444-8444-444444444444';
@@ -62,6 +63,7 @@ async function flush(fixture: { detectChanges(): void }) {
   fixture.detectChanges();
 }
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('CoverageSlotPageComponent cross-tab recovery, deadline reset and truthful status', () => {
   beforeEach(() => {
     stubMemoryStorage();
@@ -78,14 +80,16 @@ describe('CoverageSlotPageComponent cross-tab recovery, deadline reset and truth
     await flush(tab1.fixture);
 
     const el1: HTMLElement = tab1.fixture.nativeElement;
-    const select1 = el1.querySelector<HTMLSelectElement>('[data-testid="slot-shop"]')!;
-    select1.value = northId; select1.dispatchEvent(new Event('change'));
+    const select1 = requiredValue(el1.querySelector<HTMLSelectElement>('[data-testid="slot-shop"]'));
+    select1.value = northId;
+    select1.dispatchEvent(new Event('change'));
     tab1.fixture.detectChanges();
     for (const box of el1.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')) {
-      box.checked = true; box.dispatchEvent(new Event('change'));
+      box.checked = true;
+      box.dispatchEvent(new Event('change'));
     }
     tab1.fixture.detectChanges();
-    el1.querySelector<HTMLButtonElement>('[data-testid="slot-confirm"]')!.click();
+    requiredValue(el1.querySelector<HTMLButtonElement>('[data-testid="slot-confirm"]')).click();
     await flush(tab1.fixture);
 
     const pendingPost = tab1.http.expectOne(r => r.method === 'POST' && r.url.endsWith('/slot-assignments'));
@@ -95,8 +99,8 @@ describe('CoverageSlotPageComponent cross-tab recovery, deadline reset and truth
     await flush(tab1.fixture);
 
     // Tab 2 loaded before Tab 1 saved the pending draft; now Tab 2 selects South and clicks Confirm.
-    const savedKey = localStorage.key(0)!;
-    const savedRaw = localStorage.getItem(savedKey)!;
+    const savedKey = requiredValue(localStorage.key(0));
+    const savedRaw = requiredValue(localStorage.getItem(savedKey));
     TestBed.resetTestingModule();
     localStorage.removeItem(savedKey);
     const tab2 = mount({ accountId, termId });
@@ -105,14 +109,16 @@ describe('CoverageSlotPageComponent cross-tab recovery, deadline reset and truth
     localStorage.setItem(savedKey, savedRaw);
 
     const el2: HTMLElement = tab2.fixture.nativeElement;
-    const select2 = el2.querySelector<HTMLSelectElement>('[data-testid="slot-shop"]')!;
-    select2.value = southId; select2.dispatchEvent(new Event('change'));
+    const select2 = requiredValue(el2.querySelector<HTMLSelectElement>('[data-testid="slot-shop"]'));
+    select2.value = southId;
+    select2.dispatchEvent(new Event('change'));
     tab2.fixture.detectChanges();
     for (const box of el2.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')) {
-      box.checked = true; box.dispatchEvent(new Event('change'));
+      box.checked = true;
+      box.dispatchEvent(new Event('change'));
     }
     tab2.fixture.detectChanges();
-    el2.querySelector<HTMLButtonElement>('[data-testid="slot-confirm"]')!.click();
+    requiredValue(el2.querySelector<HTMLButtonElement>('[data-testid="slot-confirm"]')).click();
     await flush(tab2.fixture);
 
     // Conflicting click MUST send zero POST requests and surface the named pending intent for North.
@@ -121,7 +127,7 @@ describe('CoverageSlotPageComponent cross-tab recovery, deadline reset and truth
     expect(pendingNotice?.textContent).toContain('North');
 
     // Explicit recovery sends the exact original operationKey and North payload.
-    el2.querySelector<HTMLButtonElement>('[data-testid="slot-retry-pending"]')!.click();
+    requiredValue(el2.querySelector<HTMLButtonElement>('[data-testid="slot-retry-pending"]')).click();
     await flush(tab2.fixture);
     const retryPost = tab2.http.expectOne(r => r.method === 'POST' && r.url.endsWith('/slot-assignments'));
     expect(retryPost.request.body).toEqual(originalBody);
@@ -148,8 +154,8 @@ describe('CoverageSlotPageComponent cross-tab recovery, deadline reset and truth
     acceptPost.flush({}, { status: 503, statusText: 'Unavailable' });
     await flush(tab1.fixture);
 
-    const savedKey = localStorage.key(0)!;
-    const savedRaw = localStorage.getItem(savedKey)!;
+    const savedKey = requiredValue(localStorage.key(0));
+    const savedRaw = requiredValue(localStorage.getItem(savedKey));
     TestBed.resetTestingModule();
     localStorage.removeItem(savedKey);
     const tab2 = mount({ accountId, shopId: northId, assignmentId });
@@ -158,7 +164,7 @@ describe('CoverageSlotPageComponent cross-tab recovery, deadline reset and truth
     localStorage.setItem(savedKey, savedRaw);
 
     const el2: HTMLElement = tab2.fixture.nativeElement;
-    el2.querySelector<HTMLButtonElement>('[data-testid="slot-revoke"]')!.click();
+    requiredValue(el2.querySelector<HTMLButtonElement>('[data-testid="slot-revoke"]')).click();
     await flush(tab2.fixture);
 
     tab2.http.expectNone(r => r.method === 'POST');
@@ -166,7 +172,7 @@ describe('CoverageSlotPageComponent cross-tab recovery, deadline reset and truth
     expect(notice?.textContent).toContain('North');
     expect(notice?.textContent).toContain('Confirm coverage');
 
-    el2.querySelector<HTMLButtonElement>('[data-testid="slot-retry-pending"]')!.click();
+    requiredValue(el2.querySelector<HTMLButtonElement>('[data-testid="slot-retry-pending"]')).click();
     await flush(tab2.fixture);
     const retryAccept = tab2.http.expectOne(r => r.method === 'POST' && r.url.endsWith('/consent/accept'));
     expect(retryAccept.request.body).toEqual({ operationKey: acceptKey });
@@ -182,21 +188,23 @@ describe('CoverageSlotPageComponent cross-tab recovery, deadline reset and truth
     await flush(tab1.fixture);
 
     const el1: HTMLElement = tab1.fixture.nativeElement;
-    const select1 = el1.querySelector<HTMLSelectElement>('[data-testid="slot-shop"]')!;
-    select1.value = northId; select1.dispatchEvent(new Event('change'));
+    const select1 = requiredValue(el1.querySelector<HTMLSelectElement>('[data-testid="slot-shop"]'));
+    select1.value = northId;
+    select1.dispatchEvent(new Event('change'));
     tab1.fixture.detectChanges();
     for (const box of el1.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')) {
-      box.checked = true; box.dispatchEvent(new Event('change'));
+      box.checked = true;
+      box.dispatchEvent(new Event('change'));
     }
     tab1.fixture.detectChanges();
-    el1.querySelector<HTMLButtonElement>('[data-testid="slot-confirm"]')!.click();
+    requiredValue(el1.querySelector<HTMLButtonElement>('[data-testid="slot-confirm"]')).click();
     await flush(tab1.fixture);
     tab1.http.expectOne(r => r.method === 'POST').flush({}, { status: 503, statusText: 'Unavailable' });
     await flush(tab1.fixture);
 
     // Another tab clears the saved draft before this tab clicks Retry.
     localStorage.clear();
-    el1.querySelector<HTMLButtonElement>('[data-testid="slot-retry-pending"]')!.click();
+    requiredValue(el1.querySelector<HTMLButtonElement>('[data-testid="slot-retry-pending"]')).click();
     await flush(tab1.fixture);
     tab1.http.expectNone(r => r.method === 'POST');
   });
@@ -207,22 +215,26 @@ describe('CoverageSlotPageComponent cross-tab recovery, deadline reset and truth
     await flush(fixture);
 
     const el: HTMLElement = fixture.nativeElement;
-    const select = el.querySelector<HTMLSelectElement>('[data-testid="slot-shop"]')!;
-    select.value = northId; select.dispatchEvent(new Event('change'));
+    const select = requiredValue(el.querySelector<HTMLSelectElement>('[data-testid="slot-shop"]'));
+    select.value = northId;
+    select.dispatchEvent(new Event('change'));
     fixture.detectChanges();
     const boxes = [...el.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')];
-    for (const box of boxes) { box.checked = true; box.dispatchEvent(new Event('change')); }
+    for (const box of boxes) {
+      box.checked = true;
+      box.dispatchEvent(new Event('change'));
+    }
     fixture.detectChanges();
-    expect(el.querySelector<HTMLButtonElement>('[data-testid="slot-confirm"]')!.disabled).toBe(false);
+    expect(requiredValue(el.querySelector<HTMLButtonElement>('[data-testid="slot-confirm"]')).disabled).toBe(false);
 
-    el.querySelector<HTMLButtonElement>('[data-testid="slot-refresh"]')!.click();
+    requiredValue(el.querySelector<HTMLButtonElement>('[data-testid="slot-refresh"]')).click();
     http.expectOne(r => r.method === 'GET').flush(makeTerm({ paidThrough: '2028-02-20T04:30:00Z' }));
     await flush(fixture);
 
     for (const box of el.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')) {
       expect(box.checked).toBe(false);
     }
-    expect(el.querySelector<HTMLButtonElement>('[data-testid="slot-confirm"]')!.disabled).toBe(true);
+    expect(requiredValue(el.querySelector<HTMLButtonElement>('[data-testid="slot-confirm"]')).disabled).toBe(true);
   });
 
   it.each([

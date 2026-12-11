@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { stubMemoryStorage } from '../billing.test-utils';
 import { CheckoutDrafts } from './checkout-drafts';
 import type { AcceptQuote, CreateQuote } from './checkout.models';
+import { requiredValue } from '../../../../../tests/helpers/required-value';
 
 const id = (value: number) => '00000000-0000-4000-8000-00000000000' + value;
 const owner = { userId: id(1), shopId: '', account: id(2) };
@@ -42,13 +43,17 @@ function sharedLocks() {
   } });
 }
 
-beforeEach(() => { originalLocks = Object.getOwnPropertyDescriptor(navigator, 'locks'); });
+beforeEach(() => {
+  originalLocks = Object.getOwnPropertyDescriptor(navigator, 'locks');
+});
 afterEach(() => {
-  if (originalLocks) Object.defineProperty(navigator, 'locks', originalLocks);
+  if (originalLocks)
+    Object.defineProperty(navigator, 'locks', originalLocks);
   else Reflect.deleteProperty(navigator, 'locks');
   vi.unstubAllGlobals();
 });
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('CheckoutDrafts', () => {
   it('retains an uncertain selection across tabs and binds it to the billing account and actor', async () => {
     stubMemoryStorage();
@@ -138,7 +143,7 @@ describe('CheckoutDrafts', () => {
     const fence = other.paymentRevision(owner, order);
 
     await expect(other.recordPayment(owner, order, attempt, 'awaiting', fence)).resolves.toMatchObject({ state: 'pending' });
-    release!();
+    requiredValue(release)();
     await expect(other.recordPayment(owner, order, attempt, 'awaiting', fence)).resolves.toMatchObject({ state: 'awaiting' });
   });
 
@@ -148,7 +153,9 @@ describe('CheckoutDrafts', () => {
     stubLocks(undefined);
     await expect(drafts.prepareCreate(owner, create)).rejects.toThrow();
     sharedLocks();
-    vi.spyOn(localStorage, 'setItem').mockImplementation(() => { throw new Error('Storage is full'); });
+    vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
+      throw new Error('Storage is full');
+    });
     await expect(drafts.prepareAccept(owner, order, accept)).rejects.toThrow('Storage is full');
     expect(drafts.readAccept(owner, order)).toBeNull();
   });

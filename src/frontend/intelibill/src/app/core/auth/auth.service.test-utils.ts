@@ -6,10 +6,10 @@ import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { afterAll, afterEach, beforeAll, beforeEach, vi } from 'vitest';
 
-import { AuthResult, AuthSession } from './auth.models';
+import type { AuthResult, AuthSession } from './auth.models';
 import { AuthService } from './auth.service';
 import { AuthStorage } from './auth.storage';
-import { REFRESH_LEASE_STORAGE, REFRESH_LOCK_MANAGER, RefreshLockManager } from './refresh-coordinator.service';
+import { type RefreshLockManager, REFRESH_LEASE_STORAGE, REFRESH_LOCK_MANAGER } from './refresh-coordinator.service';
 import { LocalizationService } from '../i18n/localization.service';
 import { NetworkStatusService } from '../services/network-status.service';
 import { AppReloadService } from '../services/app-reload.service';
@@ -40,7 +40,7 @@ export class FakeBroadcastChannel {
     }
 
     if (typeof listener === 'function') {
-      this.listeners.add(listener as (event: MessageEvent<unknown>) => void);
+      this.listeners.add(listener);
       return;
     }
 
@@ -52,7 +52,7 @@ export class FakeBroadcastChannel {
       return;
     }
 
-    this.listeners.delete(listener as (event: MessageEvent<unknown>) => void);
+    this.listeners.delete(listener);
   }
 
   postMessage(message: unknown): void {
@@ -163,7 +163,7 @@ export function buildSession(overrides?: Partial<AuthSession>): AuthSession {
   };
 }
 
-export function createAuthServiceTestHarness(): {
+interface AuthServiceHarness {
   setup: () => { service: AuthService; http: HttpTestingController };
   storage: {
     loadSession: ReturnType<typeof vi.fn<AuthStorage['loadSession']>>;
@@ -179,11 +179,18 @@ export function createAuthServiceTestHarness(): {
     canReachApi: ReturnType<typeof vi.fn<NetworkStatusService['canReachApi']>>;
     checkConnectivity: ReturnType<typeof vi.fn<NetworkStatusService['checkConnectivity']>>;
   };
-  offlineSalesDeviceSettingsStorage: { loadSettings: ReturnType<typeof vi.fn<OfflineSalesDeviceSettingsStorage['loadSettings']>> };
-  offlineSalesSnapshotDb: { getUsableSnapshotInfo: ReturnType<typeof vi.fn<OfflineSalesSnapshotIndexedDbService['getUsableSnapshotInfo']>> };
+  offlineSalesDeviceSettingsStorage: {
+    loadSettings: ReturnType<typeof vi.fn<OfflineSalesDeviceSettingsStorage['loadSettings']>>;
+  };
+  offlineSalesSnapshotDb: {
+    getUsableSnapshotInfo: ReturnType<
+      typeof vi.fn<OfflineSalesSnapshotIndexedDbService['getUsableSnapshotInfo']>
+    >;
+  };
   appReload: { restartAtAppRoot: ReturnType<typeof vi.fn<AppReloadService['restartAtAppRoot']>> };
-} {
-  const originalBroadcastChannel = globalThis.BroadcastChannel;
+}
+
+function createAuthDoubles() {
   const storage = {
     loadSession: vi.fn<AuthStorage['loadSession']>(),
     saveSession: vi.fn<AuthStorage['saveSession']>(),
@@ -213,6 +220,29 @@ export function createAuthServiceTestHarness(): {
   const appReload = {
     restartAtAppRoot: vi.fn<AppReloadService['restartAtAppRoot']>(),
   };
+
+  return {
+    storage,
+    router,
+    localizationService,
+    networkStatus,
+    offlineSalesDeviceSettingsStorage,
+    offlineSalesSnapshotDb,
+    appReload,
+  };
+}
+
+export function createAuthServiceTestHarness(): AuthServiceHarness {
+  const originalBroadcastChannel = globalThis.BroadcastChannel;
+  const {
+    storage,
+    router,
+    localizationService,
+    networkStatus,
+    offlineSalesDeviceSettingsStorage,
+    offlineSalesSnapshotDb,
+    appReload,
+  } = createAuthDoubles();
 
   function setup(): { service: AuthService; http: HttpTestingController } {
     TestBed.configureTestingModule({
@@ -273,9 +303,7 @@ export function createAuthServiceTestHarness(): {
   });
 
   return {
-    setup,
-    storage,
-    router,
+    setup, storage, router,
     localizationService,
     networkStatus,
     offlineSalesDeviceSettingsStorage,

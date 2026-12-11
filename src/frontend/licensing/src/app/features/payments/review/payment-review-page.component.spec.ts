@@ -13,6 +13,7 @@ import { AdminSessionService } from '../../auth/admin-session.service';
 import { PaymentReviewApi, type ReviewCommand, type ReviewDecision, type ReviewDetail } from './payment-review-api.service';
 import { PaymentReviewDrafts } from './payment-review-drafts';
 import { PaymentReviewPageComponent } from './payment-review-page.component';
+import { requiredValue } from '../../../../../tests/helpers/required-value';
 
 const account = '11111111-1111-4111-8111-111111111111';
 const id = '22222222-2222-4222-8222-222222222222';
@@ -93,6 +94,7 @@ const reject = (code: string) => new HttpErrorResponse({ status: 409, error: { c
 
 afterEach(() => TestBed.resetTestingModule());
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('payment review', () => {
   it('shows the scoped order description and keeps its canonical ID inside closed details', async () => {
     const { page, route, update } = setup();
@@ -120,7 +122,7 @@ describe('payment review', () => {
       await ready(retry);
       api.decide.mockRejectedValueOnce(reject(code));
       drafts.read.mockResolvedValueOnce({ revision: 1 });
-      button(retry)!.click();
+      requiredValue(button(retry)).click();
       await alert('The decision was declined');
       expect(drafts.settle).toHaveBeenCalledExactlyOnceWith(scope, original.operationKey);
       expect(api.read).toHaveBeenCalledTimes(2);
@@ -132,7 +134,7 @@ describe('payment review', () => {
     const { api, drafts, page, button, ready, alert } = setup({ pending: original });
     await ready(retry);
     api.decide.mockRejectedValueOnce(reject('ManualPayment.RecentMfaRequired'));
-    button(retry)!.click();
+    requiredValue(button(retry)).click();
     await alert('Sign in with MFA again');
     const link = Array.from(page.querySelectorAll('a')).find(el => el.textContent?.trim() === 'Sign in with MFA');
     expect(link?.getAttribute('href')).toBe('/auth/sign-in?reviewAccount=' + account + '&reviewCase=' + id);
@@ -146,10 +148,10 @@ describe('payment review', () => {
     const { api, drafts, page, ready, alert } = setup();
     await ready(submit);
     drafts.claim.mockRejectedValueOnce(new Error('Storage unavailable'));
-    page.querySelector<HTMLSelectElement>('#review-action')!.value = original.action;
-    page.querySelector<HTMLTextAreaElement>('#review-reason')!.value = original.reason;
-    page.querySelector<HTMLInputElement>('#review-evidence')!.value = original.evidence;
-    page.querySelector('form:has(#review-action)')!.dispatchEvent(new Event('submit', { cancelable: true }));
+    requiredValue(page.querySelector<HTMLSelectElement>('#review-action')).value = original.action;
+    requiredValue(page.querySelector<HTMLTextAreaElement>('#review-reason')).value = original.reason;
+    requiredValue(page.querySelector<HTMLInputElement>('#review-evidence')).value = original.evidence;
+    requiredValue(page.querySelector('form:has(#review-action)')).dispatchEvent(new Event('submit', { cancelable: true }));
     await alert('Payment review is unavailable');
     expect(drafts.claim).toHaveBeenCalledOnce();
     expect(api.decide).not.toHaveBeenCalled();
@@ -159,12 +161,16 @@ describe('payment review', () => {
     const { api, drafts, page, route, adminId, sessionId, update, button, ready } = setup({ pending: original });
     await ready(retry);
     let complete!: (value: ReviewDecision) => void;
-    const response = new Promise<ReviewDecision>(resolve => { complete = resolve; });
+    const response = new Promise<ReviewDecision>(resolve => {
+      complete = resolve;
+    });
     api.decide.mockReturnValueOnce(response);
-    button(retry)!.click();
+    requiredValue(button(retry)).click();
     drafts.read.mockResolvedValueOnce({ revision: 0 });
-    if (key === 'admin') adminId.set('other-finance');
-    else if (key === 'session') sessionId.set('other-session');
+    if (key === 'admin')
+      adminId.set('other-finance');
+    else if (key === 'session')
+      sessionId.set('other-session');
     else route.next(convertToParamMap({ account, case: id, [key]: other }));
     update();
     await ready(submit);
@@ -182,7 +188,7 @@ describe('payment review', () => {
       const { api, drafts, page, button, ready, alert } = setup({ pending: original });
       await ready(retry);
       api.recover.mockResolvedValueOnce({ ...decision, [field]: 'different' });
-      button('Check original decision')!.click();
+      requiredValue(button('Check original decision')).click();
       await alert('Decision is unresolved');
       expect(drafts.settle).not.toHaveBeenCalled();
       expect(api.read).toHaveBeenCalledOnce();
@@ -203,7 +209,7 @@ describe('payment review', () => {
     expect(Boolean(recovery())).toBe(available);
     if (paged) {
       api.read.mockResolvedValueOnce({ ...detail, shops: { items: detail.shops.items.slice(1), nextCursor: null } });
-      button('Load more shops')!.click();
+      requiredValue(button('Load more shops')).click();
       await ready(submit);
       expect(recovery()).not.toBeNull();
       expect(api.read).toHaveBeenLastCalledWith(account, id, 'session', 'next');
@@ -233,7 +239,10 @@ describe('payment review', () => {
         return () => {};
       } },
       { provide: ActivatedRoute, useValue: { queryParamMap: new BehaviorSubject(convertToParamMap({ account, case: id })) } },
-      { provide: AdminSessionService, useValue: { adminId: signal(scope.admin), sessionId: signal('session'), capabilities: signal(['billing']) } },
+      {
+        provide: AdminSessionService,
+        useValue: { adminId: signal(scope.admin), sessionId: signal('session'), capabilities: signal(['billing']) }
+      },
       { provide: PaymentReviewApi, useValue: { list: vi.fn(async () => []), read } },
       { provide: PaymentReviewDrafts, useValue: { read: vi.fn(async () => ({ revision: 0 })) } },
     ] });

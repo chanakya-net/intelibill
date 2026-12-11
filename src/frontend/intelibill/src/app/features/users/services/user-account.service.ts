@@ -1,9 +1,9 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 
-import { map, Observable, tap } from 'rxjs';
+import { type Observable, map, tap } from 'rxjs';
 
-import { AuthUser } from '../../../core/auth/auth.models';
+import type { AuthUser } from '../../../core/auth/auth.models';
 import { AuthService } from '../../../core/auth/auth.service';
 import { MEMBERSHIP_ENDPOINTS, USER_ENDPOINTS } from '../../../core/auth/auth.constants';
 

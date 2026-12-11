@@ -103,6 +103,7 @@ export class Gstr2bFacade {
     this.store.dispatch(gstr2bActions.read({ request }));
   }
 
+  // eslint-disable-next-line complexity -- Keep stale-scope checks around each stage of the filing write.
   private async write(
     send: (scope: ShopScope, period: string) => Promise<Observable<unknown>> | Observable<unknown>,
     downloaded?: (value: unknown, period: string) => void,

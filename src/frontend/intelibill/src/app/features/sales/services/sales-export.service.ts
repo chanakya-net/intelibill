@@ -1,6 +1,6 @@
-import { HttpClient, HttpParams, HttpResponse } from '@angular/common/http';
+import { type HttpResponse, HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable } from 'rxjs';
+import type { Observable } from 'rxjs';
 
 import { EXPORT_ENDPOINTS } from '../../../core/auth/auth.constants';
 import { formatLocalIsoDate } from '../../../shared/utils/date-time.util';
@@ -28,7 +28,7 @@ export class SalesExportService {
   private readonly http = inject(HttpClient);
 
   exportSales(params: SalesExportParams): Observable<HttpResponse<Blob>> {
-    let httpParams = new HttpParams()
+    const httpParams = new HttpParams()
       .set('format', params.format)
       .set('level', params.level)
       .set('startDate', params.startDate)
@@ -38,7 +38,7 @@ export class SalesExportService {
       params: httpParams,
       responseType: 'blob',
       observe: 'response',
-    }) as Observable<HttpResponse<Blob>>;
+    });
   }
 
   exportProfitLoss(params: ProfitLossExportParams): Observable<HttpResponse<Blob>> {
@@ -59,7 +59,7 @@ export class SalesExportService {
       params: httpParams,
       responseType: 'blob',
       observe: 'response',
-    }) as Observable<HttpResponse<Blob>>;
+    });
   }
 
   extractFilename(response: HttpResponse<Blob>): string {

@@ -2,7 +2,8 @@ import { TestBed } from '@angular/core/testing';
 import { TranslocoTestingModule } from '@jsverse/transloco';
 import { describe, expect, it } from 'vitest';
 
-import { OfflineStatusBannerComponent, SyncStatus } from './offline-status-banner.component';
+import type { SyncStatus } from './offline-status-banner.component';
+import { OfflineStatusBannerComponent } from './offline-status-banner.component';
 
 describe('OfflineStatusBannerComponent', () => {
   const syncStatus: SyncStatus = {

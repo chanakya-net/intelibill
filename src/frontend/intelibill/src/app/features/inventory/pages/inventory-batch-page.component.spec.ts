@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Splitting the suite changes Vitest module isolation and test execution order. */
 import { SupplierService } from '../../suppliers/services/supplier.service';
 import { knownExpiryPolicyProviders } from '../../../../tests/expiry/expiry-policy.providers';
 import { signal } from '@angular/core';
@@ -31,6 +32,7 @@ import { InventoryBatchPageComponent } from './inventory-batch-page.component';
 import { ShopContextService } from '../../../core/context/shop-context.service';
 import { AppReloadService } from '../../../core/services/app-reload.service';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('InventoryBatchPageComponent', () => {
   const emptyLookupResult = {
     suggestions: [] as { hsnCode: string; gstRate: number }[],
@@ -57,15 +59,18 @@ describe('InventoryBatchPageComponent', () => {
     printBarcodeLabels: vi.fn(),
   };
 
-  let storedSubmission: any = null;
+  let storedSubmission: InventoryInboundSubmission | null = null;
   const draftStorage = {
     loadDraft: vi.fn(async () => ({ rows: [] as InventoryInboundDraftRow[], submission: storedSubmission })),
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars -- Keep the mock call signature and arity.
     saveRows: vi.fn(async (..._change: unknown[]): Promise<InventoryInboundDraft | undefined> => undefined),
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars -- Keep the mock call signature and arity.
     clearRows: vi.fn(async (_shop: string) => undefined),
     saveSubmission: vi.fn(async (_owner: unknown, _rows: unknown, freeze: () => InventoryInboundSubmission) => {
       storedSubmission = freeze();
       return storedSubmission;
     }),
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars -- Keep the mock call signature and arity.
     settleSubmission: vi.fn(async (_submission: unknown, _savedIds: ReadonlySet<string>, _complete: boolean) =>
       [] as readonly InventoryInboundDraftRow[]),
     clearSubmission: vi.fn(async () => {
@@ -78,15 +83,15 @@ describe('InventoryBatchPageComponent', () => {
     getMyShops: vi.fn(() => of([{ shopId: 'shop-1', shopName: 'Main', role: liveRole.value, isDefault: true, lastUsedAt: null }])),
   };
 
-  const productCatalogSync: any = {
+  const productCatalogSync = {
     filterByName: vi.fn(() => []),
     filterByBarcode: vi.fn(() => []),
     findByName: vi.fn(() => undefined),
-    findByBarcode: vi.fn(() => undefined),
+    findByBarcode: vi.fn((): { name: string; barcode: string } | undefined => undefined),
   };
 
   const suppliersFacade = {
-    suppliers: signal<any[]>([]),
+    suppliers: signal<unknown[]>([]),
     load: vi.fn(),
   };
 
@@ -164,9 +169,11 @@ describe('InventoryBatchPageComponent', () => {
     const state = fixture.debugElement.injector.get(BatchDraftStateService);
     draftStorage.settleSubmission.mockImplementation(async (_submission, savedIds, complete) => {
       const rows = state.pendingRows().filter(row => !savedIds.has(row.clientRowId));
-      if (rows.length) await draftStorage.saveRows('shop-1', rows);
+      if (rows.length)
+        await draftStorage.saveRows('shop-1', rows);
       else await draftStorage.clearRows('shop-1');
-      if (complete) await draftStorage.clearSubmission();
+      if (complete)
+        await draftStorage.clearSubmission();
       return rows;
     });
     fixture.detectChanges();
@@ -339,9 +346,9 @@ describe('InventoryBatchPageComponent', () => {
     const barcode = createQrLikeBarcode();
 
     productCatalogSync.findByBarcode.mockReturnValue(undefined);
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+
     inventoryService.getProductDetailsByNameOrBarcode.mockReturnValue(
-      of({ ...productDetails, uom: 'Unit', costPrice: 0, mrp: 0, salesPrice: 0 }) as any,
+      of({ ...productDetails, uom: 'Unit', costPrice: 0, mrp: 0, salesPrice: 0 }),
     );
     component.isScannerOpen.set(true);
 
@@ -461,9 +468,9 @@ describe('InventoryBatchPageComponent', () => {
     const barcode = createQrLikeBarcode();
 
     productCatalogSync.findByBarcode.mockReturnValue(undefined);
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+
     inventoryService.getProductDetailsByNameOrBarcode.mockReturnValue(
-      of({ ...productDetails, name: '' }) as any,
+      of({ ...productDetails, name: '' }),
     );
     component.isScannerOpen.set(true);
 
@@ -678,7 +685,9 @@ describe('InventoryBatchPageComponent', () => {
     const fixture = await setup();
     const component = fixture.componentInstance;
     const {
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars -- Omit these fields from the test payload.
       purchaseTaxIncluded: _omitted,
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars -- Omit these fields from the test payload.
       purchaseTaxModeConfirmed: _marker,
       ...oldRow
     } = createDraftRow('row-1', 'Milk', 'BC-1');
@@ -698,6 +707,7 @@ describe('InventoryBatchPageComponent', () => {
     const toastService = TestBed.inject(IbToastService);
     const addSpy = vi.spyOn(toastService, 'show');
     // Written by the release that copied the sales mode: a boolean is present, but never chosen.
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars -- Omit these fields from the test payload.
     const { purchaseTaxModeConfirmed: _marker, ...legacyRow } = createDraftRow(
       'row-1',
       'Milk',
@@ -732,6 +742,7 @@ describe('InventoryBatchPageComponent', () => {
   it('asks again for the purchase mode when a legacy row is edited and marks it confirmed once chosen', async () => {
     const fixture = await setup();
     const component = fixture.componentInstance;
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars -- Omit these fields from the test payload.
     const { purchaseTaxModeConfirmed: _marker, ...legacyRow } = createDraftRow(
       'row-1',
       'Milk',
@@ -758,12 +769,15 @@ describe('InventoryBatchPageComponent', () => {
   });
 
   it('resends an interrupted submission of legacy rows unchanged, never held by the confirmation guard', async () => {
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars -- Omit these fields from the test payload.
     const { purchaseTaxModeConfirmed: _a, ...copiedRow } = createDraftRow('row-1', 'Milk', 'BC-1', {
       taxIncluded: false,
       purchaseTaxIncluded: false,
     });
     const {
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars -- Omit these fields from the test payload.
       purchaseTaxModeConfirmed: _b,
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars -- Omit these fields from the test payload.
       purchaseTaxIncluded: _c,
       ...missingRow
     } = createDraftRow('row-2', 'Bread', 'BC-2', { taxIncluded: true });
@@ -1029,7 +1043,9 @@ describe('InventoryBatchPageComponent', () => {
     TestBed.resetTestingModule();
     draftStorage.loadDraft.mockClear();
     let answer!: () => void;
-    const pending = new Promise<void>(resolve => { answer = resolve; });
+    const pending = new Promise<void>(resolve => {
+      answer = resolve;
+    });
     shopService.getMyShops.mockImplementationOnce(() => from(pending.then(() => [])));
     fixture = await setup();
     const component = fixture.componentInstance;
@@ -1282,7 +1298,7 @@ describe('InventoryBatchPageComponent', () => {
       },
     ];
 
-    component.onPrintSuccessfulRows(succeededRows as any);
+    component.onPrintSuccessfulRows(succeededRows);
 
     expect(component.barcodeLabelPrintDialogVisible()).toBe(true);
     expect(component.barcodeLabelPrintCandidates()).toEqual([

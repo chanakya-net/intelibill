@@ -1,27 +1,27 @@
 <div class="grid gap-3.5" [formGroup]="form">
   <div class="ib-field">
     <label for="shop-name">{{ 'shops.shopName' | transloco }}</label>
-    <input id="shop-name" type="text" class="ib-input" formControlName="name" [disabled]="disabled" />
+    <input id="shop-name" type="text" class="ib-input" formControlName="name" />
   </div>
 
   @if (isVisible('address')) {
     <div class="ib-field">
       <label for="shop-address">{{ 'shops.address' | transloco }}</label>
-      <input id="shop-address" type="text" class="ib-input" formControlName="address" [disabled]="disabled" />
+      <input id="shop-address" type="text" class="ib-input" formControlName="address" />
     </div>
 
     <div class="grid grid-cols-1 gap-3.5 sm:grid-cols-12">
       <div class="ib-field sm:col-span-5">
         <label for="shop-city">{{ 'shops.city' | transloco }}</label>
-        <input id="shop-city" type="text" class="ib-input" formControlName="city" [disabled]="disabled" />
+        <input id="shop-city" type="text" class="ib-input" formControlName="city" />
       </div>
       <div class="ib-field sm:col-span-4">
         <label for="shop-state">{{ 'shops.state' | transloco }}</label>
-        <input id="shop-state" type="text" class="ib-input" formControlName="state" [disabled]="disabled" />
+        <input id="shop-state" type="text" class="ib-input" formControlName="state" />
       </div>
       <div class="ib-field sm:col-span-3">
         <label for="shop-pincode">{{ 'shops.pincode' | transloco }}</label>
-        <input id="shop-pincode" type="text" class="ib-input ib-num" formControlName="pincode" [disabled]="disabled" />
+        <input id="shop-pincode" type="text" class="ib-input ib-num" formControlName="pincode" />
       </div>
     </div>
   }
@@ -29,18 +29,18 @@
   <div class="ib-form-grid">
     <div class="ib-field">
       <label for="shop-contact-person">{{ 'shops.contactPersonOptional' | transloco }}</label>
-      <input id="shop-contact-person" type="text" class="ib-input" formControlName="contactPerson" [disabled]="disabled" />
+      <input id="shop-contact-person" type="text" class="ib-input" formControlName="contactPerson" />
     </div>
     <div class="ib-field">
       <label for="shop-mobile">{{ 'shops.mobileNumberOptional' | transloco }}</label>
-      <input id="shop-mobile" type="text" class="ib-input" formControlName="mobileNumber" [disabled]="disabled" />
+      <input id="shop-mobile" type="text" class="ib-input" formControlName="mobileNumber" />
     </div>
   </div>
 
   @if (showGstNumber && isVisible('gstNumber')) {
     <div class="ib-field">
       <label for="shop-gst">{{ 'shops.gstNumberOptional' | transloco }}</label>
-      <input id="shop-gst" type="text" class="ib-input" formControlName="gstNumber" [disabled]="disabled" />
+      <input id="shop-gst" type="text" class="ib-input" formControlName="gstNumber" />
     </div>
   }
 </div>

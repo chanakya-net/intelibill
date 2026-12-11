@@ -2,6 +2,7 @@
   <app-definition-access-notice />
   @if (!receivingAccess.securityHidden()) {
     @if (actionOrder(); as menuOrder) {
+      <!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events, @angular-eslint/template/interactive-supports-focus -- The menu only stops child clicks from propagating. -->
       <div
         class="po-row-action-menu"
         role="menu"

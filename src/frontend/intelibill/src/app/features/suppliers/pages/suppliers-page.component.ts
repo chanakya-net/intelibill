@@ -24,9 +24,9 @@ import { startWith } from 'rxjs';
 
 import { AuthService } from '../../../core/auth/auth.service';
 import {
+  type PartyStatus,
   DEFAULT_DIRECTORY_QUERY,
   EMPTY_SUPPLIER_SUMMARY,
-  PartyStatus,
 } from '../../../shared/models/party-directory.models';
 import { DefinitionAccessNoticeComponent } from '../../billing/status/definition-access-notice.component';
 import { OperatingAccessHintService } from '../../billing/status/operating-access-hint.service';
@@ -35,7 +35,7 @@ import { EditSupplierOverlayComponent } from '../components/edit-supplier-overla
 import { MakePaymentOverlayComponent } from '../components/make-payment-overlay.component';
 import { SupplierDetailComponent } from '../components/supplier-detail.component';
 import { SuppliersTableComponent } from '../components/suppliers-table.component';
-import { Supplier } from '../services/supplier.service';
+import type { Supplier } from '../services/supplier.service';
 import { SuppliersFacade } from '../state/suppliers.facade';
 
 @Component({

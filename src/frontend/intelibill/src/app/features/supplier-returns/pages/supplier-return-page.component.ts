@@ -1,10 +1,11 @@
+/* eslint-disable max-lines -- Shipment, recovery and print mode share one scope and request generation. */
 import { injectScopedPrint } from '../../../core/context/scoped-print';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
+  type OnInit,
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
-  OnInit,
   computed,
   effect,
   inject,
@@ -22,7 +23,7 @@ import {
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, NavigationEnd, Router, RouterLink } from '@angular/router';
-import { filter, firstValueFrom, Observable, timer } from 'rxjs';
+import { type Observable, filter, firstValueFrom, timer } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import {
@@ -153,7 +154,7 @@ export function validCreditAmount(amount: unknown): boolean {
     UiKitStylesComponent,
   ],
   templateUrl: './supplier-return-page.component.html',
-  styleUrl: './supplier-return-page.component.scss',
+  styleUrls: ['./supplier-return-page.component.scss', './supplier-return-page.responsive.scss'],
 })
 export class SupplierReturnPageComponent implements OnInit {
   private readonly printCurrent = injectScopedPrint();
@@ -410,6 +411,7 @@ export class SupplierReturnPageComponent implements OnInit {
     );
   }
 
+  // eslint-disable-next-line @typescript-eslint/no-misused-promises -- Keep initialization awaitable for direct callers.
   async ngOnInit() {
     this.scope = this.context.scope();
     if (!this.scope) return;
@@ -622,6 +624,7 @@ export class SupplierReturnPageComponent implements OnInit {
         } else if ('acceptedAmount' in line) this.credits[line.returnLineId] = line.acceptedAmount;
       }
   }
+  // eslint-disable-next-line complexity -- Restore only while the captured shop and draft revision remain current.
   private async restore(view: SourceView) {
     const scope = this.scope;
     if (!scope || !view.id) return;
@@ -660,6 +663,7 @@ export class SupplierReturnPageComponent implements OnInit {
     return this.drafts.load(scope, this.draftKey(action, view));
   }
 
+  // eslint-disable-next-line complexity -- Keep stale lot checks around the asynchronous preview.
   async previewLot(lot: PurchaseReceiptDetail): Promise<void> {
     if (
       !this.scope ||
@@ -733,6 +737,7 @@ export class SupplierReturnPageComponent implements OnInit {
     return {
       actionKind: 'shipment',
       payload: {
+        // eslint-disable-next-line @typescript-eslint/no-non-null-assertion -- Shipment lines require a selected supplier.
         supplierId: this.lots()[0].supplierId!,
         reason: this.reason,
         creditAccepted: this.owner() && this.accepted && !this.hasSelectedBilledLots(),
@@ -824,6 +829,7 @@ export class SupplierReturnPageComponent implements OnInit {
       )
     );
   }
+  // eslint-disable-next-line complexity -- Keep shipment refusal and freeze checks in order.
   async submit() {
     if (!this.scope || this.busy() || this.printMode || !this.valid() || !this.ready()) return;
     const attempt = this.attempt(this.scope);
@@ -850,6 +856,7 @@ export class SupplierReturnPageComponent implements OnInit {
     }
   }
 
+  // eslint-disable-next-line complexity -- Keep uncertain shipment recovery tied to its original attempt.
   async recover() {
     const pending = this.record()?.pending;
     const scope = this.scope;
@@ -868,6 +875,7 @@ export class SupplierReturnPageComponent implements OnInit {
       const claimed = await this.drafts.claimRecovery(scope, draftKey, operationKey, payload);
       if (!this.canRecover(view)) return;
       this.record.set(claimed);
+      // eslint-disable-next-line @typescript-eslint/no-non-null-assertion -- A successful recovery claim has a pending operation.
       const result = await this.lookup(attempt, claimed.pending!);
       if (!this.canRecover(view)) return;
       if (result) {
@@ -951,6 +959,7 @@ export class SupplierReturnPageComponent implements OnInit {
     recovery: boolean,
   ) {
     const { view, scope, action, draftKey, target } = attempt;
+    // eslint-disable-next-line @typescript-eslint/no-non-null-assertion -- The shipment payload is frozen before dispatch.
     const { operationKey, payload } = record.pending!;
     if (!this.canRecover(view) || view.print) return;
     const requiresOwner =

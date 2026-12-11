@@ -155,7 +155,11 @@ export function permitFieldsFor(snapshotId: string, completedAtMs: number, overr
 
 /** The stored permit record exactly as the delivery path would keep it for these signed fields. */
 export function storedPermitFor(fields: PermitFields, signedPermit: string, keyId: string) {
-  const { v: _v, accountId: _a, accountRevision: _ar, shopRevision: _sr, currentAccountRevision: _car, currentShopRevision: _csr, ...kept } = fields;
+  // These fields are signed but are not stored with the delivered permit.
+  const kept = { ...fields };
+  for (const key of ['v', 'accountId', 'accountRevision', 'shopRevision', 'currentAccountRevision', 'currentShopRevision']) {
+    Reflect.deleteProperty(kept, key);
+  }
   return { version: 1, ...kept, keyId, signedPermit };
 }
 
@@ -189,7 +193,14 @@ export function batchRecord(nowMs: number) {
     expiryDate: null,
     manufacturingDate: null,
     expiryEvidenceId: '62000000-0000-4000-8000-000000000001',
-    effectivePolicy: { version: 1, mode: 'Ignore', expiryRequired: false, sellThroughExpiryDate: true, warningDays: 7, overrideAllowed: false },
+    effectivePolicy: {
+      version: 1,
+      mode: 'Ignore',
+      expiryRequired: false,
+      sellThroughExpiryDate: true,
+      warningDays: 7,
+      overrideAllowed: false
+    },
     physicalQuantity: 10,
     quarantinedQuantity: 0,
     availableQuantity: 10,
@@ -216,6 +227,7 @@ export const SELLER_PROFILE = {
 };
 
 /** Installs the signed-in session and the fixture API: a sellable snapshot, an anchored lease, a signed permit. */
+// eslint-disable-next-line max-lines-per-function -- Keep route registration order and per-test closure state intact.
 export async function installOfflineSaleFixture(page: Page, signer: FixtureSigner,
   options: { now?: () => number; authEnd?: number; fields?: Partial<PermitFields> } = {}): Promise<OfflineSaleFixture> {
   const time = options.now ?? Date.now;
@@ -235,7 +247,12 @@ export async function installOfflineSaleFixture(page: Page, signer: FixtureSigne
   await page.route('**/api/expiry-policies/readiness**', (route) =>
     route.fulfill({
       contentType: 'application/json',
-      body: JSON.stringify({ catalogVersion: 1, results: { missingDateLots: 0, expiredLots: 0, quarantineLots: 0, items: [], totalCount: 0, page: 1, pageSize: 50 } }),
+      body: JSON.stringify(
+        {
+          catalogVersion: 1,
+          results: { missingDateLots: 0, expiredLots: 0, quarantineLots: 0, items: [], totalCount: 0, page: 1, pageSize: 50 }
+        }
+      ),
     }),
   );
 
@@ -247,7 +264,17 @@ export async function installOfflineSaleFixture(page: Page, signer: FixtureSigne
     const snapshotId = randomUUID();
     const completedAt = canonicalInstant(now);
     const lines: unknown[] = [
-      { type: 'metadata', metadata: { snapshotId, shopId: SHOP_A, schemaVersion: 4, businessTimeZoneId: 'Asia/Kolkata', catalogVersion: 1, startedAt: completedAt } },
+      {
+        type: 'metadata',
+        metadata: {
+          snapshotId,
+          shopId: SHOP_A,
+          schemaVersion: 4,
+          businessTimeZoneId: 'Asia/Kolkata',
+          catalogVersion: 1,
+          startedAt: completedAt
+        }
+      },
       { type: 'batch', batch: batchRecord(now) },
     ];
     if (bound) {
@@ -267,7 +294,12 @@ export async function installOfflineSaleFixture(page: Page, signer: FixtureSigne
         },
       });
     }
-    lines.push({ type: 'complete', complete: { snapshotId, completedAt, batchCount: 1, customerCount: 0, discountRuleCount: 0, activeLeaseCount: 0, serviceCount: 0 } });
+    lines.push(
+      {
+        type: 'complete',
+        complete: { snapshotId, completedAt, batchCount: 1, customerCount: 0, discountRuleCount: 0, activeLeaseCount: 0, serviceCount: 0 }
+      }
+    );
     return route.fulfill({ contentType: 'application/x-ndjson', body: `${lines.map((line) => JSON.stringify(line)).join('\n')}\n` });
   });
 
@@ -298,10 +330,17 @@ export async function readRecord<T = Record<string, unknown>>(page: Page, databa
         open.onerror = () => fail(open.error);
         open.onsuccess = () => {
           const db = open.result;
-          if (!db.objectStoreNames.contains(store)) { db.close(); done(null); return; }
+          if (!db.objectStoreNames.contains(store)) {
+            db.close();
+            done(null);
+            return;
+          }
           const request = db.transaction(store, 'readonly').objectStore(store).get(key);
           request.onerror = () => fail(request.error);
-          request.onsuccess = () => { db.close(); done(request.result ?? null); };
+          request.onsuccess = () => {
+            db.close();
+            done(request.result ?? null);
+          };
         };
       }),
     { database, store, key },
@@ -317,10 +356,17 @@ export async function readAll<T = Record<string, unknown>>(page: Page, database:
         open.onerror = () => fail(open.error);
         open.onsuccess = () => {
           const db = open.result;
-          if (!db.objectStoreNames.contains(store)) { db.close(); done([]); return; }
+          if (!db.objectStoreNames.contains(store)) {
+            db.close();
+            done([]);
+            return;
+          }
           const request = db.transaction(store, 'readonly').objectStore(store).getAll();
           request.onerror = () => fail(request.error);
-          request.onsuccess = () => { db.close(); done(request.result); };
+          request.onsuccess = () => {
+            db.close();
+            done(request.result);
+          };
         };
       });
     },
@@ -342,7 +388,10 @@ export async function writeRecord(page: Page, database: string, store: string, r
           const db = open.result;
           const transaction = db.transaction(store, 'readwrite');
           transaction.objectStore(store).put(record);
-          transaction.oncomplete = () => { db.close(); done(); };
+          transaction.oncomplete = () => {
+            db.close();
+            done();
+          };
           transaction.onabort = () => fail(transaction.error);
         };
       }),
@@ -352,7 +401,13 @@ export async function writeRecord(page: Page, database: string, store: string, r
 
 export interface LeaseRow {
   key: string;
-  lease: { leaseId: string; nextNumber: number; remainingCount: number; offlinePermit: Record<string, unknown> | null; licenceEvidence: unknown };
+  lease: {
+    leaseId: string;
+    nextNumber: number;
+    remainingCount: number;
+    offlinePermit: Record<string, unknown> | null;
+    licenceEvidence: unknown
+  };
   claim?: unknown;
 }
 
@@ -361,7 +416,18 @@ export const writeLeaseRow = (page: Page, row: LeaseRow) => writeRecord(page, 'i
 export const readClockRow = (page: Page) =>
   readRecord<{ key: string; checkpoint: Record<string, unknown> }>(page, 'intelibill-invoice-leases', 'invoice-leases', CLOCK_KEY);
 export const readQueueRows = (page: Page) =>
-  readAll<{ key: string; status: string; invoiceNumber: string; shopId: string; deviceId: string; payload: Record<string, any> }>(
+  readAll<{
+    key: string;
+    status: string;
+    invoiceNumber: string;
+    shopId: string;
+    deviceId: string;
+    payload: Record<string, unknown> & {
+      document: { version: number };
+      pricing: { totals: unknown };
+      licenceEvidence: { permitId: string; signedPermit: string; leaseId: string };
+    }
+  }>(
     page, 'intelibill-offline-sales-queue', 'queued-sales',
   );
 

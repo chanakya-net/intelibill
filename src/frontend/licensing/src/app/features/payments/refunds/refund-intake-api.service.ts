@@ -35,7 +35,8 @@ export const REFUND_INTAKE_STATUS_META: Readonly<Record<RefundIntakeStatus, { re
 const RESERVED_REASON_META: Readonly<Record<string, { readonly label: string; readonly detail: string }>> = {
   BelowProviderMinimum: {
     label: 'Reserved — below provider minimum',
-    detail: 'Approved amount is below the original payment provider minimum and cannot be sent automatically. Amount stays reserved for finance review.',
+    detail: 'Approved amount is below the original payment provider minimum and cannot be sent automatically. ' +
+      'Amount stays reserved for finance review.',
   },
   ProviderRefundUnsupported: {
     label: 'Reserved — provider unsupported',
@@ -63,9 +64,15 @@ export function refundOutcomeMeta(
     case 'Pending':
       return { label: 'Pending provider', detail: 'Refund sent to the original payment provider and awaiting confirmation.' };
     case 'Manual':
-      return { label: 'Manual follow-up', detail: 'Manual refund approved and reserved; finance handles settlement outside online providers.' };
+      return {
+        label: 'Manual follow-up',
+        detail: 'Manual refund approved and reserved; finance handles settlement outside online providers.',
+      };
     case 'Historical':
-      return { label: 'Historical approval', detail: 'Recorded before online provider reconciliation; money settlement requires finance verification.' };
+      return {
+        label: 'Historical approval',
+        detail: 'Recorded before online provider reconciliation; money settlement requires finance verification.',
+      };
     case 'Confirmed':
       return { label: 'Refund confirmed', detail: 'Approved refund amount confirmed by the original payment provider.' };
     case 'Failed':
@@ -150,31 +157,45 @@ export function normalizeRefundIntakeReason(value: unknown): string | null {
   return trimmed;
 }
 
-function isValidItem(value: unknown, account: string): value is RefundIntakeItem {
-  if (!value || typeof value !== 'object') return false;
-  const r = value as Record<string, unknown>;
+function hasRequestIdentity(r: Record<string, unknown>, account: string): boolean {
   return typeof r['refundRequestId'] === 'string' && uuid.test(r['refundRequestId']) &&
     r['accountId'] === account &&
     typeof r['orderId'] === 'string' && uuid.test(r['orderId']) &&
     typeof r['confirmationId'] === 'string' && uuid.test(r['confirmationId']) &&
-    typeof r['actorId'] === 'string' && uuid.test(r['actorId']) &&
-    (r['paymentSource'] === 'Online' || r['paymentSource'] === 'Manual') &&
+    typeof r['actorId'] === 'string' && uuid.test(r['actorId']);
+}
+
+function hasValidPayment(r: Record<string, unknown>): boolean {
+  return (r['paymentSource'] === 'Online' || r['paymentSource'] === 'Manual') &&
     typeof r['status'] === 'string' && (REFUND_INTAKE_STATUSES as readonly string[]).includes(r['status']) &&
     typeof r['paymentAmountPaise'] === 'number' && Number.isSafeInteger(r['paymentAmountPaise']) &&
     r['paymentAmountPaise'] > 0 &&
     typeof r['amountPaise'] === 'number' && Number.isSafeInteger(r['amountPaise']) &&
-    r['amountPaise'] > 0 && r['amountPaise'] <= (r['paymentAmountPaise'] as number) &&
-    (r['reference'] == null || typeof r['reference'] === 'string' && r['reference'].length <= 120) &&
+    r['amountPaise'] > 0 && r['amountPaise'] <= (r['paymentAmountPaise']);
+}
+
+function hasValidReferences(r: Record<string, unknown>): boolean {
+  return (r['reference'] == null || typeof r['reference'] === 'string' && r['reference'].length <= 120) &&
     (r['confirmationReference'] == null || typeof r['confirmationReference'] === 'string' && r['confirmationReference'].length <= 120) &&
     (r['observationReason'] == null || typeof r['observationReason'] === 'string' && r['observationReason'].length <= 80) &&
-    (r['lastCheckedAt'] == null || typeof r['lastCheckedAt'] === 'string' && Number.isFinite(Date.parse(r['lastCheckedAt']))) &&
-    validRefundOutcome(r) && r['currency'] === 'INR' &&
-    typeof r['reason'] === 'string' && normalizeRefundIntakeReason(r['reason']) === r['reason'] &&
-    typeof r['requestedAt'] === 'string' && Number.isFinite(Date.parse(r['requestedAt'])) &&
-    typeof r['providerId'] === 'string' && r['providerId'].length > 0 &&
+    (r['lastCheckedAt'] == null || typeof r['lastCheckedAt'] === 'string' && Number.isFinite(Date.parse(r['lastCheckedAt'])));
+}
+
+function hasProviderDetails(r: Record<string, unknown>): boolean {
+  return typeof r['providerId'] === 'string' && r['providerId'].length > 0 &&
     typeof r['providerAccountId'] === 'string' && r['providerAccountId'].length > 0 &&
     typeof r['environment'] === 'string' && r['environment'].length > 0 &&
     typeof r['configurationVersion'] === 'string' && r['configurationVersion'].length > 0;
+}
+
+function isValidItem(value: unknown, account: string): value is RefundIntakeItem {
+  if (!value || typeof value !== 'object') return false;
+  const r = value as Record<string, unknown>;
+  return hasRequestIdentity(r, account) && hasValidPayment(r) && hasValidReferences(r) &&
+    validRefundOutcome(r) && r['currency'] === 'INR' &&
+    typeof r['reason'] === 'string' && normalizeRefundIntakeReason(r['reason']) === r['reason'] &&
+    typeof r['requestedAt'] === 'string' && Number.isFinite(Date.parse(r['requestedAt'])) &&
+    hasProviderDetails(r);
 }
 
 @Injectable({ providedIn: 'root' })
@@ -199,8 +220,8 @@ export class RefundIntakeApi {
     return {
       schemaVersion: 1,
       accountId: canonical,
-      items: items as RefundIntakeItem[],
-      nextCursor: cursor as string | null,
+      items: items,
+      nextCursor: cursor,
     };
   }
 }

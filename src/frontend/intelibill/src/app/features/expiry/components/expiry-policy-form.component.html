@@ -193,7 +193,9 @@
     <p role="status" class="policy-feedback">{{ message() | transloco }}</p>
   }
 
-  @if (!busy() && (!itemId || !state() || !canEdit || service.role() !== 'owner')) {
+  @let idle = !busy();
+  @let showRefresh = idle && (!itemId || !state() || !canEdit);
+  @if (showRefresh || (idle && service.role() !== 'owner')) {
     <div class="policy-refresh">
       <ng-container [ngTemplateOutlet]="refreshButton" />
     </div>

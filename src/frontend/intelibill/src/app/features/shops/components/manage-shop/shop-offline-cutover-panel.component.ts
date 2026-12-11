@@ -15,8 +15,8 @@ import { TranslocoPipe } from '@jsverse/transloco';
 import { finalize, type Subscription } from 'rxjs';
 
 import {
-  OfflineCutoverStatusDto,
-  ShopDetailsDto,
+  type OfflineCutoverStatusDto,
+  type ShopDetailsDto,
   ShopService,
 } from '../../services/shop.service';
 
@@ -117,7 +117,7 @@ export class ShopOfflineCutoverPanelComponent {
     effect(() => {
       const shopId = this.details()?.shopId ?? '';
       const editable = this.canManage();
-      this.details()?.taxProfileRevision;
+      void this.details()?.taxProfileRevision;
       this.pending?.unsubscribe();
       this.errorKey.set('');
       if (!shopId || !editable) {

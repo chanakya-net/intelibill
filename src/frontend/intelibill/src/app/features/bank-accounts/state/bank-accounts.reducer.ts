@@ -1,6 +1,6 @@
-import { createEntityAdapter, EntityState } from '@ngrx/entity';
+import { type EntityState, createEntityAdapter } from '@ngrx/entity';
 import { createFeature, createReducer, on } from '@ngrx/store';
-import { BankAccount } from '../services/bank-account.service';
+import type { BankAccount } from '../services/bank-account.service';
 import { BankAccountsActions } from './bank-accounts.actions';
 
 export const bankAccountsFeatureKey = 'bankAccounts';

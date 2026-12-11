@@ -1,12 +1,12 @@
 import { TestBed } from '@angular/core/testing';
-import { By } from '@angular/platform-browser';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { TranslocoTestingModule } from '@jsverse/transloco';
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { InventoryBatchOption } from '../../services/inventory.models';
+import type { InventoryBatchOption } from '../../services/inventory.models';
 import { AdjustmentRowFormComponent } from './adjustment-row-form.component';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('AdjustmentRowFormComponent', () => {
   const batchOptions: InventoryBatchOption[] = [
     {

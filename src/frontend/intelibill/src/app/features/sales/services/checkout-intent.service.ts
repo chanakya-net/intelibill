@@ -1,10 +1,10 @@
 import { problemCode } from '@intelibill/api';
 import { HttpErrorResponse } from '@angular/common/http';
 import { DestroyRef, Injectable, inject } from '@angular/core';
-import { Observable, Subject, catchError, from, map, of, switchMap } from 'rxjs';
+import { type Observable, Subject, catchError, from, map, of, switchMap } from 'rxjs';
 
 import {
-  CheckoutIntent,
+  type CheckoutIntent,
   CheckoutIntentIndexedDbService,
   UNRESOLVED_CHECKOUT_STATUSES,
 } from '../../../core/storage/checkout-intent-indexeddb.service';

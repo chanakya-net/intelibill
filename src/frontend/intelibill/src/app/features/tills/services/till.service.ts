@@ -1,21 +1,21 @@
 import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable, defer, firstValueFrom } from 'rxjs';
+import { type Observable, defer, firstValueFrom } from 'rxjs';
 import { API_BASE_URL } from '../../../core/auth/auth.constants';
 import {
   scopedRequestContext,
   isScopeChangeError,
   assertCurrentScope,
 } from '../../../core/context/scoped-request';
-import { ScopeOwner, ShopScope } from '../../../core/context/shop-scope';
+import type { ScopeOwner, ShopScope } from '../../../core/context/shop-scope';
 import { ShopContextService } from '../../../core/context/shop-context.service';
 import {
+  type FinancialOperationLookup,
   FinancialOperationIntentService,
-  FinancialOperationLookup,
   requirePaymentOutcome,
 } from '../../../core/services/financial-operation-intent.service';
 import { TillDraftService } from './till-draft.service';
-import {
+import type {
   Till,
   TillCapabilities,
   TillSession,
@@ -52,6 +52,7 @@ export class TillService {
     });
   }
   /** Frozen owner/action/target/payload commits before lookup or POST. Never discard unknown work. */
+  // eslint-disable-next-line max-params, max-lines-per-function -- Keep positional defaults and deferred subscription behavior.
   execute<T>(
     requestOwner: ScopeOwner,
     action: string,
@@ -67,6 +68,7 @@ export class TillService {
     const owner = { userId: requestOwner.userId, shopId: requestOwner.shopId };
     const frozenPayload = structuredClone(payload);
     const invocation = invocationScope ? { ...invocationScope } : null;
+    // eslint-disable-next-line complexity, max-lines-per-function -- Keep claim, proof lookup and replay in the same subscription.
     return defer(async () => {
       assertCurrentScope(this.context, owner, invocation);
       const prefix = `${action}:${target}:`;
@@ -76,17 +78,12 @@ export class TillService {
       let identity = prior?.targetId ?? `${prefix}${cycle}`;
       const current = prior ?? (await this.drafts.load(owner, identity));
       assertCurrentScope(this.context, owner, invocation);
-      let recovery = !!current?.pending;
+      const priorPending = current?.pending;
+      let recovery = !!priorPending;
       const payment = action === 'customer-payment' || action === 'supplier-payment';
       const complete = (response: T, key: string): T => {
         assertCurrentScope(this.context, owner, invocation);
-        if (payment)
-          this.intents.confirmMatching(
-            owner,
-            action as 'customer-payment' | 'supplier-payment',
-            target,
-            key,
-          );
+        if (payment) this.intents.confirmMatching(owner, action, target, key);
         return response;
       };
       const externalKey =
@@ -113,23 +110,19 @@ export class TillService {
           } catch (error) {
             if (isScopeChangeError(error)) throw error;
             // A missing response cannot turn a verified old proof into a refusal/new payment.
+            // eslint-disable-next-line preserve-caught-error -- Keep the original response out of the client-facing error.
             throw new Error('Confirmed operation response is not available yet.');
           }
         }
-        return { response: response as T };
+        return { response: response as T, key: externalKey };
       };
       const confirmed = await confirmedPayment();
-      if (confirmed) return complete(confirmed.response, externalKey!);
+      if (confirmed) return complete(confirmed.response, confirmed.key);
       assertCurrentScope(this.context, owner, invocation);
       let record;
       try {
-        record = recovery
-          ? await this.drafts.claimRecovery(
-              owner,
-              identity,
-              current!.pending!.operationKey,
-              current!.pending!.payload,
-            )
+        record = priorPending
+          ? await this.drafts.claimRecovery(owner, identity, priorPending.operationKey, priorPending.payload)
           : await this.drafts.prepare(
               owner,
               identity,
@@ -139,18 +132,14 @@ export class TillService {
       } catch (error) {
         // Another tab may confirm between the read and atomic claim. Its immutable proof wins.
         const confirmed = await confirmedPayment();
-        if (confirmed) return complete(confirmed.response, externalKey!);
+        if (confirmed) return complete(confirmed.response, confirmed.key);
         throw error;
       }
       identity = record.targetId;
+      // eslint-disable-next-line @typescript-eslint/no-non-null-assertion -- Preparation or recovery has frozen the pending operation.
       const pending = record.pending!;
       recovery ||= pending.status === 'unknown';
-      if (
-        recovery &&
-        !recoverFrozen &&
-        ((payment && externalKey && externalKey !== pending.operationKey) ||
-          !sameActionPayload(frozenPayload, pending.payload))
-      )
+      if (this.hasPendingConflict(recovery, recoverFrozen, payment, externalKey, pending, frozenPayload))
         throw new PendingTillActionError(record.targetId, pending.operationKey, pending.payload);
       const frozenPath = pending.payload['__requestPath'];
       if (typeof frozenPath !== 'string') throw new Error('Frozen request path is missing.');
@@ -166,9 +155,7 @@ export class TillService {
           let saved: FinancialOperationLookup<T> | null = null;
           try {
             assertCurrentScope(this.context, owner, invocation);
-            saved = await firstValueFrom(
-              this.http.get<FinancialOperationLookup<T>>(lookup, { context }),
-            );
+            saved = await firstValueFrom(this.http.get<FinancialOperationLookup<T>>(lookup, { context }));
           } catch (error) {
             // A disposition lookup can return a scoped authority refusal or a busy licence fence.
             // Surface that decision and keep the original pending request.
@@ -194,8 +181,7 @@ export class TillService {
               action === 'sale-return-void' &&
               (proof.saleReturnId !== target ||
                 !proof.saleId ||
-                (pending.payload['__parentSaleId'] &&
-                  proof.saleId !== pending.payload['__parentSaleId']))
+                (pending.payload['__parentSaleId'] && proof.saleId !== pending.payload['__parentSaleId']))
             )
               throw new Error('Return void receipt identity mismatch.');
             // A recovery adapter may itself perform an authorized source read.
@@ -207,6 +193,7 @@ export class TillService {
             return complete(response, pending.operationKey);
           }
         }
+        // eslint-disable-next-line @typescript-eslint/no-unused-vars -- Rest destructuring strips these fields from the outgoing object.
         const { __requestPath: ignored, __parentSaleId: parent, ...body } = pending.payload;
         assertCurrentScope(this.context, owner, invocation);
         const response = await firstValueFrom(
@@ -219,6 +206,22 @@ export class TillService {
         throw error;
       }
     });
+  }
+
+  private hasPendingConflict(
+    recovery: boolean,
+    recoverFrozen: boolean,
+    payment: boolean,
+    externalKey: string | null,
+    pending: { operationKey: string; payload: TillActionPayload; status: 'sending' | 'unknown' },
+    frozenPayload: Record<string, unknown>,
+  ) {
+    return (
+      recovery &&
+      !recoverFrozen &&
+      ((payment && externalKey && externalKey !== pending.operationKey) ||
+        !sameActionPayload(frozenPayload, pending.payload))
+    );
   }
 }
 

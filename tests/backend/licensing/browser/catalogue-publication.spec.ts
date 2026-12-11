@@ -1,3 +1,4 @@
+import { requiredValue } from './required-value';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
@@ -16,7 +17,7 @@ import {
   signInMerchant,
 } from './catalogue-publication-fixture';
 
-const evidence = process.env['CATALOGUE_PUBLICATION_EVIDENCE']!;
+const evidence = requiredValue(process.env['CATALOGUE_PUBLICATION_EVIDENCE']);
 
 async function dropConfirmationAfterCommit(page: Page, account: Enrolled): Promise<Enrolled> {
   const operation = new URL(page.url()).searchParams.get('publication');
@@ -38,6 +39,7 @@ async function dropConfirmationAfterCommit(page: Page, account: Enrolled): Promi
   return next.account;
 }
 
+// eslint-disable-next-line max-lines-per-function -- Keep the ordered journey in one browser session and trace.
 test('publishes a local plan after preview and preserves its immutable version after a successor', async ({ browser }) => {
   const adminContext = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   const merchantContext = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
@@ -79,7 +81,7 @@ test('publishes a local plan after preview and preserves its immutable version a
     await expect.poll(() => latestOffers).toMatchObject([{ versionNumber: 1, annualPricePaise: 1499000, membersPerShop: 5,
       developmentFixture: true, paymentConfirmationIsTaxInvoice: false }]);
     await shop.screenshot({ path: join(evidence, 'merchant-v1-mobile.png'), fullPage: true });
-    const original = (await history(admin)).find(row => row.snapshot.plan?.versionNumber === 1)!;
+    const original = requiredValue((await history(admin)).find(row => row.snapshot.plan?.versionNumber === 1));
     await admin.getByRole('button', { name: 'Close publication' }).click();
 
     await admin.getByText(name + ' · version 1 · published', { exact: true }).click();
@@ -104,12 +106,14 @@ test('publishes a local plan after preview and preserves its immutable version a
     await expect.poll(() => latestOffers).toMatchObject([{ versionNumber: 2, annualPricePaise: 1799000, membersPerShop: 7,
       developmentFixture: true, paymentConfirmationIsTaxInvoice: false }]);
     await shop.screenshot({ path: join(evidence, 'merchant-v2-mobile.png'), fullPage: true });
-    const archived = (await history(admin)).find(row => row.versionId === original.versionId)!;
+    const archived = requiredValue((await history(admin)).find(row => row.versionId === original.versionId));
     expect(archived.status).toBe('retired');
     expect(archived.snapshot).toEqual(original.snapshot);
     await expect(admin.getByText(name + ' · version 1 · retired', { exact: true })).toBeVisible();
     await admin.setViewportSize({ width: 390, height: 844 });
-    await admin.getByRole('region', { name: 'Publish catalogue version' }).screenshot({ path: join(evidence, 'admin-recovered-mobile.png') });
+    await admin.getByRole('region', { name: 'Publish catalogue version' }).screenshot(
+      { path: join(evidence, 'admin-recovered-mobile.png') }
+    );
     await shop.setViewportSize({ width: 1366, height: 900 });
     await shop.screenshot({ path: join(evidence, 'merchant-v2-desktop.png'), fullPage: true });
 

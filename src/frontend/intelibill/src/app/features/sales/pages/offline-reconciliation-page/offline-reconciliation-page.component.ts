@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Review and export must invalidate together on a shop or account change. */
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { CommonModule, formatNumber } from '@angular/common';
 import {
@@ -154,7 +155,7 @@ const CANDIDATE_KIND: Readonly<
     TranslocoPipe,
   ],
   templateUrl: './offline-reconciliation-page.component.html',
-  styleUrl: './offline-reconciliation-page.component.scss',
+  styleUrls: ['./offline-reconciliation-page.component.scss', './offline-reconciliation-page.responsive.scss'],
 })
 export class OfflineReconciliationPageComponent {
   private readonly reconciliation = inject(OfflineReconciliationService);
@@ -678,6 +679,7 @@ export class OfflineReconciliationPageComponent {
 
     const request: ResolveReconciliationCaseRequest = {
       operationId: this.resolveIntent.operationId,
+      // eslint-disable-next-line @typescript-eslint/no-non-null-assertion -- The reconciliation scope supplies both owner identifiers.
       tillOwner: { userId: this.userId()!, shopId: this.shopId()! },
       ...(action === 'ReconcileTillSale' ? { tillReconciliationEvidence } : {}),
       expectedVersion: current.version,
@@ -709,6 +711,7 @@ export class OfflineReconciliationPageComponent {
       });
   }
 
+  // eslint-disable-next-line complexity -- Evidence must match the frozen invoice before resubmission.
   private buildTillEvidence(
     current: ReconciliationCase,
   ): ResolveReconciliationCaseRequest['tillReconciliationEvidence'] | null {

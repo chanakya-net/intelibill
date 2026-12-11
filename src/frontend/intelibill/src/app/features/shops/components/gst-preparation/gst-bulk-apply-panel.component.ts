@@ -44,7 +44,7 @@ import { GstCataloguePreparationService } from '../../services/gst-catalogue-pre
           id="bulk-price-policy"
           class="ib-select"
           [value]="pricePolicy()"
-          (change)="onPricePolicyChange($any($event.target).value)"
+          (change)="onPricePolicySelection($event)"
         >
           <option value="KeepSellingPrice">{{ 'shops.gstPreparation.pricePolicy.keepSellingPrice' | transloco }}</option>
           <option value="AddGstToSellingPrice">{{ 'shops.gstPreparation.pricePolicy.addGstToSellingPrice' | transloco }}</option>
@@ -157,6 +157,11 @@ export class GstBulkApplyPanelComponent {
       if (!shopId || !scanId) return;
       this.loadPreview(shopId, scanId, activationRevision, excludedRowIds, policy);
     });
+  }
+
+  onPricePolicySelection(event: Event): void {
+    const select = event.target as HTMLSelectElement;
+    this.onPricePolicyChange(select.value as GstCataloguePricePolicy);
   }
 
   onPricePolicyChange(policy: GstCataloguePricePolicy): void {

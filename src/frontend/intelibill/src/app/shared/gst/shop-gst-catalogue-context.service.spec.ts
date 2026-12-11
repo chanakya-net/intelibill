@@ -14,6 +14,7 @@ import { ShopsActions } from '../../features/shops/state/shops.actions';
 import type { ShopDetails } from '../../features/shops/services/shop.service';
 import { ShopGstCatalogueContextService } from './shop-gst-catalogue-context.service';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('ShopGstCatalogueContextService', () => {
   const scope = signal({ userId: 'user', shopId: 'a', epoch: 1 });
   const session = signal({ activeShopId: 'a', shops: [{ shopId: 'a', role: 'Staff' }] });

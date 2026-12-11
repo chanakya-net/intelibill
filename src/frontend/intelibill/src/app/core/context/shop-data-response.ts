@@ -1,4 +1,4 @@
-import { HttpErrorResponse, HttpResponse } from '@angular/common/http';
+import { type HttpResponse, HttpErrorResponse } from '@angular/common/http';
 import { problemCode } from '@intelibill/api';
 import type { ShopContextService } from './shop-context.service';
 import type { ShopScope } from './shop-scope';
@@ -33,7 +33,24 @@ export function readTradingAuthorityRestriction(
   const decision = response.body as {
     schemaVersion?: number; shopId?: string; enforced?: boolean; authorityVerifiedAt?: string; validUntil?: string;
   } | null;
-  return decision?.schemaVersion === 1 && decision.shopId === shopId && decision.enforced === true &&
+  return unrestrictedDecision(decision, shopId);
+}
+
+function unrestrictedDecision(
+  decision: {
+    schemaVersion?: number;
+    shopId?: string;
+    enforced?: boolean;
+    authorityVerifiedAt?: string;
+    validUntil?: string;
+  } | null,
+  shopId: string,
+): boolean | undefined {
+  return decision?.schemaVersion === 1 &&
+    decision.shopId === shopId &&
+    decision.enforced === true &&
     Number.isFinite(Date.parse(decision.authorityVerifiedAt ?? '')) &&
-    Number.isFinite(Date.parse(decision.validUntil ?? '')) ? false : undefined;
+    Number.isFinite(Date.parse(decision.validUntil ?? ''))
+    ? false
+    : undefined;
 }

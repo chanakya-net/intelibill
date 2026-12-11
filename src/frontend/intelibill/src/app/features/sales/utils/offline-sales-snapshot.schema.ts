@@ -188,11 +188,16 @@ function hasStatus(value: unknown, statuses: readonly string[]): value is string
 
 export function isOfflineSalesSnapshotMetadata(value: unknown): value is OfflineSalesSnapshotMetadata {
   if (!isObjectRecord(value)) return false;
-  return isNonEmptyString(value['snapshotId'])
-    && isNonEmptyString(value['shopId'])
-    && [1, 2, 3, 4].includes(value['schemaVersion'] as number)
-    && (value['schemaVersion'] !== 4 || (isValidShopZone(value['businessTimeZoneId']) && Number.isSafeInteger(value['catalogVersion']) && (value['catalogVersion'] as number) > 0))
-    && isString(value['startedAt']);
+  return (
+    isNonEmptyString(value['snapshotId']) &&
+    isNonEmptyString(value['shopId']) &&
+    [1, 2, 3, 4].includes(value['schemaVersion'] as number) &&
+    (value['schemaVersion'] !== 4 ||
+      (isValidShopZone(value['businessTimeZoneId']) &&
+        Number.isSafeInteger(value['catalogVersion']) &&
+        (value['catalogVersion'] as number) > 0)) &&
+    isString(value['startedAt'])
+  );
 }
 
 export function isOfflineSalesSnapshotAttemptStatus(value: unknown): value is OfflineSalesSnapshotAttemptStatus {
@@ -223,19 +228,51 @@ export function configureOfflineSalesSnapshotSchema(database: IDBDatabase): void
 
 export function isValidShopZone(value: unknown): value is string {
   if (typeof value !== 'string' || !value) return false;
-  try { new Intl.DateTimeFormat('en', { timeZone: value }).format(); return true; } catch { return false; }
+  try {
+    new Intl.DateTimeFormat('en', { timeZone: value }).format();
+    return true;
+  } catch {
+    return false;
+  }
 }
+type ExpiryAuthority = OfflineSellableBatchSnapshot & {
+  readonly expiryEvidenceId: string;
+  readonly effectivePolicy: ExpiryPolicy;
+  readonly physicalQuantity: number;
+  readonly quarantinedQuantity: number;
+  readonly availableQuantity: number;
+  readonly batchVersion: number;
+  readonly expiryCapturedAt: string;
+  readonly expiryEvidenceExpiresAt: string;
+};
+
 /** Only complete authority may be used for a newly issued invoice. Legacy rows remain readable. */
-export function hasOfflineExpiryAuthority(batch: OfflineSellableBatchSnapshot, catalogVersion: number): boolean {
+export function hasOfflineExpiryAuthority(
+  batch: OfflineSellableBatchSnapshot,
+  catalogVersion: number,
+): batch is ExpiryAuthority {
   return Object.hasOwn(batch, 'expiryDate') && Object.hasOwn(batch, 'manufacturingDate')
     && isNullableDateOnly(batch.expiryDate) && isNullableDateOnly(batch.manufacturingDate)
     && !!batch.expiryEvidenceId && isExpiryPolicy(batch.effectivePolicy) && batch.effectivePolicy.version <= catalogVersion
-    && Number.isFinite(batch.physicalQuantity) && Number.isFinite(batch.quarantinedQuantity) && Number.isFinite(batch.availableQuantity)
-    && batch.physicalQuantity! >= 0 && batch.quarantinedQuantity! >= 0 && batch.quarantinedQuantity! <= batch.physicalQuantity!
-    && batch.availableQuantity! >= 0 && batch.availableQuantity! <= batch.physicalQuantity! - batch.quarantinedQuantity! + 0.0000001
-    && Number.isInteger(batch.batchVersion) && batch.batchVersion! > 0
-    && Number.isFinite(Date.parse(batch.expiryCapturedAt ?? '')) && Number.isFinite(Date.parse(batch.expiryEvidenceExpiresAt ?? ''))
-    && Date.parse(batch.expiryCapturedAt!) < Date.parse(batch.expiryEvidenceExpiresAt!);
+    && hasConsistentStock(batch) && hasOrderedExpiryEvidence(batch);
+}
+
+function finiteQuantity(value: unknown): value is number {
+  return Number.isFinite(value);
+}
+
+function hasConsistentStock(batch: OfflineSellableBatchSnapshot): boolean {
+  const { physicalQuantity, quarantinedQuantity, availableQuantity, batchVersion } = batch;
+  return finiteQuantity(physicalQuantity) && finiteQuantity(quarantinedQuantity) && finiteQuantity(availableQuantity)
+    && physicalQuantity >= 0 && quarantinedQuantity >= 0 && quarantinedQuantity <= physicalQuantity
+    && availableQuantity >= 0 && availableQuantity <= physicalQuantity - quarantinedQuantity + 0.0000001
+    && typeof batchVersion === 'number' && Number.isInteger(batchVersion) && batchVersion > 0;
+}
+
+function hasOrderedExpiryEvidence(batch: OfflineSellableBatchSnapshot): boolean {
+  const captured = Date.parse(batch.expiryCapturedAt ?? '');
+  const expires = Date.parse(batch.expiryEvidenceExpiresAt ?? '');
+  return Number.isFinite(captured) && Number.isFinite(expires) && captured < expires;
 }
 
 /** Captured DateOnly facts must distinguish known undated from an omitted/invalid wire field. */

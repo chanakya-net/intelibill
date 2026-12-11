@@ -6,7 +6,7 @@ import { TranslocoService } from '@jsverse/transloco';
 
 import { AuthStorage } from '../auth/auth.storage';
 import { AppShellActions } from '../state/app-shell.actions';
-import { RootState } from '../state/app.state';
+import type { RootState } from '../state/app.state';
 import { DEFAULT_LANGUAGE, SUPPORTED_LANGUAGES } from './language.constants';
 
 @Injectable({ providedIn: 'root' })

@@ -1,4 +1,5 @@
-import { signal, Signal } from '@angular/core';
+import type { Signal } from '@angular/core';
+import { signal } from '@angular/core';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
@@ -18,6 +19,7 @@ import {
 } from '../state/users.selectors';
 import { AccountSecurityPageComponent } from './account-security-page.component';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('AccountSecurityPageComponent', () => {
   const auth = {
     session: () => ({

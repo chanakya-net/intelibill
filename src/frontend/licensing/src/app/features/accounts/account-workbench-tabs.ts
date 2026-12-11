@@ -1,4 +1,4 @@
-import { TranslocoService } from '@jsverse/transloco';
+import type { TranslocoService } from '@jsverse/transloco';
 import type { WorkspaceTabItem } from '../../core/ui/workspace-tabs.component';
 import type { LinkedFocus } from './linked-attention-link';
 

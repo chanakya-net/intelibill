@@ -1,7 +1,7 @@
 import { discountCapacityPaise, discountCeilingFromPaise } from '../services/offline-sale-economics';
 import { MONEY_SCALE, PERCENT_SCALE, fromScaled, percentOf, toScaled } from '../services/offline-money.math';
 import { NewSalePageDiscountActionsService } from './new-sale-page.discount-actions.service';
-import { CartItem } from '../services/sale-cart-state.service';
+import type { CartItem } from '../services/sale-cart-state.service';
 
 export abstract class NewSalePageDiscountValidationService extends NewSalePageDiscountActionsService {
   revalidateDiscountsAgainstPreview(): void {
@@ -42,43 +42,7 @@ export abstract class NewSalePageDiscountValidationService extends NewSalePageDi
       return;
     }
 
-    const updatesByKey: Record<
-      string,
-      { nextType: 0 | 1 | 2; nextValue: number; nextError: string } | undefined
-    > = {};
-
-    for (const item of cart) {
-      const key = item.clientLineKey;
-      if (!key) continue;
-
-      const currentType = (item.itemDiscountType ?? 0) as 0 | 1 | 2;
-      if (currentType === 0) {
-        updatesByKey[key] = { nextType: 0, nextValue: 0, nextError: '' };
-        continue;
-      }
-
-      const limits = this.getLineDiscountLimits(key);
-      const maxAllowed = currentType === 1 ? limits.maxPercent : limits.maxFlat;
-      const isAllowed = Number.isFinite(maxAllowed) ? maxAllowed > 0 : true;
-
-      if (!isAllowed) {
-        updatesByKey[key] = { nextType: 0, nextValue: 0, nextError: '' };
-        continue;
-      }
-
-      const normalized = this.roundAmount(Math.max(0, Number(item.itemDiscountValue ?? 0)));
-      if (Number.isFinite(maxAllowed) && normalized > maxAllowed) {
-        updatesByKey[key] = {
-          nextType: currentType,
-          nextValue: this.roundAmount(maxAllowed),
-          nextError: '',
-        };
-        continue;
-      }
-
-      updatesByKey[key] = { nextType: currentType, nextValue: normalized, nextError: '' };
-    }
-
+    const updatesByKey = this.lineDiscountUpdates(cart);
     let needsCartUpdate = false;
     let needsErrorUpdate = false;
 
@@ -116,6 +80,47 @@ export abstract class NewSalePageDiscountValidationService extends NewSalePageDi
           }))
       );
     }
+  }
+
+  private lineDiscountUpdates(cart: readonly CartItem[]) {
+    const updatesByKey: Record<
+      string,
+      { nextType: 0 | 1 | 2; nextValue: number; nextError: string } | undefined
+    > = {};
+
+    for (const item of cart) {
+      const key = item.clientLineKey;
+      if (!key) continue;
+
+      const currentType = (item.itemDiscountType ?? 0) as 0 | 1 | 2;
+      if (currentType === 0) {
+        updatesByKey[key] = { nextType: 0, nextValue: 0, nextError: '' };
+        continue;
+      }
+
+      const limits = this.getLineDiscountLimits(key);
+      const maxAllowed = currentType === 1 ? limits.maxPercent : limits.maxFlat;
+      const isAllowed = Number.isFinite(maxAllowed) ? maxAllowed > 0 : true;
+
+      if (!isAllowed) {
+        updatesByKey[key] = { nextType: 0, nextValue: 0, nextError: '' };
+        continue;
+      }
+
+      const normalized = this.roundAmount(Math.max(0, Number(item.itemDiscountValue ?? 0)));
+      if (Number.isFinite(maxAllowed) && normalized > maxAllowed) {
+        updatesByKey[key] = {
+          nextType: currentType,
+          nextValue: this.roundAmount(maxAllowed),
+          nextError: '',
+        };
+        continue;
+      }
+
+      updatesByKey[key] = { nextType: currentType, nextValue: normalized, nextError: '' };
+    }
+
+    return updatesByKey;
   }
 
   revalidateLineOverrides(cart: readonly CartItem[]): boolean {
@@ -191,8 +196,19 @@ export abstract class NewSalePageDiscountValidationService extends NewSalePageDi
       return { isEligible: false, maxFlat: 0, maxPercent: 0 };
     }
 
-    const totalCapacity = preview.lines.reduce((sum, line) => line.lineType === 'Service' ? sum : sum + discountCapacityPaise(
-      Number(line.preTaxAmountBeforeDiscount ?? 0), Number(line.quantity ?? 0), Number(line.costPrice ?? 0), Number(line.itemDiscountAmount ?? 0)), 0n);
+    const totalCapacity = preview.lines.reduce(
+      (sum, line) =>
+        line.lineType === 'Service'
+          ? sum
+          : sum +
+            discountCapacityPaise(
+              Number(line.preTaxAmountBeforeDiscount ?? 0),
+              Number(line.quantity ?? 0),
+              Number(line.costPrice ?? 0),
+              Number(line.itemDiscountAmount ?? 0),
+            ),
+      0n,
+    );
     const subtotalPaise = toScaled(eligibleSubtotal, MONEY_SCALE);
     let { maxFlat, maxPercent } = discountCeilingFromPaise(totalCapacity, subtotalPaise);
 

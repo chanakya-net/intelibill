@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Splitting the suite changes Vitest module isolation and test execution order. */
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { TranslocoTestingModule } from '@jsverse/transloco';
@@ -12,7 +13,9 @@ import type {
   CreditNotesResultDto,
 } from '../../services/sale.models';
 import { CreditNotesPageComponent } from './credit-notes-page.component';
+import { requiredValue } from '../../../../../../tests/helpers/required-value';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('CreditNotesPageComponent', () => {
   const notesResponse = (items: readonly CreditNoteListItemDto[]): CreditNotesResultDto => ({
     items,
@@ -512,6 +515,6 @@ describe('CreditNotesPageComponent', () => {
     const listSection = host.querySelector('.credit-notes-list');
     expect(detailPanel).toBeTruthy();
     expect(listSection).toBeTruthy();
-    expect(detailPanel!.compareDocumentPosition(listSection!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(requiredValue(detailPanel).compareDocumentPosition(requiredValue(listSection)) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 });

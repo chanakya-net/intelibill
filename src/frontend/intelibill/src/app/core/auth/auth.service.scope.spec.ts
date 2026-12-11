@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 
-import { AccessScopeResult } from './auth.models';
+import type { AccessScopeResult } from './auth.models';
 import { buildSession, createAuthServiceTestHarness, FakeBroadcastChannel } from './auth.service.test-utils';
 import { readScopeVersion } from './auth-session.service';
 import { ShopContextService } from '../context/shop-context.service';
-import { ScopeChange } from '../context/shop-scope';
+import type { ScopeChange } from '../context/shop-scope';
 
 const shops = [
   { shopId: 'shop-a', shopName: 'A', role: 'Owner', isDefault: true, lastUsedAt: null },
@@ -29,6 +29,7 @@ function scopeResult(overrides?: Partial<AccessScopeResult>): AccessScopeResult 
   };
 }
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('AuthService scope transitions', () => {
   const t = createAuthServiceTestHarness();
 

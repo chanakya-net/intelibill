@@ -1,9 +1,9 @@
 import { NewSalePageSearchCustomerService } from './new-sale-page.search-customer.service';
-import { QUANTITY_REFUSAL_MESSAGE_KEYS, QuantityRefusalLine } from './new-sale-page.state.service';
-import { AvailableBatchDto } from '../../inventory/services/inventory.models';
-import { PAYMENT_METHOD_VALUES, PaymentMethod } from '../services/sale.models';
+import { type QuantityRefusalLine, QUANTITY_REFUSAL_MESSAGE_KEYS } from './new-sale-page.state.service';
+import type { AvailableBatchDto } from '../../inventory/services/inventory.models';
+import { type PaymentMethod, PAYMENT_METHOD_VALUES } from '../services/sale.models';
 import type { QuantityChangeResult } from '../services/sale-cart-state.service';
-import {
+import type {
   CartLineNumberEvent,
   CartLineTextEvent,
   CartQuantityChangedEvent,

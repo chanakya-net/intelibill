@@ -6,8 +6,8 @@ import { vi } from 'vitest';
 import { ShopContextService } from '../../../../core/context/shop-context.service';
 import { LocaleFormattingService } from '../../../../core/i18n/locale-formatting.service';
 import { NetworkStatusService } from '../../../../core/services/network-status.service';
+import type { OfflineSalesDeviceSettings } from '../../../../core/storage/offline-sales-device-settings.storage';
 import {
-  OfflineSalesDeviceSettings,
   OfflineSalesDeviceSettingsStorage,
 } from '../../../../core/storage/offline-sales-device-settings.storage';
 import {
@@ -17,6 +17,7 @@ import {
 import { OfflineSalesDeviceEnablementService } from '../../../sales/services/offline-sales-device-enablement.service';
 import { ShopOfflineDeviceSettingsComponent } from './shop-offline-device-settings.component';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('ShopOfflineDeviceSettingsComponent', () => {
   let stored: OfflineSalesDeviceSettings | null = null;
   const canReachApi = signal(true);

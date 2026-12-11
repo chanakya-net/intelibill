@@ -12,9 +12,11 @@ import { paymentLink, refundLink, workflowLinks } from './account-timeline-page.
 
 import { accountA, accountB, shop, overview, row, page, setup, settle, testId } from './account-timeline-test-fixture';
 import { timelineLinks } from './account-timeline-links';
+import { requiredValue } from '../../../../tests/helpers/required-value';
 
 afterEach(() => TestBed.resetTestingModule());
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('AccountTimelinePageComponent', () => {
   it('renders only the sections the server authorised, with labelled exact source times', async () => {
     const { fixture, el } = setup({
@@ -45,7 +47,7 @@ describe('AccountTimelinePageComponent', () => {
       ...base,
       items: [{
         ...base.items[0],
-        propagation: { ...base.items[0].propagation!, enforcementActivatedAt: activatedAt },
+        propagation: { ...requiredValue(base.items[0].propagation), enforcementActivatedAt: activatedAt },
       }],
     };
     const { fixture, el } = setup({
@@ -118,7 +120,7 @@ describe('AccountTimelinePageComponent', () => {
     const { fixture, el } = setup({ overview: vi.fn(() => of(overview(accountA, ['Access']))), timeline });
     await fixture.whenStable();
     fixture.detectChanges();
-    const more = () => el.querySelector<HTMLButtonElement>('[data-testid="timeline-more"]')!;
+    const more = () => requiredValue(el.querySelector<HTMLButtonElement>('[data-testid="timeline-more"]'));
     expect(more().tagName).toBe('BUTTON');
     more().click();
     await fixture.whenStable();
@@ -137,7 +139,7 @@ describe('AccountTimelinePageComponent', () => {
     await fixture.whenStable();
     fixture.detectChanges();
     expect(el.querySelector('[data-testid="timeline-unavailable"]')?.textContent).toContain('This is not an expiry.');
-    el.querySelector<HTMLButtonElement>('[data-testid="timeline-unavailable"] button')!.click();
+    requiredValue(el.querySelector<HTMLButtonElement>('[data-testid="timeline-unavailable"] button')).click();
     expect(overviewRead).toHaveBeenCalledTimes(2);
   });
 
@@ -183,6 +185,7 @@ describe('AccountTimelinePageComponent', () => {
   });
 });
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('AccountTimelinePageComponent operator facts and lifetime', () => {
   it('renders price, evidence, revision, basis after the change, account closure and row detail for a commercial grant', async () => {
     const view = { ...overview(accountA, ['Access', 'Commercial', 'Finance', 'Closures', 'Propagation']),
@@ -265,7 +268,7 @@ describe('AccountTimelinePageComponent operator facts and lifetime', () => {
       ? of(page([row('a')], 'cursor-1')) : throwError(() => new HttpErrorResponse({ status: 401 })));
     const { fixture, el } = setup({ overview: vi.fn(() => of(overview(accountA, ['Access']))), timeline });
     await settle(fixture);
-    el.querySelector<HTMLButtonElement>('[data-testid="timeline-more"]')!.click();
+    requiredValue(el.querySelector<HTMLButtonElement>('[data-testid="timeline-more"]')).click();
     await settle(fixture);
     expect(testId(el, 'timeline-more')).toBeNull();
     expect(testId(el, 'access-overview')).toBeNull();
@@ -279,7 +282,7 @@ describe('AccountTimelinePageComponent operator facts and lifetime', () => {
       : after === 'shops-1' ? of(second) : throwError(() => new HttpErrorResponse({ status: 409 })));
     const { fixture, el } = setup({ overview: overviewRead, timeline: vi.fn(() => of(page([]))) });
     await settle(fixture);
-    const next = el.querySelector<HTMLButtonElement>('[data-testid="overview-next"]')!;
+    const next = requiredValue(el.querySelector<HTMLButtonElement>('[data-testid="overview-next"]'));
     expect(next.tagName).toBe('BUTTON');
     next.click();
     await settle(fixture);
@@ -287,7 +290,7 @@ describe('AccountTimelinePageComponent operator facts and lifetime', () => {
     expect(el.textContent).not.toContain('North Shop');
     expect(testId(el, 'overview-evaluated-at')?.textContent).toContain('00:00:00.5 IST');
     expect(overviewRead).toHaveBeenLastCalledWith(accountA, null, 'shops-1');
-    el.querySelector<HTMLButtonElement>('[data-testid="overview-first"]')!.click();
+    requiredValue(el.querySelector<HTMLButtonElement>('[data-testid="overview-first"]')).click();
     await settle(fixture);
     expect(el.textContent).toContain('North Shop');
   });
@@ -298,7 +301,7 @@ describe('AccountTimelinePageComponent operator facts and lifetime', () => {
       : throwError(() => new HttpErrorResponse({ status: 409 })));
     const { fixture, el } = setup({ overview: overviewRead, timeline: vi.fn(() => of(page([]))) });
     await settle(fixture);
-    el.querySelector<HTMLButtonElement>('[data-testid="overview-next"]')!.click();
+    requiredValue(el.querySelector<HTMLButtonElement>('[data-testid="overview-next"]')).click();
     await settle(fixture);
     expect(overviewRead.mock.calls.map(call => call[2] ?? null)).toEqual([null, 'stale', null]);
     expect(el.textContent).toContain('North Shop');
@@ -306,6 +309,7 @@ describe('AccountTimelinePageComponent operator facts and lifetime', () => {
   });
 });
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('Persisted reporting authority and workflow scope', () => {
   const paid: AccessOverview['partitions'] = ['Access', 'Commercial', 'Finance', 'Closures', 'Propagation'];
   const support: AccessOverview['partitions'] = ['Access', 'Restrictions', 'Closures', 'Devices', 'Propagation'];

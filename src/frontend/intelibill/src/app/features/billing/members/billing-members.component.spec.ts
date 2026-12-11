@@ -10,7 +10,9 @@ import { API_BASE_URL } from '../../../core/auth/auth.constants';
 import { AuthService } from '../../../core/auth/auth.service';
 import { stubMemoryStorage } from '../billing.test-utils';
 import { BillingMembersComponent } from './billing-members.component';
+import { requiredValue } from '../../../../../tests/helpers/required-value';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('BillingMembersComponent', () => {
   const accountId = 'billing-fixture';
   const manager = {
@@ -67,14 +69,14 @@ describe('BillingMembersComponent', () => {
     const root = fixture.nativeElement as HTMLElement;
     expect(root.querySelectorAll('[data-testid="billing-member-row"]')[1].textContent).toContain('Shared manager name');
     expect(root.querySelectorAll('[data-testid="billing-member-row"]')[1].textContent).toContain('MEM-7K3M-P9X2');
-    const form = root.querySelector<HTMLFormElement>('[data-testid="billing-find-member"]')!;
-    form.querySelector('input')!.value = 'verified-fixture@example.test';
+    const form = requiredValue(root.querySelector<HTMLFormElement>('[data-testid="billing-find-member"]'));
+    requiredValue(form.querySelector('input')).value = 'verified-fixture@example.test';
     form.dispatchEvent(new Event('submit', { cancelable: true }));
     const request = http.expectOne({ method: 'POST', url: `${accountUrl}/members/lookup` });
     expect(request.request.body).toEqual({ recipientKind: 'email', recipient: 'verified-fixture@example.test' });
     request.flush({ member: manager });
     fixture.detectChanges();
-    const result = root.querySelector<HTMLButtonElement>('[data-testid="billing-found-member"]')!;
+    const result = requiredValue(root.querySelector<HTMLButtonElement>('[data-testid="billing-found-member"]'));
     expect(result.parentElement?.textContent).toContain('MEM-7K3M-P9X2');
     result.click();
     fixture.detectChanges();
@@ -85,9 +87,9 @@ describe('BillingMembersComponent', () => {
   it('repeats the same issue request after an unknown outcome', () => {
     const fixture = render(3);
     const root = fixture.nativeElement as HTMLElement;
-    const input = root.querySelector<HTMLInputElement>('[data-testid="billing-invite-recipient"]')!;
+    const input = requiredValue(root.querySelector<HTMLInputElement>('[data-testid="billing-invite-recipient"]'));
     input.value = 'verified-fixture@example.test';
-    const form = input.form!;
+    const form = requiredValue(input.form);
     form.dispatchEvent(new Event('submit'));
     const first = http.expectOne({ method: 'POST', url: `${accountUrl}/invitations` });
     expect(first.request.body).toMatchObject({ expectedOwnerRevision: 3, recipientKind: 'email', recipient: input.value });
@@ -110,16 +112,16 @@ describe('BillingMembersComponent', () => {
     const path = `${accountUrl}/members/member-b/remove`;
     const removal = root.querySelector<HTMLButtonElement>('[data-testid="billing-remove-manager"]');
     expect(removal).not.toBeNull();
-    removal!.click();
+    requiredValue(removal).click();
     fixture.detectChanges();
-    document.querySelector<HTMLButtonElement>('[data-testid="billing-remove-cancel"]')!.click();
+    requiredValue(document.querySelector<HTMLButtonElement>('[data-testid="billing-remove-cancel"]')).click();
     fixture.detectChanges();
     http.expectNone(path);
 
-    removal!.click();
+    requiredValue(removal).click();
     fixture.detectChanges();
-    const form = document.querySelector<HTMLFormElement>('[data-testid="billing-remove-form"]')!;
-    const reason = form.querySelector('textarea')!;
+    const form = requiredValue(document.querySelector<HTMLFormElement>('[data-testid="billing-remove-form"]'));
+    const reason = requiredValue(form.querySelector('textarea'));
     reason.value = 'Delegation ended';
     form.dispatchEvent(new Event('submit', { cancelable: true }));
     const first = http.expectOne({ method: 'POST', url: path });

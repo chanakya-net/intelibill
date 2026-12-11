@@ -1,3 +1,4 @@
+import { writeEvidence } from './evidence';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type BrowserContext, type Page, type Response } from '@playwright/test';
@@ -196,6 +197,7 @@ async function storageHasDelegation(page: Page, context: BrowserContext): Promis
   return hasDelegation(storage) || (await context.cookies()).some((cookie) => hasDelegation(cookie.value));
 }
 
+// eslint-disable-next-line max-lines-per-function -- Keep the ordered journey in one browser session and trace.
 test('a verified merchant explicitly creates and lists billing accounts it alone owns', async ({ browser }) => {
   const merchant = loopback('MERCHANT_WEB');
   const licensing = loopback('LICENSING_API');
@@ -302,7 +304,7 @@ test('a verified merchant explicitly creates and lists billing accounts it alone
     accountIds, createdPastFirstPage, listedAfterPaginationReload: 101,
   };
   writeFileSync(join(setting('EVIDENCE'), 'observations.json'), JSON.stringify(summary, null, 2), { mode: 0o600 });
-  console.log(JSON.stringify(summary));
+  writeEvidence(JSON.stringify(summary));
   await contextA.close();
   await contextB.close();
   await contextC.close();

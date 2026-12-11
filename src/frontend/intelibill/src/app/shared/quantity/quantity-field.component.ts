@@ -3,7 +3,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 
 import {
-  QuantityInputError,
+  type QuantityInputError,
   formatQuantity,
   parseQuantityInput,
   quantityStep,
@@ -44,12 +44,17 @@ export class QuantityFieldComponent {
   /** Let the enclosing form handle Enter when its submit action commits this quantity. */
   readonly commitOnEnter = input(true);
   readonly descriptionId = input<string | null>(null);
-  protected readonly describedBy = computed(() => [this.descriptionId(), this.error() ? this.errorId() : null].filter(Boolean).join(' ') || null);
+  protected readonly describedBy = computed(
+    () => [this.descriptionId(), this.error() ? this.errorId() : null].filter(Boolean).join(' ') || null,
+  );
 
   readonly committed = output<number>();
 
   /** Text typed since the last commit; null while the field shows `value`. A new `value` replaces it. */
-  private readonly draft = linkedSignal<number, string | null>({ source: this.value, computation: () => null });
+  private readonly draft = linkedSignal<number, string | null>({
+    source: this.value,
+    computation: () => null,
+  });
   /** Why the last commit was refused; cleared when the value, unit or limit changes. */
   protected readonly error = linkedSignal<unknown, QuantityFieldError | null>({
     source: () => [this.value(), this.scale(), this.max()],
@@ -110,7 +115,9 @@ export class QuantityFieldComponent {
 
   protected errorKey(error: QuantityFieldError): string {
     if (error === 'tooPrecise') {
-      return this.scale() > 0 ? 'common.quantity.errors.tooPrecise' : 'common.quantity.errors.tooPreciseWhole';
+      return this.scale() > 0
+        ? 'common.quantity.errors.tooPrecise'
+        : 'common.quantity.errors.tooPreciseWhole';
     }
     return QUANTITY_FIELD_ERROR_KEYS[error];
   }

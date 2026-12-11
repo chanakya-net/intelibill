@@ -76,6 +76,7 @@ const baseQuote: Quote = {
   acceptance: null,
 };
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('checkout-prefill.util', () => {
   it('pre-selects plan, period and active open shop from query params and builds auto-quote', () => {
     const query = convertToParamMap({ plan: basicPlan.versionId, period: 'Year', auto: '1' });
@@ -154,15 +155,7 @@ describe('checkout-prefill.util', () => {
       ...baseQuote,
       acceptance: { operationKey: id(9), snapshotHash: baseQuote.snapshotHash, acceptedAt: '2026-12-01T00:02:00Z' },
     };
-    const pendingDraft: PaymentDraft = {
-      schemaVersion: 1,
-      userId: scope.userId,
-      account: scope.account,
-      order: baseQuote.orderId,
-      command: null,
-      attempt: id(9),
-      state: 'pending',
-    };
+    const pendingDraft: PaymentDraft = pendingPaymentDraft();
     const verifiedDraft: PaymentDraft = { ...pendingDraft, state: 'verified' };
 
     expect(shouldReplaceHubDraft(yearQuery, acceptedQuote, pendingDraft, now)).toBe(false);
@@ -223,4 +216,16 @@ describe('checkout-prefill.util', () => {
     };
     expect(shouldReplaceHubDraft(yearQuery, acceptedQuote, null, now, fulfilledExternally)).toBe(true);
   });
+
+  function pendingPaymentDraft(): PaymentDraft {
+    return {
+      schemaVersion: 1,
+      userId: scope.userId,
+      account: scope.account,
+      order: baseQuote.orderId,
+      command: null,
+      attempt: id(9),
+      state: 'pending',
+    };
+  }
 });

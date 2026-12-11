@@ -1,4 +1,4 @@
-import { Customer } from '../services/customer.service';
+import type { Customer } from '../services/customer.service';
 import { CustomersActions } from './customers.actions';
 import { customersAdapter, customersReducer } from './customers.reducer';
 
@@ -27,6 +27,7 @@ const customerB: Customer = {
   currentMonthRevenue: 200,
 };
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('customersReducer', () => {
   const initial = customersReducer(undefined, { type: '@@INIT' } as never);
 

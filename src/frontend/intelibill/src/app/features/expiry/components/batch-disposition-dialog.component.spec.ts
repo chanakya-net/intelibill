@@ -19,6 +19,7 @@ import {
   OperatingAccessHintService,
   operatingAccessErrorKey,
 } from '../../billing/status/operating-access-hint.service';
+import { requiredValue } from '../../../../../tests/helpers/required-value';
 
 const expiredKey = OPERATING_ACCESS_ERROR_KEYS['Licence.Expired'];
 const securityKey = OPERATING_ACCESS_ERROR_KEYS['Licence.SecuritySuspended'];
@@ -128,6 +129,7 @@ function setup(reasonCode = 'Expiry.RequiredDateMissing') {
     blockingMessage: access.blockingMessage,
   };
 }
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('quarantined lot Release flow', () => {
   it('releases a fully quarantined missing-date root after a separate date correction', async () => {
     const { fixture, component, execute } = setup();
@@ -155,14 +157,14 @@ describe('quarantined lot Release flow', () => {
     expect(component.canRelease()).toBe(false);
     component.current = {
       ...batch,
-      sellability: { ...batch.sellability!, reasonCode: 'Item.Inactive' },
+      sellability: { ...requiredValue(batch.sellability), reasonCode: 'Item.Inactive' },
     };
     expect(component.canRelease()).toBe(false);
-    component.current = { ...batch, sellability: { ...batch.sellability!, catalogVersion: 2 } };
+    component.current = { ...batch, sellability: { ...requiredValue(batch.sellability), catalogVersion: 2 } };
     expect(component.canRelease()).toBe(false);
     component.current = {
       ...batch,
-      sellability: { ...batch.sellability!, businessDate: '2020-01-01' },
+      sellability: { ...requiredValue(batch.sellability), businessDate: '2020-01-01' },
     };
     expect(component.canRelease()).toBe(false);
     expect(execute).not.toHaveBeenCalled();
@@ -247,7 +249,7 @@ describe('quarantined lot Release flow', () => {
     component.selectRoot('root');
     component.reason = 'Safety disposal';
     execute.mockImplementationOnce(() => {
-      scope.set({ ...scope()!, epoch: 2 });
+      scope.set({ ...requiredValue(scope()), epoch: 2 });
       return throwError(() => refusal('Licence.Expired', 403));
     });
     await component.submit();

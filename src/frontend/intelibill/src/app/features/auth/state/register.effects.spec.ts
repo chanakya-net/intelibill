@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
-import { Action } from '@ngrx/store';
+import type { Action } from '@ngrx/store';
 import { Actions } from '@ngrx/effects';
 import { Subject, firstValueFrom, of, throwError } from 'rxjs';
 import { AuthService } from '../../../core/auth/auth.service';

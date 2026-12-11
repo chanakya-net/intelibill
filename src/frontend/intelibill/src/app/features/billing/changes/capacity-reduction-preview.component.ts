@@ -16,16 +16,30 @@ import { BillingAccountService } from '../services/billing-account.service';
 import { formatBillingInstant, type SubscriptionTermStatus } from '../status/subscription-status.models';
 import { CapacityReductionDrafts, InvalidCapacityReductionDraft } from './capacity-reduction-drafts';
 import {
-  CapacityReductionService, isValidSchedule, matchesPreviewRequest, type CapacityReductionPreview,
-  type CapacityReductionShop, type CreateCapacityReductionPreview, type ScheduleCapacityReduction,
+  CapacityReductionService,
+  isValidSchedule,
+  matchesPreviewRequest,
+  type CapacityReductionPreview,
+  type CapacityReductionShop,
+  type CreateCapacityReductionPreview,
+  type ScheduleCapacityReduction,
   type ScheduledCapacityReduction,
 } from './capacity-reduction.service';
 
 type ReductionView =
   | { readonly kind: 'hidden' | 'closed' | 'loading' }
   | { readonly kind: 'form'; readonly plans: readonly PublishedPlan[] }
-  | { readonly kind: 'preview'; readonly preview: CapacityReductionPreview; readonly shops: readonly CapacityReductionShop[] }
-  | { readonly kind: 'scheduled'; readonly schedule: ScheduledCapacityReduction; readonly shops: readonly CapacityReductionShop[]; readonly errorCode?: string }
+  | {
+      readonly kind: 'preview';
+      readonly preview: CapacityReductionPreview;
+      readonly shops: readonly CapacityReductionShop[];
+    }
+  | {
+      readonly kind: 'scheduled';
+      readonly schedule: ScheduledCapacityReduction;
+      readonly shops: readonly CapacityReductionShop[];
+      readonly errorCode?: string;
+    }
   | { readonly kind: 'failed'; readonly code: string };
 
 const knownCodes: Readonly<Record<string, string>> = {

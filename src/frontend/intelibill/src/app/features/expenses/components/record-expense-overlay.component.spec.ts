@@ -8,7 +8,9 @@ import { TranslocoTestingModule } from '@jsverse/transloco';
 
 import { ExpensesFacade } from '../state/expenses.facade';
 import { RecordExpenseOverlayComponent } from './record-expense-overlay.component';
+import { requiredValue } from '../../../../../tests/helpers/required-value';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('RecordExpenseOverlayComponent', () => {
   const mockCategories = [
     { id: 'cat-1', name: 'Rent' },
@@ -75,16 +77,29 @@ describe('RecordExpenseOverlayComponent', () => {
     fixture.detectChanges();
     const form = fixture.componentInstance.form;
     form.patchValue({ paidTo: mode === 'server' ? 'Payee' : '', amount: mode === 'server' ? 1 : 0 });
-    if (mode !== 'server') { form.controls.paidTo.markAsTouched(); form.controls.amount.markAsTouched(); }
-    if (mode !== 'local') localizedError.set({ messageKey: 'apiErrors.validationFailed', params: {}, fieldErrors: ['paidTo','amount'].map(field => ({field, messageKey:'apiErrors.invalidField', params: {}})) });
+    if (mode !== 'server') {
+      form.controls.paidTo.markAsTouched();
+      form.controls.amount.markAsTouched();
+    }
+    if (mode !== 'local')
+      localizedError.set({
+        messageKey: 'apiErrors.validationFailed',
+        params: {},
+        fieldErrors: ['paidTo','amount'].map(field => ({field, messageKey:'apiErrors.invalidField', params: {}}))
+      });
     fixture.detectChanges();
-    for (const [field, selector, localId] of [['paidTo','input[formcontrolname="paidTo"]','record-paid-to-error'],['amount','input[formcontrolname="amount"]','record-amount-error']]) {
+    for (const [field, selector, localId] of [
+      ['paidTo','input[formcontrolname="paidTo"]','record-paid-to-error'],
+      ['amount','input[formcontrolname="amount"]','record-amount-error']
+    ]) {
       const input = document.querySelector(`[role="dialog"] ${selector}`) as HTMLInputElement;
       expect(input.getAttribute('aria-invalid')).toBe('true');
       const ids = input.getAttribute('aria-describedby')?.split(' ') ?? [];
       expect(ids).toHaveLength(mode === 'both' ? 2 : 1);
-      if (mode !== 'server') expect(ids).toContain(localId);
-      if (mode !== 'local') expect(ids).toContain('record-expense-overlay-' + field + '-error');
+      if (mode !== 'server')
+        expect(ids).toContain(localId);
+      if (mode !== 'local')
+        expect(ids).toContain('record-expense-overlay-' + field + '-error');
       expect(ids.every(id => document.querySelector('#' + id))).toBe(true);
     }
   });
@@ -92,7 +107,11 @@ describe('RecordExpenseOverlayComponent', () => {
   it('associates the mapped expenseDate error with the datepicker native input', () => {
     const fixture = TestBed.createComponent(RecordExpenseOverlayComponent);
 
-    localizedError.set({messageKey:'apiErrors.validationFailed', params:{}, fieldErrors:[{field:'expenseDate',messageKey:'apiErrors.invalidField',params:{}}]});
+    localizedError.set({
+      messageKey:'apiErrors.validationFailed',
+      params:{},
+      fieldErrors:[{field:'expenseDate',messageKey:'apiErrors.invalidField',params:{}}]
+    });
     fixture.detectChanges();
     const input = document.querySelector('[role="dialog"] input[data-testid="expense-date"]') as HTMLInputElement;
     expect(input.getAttribute('aria-invalid')).toBe('true');
@@ -107,8 +126,8 @@ describe('RecordExpenseOverlayComponent', () => {
       '[role="dialog"] [data-testid="expense-treatment"]',
     ) as HTMLSelectElement | null;
     expect(select).not.toBeNull();
-    select!.value = 'Operating';
-    select!.dispatchEvent(new Event('change'));
+    requiredValue(select).value = 'Operating';
+    requiredValue(select).dispatchEvent(new Event('change'));
     fixture.componentInstance.form.patchValue({
       categoryName: 'Rent',
       amount: 20,
@@ -224,14 +243,14 @@ describe('RecordExpenseOverlayComponent', () => {
     expect(categoryInput).not.toBeNull();
     expect(categoryInput?.readOnly).toBe(false);
 
-    categoryInput!.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    requiredValue(categoryInput).dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
     fixture.detectChanges();
     await fixture.whenStable();
 
     const listbox = document.querySelector('#record-expense-category-options') as HTMLElement | null;
     expect(listbox).not.toBeNull();
     expect(
-      Array.from(listbox!.querySelectorAll('[role="option"]')).map((o) => o.textContent?.trim()),
+      Array.from(requiredValue(listbox).querySelectorAll('[role="option"]')).map((o) => o.textContent?.trim()),
     ).toEqual(['Rent']);
     fixture.destroy();
   });

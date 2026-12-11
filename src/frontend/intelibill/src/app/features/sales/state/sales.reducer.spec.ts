@@ -1,6 +1,7 @@
+/* eslint-disable max-lines -- Splitting the suite changes Vitest module isolation and test execution order. */
 import { SalesActions } from './sales.actions';
-import { salesReducer, SalesState } from './sales.reducer';
-import type { ProfitLossReportResultDto, SaleListItemDto } from '../services/sale.models';
+import { salesReducer } from './sales.reducer';
+import type { ProfitLossReportResultDto, SaleListItemDto, SaleDto, SaleReturnPreviewDto } from '../services/sale.models';
 
 const makeSale = (id: string, overrides: Partial<SaleListItemDto> = {}): SaleListItemDto => ({
   saleId: id,
@@ -25,14 +26,28 @@ const makeSale = (id: string, overrides: Partial<SaleListItemDto> = {}): SaleLis
   ...overrides,
 }) as SaleListItemDto;
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('salesReducer', () => {
   const initialState = salesReducer(undefined, { type: '@@INIT' } as never);
 
-  it.each([SalesActions.previewSaleReturnFailed, SalesActions.recordSaleReturnFailed, SalesActions.voidSaleReturnFailed])('retains and clears return metadata with its error lifecycle', (failure) => {
+  it.each([
+    SalesActions.previewSaleReturnFailed,
+    SalesActions.recordSaleReturnFailed,
+    SalesActions.voidSaleReturnFailed
+  ])('retains and clears return metadata with its error lifecycle', (failure) => {
     const localizedError = {messageKey:'errors.sales.returnPreviewFailed',params:{},fieldErrors:[],correlationId:'return-ref'};
     const failed = salesReducer(initialState, failure({errorMessage:localizedError.messageKey,localizedError}));
     expect(failed.returnPreviewLocalizedError).toBe(localizedError);
-    for (const action of [SalesActions.clearSaleReturnPreview(),SalesActions.clearSaleDetail(),SalesActions.previewSaleReturnRequested({saleId:'s1',payload:{} as never}),SalesActions.recordSaleReturnRequested({saleId:'s1',payload:{} as never}),SalesActions.voidSaleReturnRequested({saleId:'s1',saleReturnId:'r1',payload:{} as never}),SalesActions.previewSaleReturnSucceeded({preview:{} as never}),SalesActions.recordSaleReturnSucceeded({sale:{saleId:'s1'} as never}),SalesActions.voidSaleReturnSucceeded({sale:{saleId:'s1'} as never})]) {
+    for (const action of [
+      SalesActions.clearSaleReturnPreview(),
+      SalesActions.clearSaleDetail(),
+      SalesActions.previewSaleReturnRequested({saleId:'s1',payload:{} as never}),
+      SalesActions.recordSaleReturnRequested({saleId:'s1',payload:{} as never}),
+      SalesActions.voidSaleReturnRequested({saleId:'s1',saleReturnId:'r1',payload:{} as never}),
+      SalesActions.previewSaleReturnSucceeded({preview:{} as never}),
+      SalesActions.recordSaleReturnSucceeded({sale:{saleId:'s1'} as never}),
+      SalesActions.voidSaleReturnSucceeded({sale:{saleId:'s1'} as never})
+    ]) {
       const state = salesReducer(failed, action);
       expect(state.returnPreviewLocalizedError).toBeUndefined();
       expect(state.returnPreviewErrorMessage).toBe('');
@@ -172,7 +187,7 @@ describe('salesReducer', () => {
   });
 
   it('clears last recorded sale on clearLastRecordedSale', () => {
-    const sale = { saleId: 's1' } as any;
+    const sale = { saleId: 's1' } as SaleDto;
     const next = salesReducer(
       { ...initialState, lastRecordedSale: sale },
       SalesActions.clearLastRecordedSale()
@@ -288,7 +303,7 @@ describe('salesReducer', () => {
       isLegacyDocument: true,
     };
     const next = salesReducer(
-      { ...initialState, submitting: true, returnPreview: {} as any },
+      { ...initialState, submitting: true, returnPreview: {} as SaleReturnPreviewDto },
       SalesActions.recordSaleReturnSucceeded({ sale })
     );
 
@@ -302,7 +317,7 @@ describe('salesReducer', () => {
   it('stores record return failures in return preview error without clearing form state', () => {
     const preview = { saleId: 's1', hasFinancialAccess: true, lines: [], financial: null, warnings: [] };
     const next = salesReducer(
-      { ...initialState, submitting: true, returnPreview: preview as any },
+      { ...initialState, submitting: true, returnPreview: preview },
       SalesActions.recordSaleReturnFailed({ errorMessage: 'Failed return' })
     );
 

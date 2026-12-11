@@ -59,7 +59,8 @@ export class AdminRecordPickerComponent {
   private readonly locale = injectAdminLanguage();
   private readonly picker = viewChild.required(IbRecordPickerComponent);
   protected readonly scope = computed(() => JSON.stringify([
-    this.session.adminId(), this.session.sessionId(), this.session.capabilities(), this.kind(), this.parent(), this.purpose(), this.locale(),
+    this.session.adminId(), this.session.sessionId(), this.session.capabilities(),
+    this.kind(), this.parent(), this.purpose(), this.locale(),
     this.financeDenied(),
   ]));
   protected readonly labels = computed(() => {

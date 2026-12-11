@@ -23,54 +23,57 @@
     </button>
   </div>
 
-  <section
-    *ngIf="deliveryStatusKey() as deliveryKey"
-    class="print-state print-state--delivery"
-    role="status"
-  >
-    {{ deliveryKey | transloco }}
-  </section>
+  @if (deliveryStatusKey(); as deliveryKey) {
+    <section class="print-state print-state--delivery" role="status">
+      {{ deliveryKey | transloco }}
+    </section>
+  }
 
-  <section *ngIf="isLoading()" class="print-state" aria-live="polite">
-    {{ 'common.loading' | transloco }}
-  </section>
+  @if (isLoading()) {
+    <section class="print-state" aria-live="polite">
+      {{ 'common.loading' | transloco }}
+    </section>
+  }
 
-  <section
-    *ngIf="!isLoading() && !errorMessage() && isLegacyOfflineInvoice()"
-    class="print-state print-state--notice"
-    role="note"
-  >
-    {{ 'sales.invoice.offlineLegacyNote' | transloco }}
-    <a class="print-state__reconciliation" href="/sales/offline-reconciliation">
-      {{ 'sales.invoice.openReconciliation' | transloco }}
-    </a>
-  </section>
+  @if (!isLoading() && !errorMessage() && isLegacyOfflineInvoice()) {
+    <section class="print-state print-state--notice" role="note">
+      {{ 'sales.invoice.offlineLegacyNote' | transloco }}
+      <a class="print-state__reconciliation" href="/sales/offline-reconciliation">
+        {{ 'sales.invoice.openReconciliation' | transloco }}
+      </a>
+    </section>
+  }
 
-  <section *ngIf="errorMessage()" class="print-state print-state--error" role="alert">
-    {{ errorMessage() | transloco: localizedError()?.params ?? {} }}
-  </section>
+  @if (errorMessage()) {
+    <section class="print-state print-state--error" role="alert">
+      {{ errorMessage() | transloco: localizedError()?.params ?? {} }}
+    </section>
+  }
 
   @if (errorMessage() && localizedError()?.correlationId; as reference) {
     <p>{{ 'apiErrors.supportReference' | transloco: { reference } }}</p>
   }
-  <ng-container *ngIf="!isLoading() && !errorMessage() && sale() as loadedSale">
-    <article
-      *ngIf="shop() as loadedShop"
-      class="invoice-document"
-      [class.invoice-document--thermal]="template() === 'thermal'"
-    >
-      <app-sale-invoice-a4
-        *ngIf="template() === 'a4'"
-        [sale]="loadedSale"
-        [shop]="loadedShop"
-        [pendingSync]="pendingSync()"
-      ></app-sale-invoice-a4>
-      <app-sale-invoice-thermal
-        *ngIf="template() === 'thermal'"
-        [sale]="loadedSale"
-        [shop]="loadedShop"
-        [pendingSync]="pendingSync()"
-      ></app-sale-invoice-thermal>
-    </article>
-  </ng-container>
+  @if (!isLoading() && !errorMessage() && sale(); as loadedSale) {
+    @if (shop(); as loadedShop) {
+      <article
+        class="invoice-document"
+        [class.invoice-document--thermal]="template() === 'thermal'"
+      >
+        @if (template() === 'a4') {
+          <app-sale-invoice-a4
+            [sale]="loadedSale"
+            [shop]="loadedShop"
+            [pendingSync]="pendingSync()"
+          ></app-sale-invoice-a4>
+        }
+        @if (template() === 'thermal') {
+          <app-sale-invoice-thermal
+            [sale]="loadedSale"
+            [shop]="loadedShop"
+            [pendingSync]="pendingSync()"
+          ></app-sale-invoice-thermal>
+        }
+      </article>
+    }
+  }
 </main>

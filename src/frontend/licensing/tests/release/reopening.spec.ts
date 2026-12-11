@@ -224,6 +224,10 @@ async function install(page: Page, capabilities = ['licensing-manager'], loseFir
     return loseFirstResponse && requests.length === 1 ? route.abort('connectionreset')
       : route.fulfill({ json: { id: closureId, closureId, shopId, reopenedAt: at } });
   });
-  return { requests, enableCoverage: () => { covered = true; }, acknowledge: () => { propagation = 'Acknowledged'; },
+  return { requests, enableCoverage: () => {
+    covered = true;
+  }, acknowledge: () => {
+    propagation = 'Acknowledged';
+  },
     clearPropagation: () => { propagation = undefined; } };
 }

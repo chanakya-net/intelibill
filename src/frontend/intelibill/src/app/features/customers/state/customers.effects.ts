@@ -3,7 +3,7 @@ import { Store } from '@ngrx/store';
 import { ShopContextActions } from '../../../core/context/shop-context.actions';
 import { selectDirectoryQuery } from './customers.selectors';
 import { DEFAULT_DIRECTORY_QUERY } from '../../../shared/models/party-directory.models';
-import { takeUntil, mergeMap as directoryMergeMap } from 'rxjs';
+import { takeUntil, mergeMap as directoryMergeMap, catchError, EMPTY, filter, map, of, switchMap } from 'rxjs';
 import {
   ApiErrorMessageService,
   PARTY_CREATION_ERROR_KEYS,
@@ -12,7 +12,6 @@ import {
 } from '../../../core/i18n/api-error-message.service';
 import { inject, Injectable } from '@angular/core';
 import { Actions, createEffect, ofType } from '@ngrx/effects';
-import { catchError, EMPTY, filter, map, of, switchMap } from 'rxjs';
 
 import { CustomerService } from '../services/customer.service';
 import { CustomersActions } from './customers.actions';

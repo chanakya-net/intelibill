@@ -1,73 +1,19 @@
-import { expect, test, type Page } from '@playwright/test';
-
-import {
-  assertNoUnexpectedBrowserFailures,
-  collectBrowserFailures,
-  mockExternalRequests,
-  waitForStablePage,
-} from '../support/audit-page';
+import { expect, test } from '@playwright/test';
+import { assertNoUnexpectedBrowserFailures, collectBrowserFailures } from '../support/audit-page';
 import { chooseStatusFilter } from './filter.helpers';
+import {
+  openExpenses,
+  EXPENSES,
+  assertNoHorizontalOverflow,
+  fillExpenseForm,
+  assertOverlayFits,
+  LOCALE_EXPECTATIONS,
+  correctionPageItems,
+  mockExpensePostFailure,
+  isExpectedExpensePostFailure,
+} from './expenses.fixture';
 
-interface MockExpense {
-  readonly id: string;
-  readonly amount: number;
-  readonly categoryName: string;
-  readonly paidTo: string;
-  readonly expenseDate: string;
-  readonly isVoided: boolean;
-  readonly description?: string | null;
-  readonly createdAt?: string;
-}
-
-const EXPENSES: readonly MockExpense[] = [
-  {
-    id: 'expense-rent',
-    amount: 25000,
-    categoryName: 'Office Rent',
-    paidTo: 'Bengaluru Property Holdings',
-    expenseDate: '2026-07-20',
-    isVoided: false,
-  },
-  {
-    id: 'expense-utilities',
-    amount: 1875.5,
-    categoryName: 'Utilities',
-    paidTo: 'BESCOM',
-    expenseDate: '2026-07-18',
-    isVoided: true,
-  },
-  {
-    id: 'expense-supplies',
-    amount: 760.25,
-    categoryName: 'Office Supplies',
-    paidTo: 'Long Name Stationery and Office Supplies Cooperative',
-    expenseDate: '2026-07-15',
-    isVoided: false,
-  },
-];
-
-const DETAIL = {
-  ...EXPENSES[0],
-  shopId: 'ui-audit-shop',
-  categoryId: 'category-rent',
-  description: 'Monthly office rent',
-  actorUserId: 'ui-audit-owner',
-  originalExpenseId: null,
-  createdAt: '2026-07-20T09:30:00Z',
-};
-
-const LOCALE_EXPECTATIONS = {
-  'bn-IN': 'এই খরচটি রেকর্ড বা সংশোধন করা যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন।',
-  'en-IN': 'Unable to record or correct this expense. Please try again.',
-  'gu-IN': 'આ ખર્ચ નોંધવામાં અથવા સુધારવામાં અસમર્થ. કૃપા કરીને ફરી પ્રયાસ કરો.',
-  'hi-IN': 'इस खर्च को दर्ज या सुधारने में असमर्थ। कृपया पुनः प्रयास करें।',
-  'kn-IN': 'ಈ ವೆಚ್ಚವನ್ನು ದಾಖಲಿಸಲು ಅಥವಾ ಸರಿಪಡಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ದಯವಿಟ್ಟು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.',
-  'ml-IN': 'ഈ ചെലവ് രേഖപ്പെടുത്താനോ തിരുത്താനോ കഴിഞ്ഞില്ല. ദയവായി വീണ്ടും ശ്രമിക്കുക.',
-  'mr-IN': 'हा खर्च नोंदवता किंवा दुरुस्त करता आला नाही. कृपया पुन्हा प्रयत्न करा.',
-  'ta-IN': 'இந்தச் செலவை பதிவு செய்யவோ திருத்தவோ முடியவில்லை. மீண்டும் முயற்சிக்கவும்.',
-  'te-IN': 'ఈ ఖర్చును నమోదు చేయడం లేదా సరిచేయడం సాధ్యపడలేదు. దయచేసి మళ్లీ ప్రయత్నించండి.',
-} as const;
-
+// eslint-disable-next-line max-lines-per-function -- Preserve Playwright's suite scope and registration order.
 test.describe('expenses', () => {
   test('fills the available desktop height with expense rows', async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== 'chromium-desktop');
@@ -148,21 +94,7 @@ test.describe('expenses', () => {
     page,
   }, testInfo) => {
     const requests: URL[] = [];
-    const items: MockExpense[] = Array.from({ length: 25 }, (_, i) => ({
-      id: `expense-${String(i).padStart(2, '0')}`,
-      amount: 100,
-      categoryName: 'Office Rent',
-      paidTo: i < 21 ? `Needle Vendor ${i}` : `Other Vendor ${i}`,
-      expenseDate: '2026-07-20',
-      isVoided: false,
-    }));
-    items.push({
-      ...items[0],
-      id: 'expense-archived',
-      paidTo: 'Needle Archived',
-      expenseDate: '2026-07-01',
-      isVoided: true,
-    });
+    const items = correctionPageItems();
     await openExpenses(page, { items, onListRequest: (url) => requests.push(url) });
     const mobile = testInfo.project.name === 'chromium-mobile';
     const rows = mobile ? page.locator('.expense-card') : page.locator('.desktop-table tbody tr');
@@ -360,24 +292,24 @@ test.describe('expenses', () => {
       // Check table/card headers and status labels are translated
       if (!isMobileProject) {
         const headerLocator = page.locator('.desktop-table thead');
-        await expect(headerLocator).toContainText(expected.categoryLabel);
-        const statusCells = page.locator('.desktop-table tbody').getByText(expected.statusActive);
+        await expect(headerLocator).toContainText(expected['categoryLabel']);
+        const statusCells = page.locator('.desktop-table tbody').getByText(expected['statusActive']);
         await expect(statusCells.first()).toBeVisible();
-        const voidedCells = page.locator('.desktop-table tbody').getByText(expected.statusVoided);
+        const voidedCells = page.locator('.desktop-table tbody').getByText(expected['statusVoided']);
         await expect(voidedCells.first()).toBeVisible();
       } else {
-        const activeCard = page.locator('.expense-card').filter({ hasText: expected.statusActive });
-        await expect(activeCard.first().locator('.status-badge')).toHaveText(expected.statusActive);
+        const activeCard = page.locator('.expense-card').filter({ hasText: expected['statusActive'] });
+        await expect(activeCard.first().locator('.status-badge')).toHaveText(expected['statusActive']);
         await expect(activeCard.first().locator('.expense-card__actions')).toContainText('सुधारें');
       }
 
       // Open record overlay and assert translated button label and validation text
-      await page.getByRole('button', { name: expected.recordButton }).click();
+      await page.getByRole('button', { name: expected['recordButton'] }).click();
       const record = page.locator('.cdk-overlay-pane.record-expense-dialog [role="dialog"]');
       await expect(record).toBeVisible();
-      await record.getByRole('button', { name: expected.recordButton }).click();
+      await record.getByRole('button', { name: expected['recordButton'] }).click();
       await expect(record.locator('.field-error').first()).toContainText(
-        expected.validationRequired,
+        expected['validationRequired'],
       );
 
       assertNoUnexpectedBrowserFailures(
@@ -427,59 +359,8 @@ test.describe('expenses', () => {
     const collector = collectBrowserFailures(page);
     try {
       let postCallCount = 0;
-      await mockExternalRequests(page, { authenticated: true, locale: 'en-IN' });
-
-      await page.route('**/api/expenses**', async (route) => {
-        const request = route.request();
-        const url = new URL(request.url());
-        const expenseId = url.pathname.split('/')[3];
-
-        if (request.method() === 'GET' && url.pathname.endsWith('/categories')) {
-          await route.fulfill({
-            status: 200,
-            contentType: 'application/json',
-            body: JSON.stringify([
-              { id: 'category-rent', name: 'Office Rent' },
-              { id: 'category-travel', name: 'Travel' },
-            ]),
-          });
-          return;
-        }
-
-        if (request.method() === 'GET' && expenseId) {
-          await route.fulfill({
-            status: 200,
-            contentType: 'application/json',
-            body: JSON.stringify({
-              ...DETAIL,
-              id: 'expense-rent',
-              categoryName: 'Office Rent',
-              paidTo: 'Original Recipient',
-            }),
-          });
-          return;
-        }
-
-        if (request.method() === 'POST') {
-          postCallCount++;
-          await route.fulfill({
-            status: 500,
-            contentType: 'application/json',
-            body: JSON.stringify({ detail: 'Unable to save expense. Please try again.' }),
-          });
-          return;
-        }
-
-        await route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify({
-            items: [EXPENSES[0]],
-            totalCount: 1,
-            pageNumber: 1,
-            pageSize: 20,
-          }),
-        });
+      await mockExpensePostFailure(page, () => {
+        postCallCount++;
       });
 
       await page.goto('/expenses');
@@ -565,161 +446,3 @@ test.describe('expenses', () => {
     }
   });
 });
-
-async function openExpenses(
-  page: Page,
-  options: {
-    readonly state?: 'ready' | 'loading' | 'error' | 'empty';
-    readonly locale?: string;
-    readonly items?: readonly MockExpense[];
-    readonly onListRequest?: (url: URL) => void;
-    readonly postError?: string;
-  } = {},
-): Promise<void> {
-  await mockExternalRequests(page, { authenticated: true, locale: options.locale ?? 'en-IN' });
-  const state = options.state ?? 'ready';
-  let items = [...(options.items ?? EXPENSES)];
-  await page.route('**/api/expenses**', async (route) => {
-    const request = route.request();
-    const url = new URL(request.url());
-    const expenseId = url.pathname.split('/')[3];
-
-    if (state === 'loading' && request.method() === 'GET' && !expenseId) {
-      await new Promise((resolve) => setTimeout(resolve, 1_000));
-    }
-    if (state === 'error') {
-      await route.fulfill({
-        status: 503,
-        contentType: 'application/json',
-        body: JSON.stringify({ detail: 'Unable to load expenses right now.' }),
-      });
-      return;
-    }
-    if (request.method() === 'GET' && url.pathname.endsWith('/categories')) {
-      await fulfillJson(route, [
-        { id: 'category-rent', name: 'Office Rent' },
-        { id: 'category-travel', name: 'Travel' },
-        { id: 'category-supplier', name: 'Supplier Payments' },
-      ]);
-      return;
-    }
-    if (request.method() === 'GET' && expenseId) {
-      await fulfillJson(route, { ...DETAIL, ...items.find((item) => item.id === expenseId) });
-      return;
-    }
-    if (request.method() === 'POST') {
-      if (options.postError) {
-        await route.fulfill({
-          status: 500,
-          contentType: 'application/json',
-          body: JSON.stringify({ detail: options.postError }),
-        });
-        return;
-      }
-      const body = request.postDataJSON() as Record<string, unknown>;
-      const updated = {
-        ...DETAIL,
-        id: `expense-new-${items.length}`,
-        categoryName: body.categoryName as string,
-        amount: body.amount as number,
-        paidTo: body.paidTo as string,
-        description: body.description as string | null,
-        expenseDate: body.expenseDate as string,
-      };
-      if (expenseId) {
-        items = items.map((item) => (item.id === expenseId ? { ...item, isVoided: true } : item));
-      }
-      items = [updated, ...items];
-      await fulfillJson(route, updated);
-      return;
-    }
-    options.onListRequest?.(url);
-    const pageSize = Number(url.searchParams.get('pageSize') ?? 20);
-    const pageNumber = Number(url.searchParams.get('page') ?? 1);
-    const search = url.searchParams.get('search')?.toLowerCase();
-    const status = url.searchParams.get('status') ?? 'all';
-    const visibleItems = items
-      .filter(
-        (item) =>
-          (!search ||
-            (item.categoryName + ' ' + item.paidTo + ' ' + (item.description ?? ''))
-              .toLowerCase()
-              .includes(search)) &&
-          (status === 'all' || item.isVoided === (status === 'voided')),
-      )
-      .sort(
-        (left, right) =>
-          right.expenseDate.localeCompare(left.expenseDate) ||
-          (right.createdAt ?? '').localeCompare(left.createdAt ?? '') ||
-          right.id.localeCompare(left.id),
-      );
-    await fulfillJson(route, {
-      items:
-        state === 'empty'
-          ? []
-          : visibleItems.slice((pageNumber - 1) * pageSize, pageNumber * pageSize),
-      totalCount: state === 'empty' ? 0 : visibleItems.length,
-      pageNumber,
-      pageSize,
-    });
-  });
-  await page.goto('/expenses');
-  await waitForStablePage(page);
-  await expect(page.locator('.expenses-page')).toBeVisible();
-}
-
-async function fulfillJson(route: import('@playwright/test').Route, body: unknown): Promise<void> {
-  await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
-}
-
-async function fillExpenseForm(
-  page: Page,
-  overlay: import('@playwright/test').Locator,
-  category: string,
-): Promise<void> {
-  await overlay.locator('input[formcontrolname="categoryName"]').fill(category);
-  await overlay.locator('input[formcontrolname="amount"]').fill('1250');
-  await overlay.locator('input[formcontrolname="paidTo"]').fill('Travel Partner');
-  await overlay.locator('textarea[formcontrolname="description"]').fill('Client visit');
-}
-
-async function assertOverlayFits(
-  page: Page,
-  overlay: import('@playwright/test').Locator,
-): Promise<void> {
-  const bounds = await overlay.locator('.ib-modal').evaluate((element) => {
-    const box = element.getBoundingClientRect();
-    return { left: box.left, right: box.right, top: box.top, bottom: box.bottom };
-  });
-  const viewport = await page.evaluate(() => ({ width: innerWidth, height: innerHeight }));
-  expect(bounds.left).toBeGreaterThanOrEqual(0);
-  expect(bounds.right).toBeLessThanOrEqual(viewport.width);
-  expect(bounds.top).toBeGreaterThanOrEqual(0);
-  expect(bounds.bottom).toBeLessThanOrEqual(viewport.height);
-}
-
-async function assertNoHorizontalOverflow(page: Page): Promise<void> {
-  const dimensions = await page.evaluate(() => ({
-    body: document.body.scrollWidth,
-    document: document.documentElement.scrollWidth,
-    viewport: innerWidth,
-  }));
-  expect(dimensions.body).toBeLessThanOrEqual(dimensions.viewport + 5);
-  expect(dimensions.document).toBeLessThanOrEqual(dimensions.viewport + 5);
-}
-
-function isExpectedExpensePostFailure(failure: {
-  readonly kind: string;
-  readonly message: string;
-  readonly url?: string;
-}): boolean {
-  if (failure.kind === 'console') {
-    return failure.message.includes('status of 500');
-  }
-
-  return (
-    failure.kind === 'response' &&
-    failure.message === 'HTTP 500' &&
-    failure.url?.includes('/api/expenses') === true
-  );
-}

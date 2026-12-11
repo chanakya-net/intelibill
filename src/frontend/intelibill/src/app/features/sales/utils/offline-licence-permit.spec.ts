@@ -11,6 +11,7 @@ import {
 } from './offline-licence-permit';
 import { readOfflinePermitPublicKeys, verifyOfflinePermitSignature } from './offline-permit-signature';
 import { createPermitSigner, permitFields } from '../../../../tests/sales/offline-permit-signing.fixture';
+import { requiredValue } from '../../../../../tests/helpers/required-value';
 
 const PERMIT_FIXTURE_PATH = resolve(process.cwd(), '../../../tests/contracts/licensing/offline-permit-v1.json');
 const DELIVERY_FIXTURE_PATH = resolve(process.cwd(), '../../../tests/contracts/licensing/offline-permit-delivery-v1.json');
@@ -82,9 +83,9 @@ describe('offline-licence-permit utils', () => {
   it('decodes OfflinePermitIssuance real signed permit vector and rejects grant tokens and malformed headers', () => {
     const decoded = decodeOfflineLicencePermitToken(permitFixture.permit.token);
     expect(decoded).not.toBeNull();
-    expect(decoded!.keyId).toBe(deliveryFixture.leaseEvidence.keyId);
-    expect(decoded!.payload.permitId).toBe(permitFixture.permit.fields['permitId']);
-    expect(decoded!.payload.validUntil).toBe('2026-11-22T12:00:00.000000Z');
+    expect(requiredValue(decoded).keyId).toBe(deliveryFixture.leaseEvidence.keyId);
+    expect(requiredValue(decoded).payload.permitId).toBe(permitFixture.permit.fields['permitId']);
+    expect(requiredValue(decoded).payload.validUntil).toBe('2026-11-22T12:00:00.000000Z');
 
     // A grant token carries a distinct typ and must never decode as a permit.
     expect(decodeOfflineLicencePermitToken(permitFixture.grant.token)).toBeNull();
@@ -104,9 +105,9 @@ describe('offline-licence-permit utils', () => {
     });
 
     expect(verified).not.toBeNull();
-    expect(verified!.permitId).toBe(fields['permitId']);
-    expect(verified!.validUntil).toBe('2026-11-22T12:00:00.000000Z');
-    expect(verified!.limitingReason).toBe('AuthorityFreshness');
+    expect(requiredValue(verified).permitId).toBe(fields['permitId']);
+    expect(requiredValue(verified).validUntil).toBe('2026-11-22T12:00:00.000000Z');
+    expect(requiredValue(verified).limitingReason).toBe('AuthorityFreshness');
   });
 
   it('rejects a refused record and every mutated binding field', () => {
@@ -131,8 +132,14 @@ describe('offline-licence-permit utils', () => {
     expect(verifyDeliveredOfflineLicencePermit(issued, { ...baseExpected, binding: makeBinding({ deviceId: 'Counter-1' }) })).toBeNull();
     expect(verifyDeliveredOfflineLicencePermit(issued, { ...baseExpected, binding: makeBinding({ leaseId: 'other-lease' }) })).toBeNull();
     expect(verifyDeliveredOfflineLicencePermit(issued, { ...baseExpected, binding: makeBinding({ grantId: 'other-grant' }) })).toBeNull();
-    expect(verifyDeliveredOfflineLicencePermit(issued, { ...baseExpected, binding: makeBinding({ grantSha256: '0'.repeat(64) }) })).toBeNull();
-    expect(verifyDeliveredOfflineLicencePermit(issued, { ...baseExpected, binding: makeBinding({ leaseExpiresAt: '2026-11-22T11:59:59.999999Z' }) })).toBeNull();
+    expect(verifyDeliveredOfflineLicencePermit(
+      issued,
+      { ...baseExpected, binding: makeBinding({ grantSha256: '0'.repeat(64) }) }
+    )).toBeNull();
+    expect(verifyDeliveredOfflineLicencePermit(
+      issued,
+      { ...baseExpected, binding: makeBinding({ leaseExpiresAt: '2026-11-22T11:59:59.999999Z' }) }
+    )).toBeNull();
 
     const reversedWindow = mutateTokenPayload(permitFixture.permit.token, { validUntil: '2026-11-22T11:59:30.123456Z' });
     expect(
@@ -144,6 +151,7 @@ describe('offline-licence-permit utils', () => {
   });
 });
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('verifyOfflinePermitSignature (#900 vectors, WebCrypto)', () => {
   interface SignedFixture {
     readonly key: { readonly keyId: string; readonly publicKeySpki: string };

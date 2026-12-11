@@ -1,10 +1,11 @@
+import type { GstSupplyClass } from '../../../shared/gst/gst-supply-class';
 import {
+  type OnInit,
   ChangeDetectionStrategy,
   ChangeDetectorRef,
   Component,
   DestroyRef,
   EventEmitter,
-  OnInit,
   Output,
   inject,
   signal,
@@ -27,11 +28,7 @@ import type { HsnSuggestion } from '../../inventory/services/inventory.models';
 import { ServiceService } from '../services/service.service';
 import { InputValidators } from '../../../shared/forms/input-validation';
 import { GstClassificationFieldsComponent } from '../../../shared/gst/gst-classification-fields.component';
-import {
-  bindGstClassificationControls,
-  gstClassificationValidator,
-} from '../../../shared/gst/gst-classification-form';
-import type { GstSupplyClass } from '../../../shared/gst/gst-supply-class';
+import { bindGstClassificationControls, gstClassificationValidator } from '../../../shared/gst/gst-classification-form';
 import { ShopGstCatalogueContextService } from '../../../shared/gst/shop-gst-catalogue-context.service';
 import { hasProblemCode } from '../../../shared/utils/problem-code.util';
 
@@ -75,7 +72,7 @@ export class AddServiceOverlayComponent implements OnInit {
       description: ['', InputValidators.optionalText(1000)],
       price: [0, InputValidators.positiveNumber()],
       taxIncluded: [true],
-      supplyClass: ['Taxable' as GstSupplyClass],
+      supplyClass: this.formBuilder.nonNullable.control<GstSupplyClass>('Taxable'),
       taxRatePercent: [0, InputValidators.percentage()],
       hsnCode: ['', InputValidators.hsnSacCode()],
     },

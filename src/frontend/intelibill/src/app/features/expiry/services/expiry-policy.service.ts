@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { DestroyRef, Injectable, inject } from '@angular/core';
-import { Observable, Subject, defer, firstValueFrom, map, tap } from 'rxjs';
+import { type Observable, Subject, defer, firstValueFrom, map, tap } from 'rxjs';
 import { API_BASE_URL } from '../../../core/auth/auth.constants';
 import { AuthService } from '../../../core/auth/auth.service';
 import { ShopContextService } from '../../../core/context/shop-context.service';

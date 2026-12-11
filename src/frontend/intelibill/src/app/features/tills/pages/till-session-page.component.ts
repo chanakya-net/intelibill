@@ -39,10 +39,7 @@ import { AuthService } from '../../../core/auth/auth.service';
 import { sameOwner } from '../../../core/context/shop-scope';
 import { PageSkeletonComponent } from '../../../shared/components/page-skeleton/page-skeleton.component';
 import { DefinitionAccessNoticeComponent } from '../../billing/status/definition-access-notice.component';
-import {
-  OperatingAccessHintService,
-  operatingAccessErrorKey,
-} from '../../billing/status/operating-access-hint.service';
+import { OperatingAccessHintService, operatingAccessErrorKey } from '../../billing/status/operating-access-hint.service';
 import { TillSessionHistoryComponent } from '../components/till-session-history.component';
 import { TillSessionLedgerComponent } from '../components/till-session-ledger.component';
 import { TillSessionLedger } from '../services/till-session-ledger';
@@ -50,7 +47,7 @@ import { TillPendingActionsComponent } from '../components/till-pending-actions.
 import { TillContextService } from '../services/till-context.service';
 import { TillDraftService } from '../services/till-draft.service';
 import { tillEvidenceLabel } from '../services/till-labels';
-import { Till, TillSession } from '../services/till.models';
+import type { Till, TillSession } from '../services/till.models';
 import { TillService } from '../services/till.service';
 
 @Component({
@@ -269,6 +266,7 @@ export class TillSessionPageComponent {
     }
     void this.act(
       'create',
+      // eslint-disable-next-line @typescript-eslint/no-non-null-assertion -- The session operation requires an active owner.
       this.context.owner()!.shopId,
       this.name.trim().toLowerCase(),
       { name: this.name.trim() },

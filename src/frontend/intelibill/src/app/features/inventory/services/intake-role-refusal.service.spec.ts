@@ -8,7 +8,9 @@ import type { ShopScope } from '../../../core/context/shop-scope';
 import { stubMemoryStorage } from '../../billing/billing.test-utils';
 import { ShopService } from '../../shops/services/shop.service';
 import { INTAKE_ROLE_REFUSAL_STORAGE_KEY, IntakeRoleRefusalService } from './intake-role-refusal.service';
+import { requiredValue } from '../../../../../tests/helpers/required-value';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('IntakeRoleRefusalService', () => {
   const owner = { userId: 'owner-1', shopId: 'shop-1' };
   const membership = (role: string, shopId = owner.shopId): UserShop =>
@@ -19,7 +21,7 @@ describe('IntakeRoleRefusalService', () => {
     TestBed.configureTestingModule({ providers: [{ provide: ShopService, useValue: shops }] });
     const context = TestBed.inject(ShopContextService);
     context.initialize(owner);
-    return { service: TestBed.inject(IntakeRoleRefusalService), scope: context.scope()!, context };
+    return { service: TestBed.inject(IntakeRoleRefusalService), scope: requiredValue(context.scope()), context };
   }
 
   beforeEach(() => {

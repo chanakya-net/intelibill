@@ -6,7 +6,6 @@ import {
   DEVICE_ID,
   canonicalInstant,
   durableState,
-  readClockRow,
   readQueueRows,
   type OfflineSaleFixture,
 } from './offline-permit-finalization-fixture';

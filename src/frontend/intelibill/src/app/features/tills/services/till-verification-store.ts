@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
-import { ScopeOwner } from '../../../core/context/shop-scope';
-import { TillCapabilities, TillSession } from './till.models';
+import type { ScopeOwner } from '../../../core/context/shop-scope';
+import type { TillCapabilities, TillSession } from './till.models';
 export interface TillVerification extends ScopeOwner {
   capability: TillCapabilities;
   session: TillSession | null;

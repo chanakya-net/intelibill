@@ -12,6 +12,7 @@ import { stubMemoryStorage } from '../billing.test-utils';
 import { ShopTrialDrafts } from './shop-trial-drafts';
 import { ShopTrialPageComponent } from './shop-trial-page.component';
 import { ShopTrialService, type TrialAcceptance, type TrialOperation, type TrialPreview } from './shop-trial.service';
+import { requiredValue } from '../../../../../tests/helpers/required-value';
 
 const scopeA = { shopId: 'shop-a', userId: 'owner-a', epoch: 1 };
 const scopeB = { shopId: 'shop-b', userId: 'owner-a', epoch: 2 };
@@ -50,13 +51,13 @@ async function render(overrides: Partial<ShopTrialService> = {}) {
 }
 
 function confirm(page: HTMLElement) {
-  const checkbox = page.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+  const checkbox = requiredValue(page.querySelector<HTMLInputElement>('input[type="checkbox"]'));
   checkbox.checked = true;
   checkbox.dispatchEvent(new Event('change'));
 }
 
 function startButton(page: HTMLElement) {
-  return [...page.querySelectorAll('button')].find(button => button.textContent?.includes('Start 14-day trial'))!;
+  return requiredValue([...page.querySelectorAll('button')].find(button => button.textContent?.includes('Start 14-day trial')));
 }
 
 afterEach(() => {
@@ -85,7 +86,7 @@ describe('shop trial confirmation', () => {
     const reloaded = TestBed.createComponent(ShopTrialPageComponent);
     reloaded.detectChanges();
     await reloaded.whenStable();
-    expect(service.recover).toHaveBeenCalledExactlyOnceWith(scopeA, acceptance!.operationKey);
+    expect(service.recover).toHaveBeenCalledExactlyOnceWith(scopeA, requiredValue(acceptance).operationKey);
     expect(drafts.read(scopeA)).toEqual(acceptance);
     expect(service.accept).toHaveBeenCalledTimes(1);
   });
@@ -113,7 +114,9 @@ describe('shop trial confirmation', () => {
 
   it('never posts without durable browser storage', async () => {
     const { fixture, service, page } = await render();
-    vi.spyOn(localStorage, 'setItem').mockImplementation(() => { throw new Error('fixture storage failure'); });
+    vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
+      throw new Error('fixture storage failure');
+    });
     confirm(page);
     fixture.detectChanges();
     startButton(page).click();

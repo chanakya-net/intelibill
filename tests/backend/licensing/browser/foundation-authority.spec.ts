@@ -1,3 +1,4 @@
+import { requiredValue } from './required-value';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import { fillSecret } from './admin-recovery-fixture';
@@ -56,6 +57,7 @@ if (phase === 'enroll') {
       ]);
     } catch (error) {
       if (error instanceof SetupUnavailable) throw error;
+      // eslint-disable-next-line preserve-caught-error -- Keep provider credentials out of browser failure reports.
       throw new Error('Provider journey failed at ' + stage);
     } finally {
       await owner.close();
@@ -134,7 +136,7 @@ async function invitationToken() {
     token = /#token=(i1_[A-Za-z0-9_-]{86})/.exec(Text)?.[1];
     return Boolean(token);
   }, { timeout: 20_000 }).toBe(true);
-  return remember(token!);
+  return remember(requiredValue(token));
 }
 
 async function assertInvitationConsumed(page: Page, invitationToken: string, password: string) {
@@ -170,7 +172,7 @@ async function grantSupport(owner: Page, operator: Page, account: Account) {
   const { items } = await response.json() as { items: { id: string; email: string }[] };
   const target = items.find(row => row.email.toLowerCase() === inviteeEmail);
   expect(Boolean(target)).toBe(true);
-  await owner.getByLabel('Administrator', { exact: true }).selectOption(target!.id);
+  await owner.getByLabel('Administrator', { exact: true }).selectOption(requiredValue(target).id);
   await owner.getByRole('checkbox', { name: 'Support', exact: true }).check();
   await owner.getByLabel('Reason', { exact: true }).selectOption('responsibilities-changed');
   await owner.getByLabel('I confirm these access changes.').check();
@@ -193,13 +195,13 @@ async function refreshAndSignOut(page: Page) {
   expect(await postRefresh(page, proof, 'http://localhost:1')).toBe(403);
   expect(await postRefresh(page, proof)).toBe(200);
   const current = await privateCookies(page);
-  const refreshCookie = (cookies: SessionCookies) => cookies.find(cookie => cookie.name.endsWith('.Refresh'))!.value;
+  const refreshCookie = (cookies: SessionCookies) => requiredValue(cookies.find(cookie => cookie.name.endsWith('.Refresh'))).value;
   expect(refreshCookie(prior) !== refreshCookie(current)).toBe(true);
   await page.getByRole('link', { name: 'Device sessions' }).click();
   const ended = page.waitForResponse(response => new URL(response.url()).pathname === '/api/admin/auth/sign-out');
   await page.getByRole('button', { name: 'Sign out this device' }).click();
   expect((await ended).status()).toBe(204);
-  await assertRevoked(page.context().browser()!, current);
+  await assertRevoked(requiredValue(page.context().browser()), current);
   return current;
 }
 
@@ -236,7 +238,7 @@ async function assertMerchantIsolation(browser: Browser, owner: Page) {
       page.request.get(base + route, { headers: { Authorization: 'Bearer ' + remember(token) } });
     expect((await request(origin, session, accessToken)).status()).toBe(401);
     expect((await page.request.get(origin + '/api/shops/me')).status()).toBe(404);
-    const adminAccess = (await privateCookies(owner)).find(cookie => cookie.name.endsWith('.Access'))!;
+    const adminAccess = requiredValue((await privateCookies(owner)).find(cookie => cookie.name.endsWith('.Access')));
     expect((await request(merchant, '/api/shops/me', adminAccess.value)).status()).toBe(401);
     const shops = await request(merchant, '/api/shops/me', accessToken);
     expect(shops.status()).toBe(200);

@@ -1,10 +1,11 @@
+import { requiredValue } from './required-value';
 import { createHmac, randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { expect, type Page } from '@playwright/test';
 
-export const origin = process.env['DEVICE_SESSIONS_ADMIN_WEB']!;
-export const mail = process.env['DEVICE_SESSIONS_MAILPIT']!;
-export const proofFile = process.env['DEVICE_SESSIONS_PROOF_FILE']!;
+export const origin = requiredValue(process.env['DEVICE_SESSIONS_ADMIN_WEB']);
+export const mail = requiredValue(process.env['DEVICE_SESSIONS_MAILPIT']);
+export const proofFile = requiredValue(process.env['DEVICE_SESSIONS_PROOF_FILE']);
 export const ownerEmail = 'device-sessions-owner@example.test';
 export const operatorEmail = 'device-sessions-operator-canary@example.test';
 export const signInContext = '/api/admin/auth/sign-in/context';
@@ -136,9 +137,9 @@ async function fillSecret(page: Page, label: string, value: string) {
 function otp(seed: string, step: number) {
   const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
   const bits = [...seed].map((character) => alphabet.indexOf(character).toString(2).padStart(5, '0')).join('');
-  const key = Buffer.from(bits.match(/.{8}/g)!.map((byte) => parseInt(byte, 2)));
+  const key = Buffer.from(requiredValue(bits.match(/.{8}/g)).map((byte) => parseInt(byte, 2)));
   const counter = Buffer.alloc(8);
   counter.writeBigUInt64BE(BigInt(step));
   const mac = createHmac('sha1', key).update(counter).digest();
-  return String((mac.readUInt32BE(mac.at(-1)! & 15) & 0x7fffffff) % 1_000_000).padStart(6, '0');
+  return String((mac.readUInt32BE(requiredValue(mac.at(-1)) & 15) & 0x7fffffff) % 1_000_000).padStart(6, '0');
 }

@@ -12,10 +12,11 @@ import { AppReloadService } from '../../../core/services/app-reload.service';
 import { FinancialOperationIntentService } from '../../../core/services/financial-operation-intent.service';
 import { SuppliersEffects } from '../../suppliers/state/suppliers.effects';
 import { SuppliersActions } from '../../suppliers/state/suppliers.actions';
-import { suppliersReducer, SuppliersState } from '../../suppliers/state/suppliers.reducer';
+import type { SuppliersState } from '../../suppliers/state/suppliers.reducer';
+import { suppliersReducer } from '../../suppliers/state/suppliers.reducer';
+import type { MakePaymentRequest } from '../../suppliers/services/supplier-ledger.service';
 import {
-  SupplierLedgerService,
-  MakePaymentRequest,
+  SupplierLedgerService
 } from '../../suppliers/services/supplier-ledger.service';
 import { TillDraftService } from './till-draft.service';
 const owner = { userId: 'user', shopId: 'shop-a' };
@@ -35,6 +36,7 @@ const deferred = () => {
   });
   return { promise, resolve };
 };
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('Payment cached confirmation scope completion', () => {
   let actions: Subject<ReturnType<typeof SuppliersActions.retryPaymentRequested>>;
   let context: ShopContextService;
@@ -89,12 +91,41 @@ describe('Payment cached confirmation scope completion', () => {
       vi.unstubAllGlobals();
     }
   });
+  function pauseRecovery(boundary: 'source-list' | 'confirmation' | 'claim-fallback') {
+    const barrier = deferred();
+    const entered = deferred();
+    if (boundary === 'source-list') {
+      const list = drafts.list.bind(drafts);
+      vi.spyOn(drafts, 'list').mockImplementationOnce(async (...args) => {
+        entered.resolve();
+        await barrier.promise;
+        return list(...args);
+      });
+    } else if (boundary === 'confirmation') {
+      const confirmation = drafts.confirmation.bind(drafts);
+      vi.spyOn(drafts, 'confirmation').mockImplementationOnce(async (...args) => {
+        entered.resolve();
+        await barrier.promise;
+        return confirmation(...args);
+      });
+    } else {
+      const claim = drafts.claimRecovery.bind(drafts);
+      vi.spyOn(drafts, 'claimRecovery').mockImplementationOnce(async (...args) => {
+        entered.resolve();
+        await barrier.promise;
+        return claim(...args);
+      });
+    }
+    return { barrier, entered };
+  }
+
   for (const boundary of ['source-list', 'confirmation', 'claim-fallback'] as const)
     it.each(['shop', 'sign-out', 'leave-and-return'] as const)(
       `${boundary}: suppresses old supplier completion after %s and retains exact recovery`,
       async (change) => {
         const intent = intents.prepare(owner, 'supplier-payment', 'party', payload);
         const target = `supplier-payment:party:${intent.operationKey}`;
+        // eslint-disable-next-line @typescript-eslint/no-unused-vars -- Omit these fields from the test payload.
         const { tillOwner, ...body } = payload;
         await drafts.prepare(
           owner,
@@ -112,30 +143,7 @@ describe('Payment cached confirmation scope completion', () => {
           await drafts.settle(owner, target, intent.operationKey, 'confirmed', { response });
           await drafts.clearConfirmed(owner, target, intent.operationKey);
         }
-        const barrier = deferred();
-        const entered = deferred();
-        if (boundary === 'source-list') {
-          const list = drafts.list.bind(drafts);
-          vi.spyOn(drafts, 'list').mockImplementationOnce(async (...args) => {
-            entered.resolve();
-            await barrier.promise;
-            return list(...args);
-          });
-        } else if (boundary === 'confirmation') {
-          const confirmation = drafts.confirmation.bind(drafts);
-          vi.spyOn(drafts, 'confirmation').mockImplementationOnce(async (...args) => {
-            entered.resolve();
-            await barrier.promise;
-            return confirmation(...args);
-          });
-        } else {
-          const claim = drafts.claimRecovery.bind(drafts);
-          vi.spyOn(drafts, 'claimRecovery').mockImplementationOnce(async (...args) => {
-            entered.resolve();
-            await barrier.promise;
-            return claim(...args);
-          });
-        }
+        const { barrier, entered } = pauseRecovery(boundary);
         const emitted: unknown[] = [];
         const finished = new Promise<void>((resolve, reject) => {
           TestBed.inject(SuppliersEffects).retryPayment$.subscribe({

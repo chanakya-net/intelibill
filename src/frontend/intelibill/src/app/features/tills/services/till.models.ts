@@ -141,6 +141,10 @@ export interface TillActionPayload {
 export interface TillEditableDraft {
   payload: Record<string, unknown>;
 }
+export type PendingTillDraftRecord = TillDraftRecord & {
+  pending: NonNullable<TillDraftRecord['pending']>;
+};
+
 export interface TillDraftRecord {
   schemaVersion: 1;
   userId: string;

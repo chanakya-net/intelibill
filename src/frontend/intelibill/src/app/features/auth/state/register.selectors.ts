@@ -1,6 +1,6 @@
 import { createFeatureSelector, createSelector } from '@ngrx/store';
 
-import { registerFeatureKey, RegisterState } from './register.reducer';
+import { type RegisterState, registerFeatureKey } from './register.reducer';
 
 export const selectRegisterState = createFeatureSelector<RegisterState>(registerFeatureKey);
 

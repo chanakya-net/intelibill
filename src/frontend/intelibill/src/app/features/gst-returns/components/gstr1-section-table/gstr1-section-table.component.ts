@@ -30,7 +30,7 @@ export class Gstr1SectionTableComponent {
     if (!all) {
       return [];
     }
-    return all[this.section()] as readonly Gstr1TableRow[];
+    return all[this.section()];
   });
 
   readonly columns = computed<readonly IbTableColumn<Gstr1TableRow>[]>(() => {

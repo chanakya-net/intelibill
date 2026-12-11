@@ -1,13 +1,13 @@
+/* eslint-disable max-lines -- Splitting the suite changes Vitest module isolation and test execution order. */
 import { ShopGstCatalogueContextService } from '../../../shared/gst/shop-gst-catalogue-context.service';
 import { HttpErrorResponse } from '@angular/common/http';
 import { SupplierService } from '../../suppliers/services/supplier.service';
 import { supplierOptionLabel } from '../../../shared/models/party-directory.models';
 import { ExpiryPolicyService } from '../../expiry/services/expiry-policy.service';
-import { EMPTY, Subject } from 'rxjs';
+import { EMPTY, Subject, of, throwError } from 'rxjs';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { TranslocoTestingModule } from '@jsverse/transloco';
-import { of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ProductCatalogSyncService } from '../../../core/services/product-catalog-sync.service';
@@ -15,8 +15,9 @@ import { InventoryService } from './inventory.service';
 import type { ProductDetailsDto } from './inventory.models';
 import { SuppliersFacade } from '../../suppliers/state/suppliers.facade';
 import { BatchRowFormStateService } from './batch-row-form-state.service';
-import { InventoryInboundDraftRow } from '../../../core/storage/inventory-draft-indexeddb.service';
+import type { InventoryInboundDraftRow } from '../../../core/storage/inventory-draft-indexeddb.service';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('BatchRowFormStateService', () => {
   const noGst = signal(false);
   const lookupProfile = signal<object | null | undefined>({});
@@ -48,7 +49,7 @@ describe('BatchRowFormStateService', () => {
   };
 
   const suppliersFacade = {
-    suppliers: signal<any[]>([]),
+    suppliers: signal<unknown[]>([]),
     load: vi.fn(),
   };
 
@@ -193,13 +194,13 @@ describe('BatchRowFormStateService', () => {
       expect(state.buildDraftRow()?.supplierId).toBeNull();
       state.onSupplierSelected('Acme');
       expect(state.selectedSupplier()).toBeNull();
-      state.onSupplierSelected(supplierOptionLabel(first as any));
+      state.onSupplierSelected(supplierOptionLabel(first));
       expect(state.buildDraftRow()?.supplierId).toBe('acme-a');
       supplierService.getDirectory.mockReturnValueOnce(of({ items: [hidden], totalCount: 1 }));
       state.onFilterSupplier({ query: 'City B', originalEvent: new Event('input') });
       vi.advanceTimersByTime(250);
       expect(state.buildDraftRow()?.supplierId).toBe('acme-a');
-      state.onSupplierSelected(supplierOptionLabel(hidden as any));
+      state.onSupplierSelected(supplierOptionLabel(hidden));
       expect(state.buildDraftRow()?.supplierId).toBe('acme-b');
       state.form.controls.supplierName.setValue('Acme');
       expect(state.buildDraftRow()?.supplierId).toBeNull();
@@ -220,7 +221,7 @@ describe('BatchRowFormStateService', () => {
     expect(supplierService.getDirectory).toHaveBeenCalledWith(
       expect.objectContaining({ search: 'Same', pageSize: 20 }),
     );
-    state.onSupplierSelected(supplierOptionLabel(lateSupplier as any));
+    state.onSupplierSelected(supplierOptionLabel(lateSupplier));
     state.onFilterSupplier({ query: 'Other', originalEvent: new Event('input') });
     vi.advanceTimersByTime(250);
     state.form.patchValue({
@@ -523,6 +524,7 @@ describe('BatchRowFormStateService', () => {
     expect(state.form.controls.taxRatePercent.hasError('max')).toBe(true);
   });
 
+  // eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
   describe('purchaseAndSalesTaxModesRemainIndependent', () => {
     function productDetails(): ProductDetailsDto {
       return {
@@ -572,7 +574,7 @@ describe('BatchRowFormStateService', () => {
       'keeps explicit supplier input %j when a draft ID response arrives late',
       (input) => {
         const state = setup();
-        const pending = new Subject<any>();
+        const pending = new Subject<typeof lateSupplier>();
         supplierService.getSupplier.mockReturnValueOnce(pending);
         state.loadDraftRow(draftRow({ supplierId: 'late-1' }));
         state.form.controls.supplierName.setValue(input);
@@ -585,12 +587,12 @@ describe('BatchRowFormStateService', () => {
     it('does not let a delayed draft ID restore replace a newer supplier selection', () => {
       vi.useFakeTimers();
       const state = setup();
-      const pending = new Subject<any>();
+      const pending = new Subject<typeof lateSupplier>();
       supplierService.getSupplier.mockReturnValueOnce(pending);
       state.loadDraftRow(draftRow({ supplierId: 'late-1' }));
       state.onFilterSupplier({ query: 'Same', originalEvent: new Event('input') });
       vi.advanceTimersByTime(250);
-      state.onSupplierSelected(supplierOptionLabel(lateSupplier as any));
+      state.onSupplierSelected(supplierOptionLabel(lateSupplier));
       pending.next({ ...lateSupplier, supplierId: 'late-1' });
       expect(state.buildDraftRow()?.supplierId).toBe('late-2');
       vi.useRealTimers();
@@ -616,6 +618,7 @@ describe('BatchRowFormStateService', () => {
 
     it('restores a row that carries no sales mode instead of failing', () => {
       const state = setup();
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars -- Omit these fields from the test payload.
       const { taxIncluded: _missing, ...row } = draftRow({ purchaseTaxIncluded: true });
 
       state.loadDraftRow(row as InventoryInboundDraftRow);
@@ -626,6 +629,7 @@ describe('BatchRowFormStateService', () => {
 
     it('requires the purchase mode to be confirmed for a draft stored without it', () => {
       const state = setup();
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars -- Omit these fields from the test payload.
       const { purchaseTaxIncluded: _omitted, ...oldDraft } = draftRow({ taxIncluded: false });
 
       state.loadDraftRow(oldDraft);
@@ -644,6 +648,7 @@ describe('BatchRowFormStateService', () => {
     it('requires the purchase mode to be confirmed for a legacy draft whose mode was copied from sales', () => {
       const state = setup();
       // The earlier release stored the sales mode as the purchase mode, without the confirmation marker.
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars -- Omit these fields from the test payload.
       const { purchaseTaxModeConfirmed: _marker, ...legacyDraft } = draftRow({
         taxIncluded: false,
         purchaseTaxIncluded: false,

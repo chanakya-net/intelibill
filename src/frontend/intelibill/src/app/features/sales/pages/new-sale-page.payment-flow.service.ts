@@ -2,7 +2,7 @@ import { computed, signal } from '@angular/core';
 import type { ShopScope } from '../../../core/context/shop-scope';
 import { operatingAccessErrorKey } from '../../billing/status/operating-access-hint.service';
 import { NewSalePageDiscountValidationService } from './new-sale-page.discount-validation.service';
-import {
+import type {
   CreditNoteRedemptionRequest,
   SalePreviewDto,
   SalePreviewLineDto,

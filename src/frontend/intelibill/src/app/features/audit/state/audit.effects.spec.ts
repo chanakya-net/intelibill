@@ -1,7 +1,8 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { provideMockActions } from '@ngrx/effects/testing';
-import { Observable, Subject, firstValueFrom, of, throwError } from 'rxjs';
+import type { Observable } from 'rxjs';
+import { Subject, firstValueFrom, of, throwError } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { ShopContextService } from '../../../core/context/shop-context.service';
@@ -12,6 +13,7 @@ import { AuditActions } from './audit.actions';
 import { AuditEffects } from './audit.effects';
 import { EMPTY_AUDIT_FILTERS } from './audit.models';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('AuditEffects', () => {
   const scope: ShopScope = { userId: 'user-1', shopId: 'shop-1', epoch: 1 };
 

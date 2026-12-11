@@ -10,15 +10,12 @@ import { catchError } from 'rxjs/operators';
 
 import { AuthService } from '../../../core/auth/auth.service';
 import { closePrintView, injectScopedPrint } from '../../../core/context/scoped-print';
-import {
-  ApiErrorMessageService,
-  type LocalizedError,
-} from '../../../core/i18n/api-error-message.service';
+import { ApiErrorMessageService, type LocalizedError } from '../../../core/i18n/api-error-message.service';
 import { LocaleBusinessDatePipe } from '../../../shared/pipes/locale-business-date.pipe';
 import { LocaleInstantPipe } from '../../../shared/pipes/locale-instant.pipe';
 import { LocaleMoneyPipe } from '../../../shared/pipes/locale-money.pipe';
-import { ShopDetails, ShopService } from '../../shops/services/shop.service';
-import { PurchaseOrderDetail, PurchaseOrderService } from '../services/purchase-order.service';
+import { type ShopDetails, ShopService } from '../../shops/services/shop.service';
+import { type PurchaseOrderDetail, PurchaseOrderService } from '../services/purchase-order.service';
 import { UiKitStylesComponent } from '../../../shared/styles/ui-kit/ui-kit-styles.component';
 
 @Component({

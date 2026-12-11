@@ -71,6 +71,7 @@ async function setup(options: SetupOptions = {}) {
   return { fixture, host, cells, prevButton, nextButton, valueChanges, yearChanges };
 }
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('Period picker', () => {
   it('aligns months to the April-to-March fiscal year by default', async () => {
     const { host, cells, valueChanges } = await setup({

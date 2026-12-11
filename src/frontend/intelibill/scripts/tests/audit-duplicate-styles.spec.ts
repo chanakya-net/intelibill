@@ -35,6 +35,7 @@ async function fixtureProject(files: Record<string, string>, ceiling: number): P
   return { root, ceilingFile };
 }
 
+// eslint-disable-next-line max-lines-per-function -- Keep test registration order and the shared suite scope intact.
 describe('audit-duplicate-styles', () => {
   it('compares declaration sets, ignoring comments, order, spacing, case and the selector', () => {
     const reordered = '.other-name{padding:1rem;BORDER-RADIUS:1rem;border:1px   solid #ead7c1}';

@@ -1,3 +1,4 @@
+import { localizedErrorSignal } from '../../../core/i18n/localized-error-signal';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -23,7 +24,6 @@ import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { LucidePlus, LucideRefreshCw } from '@lucide/angular';
 
 import { AuthService } from '../../../core/auth/auth.service';
-import type { LocalizedError } from '../../../core/i18n/api-error-message.service';
 import { LocaleFormattingService } from '../../../core/i18n/locale-formatting.service';
 import { DefinitionAccessNoticeComponent } from '../../billing/status/definition-access-notice.component';
 import { OperatingAccessHintService } from '../../billing/status/operating-access-hint.service';
@@ -32,10 +32,10 @@ import { ExpensesFilterBarComponent } from '../components/expenses-filter-bar.co
 import { ExpensesTableComponent } from '../components/expenses-table.component';
 import { RecordExpenseOverlayComponent } from '../components/record-expense-overlay.component';
 import {
+  type ExpenseDto,
+  type ExpenseListItemDto,
+  type ExpenseStatusFilter,
   DEFAULT_EXPENSE_QUERY,
-  ExpenseDto,
-  ExpenseListItemDto,
-  ExpenseStatusFilter,
 } from '../services/expense.service';
 import { ExpensesFacade } from '../state/expenses.facade';
 
@@ -94,7 +94,7 @@ export class ExpensesPageComponent {
   readonly selectedExpenseId = signal<string | null>(null);
   readonly query = toSignal(this.expensesFacade.query$, { initialValue: DEFAULT_EXPENSE_QUERY });
   readonly localizedError =
-    this.expensesFacade.localizedError ?? signal<LocalizedError | undefined>(undefined);
+    localizedErrorSignal(this.expensesFacade.localizedError);
   readonly listError = toSignal(this.expensesFacade.listError$, { initialValue: '' });
   readonly searchValue = computed(() => this.query().search ?? '');
   readonly statusFilter = computed(() => this.query().status);

@@ -1,28 +1,23 @@
+/* eslint-disable max-lines -- One form lifecycle coordinates scanner state, draft restoration and policy changes. */
+import { type Subscription, filter, firstValueFrom, map } from 'rxjs';
 import { ShopGstCatalogueContextService } from '../../../shared/gst/shop-gst-catalogue-context.service';
 import { operatingAccessErrorKey } from '../../billing/status/operating-access-hint.service';
-import { Injector } from '@angular/core';
+import { Injector, DestroyRef, Injectable, computed, effect, inject, signal } from '@angular/core';
 import { ShopContextService } from '../../../core/context/shop-context.service';
 import { RemotePartySearch } from '../../../shared/models/remote-party-search';
 import { supplierOptionLabel } from '../../../shared/models/party-directory.models';
-import { SupplierService } from '../../suppliers/services/supplier.service';
+import { SupplierService, type Supplier } from '../../suppliers/services/supplier.service';
 import { ExpiryPolicyService } from '../../expiry/services/expiry-policy.service';
 import type { ExpiryPolicy } from '../../expiry/services/expiry.models';
-import { DestroyRef, Injectable, computed, effect, inject, signal } from '@angular/core';
 import { FormBuilder, Validators } from '@angular/forms';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import type { BarcodeFilterEvent } from '../components/barcode-field.component';
-import { filter, firstValueFrom, map } from 'rxjs';
 
-import { HsnLookupResult, ProductDetailsDto } from '../services/inventory.models';
+import type { HsnLookupResult, ProductDetailsDto } from '../services/inventory.models';
 import { InventoryService } from '../services/inventory.service';
 import { InventoryBatchDefaultsService } from './inventory-batch-defaults.service';
-import {
-  InventoryInboundDraftRow,
-  isPurchaseTaxModeConfirmed,
-} from '../../../core/storage/inventory-draft-indexeddb.service';
+import { type InventoryInboundDraftRow, isPurchaseTaxModeConfirmed } from '../../../core/storage/inventory-draft-indexeddb.service';
 import { ProductCatalogSyncService } from '../../../core/services/product-catalog-sync.service';
-import { Supplier } from '../../suppliers/services/supplier.service';
-import { SuppliersFacade } from '../../suppliers/state/suppliers.facade';
 import { InputValidators } from '../../../shared/forms/input-validation';
 
 export type PrepareScannedRowResult =
@@ -63,7 +58,7 @@ export class BatchRowFormStateService {
   private restoredSupplierId: string | null = null;
   private restoredSupplierName: string | null = null;
   private restoreRevision = 0;
-  private restoreSubscription: import('rxjs').Subscription | undefined;
+  private restoreSubscription: Subscription | undefined;
   readonly supplierSearchLoading = this.supplierSearch.loading;
   readonly supplierSearchError = this.supplierSearch.error;
   private readonly destroyRef = inject(DestroyRef);
@@ -427,8 +422,9 @@ export class BatchRowFormStateService {
       if (revision === this.productLookupRevision) this.loadingProduct.set(false);
     }
 
-    if (profile && profile === this.gstContext.salesHsnLookupContext()
-      && options?.lookupHsnIfMissing && !outcome.hsnApplied && !this.selectedHsnCode()) {
+    const canApplyProductDetails = () => profile && profile === this.gstContext.salesHsnLookupContext()
+      && options?.lookupHsnIfMissing && !outcome.hsnApplied && !this.selectedHsnCode();
+    if (canApplyProductDetails()) {
       await this.onItemNameBlur();
     }
 
@@ -521,6 +517,7 @@ export class BatchRowFormStateService {
       this.expiryDateError.set('expiry.loadFailed');
       return null;
     }
+    // eslint-disable-next-line @typescript-eslint/no-non-null-assertion -- The policy load gate precedes the expiry requirement check.
     if (this.expiryPolicy()!.expiryRequired && !expiry) {
       this.expiryDateError.set('expiry.receiptRequired');
       return null;
@@ -668,6 +665,7 @@ export class BatchRowFormStateService {
     );
   }
 
+  // eslint-disable-next-line complexity -- Keep existing row values and catalog defaults in their original precedence.
   private buildProductDetailsPatch(
     details: ProductDetailsDto,
     salesProfile: ReturnType<ShopGstCatalogueContextService['salesHsnLookupContext']>,

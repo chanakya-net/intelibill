@@ -12,6 +12,7 @@ import { AuthService } from '../../../core/auth/auth.service';
 import { ShopContextService } from '../../../core/context/shop-context.service';
 import { billingRoutes } from '../billing.routes';
 import { CoverageShareComponent } from './coverage-share.component';
+import { requiredValue } from '../../../../../tests/helpers/required-value';
 
 const accountId = '33333333-3333-4333-8333-333333333333';
 const shopId = '11111111-1111-4111-8111-111111111111';
@@ -36,7 +37,7 @@ describe('Shared coverage', () => {
     });
 
     const harness = await RouterTestingHarness.create(`/billing/share/shop/${shopId}`);
-    const root = harness.routeNativeElement!;
+    const root = requiredValue(harness.routeNativeElement);
     const http = TestBed.inject(HttpTestingController);
     http.expectOne(`${API_BASE_URL}/billing/accounts`).flush({
       accounts: [{
@@ -47,7 +48,7 @@ describe('Shared coverage', () => {
     http.expectOne(`${API_BASE_URL}/shops/me`).flush([]);
     harness.detectChanges();
 
-    const accounts = root.querySelector<HTMLSelectElement>('select')!;
+    const accounts = requiredValue(root.querySelector<HTMLSelectElement>('select'));
     expect(accounts.options[1].textContent).toContain('Sunrise · ACC-8M7P-K9V2');
     accounts.value = accountId;
     accounts.dispatchEvent(new Event('change'));

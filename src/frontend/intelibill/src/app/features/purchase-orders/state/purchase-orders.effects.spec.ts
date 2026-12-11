@@ -1,22 +1,27 @@
+/* eslint-disable max-lines -- Splitting the suite changes Vitest module isolation and test execution order. */
 import { IDBFactory, IDBDatabase as FakeDatabase } from 'fake-indexeddb';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ShopContextService } from '../../../core/context/shop-context.service';
 import { ReceivingDraftService } from '../services/receiving-draft.service';
-import { ReceivingEditableDraft, ReceivingCommand } from '../services/receiving.models';
+import type { ReceivingEditableDraft, ReceivingCommand } from '../services/receiving.models';
 import { TestBed } from '@angular/core/testing';
-import { Action } from '@ngrx/store';
+import type { Action } from '@ngrx/store';
 import { provideMockStore, MockStore } from '@ngrx/store/testing';
 import { purchaseOrdersReducer } from './purchase-orders.reducer';
 import { Actions } from '@ngrx/effects';
 import { Router } from '@angular/router';
-import { Observable, Subject, firstValueFrom, of, throwError, defer } from 'rxjs';
+import type { Observable } from 'rxjs';
+import { Subject, firstValueFrom, of, throwError, defer } from 'rxjs';
 import { take } from 'rxjs/operators';
 import { vi } from 'vitest';
 
-import { PurchaseOrderDetail, PurchaseOrderService } from '../services/purchase-order.service';
+import type { PurchaseOrderDetail } from '../services/purchase-order.service';
+import { PurchaseOrderService } from '../services/purchase-order.service';
 import { PurchaseOrdersActions } from './purchase-orders.actions';
 import { PurchaseOrdersEffects } from './purchase-orders.effects';
+import { requiredValue } from '../../../../../tests/helpers/required-value';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('PurchaseOrdersEffects', () => {
   let actions$: Subject<Action>;
   let effects: PurchaseOrdersEffects;
@@ -77,10 +82,26 @@ describe('PurchaseOrdersEffects', () => {
   });
 
   it('maps supplier validation paths to actual builder form controls', async () => {
-    service.getPurchaseOrderDetail.mockReturnValue(throwError(() => ({ error: { code: 'Validation.Failed', errors: { SupplierId:['raw'], SupplierReference:['raw'], SupplierReferenceNumber:['raw'], Unknown:['raw'] } } })));
+    service.getPurchaseOrderDetail.mockReturnValue(
+      throwError(
+        () => ({ error: {
+          code: 'Validation.Failed',
+          errors: { SupplierId:['raw'], SupplierReference:['raw'], SupplierReferenceNumber:['raw'], Unknown:['raw'] }
+        } })
+      )
+    );
     const output = firstValueFrom(effects.loadDetail$.pipe(take(1)));
     actions$.next(PurchaseOrdersActions.loadPurchaseOrderDetailRequested({purchaseOrderId:'po1'}));
-    expect(await output).toMatchObject({localizedError:{fieldErrors:[{field:'supplierName',messageKey:'apiErrors.invalidField',params:{}},{field:'supplierReferenceNumber',messageKey:'apiErrors.invalidField',params:{}}]}});
+    expect(await output).toMatchObject(
+      {
+        localizedError:{
+          fieldErrors:[
+            {field:'supplierName',messageKey:'apiErrors.invalidField',params:{}},
+            {field:'supplierReferenceNumber',messageKey:'apiErrors.invalidField',params:{}}
+          ]
+        }
+      }
+    );
   });
 
   it('keeps only safe localized feedback and reference metadata from hostile errors', async () => {
@@ -474,18 +495,18 @@ describe('PurchaseOrdersEffects', () => {
   async function prepare(poId = 'po1'): Promise<ReceivingCommand> {
     const context = TestBed.inject(ShopContextService);
     const record = await TestBed.inject(ReceivingDraftService).prepare(
-      context.scope()!,
+      requiredValue(context.scope()),
       poId,
       draft,
       0,
     );
     return {
       correlation: {
-        scope: context.scope()!,
+        scope: requiredValue(context.scope()),
         purchaseOrderId: poId,
-        operationId: record.pending!.operationId,
+        operationId: requiredValue(record.pending).operationId,
       },
-      payload: record.pending!.payload,
+      payload: requiredValue(record.pending).payload,
       recovery: false,
     };
   }
@@ -504,7 +525,7 @@ describe('PurchaseOrdersEffects', () => {
       command.correlation.scope,
       'po1',
     );
-    expect(stored!.confirmedOperationId).toBe(command.correlation.operationId);
+    expect(requiredValue(stored).confirmedOperationId).toBe(command.correlation.operationId);
     expect(service.receivePurchaseOrder).toHaveBeenCalledWith(
       'po1',
       command.payload,
@@ -543,8 +564,8 @@ describe('PurchaseOrdersEffects', () => {
       command.correlation.scope,
       'po1',
     );
-    expect(stored!.pending).toBeNull();
-    expect(stored!.draft).toEqual(draft);
+    expect(requiredValue(stored).pending).toBeNull();
+    expect(requiredValue(stored).draft).toEqual(draft);
   });
 
   it('preserves a lost response through expired recovery authority, then resolves by the same-key lookup', async () => {
@@ -574,7 +595,7 @@ describe('PurchaseOrdersEffects', () => {
     );
     expect((await check).type).toBe(PurchaseOrdersActions.checkReceiptFailed.type);
     expect(
-      (await TestBed.inject(ReceivingDraftService).load(command.correlation.scope, 'po1'))!.pending!
+      requiredValue(requiredValue((await TestBed.inject(ReceivingDraftService).load(command.correlation.scope, 'po1'))).pending)
         .payload,
     ).toEqual(command.payload);
     service.getReceiptOperation.mockReturnValue(
@@ -593,7 +614,7 @@ describe('PurchaseOrdersEffects', () => {
       PurchaseOrdersActions.checkReceiptSucceeded({ correlation: command.correlation }),
     );
     expect(
-      (await TestBed.inject(ReceivingDraftService).load(command.correlation.scope, 'po1'))!
+      requiredValue((await TestBed.inject(ReceivingDraftService).load(command.correlation.scope, 'po1')))
         .confirmedOperationId,
     ).toBe(command.correlation.operationId);
   });
@@ -630,7 +651,7 @@ describe('PurchaseOrdersEffects', () => {
     await vi.waitFor(() => expect(context.hasMutationsInFlight()).toBe(false));
     expect(results).toEqual([]);
     expect(
-      (await TestBed.inject(ReceivingDraftService).load(command.correlation.scope, 'po1'))!.pending!
+      requiredValue(requiredValue((await TestBed.inject(ReceivingDraftService).load(command.correlation.scope, 'po1'))).pending)
         .status,
     ).toBe('unknown');
     actions$.next(PurchaseOrdersActions.receiveOrderRequested(command));
@@ -665,7 +686,7 @@ describe('PurchaseOrdersEffects', () => {
     );
     expect((await output).type).toBe(PurchaseOrdersActions.checkReceiptFailed.type);
     expect(
-      (await TestBed.inject(ReceivingDraftService).load(command.correlation.scope, 'po1'))!.pending!
+      requiredValue(requiredValue((await TestBed.inject(ReceivingDraftService).load(command.correlation.scope, 'po1'))).pending)
         .operationId,
     ).toBe(command.correlation.operationId);
   });
@@ -688,8 +709,8 @@ describe('PurchaseOrdersEffects', () => {
     expect(await output).toEqual(expect.objectContaining({ outcome: 'unknown' }));
     expect(
       JSON.stringify(
-        (await TestBed.inject(ReceivingDraftService).load(command.correlation.scope, 'po1'))!
-          .pending!.payload,
+        requiredValue(requiredValue((await TestBed.inject(ReceivingDraftService).load(command.correlation.scope, 'po1')))
+          .pending).payload,
       ),
     ).toBe(JSON.stringify(command.payload));
     service.getReceiptOperation.mockReturnValue(
@@ -733,12 +754,12 @@ describe('PurchaseOrdersEffects', () => {
         { ...draft, notes: 'cannot replace' },
         claimed.revision,
       );
-      expect(replay.pending!.operationId).toBe(command.correlation.operationId);
+      expect(requiredValue(replay.pending).operationId).toBe(command.correlation.operationId);
       b.next(response());
       expect(await second).toEqual(
         PurchaseOrdersActions.receiveOrderSucceeded({ correlation: command.correlation }),
       );
-      expect((await otherStore.load(command.correlation.scope, 'po1'))!.confirmedOperationId).toBe(
+      expect(requiredValue((await otherStore.load(command.correlation.scope, 'po1'))).confirmedOperationId).toBe(
         command.correlation.operationId,
       );
     },
@@ -758,7 +779,7 @@ describe('PurchaseOrdersEffects', () => {
       command.correlation.operationId,
       'rejected',
     );
-    const rejected = (await storage.load(command.correlation.scope, 'po1'))!;
+    const rejected = requiredValue((await storage.load(command.correlation.scope, 'po1')));
     await storage.save(
       command.correlation.scope,
       'po1',
@@ -767,7 +788,7 @@ describe('PurchaseOrdersEffects', () => {
     );
     pending.next(response());
     expect((await output).type).toBe(PurchaseOrdersActions.receiveOrderFailed.type);
-    expect((await storage.load(command.correlation.scope, 'po1'))!.draft.notes).toBe(
+    expect(requiredValue((await storage.load(command.correlation.scope, 'po1'))).draft.notes).toBe(
       'editable replacement',
     );
   });
@@ -796,7 +817,7 @@ describe('PurchaseOrdersEffects', () => {
       actions$.next(
         PurchaseOrdersActions.receiveOrderSucceeded({
           correlation: {
-            scope: TestBed.inject(ShopContextService).scope()!,
+            scope: requiredValue(TestBed.inject(ShopContextService).scope()),
             purchaseOrderId: 'poA',
             operationId: 'operationA',
           },
@@ -824,11 +845,11 @@ describe('PurchaseOrdersEffects', () => {
       await vi.waitFor(() => expect(a.observed).toBe(true));
       // This is the real reopen path: load the persisted sending request; do not prepare it again.
       const otherStorage = new ReceivingDraftService();
-      const reopened = (await otherStorage.load(command.correlation.scope, 'po1'))!;
-      expect(reopened.pending!.status).toBe('sending');
+      const reopened = requiredValue((await otherStorage.load(command.correlation.scope, 'po1')));
+      expect(requiredValue(reopened.pending).status).toBe('sending');
       const retry = {
-        correlation: { ...command.correlation, operationId: reopened.pending!.operationId },
-        payload: reopened.pending!.payload,
+        correlation: { ...command.correlation, operationId: requiredValue(reopened.pending).operationId },
+        payload: requiredValue(reopened.pending).payload,
         recovery: true,
       };
       const otherEffects = TestBed.runInInjectionContext(() => new PurchaseOrdersEffects());
@@ -837,22 +858,22 @@ describe('PurchaseOrdersEffects', () => {
       await vi.waitFor(() => expect(retrySubscribed).toBe(true));
       a.error(new HttpErrorResponse({ status }));
       expect(await first).toEqual(expect.objectContaining({ outcome: 'unknown' }));
-      const surviving = (await otherStorage.load(command.correlation.scope, 'po1'))!;
-      expect(surviving.pending!.operationId).toBe(command.correlation.operationId);
-      expect(JSON.stringify(surviving.pending!.payload)).toBe(JSON.stringify(command.payload));
+      const surviving = requiredValue((await otherStorage.load(command.correlation.scope, 'po1')));
+      expect(requiredValue(surviving.pending).operationId).toBe(command.correlation.operationId);
+      expect(JSON.stringify(requiredValue(surviving.pending).payload)).toBe(JSON.stringify(command.payload));
       const competing = await otherStorage.prepare(
         command.correlation.scope,
         'po1',
         { ...draft, notes: 'must not replace' },
         surviving.revision,
       );
-      expect(competing.pending!.operationId).toBe(command.correlation.operationId);
+      expect(requiredValue(competing.pending).operationId).toBe(command.correlation.operationId);
       b.next(response());
       expect(await second).toEqual(
         PurchaseOrdersActions.receiveOrderSucceeded({ correlation: command.correlation }),
       );
       expect(
-        (await otherStorage.load(command.correlation.scope, 'po1'))!.confirmedOperationId,
+        requiredValue((await otherStorage.load(command.correlation.scope, 'po1'))).confirmedOperationId,
       ).toBe(command.correlation.operationId);
       expect(
         await otherStorage.isConfirmed(
@@ -874,11 +895,11 @@ describe('PurchaseOrdersEffects', () => {
       actions$.next(PurchaseOrdersActions.receiveOrderRequested(command));
       await vi.waitFor(() => expect(a.observed).toBe(true));
       const storage = new ReceivingDraftService();
-      const reopened = (await storage.load(command.correlation.scope, 'po1'))!;
+      const reopened = requiredValue((await storage.load(command.correlation.scope, 'po1')));
       a.error(new HttpErrorResponse({ status: 401 }));
       expect(await first).toEqual(expect.objectContaining({ outcome: 'rejected' }));
       if (outcome === 'replaced') {
-        const rejected = (await storage.load(command.correlation.scope, 'po1'))!;
+        const rejected = requiredValue((await storage.load(command.correlation.scope, 'po1')));
         await storage.prepare(
           command.correlation.scope,
           'po1',
@@ -892,7 +913,7 @@ describe('PurchaseOrdersEffects', () => {
       actions$.next(
         PurchaseOrdersActions.receiveOrderRequested({
           correlation: command.correlation,
-          payload: reopened.pending!.payload,
+          payload: requiredValue(reopened.pending).payload,
           recovery: true,
         }),
       );
@@ -954,8 +975,8 @@ describe('PurchaseOrdersEffects', () => {
       expect((await output).type).toBe(PurchaseOrdersActions.receiveOrderFailed.type);
       expect(service.receivePurchaseOrder).not.toHaveBeenCalled();
       expect(
-        (await TestBed.inject(ReceivingDraftService).load(command.correlation.scope, 'po1'))!
-          .pending!.payload,
+        requiredValue(requiredValue((await TestBed.inject(ReceivingDraftService).load(command.correlation.scope, 'po1')))
+          .pending).payload,
       ).toEqual(command.payload);
     } finally {
       spy.mockRestore();

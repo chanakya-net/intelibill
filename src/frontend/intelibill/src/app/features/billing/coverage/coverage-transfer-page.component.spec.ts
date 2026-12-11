@@ -11,6 +11,7 @@ import { ShopContextService } from '../../../core/context/shop-context.service';
 import { LocalizationService } from '../../../core/i18n/localization.service';
 import { stubMemoryStorage } from '../billing.test-utils';
 import { CoverageTransferPageComponent } from './coverage-transfer-page.component';
+import { requiredValue } from '../../../../../tests/helpers/required-value';
 
 const sourceId = '33333333-3333-4333-8333-333333333333';
 const destinationId = '66666666-6666-4666-8666-666666666666';
@@ -85,12 +86,13 @@ function loadRequestPage(http: HttpTestingController, items: unknown[]) {
 }
 
 async function fillAndReview(fixture: ReturnType<typeof mount>['fixture'], http: HttpTestingController) {
-  const shop = find<HTMLSelectElement>(fixture, 'transfer-shop')!;
-  shop.value = northId; shop.dispatchEvent(new Event('change'));
-  const dest = find<HTMLElement>(fixture, 'transfer-destination')!;
+  const shop = requiredValue(find<HTMLSelectElement>(fixture, 'transfer-shop'));
+  shop.value = northId;
+  shop.dispatchEvent(new Event('change'));
+  const dest = requiredValue(find<HTMLElement>(fixture, 'transfer-destination'));
   expect(dest.textContent?.trim()).toBe('Destination account · awaiting owner consent');
   fixture.detectChanges();
-  find<HTMLButtonElement>(fixture, 'transfer-preview')!.click();
+  requiredValue(find<HTMLButtonElement>(fixture, 'transfer-preview')).click();
   const req = http.expectOne(r => r.method === 'POST' && r.url.endsWith('/coverage-transfers/preview'));
   expect(req.request.body).toEqual({
     destinationAccountId: destinationId, shopId: northId, treatment: 'RetainUntilPaidThrough', cutoverAt: null,
@@ -99,6 +101,7 @@ async function fillAndReview(fixture: ReturnType<typeof mount>['fixture'], http:
   await flush(fixture);
 }
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('CoverageTransferPageComponent', () => {
   beforeEach(() => {
     stubMemoryStorage();
@@ -120,7 +123,7 @@ describe('CoverageTransferPageComponent', () => {
       ],
     });
     await flush(fixture);
-    const options = find<HTMLSelectElement>(fixture, 'transfer-shop')!.options;
+    const options = requiredValue(find<HTMLSelectElement>(fixture, 'transfer-shop')).options;
     expect(options[1].textContent).toContain('Sunrise · Bengaluru · SHP-8M7P-K9V2');
     expect(options[2].textContent).toContain('Sunrise · Bengaluru · SHP-7K3M-P9X2');
     expect(options[2].value).toBe(destinationId);
@@ -140,16 +143,21 @@ describe('CoverageTransferPageComponent', () => {
     expect(find(fixture, 'transfer-review-paid-through')?.getAttribute('datetime')).toBe('2028-02-29T04:30:00Z');
     expect(find(fixture, 'transfer-unknown-queues')?.textContent).toContain('unknown');
 
-    const reason = find<HTMLTextAreaElement>(fixture, 'transfer-reason')!;
-    reason.value = 'Branch sold'; reason.dispatchEvent(new Event('input'));
+    const reason = requiredValue(find<HTMLTextAreaElement>(fixture, 'transfer-reason'));
+    reason.value = 'Branch sold';
+    reason.dispatchEvent(new Event('input'));
     const boxes = [...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLInputElement>('input[type="checkbox"]')];
     expect(boxes).toHaveLength(5);
-    for (const box of boxes.slice(0, 4)) { box.checked = true; box.dispatchEvent(new Event('change')); }
+    for (const box of boxes.slice(0, 4)) {
+      box.checked = true;
+      box.dispatchEvent(new Event('change'));
+    }
     fixture.detectChanges();
-    expect(find<HTMLButtonElement>(fixture, 'transfer-submit')!.disabled).toBe(true);
-    boxes[4].checked = true; boxes[4].dispatchEvent(new Event('change'));
+    expect(requiredValue(find<HTMLButtonElement>(fixture, 'transfer-submit')).disabled).toBe(true);
+    boxes[4].checked = true;
+    boxes[4].dispatchEvent(new Event('change'));
     fixture.detectChanges();
-    expect(find<HTMLButtonElement>(fixture, 'transfer-submit')!.disabled).toBe(false);
+    expect(requiredValue(find<HTMLButtonElement>(fixture, 'transfer-submit')).disabled).toBe(false);
 
     // Changing the destination discards the reviewed impact and its acknowledgements.
     queryParamMap.next(convertToParamMap({ sharedAccount: sourceId }));
@@ -165,13 +173,15 @@ describe('CoverageTransferPageComponent', () => {
     loadRequestPage(http, []);
     await flush(fixture);
     await fillAndReview(fixture, http);
-    const reason = find<HTMLTextAreaElement>(fixture, 'transfer-reason')!;
-    reason.value = 'Branch sold'; reason.dispatchEvent(new Event('input'));
+    const reason = requiredValue(find<HTMLTextAreaElement>(fixture, 'transfer-reason'));
+    reason.value = 'Branch sold';
+    reason.dispatchEvent(new Event('input'));
     for (const box of (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLInputElement>('input[type="checkbox"]')) {
-      box.checked = true; box.dispatchEvent(new Event('change'));
+      box.checked = true;
+      box.dispatchEvent(new Event('change'));
     }
     fixture.detectChanges();
-    find<HTMLButtonElement>(fixture, 'transfer-submit')!.click();
+    requiredValue(find<HTMLButtonElement>(fixture, 'transfer-submit')).click();
     await flush(fixture);
     const sent = http.expectOne(r => r.method === 'POST' && r.url.endsWith(`/subscriptions/${termId}/coverage-transfers`));
     const original = sent.request.body;
@@ -190,7 +200,7 @@ describe('CoverageTransferPageComponent', () => {
     loadRequestPage(http, []);
     await flush(restored);
     expect(find(restored, 'transfer-request-form')).toBeNull();
-    find<HTMLButtonElement>(restored, 'transfer-retry')!.click();
+    requiredValue(find<HTMLButtonElement>(restored, 'transfer-retry')).click();
     await flush(restored);
     const retried = http.expectOne(r => r.method === 'POST');
     expect(retried.request.body).toEqual(original);
@@ -215,14 +225,17 @@ describe('CoverageTransferPageComponent', () => {
     expect(find(fixture, 'transfer-consent-SourceBillingOwner')?.getAttribute('data-status')).toBe('Accepted');
     expect(find(fixture, 'transfer-accept-SourceBillingOwner')).toBeNull();
 
-    find<HTMLButtonElement>(fixture, 'transfer-accept-DestinationBillingOwner')!.click();
+    requiredValue(find<HTMLButtonElement>(fixture, 'transfer-accept-DestinationBillingOwner')).click();
     await flush(fixture);
     const sent = http.expectOne(r => r.method === 'POST');
     expect(sent.request.url).toContain(`/coverage-transfers/${transferId}/consents/destination-billing-owner/accept`);
     expect(sent.request.body).toMatchObject({
       expectedProposalRevision: 1, expectedTermsDigest: digest, expectedAuthorityRevision: 4,
     });
-    const both = { ...item(['SourceBillingOwner', 'DestinationBillingOwner'], ['DestinationBillingOwner']), destinationAccountName: 'Destination Company' };
+    const both = {
+      ...item(['SourceBillingOwner', 'DestinationBillingOwner'], ['DestinationBillingOwner']),
+      destinationAccountName: 'Destination Company'
+    };
     sent.flush(both);
     await flush(fixture);
     http.expectOne(r => r.method === 'GET').flush({ accountId: destinationId, items: [both] });
@@ -243,7 +256,7 @@ describe('CoverageTransferPageComponent', () => {
     expect(find(fixture, 'transfer-owner-shop')?.textContent).toBe('North');
     expect(find(fixture, 'transfer-unknown-queues')).not.toBeNull();
 
-    find<HTMLButtonElement>(fixture, 'transfer-accept-ShopOwner')!.click();
+    requiredValue(find<HTMLButtonElement>(fixture, 'transfer-accept-ShopOwner')).click();
     await flush(fixture);
     const refused = http.expectOne(r => r.method === 'POST');
     expect(refused.request.url).toContain('/consent/accept');
@@ -254,7 +267,7 @@ describe('CoverageTransferPageComponent', () => {
     await flush(fixture);
     expect(find(fixture, 'transfer-pending')).toBeNull();
 
-    find<HTMLButtonElement>(fixture, 'transfer-accept-ShopOwner')!.click();
+    requiredValue(find<HTMLButtonElement>(fixture, 'transfer-accept-ShopOwner')).click();
     await flush(fixture);
     http.expectOne(r => r.method === 'POST').flush({ ...view, consentStatus: 'Accepted', delivery: 'Pending' });
     await flush(fixture);

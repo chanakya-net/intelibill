@@ -3,9 +3,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { ShopContextService } from '../context/shop-context.service';
 import { AppReloadService } from '../services/app-reload.service';
-import { CacheSafetyState, ProtectedCacheMigrationService } from './protected-cache-migration.service';
+import type { CacheSafetyState } from './protected-cache-migration.service';
+import { ProtectedCacheMigrationService } from './protected-cache-migration.service';
 import { ProtectedCacheSafetyService } from './protected-cache-safety.service';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('ProtectedCacheSafetyService', () => {
   let workerChanged: (() => void) | null = null;
   const migration = {

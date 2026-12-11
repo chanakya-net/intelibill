@@ -1,12 +1,14 @@
 import { ShopGstCatalogueContextService } from '../../../shared/gst/shop-gst-catalogue-context.service';
 import { TestBed } from '@angular/core/testing';
-import { Observable, Subject, of, throwError } from 'rxjs';
+import type { Observable } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { HsnSuggestionLookupService } from './hsn-suggestion-lookup.service';
 import type { HsnLookupResult } from './inventory.models';
 import { InventoryService } from './inventory.service';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('HsnSuggestionLookupService', () => {
   const profile = {};
   const lookupHsn = vi.fn<(productName: string) => Observable<HsnLookupResult>>();

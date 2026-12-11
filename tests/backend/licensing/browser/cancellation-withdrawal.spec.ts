@@ -1,13 +1,22 @@
+import { requiredValue } from './required-value';
 import { chooseRecord } from './record-picker';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { origin as admin } from './admin-recovery-fixture';
-import { account, commerce, evidence, merchant, merchantSession, prepareProvider, storedMerchantToken } from './entitlement-browser-fixture';
+import {
+  account,
+  commerce,
+  evidence,
+  merchant,
+  merchantSession,
+  prepareProvider,
+  storedMerchantToken
+} from './entitlement-browser-fixture';
 
 // Local fixtures only: seeded paid terms, simulated delivery and the local provider console. No live provider is used.
-const providerCredentials = join(process.env['SYNCHRONIZATION_STATUS_SESSION_DIR']!, 'provider-fixture.json');
-const sessionState = (role: 'owner' | 'staff') => join(process.env['SYNCHRONIZATION_STATUS_SESSION_DIR']!, role + '.json');
+const providerCredentials = join(requiredValue(process.env['SYNCHRONIZATION_STATUS_SESSION_DIR']), 'provider-fixture.json');
+const sessionState = (role: 'owner' | 'staff') => join(requiredValue(process.env['SYNCHRONIZATION_STATUS_SESSION_DIR']), role + '.json');
 const fixture = JSON.parse(readFileSync(join(evidence, 'fixture.json'), 'utf8')) as {
   term: string; end: string; graceEnds: string; otherTerm: string;
   cancellation: { changeId: string; version: number; effectiveAt: string };
@@ -50,6 +59,7 @@ async function confirmWithdrawal(page: Page) {
   await term.getByTestId('withdrawal-confirm').click();
 }
 
+// eslint-disable-next-line max-lines-per-function -- Keep the ordered journey in one browser session and trace.
 test('@withdraw explicit confirmation, storage failure and same-key recovery across reload and tabs', async ({ browser }) => {
   const context = await browser.newContext({ storageState: sessionState('owner'), viewport: { width: 1100, height: 900 } });
   const staff = await browser.newPage({ storageState: sessionState('staff') });
@@ -98,8 +108,9 @@ test('@withdraw explicit confirmation, storage failure and same-key recovery acr
     await expect(panel(otherTab).getByTestId('withdrawal-review')).toHaveCount(0);
 
     const operation = await page.evaluate(prefix => {
-      const key = Object.keys(localStorage).find(item => item.startsWith(prefix))!;
-      return JSON.parse(localStorage.getItem(key)!).command.operationKey as string;
+      const key = Object.keys(localStorage).find(item => item.startsWith(prefix));
+      if (!key) throw new Error('Missing stored operation.');
+      return JSON.parse(localStorage.getItem(key) ?? 'null').command.operationKey as string;
     }, draftPrefix);
     await staff.goto(merchant + '/billing/status');
     const staffToken = await storedMerchantToken(staff);
@@ -151,16 +162,24 @@ async function readProvider(page: Page, phase: string) {
 for (const phase of ['pending', 'applied', 'exact-end']) {
   test(`@${phase} both builds show the original grace after withdrawal`, async ({ browser }) => {
     const merchantView = await browser.newPage({ storageState: sessionState('owner'), viewport: { width: 390, height: 844 } });
-    const provider = await browser.newPage({ storageState: process.env['ENTITLEMENT_DELIVERY_PROVIDER_STATE']!, viewport: { width: 1280, height: 900 } });
+    const provider = await browser.newPage(
+      { storageState: requiredValue(process.env['ENTITLEMENT_DELIVERY_PROVIDER_STATE']), viewport: { width: 1280, height: 900 } }
+    );
     const staff = await browser.newPage({ storageState: sessionState('staff') });
     try {
-      const status = merchantView.waitForResponse(r => new URL(r.url()).pathname.endsWith('/billing/accounts/' + account + '/subscriptions'));
+      const status = merchantView.waitForResponse(
+        r => new URL(r.url()).pathname.endsWith('/billing/accounts/' + account + '/subscriptions')
+      );
       await merchantView.goto(merchantPage);
-      const terms = (await (await status).json()).items as { status: { termId: string; graceEndsAt: string | null; cancellation?: unknown } }[];
-      const withdrawn = terms.find(item => item.status.termId === fixture.term)!.status;
-      const cancelled = terms.find(item => item.status.termId === fixture.otherTerm)!.status;
+      const terms = (await (await status).json()).items as { status: {
+        termId: string;
+        graceEndsAt: string | null;
+        cancellation?: unknown
+      } }[];
+      const withdrawn = requiredValue(terms.find(item => item.status.termId === fixture.term)).status;
+      const cancelled = requiredValue(terms.find(item => item.status.termId === fixture.otherTerm)).status;
       expect(withdrawn.cancellation).toBeUndefined();
-      expect(Date.parse(withdrawn.graceEndsAt!)).toBe(Date.parse(fixture.graceEnds));
+      expect(Date.parse(requiredValue(withdrawn.graceEndsAt))).toBe(Date.parse(fixture.graceEnds));
       expect(cancelled.graceEndsAt).toBeNull();
       await expect(panel(merchantView).locator('.state')).toHaveText(phase === 'exact-end' ? 'In grace period' : 'Active');
       await expect(panel(merchantView, fixture.otherTerm).locator('.state')).toHaveText(phase === 'exact-end' ? 'Expired' : 'Active');

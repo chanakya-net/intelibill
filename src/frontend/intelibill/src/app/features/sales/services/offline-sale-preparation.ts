@@ -19,6 +19,7 @@ interface PreparedInventory {
   readonly requestedByBatch: ReadonlyMap<string, number>;
 }
 
+// eslint-disable-next-line complexity -- Keep stock, expiry and quantity checks in first-refusal order.
 export async function prepareInventory(
   request: OfflineFinalizeRequest,
   snapshot: OfflineUsableSnapshotInfo,
@@ -78,8 +79,8 @@ function batchExpiryEvidence(
 ): OfflineExpiryLineEvidence | FinalizeFailure {
   if (!hasOfflineExpiryAuthority(batch, catalogVersion) ||
     !Number.isFinite(issueInstant) ||
-    issueInstant < Date.parse(batch.expiryCapturedAt!) ||
-    issueInstant > Date.parse(batch.expiryEvidenceExpiresAt!)) {
+    issueInstant < Date.parse(batch.expiryCapturedAt) ||
+    issueInstant > Date.parse(batch.expiryEvidenceExpiresAt)) {
     return { ok: false, reason: 'EXPIRY_REFRESH_REQUIRED' };
   }
 
@@ -88,19 +89,19 @@ function batchExpiryEvidence(
     itemId: batch.itemId,
     expiryDate: batch.expiryDate ?? null,
     manufacturingDate: batch.manufacturingDate,
-    physicalQuantity: batch.physicalQuantity!,
-    quarantinedQuantity: batch.quarantinedQuantity!,
-    batchVersion: batch.batchVersion!,
+    physicalQuantity: batch.physicalQuantity,
+    quarantinedQuantity: batch.quarantinedQuantity,
+    batchVersion: batch.batchVersion,
     itemActive: true,
     isVoided: false,
-  }, batch.effectivePolicy!, catalogVersion, businessDate);
+  }, batch.effectivePolicy, catalogVersion, businessDate);
   if (!decision.allowed) return { ok: false, reason: 'EXPIRY_BLOCKED', errorCode: decision.reasonCode ?? undefined };
   if (decision.requiresApproval) return { ok: false, reason: 'EXPIRY_ONLINE_APPROVAL_REQUIRED' };
 
   return {
-    evidenceId: batch.expiryEvidenceId!,
+    evidenceId: batch.expiryEvidenceId,
     catalogVersion,
-    policyVersion: batch.effectivePolicy!.version,
+    policyVersion: batch.effectivePolicy.version,
     businessDate,
     expiryDate: batch.expiryDate ?? null,
     decisionCode: decision.reasonCode ?? 'Allowed',

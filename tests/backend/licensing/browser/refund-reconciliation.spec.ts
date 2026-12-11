@@ -1,9 +1,10 @@
+import { requiredValue } from './required-value';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { fillSecret, otp } from './admin-recovery-fixture';
 
-const env = (name: string) => process.env['RefundReconciliation_' + name]!;
+const env = (name: string) => requiredValue(process.env['RefundReconciliation_' + name]);
 const scratch = env('TEMPORARY');
 const request = env('REQUEST');
 const account = env('ACCOUNT');

@@ -6,10 +6,51 @@ import { describe, it, expect, afterEach } from 'vitest';
 import en from '../../../../../public/assets/i18n/en-IN.json';
 import { TillClosePrintPageComponent } from './till-close-print-page.component';
 import { TillService } from '../services/till.service';
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('Frozen close print', () => {
   afterEach(() => TestBed.resetTestingModule());
   it('renders the saved close boundary/cashier/date/totals, never current session totals, and separates unknown supplements', () => {
-    const session = {
+    const session = closedSession();
+    TestBed.configureTestingModule({
+      imports: [
+        TillClosePrintPageComponent,
+        TranslocoTestingModule.forRoot({
+          langs: {
+            'en-IN': { ...en, shops: { ...en.shops, unknown: 'Translated unknown evidence' } },
+          },
+          translocoConfig: { availableLangs: ['en-IN'], defaultLang: 'en-IN' },
+        }),
+      ],
+      providers: [
+        provideRouter([]),
+        {
+          provide: ActivatedRoute,
+          useValue: { snapshot: { paramMap: convertToParamMap({ id: 'd' }) } },
+        },
+        { provide: TillService, useValue: { detail: () => of({ session }) } },
+      ],
+    });
+    const fixture = TestBed.createComponent(TillClosePrintPageComponent);
+    fixture.detectChanges();
+    const text = (fixture.nativeElement as HTMLElement).textContent;
+    expect(text).toContain('Frozen front counter');
+    expect(text).toContain('Frozen cashier');
+    expect(text).toContain('2026-11-07');
+    expect(text).toContain('#42');
+    expect(text).toContain('12.00');
+    expect(text).toContain('10.00');
+    expect(text).toContain('Amount unknown');
+    expect(text).toContain('Sale:');
+    expect(text).not.toContain('sale:');
+    expect(text).toContain('Translated unknown evidence');
+    expect(text).not.toContain(' · Unknown');
+    expect(text).toContain('excluded from the original count');
+    expect(text).not.toContain('99,999');
+    expect(text).not.toContain('Renamed current till');
+  });
+
+  function closedSession() {
+    return {
       id: 'd',
       tillName: 'Renamed current till',
       cashierName: 'Current name',
@@ -55,41 +96,5 @@ describe('Frozen close print', () => {
         },
       ],
     };
-    TestBed.configureTestingModule({
-      imports: [
-        TillClosePrintPageComponent,
-        TranslocoTestingModule.forRoot({
-          langs: {
-            'en-IN': { ...en, shops: { ...en.shops, unknown: 'Translated unknown evidence' } },
-          },
-          translocoConfig: { availableLangs: ['en-IN'], defaultLang: 'en-IN' },
-        }),
-      ],
-      providers: [
-        provideRouter([]),
-        {
-          provide: ActivatedRoute,
-          useValue: { snapshot: { paramMap: convertToParamMap({ id: 'd' }) } },
-        },
-        { provide: TillService, useValue: { detail: () => of({ session }) } },
-      ],
-    });
-    const fixture = TestBed.createComponent(TillClosePrintPageComponent);
-    fixture.detectChanges();
-    const text = (fixture.nativeElement as HTMLElement).textContent!;
-    expect(text).toContain('Frozen front counter');
-    expect(text).toContain('Frozen cashier');
-    expect(text).toContain('2026-11-07');
-    expect(text).toContain('#42');
-    expect(text).toContain('12.00');
-    expect(text).toContain('10.00');
-    expect(text).toContain('Amount unknown');
-    expect(text).toContain('Sale:');
-    expect(text).not.toContain('sale:');
-    expect(text).toContain('Translated unknown evidence');
-    expect(text).not.toContain(' · Unknown');
-    expect(text).toContain('excluded from the original count');
-    expect(text).not.toContain('99,999');
-    expect(text).not.toContain('Renamed current till');
-  });
+  }
 });

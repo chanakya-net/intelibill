@@ -13,6 +13,7 @@ import {
   offlineReviewReasonKey,
 } from './offline-sale-sync.mapper';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('offline-sale-sync.mapper', () => {
   const record: OfflineQueuedSaleRecord = {
     key: 'shop-1::device-1::sale-1',
@@ -103,7 +104,14 @@ describe('offline-sale-sync.mapper', () => {
   });
 
   it('retains exact expiry evidence, including explicit null, while absent lines stay absent', () => {
-    const proof = { evidenceId: 'original-proof', catalogVersion: 3, policyVersion: 2, businessDate: '2026-05-24', expiryDate: null, decisionCode: 'Allowed' };
+    const proof = {
+      evidenceId: 'original-proof',
+      catalogVersion: 3,
+      policyVersion: 2,
+      businessDate: '2026-05-24',
+      expiryDate: null,
+      decisionCode: 'Allowed'
+    };
     const withProof = { ...record, payload: { ...record.payload, pricing: { ...record.payload.pricing,
       lines: [{ ...record.payload.pricing.lines[0], expiryEvidence: proof }] } } };
     expect(buildSyncRequestFromQueuedSale(withProof).items[0].expiryEvidence).toEqual(proof);
@@ -128,6 +136,7 @@ describe('offline-sale-sync.mapper', () => {
       payload: { ...record.payload, ...evidence },
     });
     expect(withTill).toMatchObject(evidence);
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars -- Omit these fields from the test payload.
     const { till, tenderLines, tillBusinessDate, tillCashierId, ...unchanged } = withTill;
     expect(unchanged).toEqual(withoutTill);
     for (const field of ['till', 'tenderLines', 'tillBusinessDate', 'tillCashierId'])

@@ -17,16 +17,19 @@ const API_BASE = 'http://localhost:5277/api';
 export type InventoryApiState = 'ready' | 'loading' | 'error';
 export type InventoryScannerState = 'detected' | 'error';
 
+export type InventoryFixtureItem = Omit<Item, 'unitCode' | 'quantityScale'>;
+type FixtureCatalog = Omit<InventoryCatalogResponse, 'items'> & { readonly items: readonly InventoryFixtureItem[] };
+
 export interface InventoryScenario {
   readonly shell: ShellScenario;
-  readonly items: readonly Item[];
+  readonly items: readonly InventoryFixtureItem[];
   readonly apiState: InventoryApiState;
   readonly mutationState: 'ready' | 'error';
   readonly scannerState: InventoryScannerState | null;
 }
 
 export interface InventoryScenarioOptions extends ShellScenarioOptions {
-  readonly items?: readonly Item[];
+  readonly items?: readonly InventoryFixtureItem[];
   readonly apiState?: InventoryApiState;
   readonly mutationState?: InventoryScenario['mutationState'];
   readonly scannerState?: InventoryScannerState;
@@ -148,7 +151,7 @@ async function installBarcodeScannerMock(page: Page, state: InventoryScannerStat
 }
 
 interface InventoryFixtureState {
-  items: Item[];
+  items: InventoryFixtureItem[];
   readonly apiState: InventoryApiState;
   readonly mutationState: InventoryScenario['mutationState'];
 }
@@ -193,7 +196,7 @@ async function handleItemsRoute(route: Route, state: InventoryFixtureState): Pro
   await route.abort('blockedbyclient');
 }
 
-function listItems(items: readonly Item[], parameters: URLSearchParams): InventoryCatalogResponse {
+function listItems(items: readonly InventoryFixtureItem[], parameters: URLSearchParams): FixtureCatalog {
   const search = (parameters.get('search') ?? '').toLocaleLowerCase();
   const status = (parameters.get('status') ?? 'all') as ItemCatalogStatusFilter;
   const pageNumber = Number(parameters.get('pageNumber') ?? '1');
@@ -210,7 +213,7 @@ function listItems(items: readonly Item[], parameters: URLSearchParams): Invento
   };
 }
 
-function matches(item: Item, search: string, status: ItemCatalogStatusFilter): boolean {
+function matches(item: InventoryFixtureItem, search: string, status: ItemCatalogStatusFilter): boolean {
   const hasSearchMatch =
     !search || `${item.name} ${item.barcode}`.toLocaleLowerCase().includes(search);
   if (!hasSearchMatch || status === 'all') return hasSearchMatch;
@@ -219,7 +222,7 @@ function matches(item: Item, search: string, status: ItemCatalogStatusFilter): b
   return item.stockStatus === status;
 }
 
-function summaryFor(items: readonly Item[]) {
+function summaryFor(items: readonly InventoryFixtureItem[]) {
   return {
     totalItems: items.length,
     activeItems: items.filter((item) => item.isActive).length,
@@ -263,7 +266,7 @@ async function updateItem(route: Route, state: InventoryFixtureState): Promise<v
   await route.fulfill({ status: 204 });
 }
 
-function item(id: string, overrides: Partial<Item> = {}): Item {
+function item(id: string, overrides: Partial<Item> = {}): InventoryFixtureItem {
   return {
     id,
     name: `Audit item ${id}`,

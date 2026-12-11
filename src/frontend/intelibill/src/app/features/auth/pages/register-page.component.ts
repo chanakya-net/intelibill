@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, OnInit, inject } from '@angular/core';
+import { type OnInit, ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { IbButtonDirective, IbThemeToggleComponent } from '@intelibill/ui';
@@ -6,9 +6,9 @@ import { TranslocoPipe } from '@jsverse/transloco';
 import { LucideArrowLeft, LucideGlobe, LucideMail, LucideSend, LucideUserPlus } from '@lucide/angular';
 import { Store } from '@ngrx/store';
 
-import { NATIVE_LANGUAGE_NAMES, SupportedLanguage } from '../../../core/i18n/language.constants';
+import { NATIVE_LANGUAGE_NAMES } from '../../../core/i18n/language.constants';
 import { LocalizationService } from '../../../core/i18n/localization.service';
-import { RootState } from '../../../core/state/app.state';
+import type { RootState } from '../../../core/state/app.state';
 import { InputValidators } from '../../../shared/forms/input-validation';
 import { AuthKitStylesComponent } from '../../../shared/styles/ui-kit/auth-kit-styles.component';
 import { RegisterActions } from '../state/register.actions';
@@ -80,7 +80,7 @@ export class RegisterPageComponent implements OnInit {
   async onLanguageChanged(event: Event): Promise<void> {
     const select = event.target as HTMLSelectElement | null;
     if (select) {
-      await this.localizationService.setLanguage(select.value as SupportedLanguage);
+      await this.localizationService.setLanguage(select.value);
     }
   }
 }

@@ -4,7 +4,7 @@ import { Actions, createEffect, ofType } from '@ngrx/effects';
 import { Store } from '@ngrx/store';
 import { catchError, EMPTY, filter, map, of, switchMap, withLatestFrom } from 'rxjs';
 
-import { ApiErrorPayload } from '../../../core/auth/auth.models';
+import type { ApiErrorPayload } from '../../../core/auth/auth.models';
 import { hasProblemCode } from '../../../shared/utils/problem-code.util';
 import { ShopsActions } from '../../shops/state/shops.actions';
 import { InventoryService } from '../services/inventory.service';
@@ -34,10 +34,10 @@ export class InventoryEffects {
               ...(gstGaps ? { gstGaps } : {}),
             })
           ),
-          catchError((error: { error?: ApiErrorPayload }) =>
+          catchError(() =>
             of(
               InventoryActions.loadItemsFailed({
-                errorMessage: getLoadItemsErrorMessage(error.error),
+                errorMessage: getLoadItemsErrorMessage(),
               })
             )
           )
@@ -107,7 +107,7 @@ export class InventoryEffects {
   );
 }
 
-function getLoadItemsErrorMessage(_: ApiErrorPayload | undefined): string {
+function getLoadItemsErrorMessage(): string {
   return 'errors.items.unableToLoadItems';
 }
 

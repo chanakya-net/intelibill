@@ -57,18 +57,18 @@
         </div>
         <div class="adm-field">
           <label for="grant-starts">Starts (IST)</label>
-          <input id="grant-starts" type="datetime-local" step="1" [value]="startsAt()"
-            (input)="edit('startsAt', $any($event.target).value)" />
+          <input #startsAtField id="grant-starts" type="datetime-local" step="1" [value]="startsAt()"
+            (input)="edit('startsAt', startsAtField.value)" />
         </div>
         <div class="adm-field">
           <label for="grant-ends">Ends, exclusive (IST)</label>
-          <input id="grant-ends" type="datetime-local" step="1" [value]="endsAt()"
-            (input)="edit('endsAt', $any($event.target).value)" />
+          <input #endsAtField id="grant-ends" type="datetime-local" step="1" [value]="endsAt()"
+            (input)="edit('endsAt', endsAtField.value)" />
         </div>
         <div class="adm-field">
           <label for="grant-members">Members per shop</label>
-          <input id="grant-members" type="number" min="1" max="100000" step="1" [value]="memberAllowance()"
-            (input)="edit('memberAllowance', $any($event.target).value)" />
+          <input #memberAllowanceField id="grant-members" type="number" min="1" max="100000" step="1" [value]="memberAllowance()"
+            (input)="edit('memberAllowance', memberAllowanceField.value)" />
         </div>
         <div class="adm-field">
           <label for="grant-payment-order">Service-restoration order (optional)</label>
@@ -77,7 +77,7 @@
         </div>
         <div class="adm-field adm-span-2">
           <label for="grant-reason">Reason (kept in the provider record only)</label>
-          <textarea id="grant-reason" maxlength="500" [value]="reason()" (input)="edit('reason', $any($event.target).value)"></textarea>
+          <textarea #reasonField id="grant-reason" maxlength="500" [value]="reason()" (input)="edit('reason', reasonField.value)"></textarea>
         </div>
       </div>
       <div class="adm-actions">
@@ -120,7 +120,7 @@
           }
         </ul>
         <label class="adm-choice-card acknowledgement">
-          <input type="checkbox" [checked]="confirmed()" (change)="confirmed.set($any($event.target).checked)" />
+          <input #confirmedField type="checkbox" [checked]="confirmed()" (change)="confirmed.set(confirmedField.checked)" />
           <span>I confirm these exact dates, shops and capacity, with no payment and no grace.</span>
         </label>
         <div class="adm-actions">

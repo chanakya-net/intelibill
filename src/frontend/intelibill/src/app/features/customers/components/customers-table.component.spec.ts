@@ -1,10 +1,11 @@
 import { LocalizationService } from '../../../core/i18n/localization.service';
 import '@angular/compiler';
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import type { ComponentFixture } from '@angular/core/testing';
+import { TestBed } from '@angular/core/testing';
 import { TranslocoTestingModule } from '@jsverse/transloco';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { Customer } from '../services/customer.service';
+import type { Customer } from '../services/customer.service';
 import { CustomersTableComponent } from './customers-table.component';
 
 beforeEach(() => {
@@ -13,6 +14,7 @@ beforeEach(() => {
   });
 });
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('CustomersTableComponent', () => {
   let fixture: ComponentFixture<CustomersTableComponent>;
   let component: CustomersTableComponent;

@@ -6,7 +6,9 @@ import { isHash, shopSetHash } from './checkout.models';
 
 describe('checkout-orders-v1', () => {
   it('accepts neutral unpaid routing review while withholding a launcher and replacement checkout', () => {
-    const contract = JSON.parse(readFileSync(resolve(process.cwd(), '../../../tests/contracts/licensing/provider-routing-v1.json'), 'utf8'));
+    const contract = JSON.parse(
+      readFileSync(resolve(process.cwd(), '../../../tests/contracts/licensing/provider-routing-v1.json'), 'utf8')
+    );
     const review = contract.unverifiedReview;
     expect(isCheckoutPayment(review, review.accountId, review.orderId)).toBe(true);
     expect(review.verifiedAt).toBeNull();

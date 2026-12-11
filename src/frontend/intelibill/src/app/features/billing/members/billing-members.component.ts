@@ -16,8 +16,14 @@ import { readVisibleBillingPages } from '../services/visible-billing-pages';
 import { BillingAccountAuthority } from '../services/billing-account-authority.service';
 import { BillingMemberLookupComponent } from './billing-member-lookup.component';
 import { BillingMemberNameComponent } from './billing-member-name.component';
-import { BillingMemberRemovalDrafts, RemovalDraft } from './billing-member-removal-drafts';
-import { BillingMember, BillingMembersService, BillingRoster, IssueInvitation, billingMemberLabel } from './billing-members.service';
+import { type RemovalDraft, BillingMemberRemovalDrafts } from './billing-member-removal-drafts';
+import {
+  type BillingMember,
+  type BillingRoster,
+  type IssueInvitation,
+  BillingMembersService,
+  billingMemberLabel,
+} from './billing-members.service';
 
 @Component({
   selector: 'app-billing-members',
@@ -87,7 +93,11 @@ export class BillingMembersComponent {
         this.error.set('billing.denied');
       }
     });
-    watchBillingChanges(() => this.user() && isUuid(this.accountId()) ? this.accountId()! : undefined, ({ account }) => {
+    watchBillingChanges(() => {
+      if (!this.user()) return undefined;
+      const accountId = this.accountId();
+      return isUuid(accountId) ? accountId : undefined;
+    }, ({ account }) => {
       if (account) this.load(undefined, this.roster()?.members.length ?? 0);
     }, { blocked: () => this.loading() || this.submitting() });
   }

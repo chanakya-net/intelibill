@@ -1,0 +1,124 @@
+@media screen and (min-height: 42rem) {
+  .shell-body:has(.shell-main .ib-table-page) {
+    block-size: 100dvh;
+  }
+
+  .shell-main:has(.ib-table-page) {
+    display: grid;
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+    min-block-size: 0;
+    padding: 0.7rem 1.25rem 0.85rem;
+    overflow: auto;
+  }
+
+  .shell-main:has(.ib-table-page) > router-outlet {
+    display: none;
+  }
+
+  @media (max-width: 767px) {
+    .shell-body:has(.shell-main .ib-table-page) {
+      block-size: calc(100dvh - 3.6rem - env(safe-area-inset-bottom, 0px));
+    }
+
+    .shell-main:has(.ib-table-page) {
+      padding-block-end: 0.75rem;
+    }
+  }
+}
+
+@media (max-width: 1180px) {
+  .active-shop-trigger {
+    max-width: 11.5rem;
+  }
+}
+
+@media (max-width: 960px) {
+  .shell-sidebar {
+    display: none;
+  }
+
+  .shell-header-inner {
+    padding: 0.35rem 0.75rem;
+  }
+
+  .shell-cmdk-trigger {
+    flex: 0 0 auto;
+    width: auto;
+    min-width: var(--ib-touch-min);
+    padding: 0 0.6rem;
+  }
+
+  .shell-cmdk-trigger__text,
+  .shell-cmdk-trigger__kbd,
+  .shell-shortcuts-btn,
+  .shell-utility-controls,
+  .offline-sales-toggle__label {
+    display: none;
+  }
+
+  .offline-sales-toggle {
+    min-width: var(--ib-touch-min);
+    justify-content: center;
+    padding: 0 0.55rem;
+  }
+
+  .shell-header-subscription {
+    max-width: min(14rem, 38vw);
+  }
+
+  .shell-header-controls {
+    flex: 0 1 auto;
+  }
+
+  .shell-shop {
+    max-width: min(14rem, calc(100vw - 15rem));
+  }
+
+  .active-shop-trigger {
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .shell-main {
+    padding: 0.75rem 0.85rem 1.5rem;
+  }
+}
+
+@media (max-width: 767px) {
+  .shell-header-inner {
+    gap: 0.35rem;
+    padding: 0.3rem 0.5rem;
+  }
+
+  .shell-header-controls {
+    flex: 1 1 auto;
+    justify-content: flex-end;
+    gap: 0.3rem;
+  }
+
+  .shell-shop {
+    max-width: calc(100vw - 13.5rem);
+  }
+
+  .active-shop-trigger {
+    padding: 0 0.55rem;
+  }
+
+  .shell-main {
+    padding-bottom: 5.5rem;
+  }
+}
+
+@media print {
+  .shell-sidebar,
+  .shell-header,
+  .shell-banner,
+  app-shop-subscription-ribbon,
+  app-mobile-nav {
+    display: none;
+  }
+
+  .shell-main {
+    padding: 0;
+  }
+}

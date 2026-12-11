@@ -74,6 +74,7 @@ export function blankExpenseGst(): ExpenseGstDraft {
 }
 
 export function expenseGstFromDto(dto: ExpenseGstDto): ExpenseGstDraft {
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- Rest destructuring strips these fields from the outgoing object.
   const { igst, cgst, sgstUtgst, cess, isUtgst, isInterstate, ...draft } = dto;
   return { ...draft, cessRatePercent: draft.cessRatePercent ?? 0 };
 }
@@ -107,8 +108,9 @@ function roundedPercent(amount: bigint, rate: bigint): bigint {
   return (amount * rate + 5_000n) / 10_000n;
 }
 
+// eslint-disable-next-line complexity -- Preserve short-circuit validation before building tax fields.
 export function expenseGstPayload(draft: ExpenseGstDraft): ExpenseGstRequest | null {
-  const { taxableValue, ratePercent, cessRatePercent, ...fields } = draft;
+  const { taxableValue, ratePercent, ...fields } = draft;
   const supplierGstin = fields.supplierGstin?.trim().toUpperCase() || null;
   const supplierStateCode = fields.supplierStateCode || null;
 
@@ -119,6 +121,17 @@ export function expenseGstPayload(draft: ExpenseGstDraft): ExpenseGstRequest | n
     return null;
   }
 
+  return formatGstPayload(draft, taxableValue, ratePercent, supplierGstin, supplierStateCode);
+}
+
+function formatGstPayload(
+  fields: ExpenseGstDraft,
+  taxableValue: number,
+  ratePercent: number,
+  supplierGstin: string | null,
+  supplierStateCode: string | null,
+): ExpenseGstRequest {
+  const { cessRatePercent } = fields;
   const linkedSupplier = fields.supplierId ? { supplierId: fields.supplierId } : {
     supplierName: fields.supplierName?.trim(),
     supplierGstin,

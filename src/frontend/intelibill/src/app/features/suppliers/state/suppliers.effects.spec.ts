@@ -1,12 +1,13 @@
-import { HttpTestingController } from '@angular/common/http/testing';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { ShopContextService } from '../../../core/context/shop-context.service';
 import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { Action, Store } from '@ngrx/store';
+import type { Action } from '@ngrx/store';
+import { Store } from '@ngrx/store';
 import { Actions } from '@ngrx/effects';
-import { Observable, Subject, firstValueFrom, of, throwError } from 'rxjs';
+import type { Observable } from 'rxjs';
+import { Subject, firstValueFrom, of, throwError } from 'rxjs';
 import { take } from 'rxjs/operators';
 import { vi } from 'vitest';
 
@@ -17,6 +18,7 @@ import { SupplierService } from '../services/supplier.service';
 import { SuppliersActions } from './suppliers.actions';
 import { SuppliersEffects } from './suppliers.effects';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('SuppliersEffects', () => {
   let actions$: Subject<Action>;
   let effects: SuppliersEffects;

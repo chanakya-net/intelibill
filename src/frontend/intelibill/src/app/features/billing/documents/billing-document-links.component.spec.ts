@@ -10,6 +10,7 @@ import { BillingAccountAuthority } from '../services/billing-account-authority.s
 import { BillingDocumentLinksComponent } from './billing-document-links.component';
 import type { BillingDocument } from './billing-document.models';
 import { BillingDocumentService } from './billing-document.service';
+import { requiredValue } from '../../../../../tests/helpers/required-value';
 
 const account = '00000000-0000-4000-8000-000000000001';
 const order = '00000000-0000-4000-8000-000000000002';
@@ -61,7 +62,7 @@ function setup(
   fixture.componentRef.setInput('order', order);
   fixture.detectChanges();
   const root = fixture.nativeElement as HTMLElement;
-  const click = (testId: string) => root.querySelector<HTMLButtonElement>(`[data-testid="${testId}"]`)!.click();
+  const click = (testId: string) => requiredValue(root.querySelector<HTMLButtonElement>(`[data-testid="${testId}"]`)).click();
   const text = (testId: string) => root.querySelector(`[data-testid="${testId}"]`)?.textContent?.trim() ?? null;
   const settle = async () => {
     await fixture.whenStable();
@@ -96,6 +97,7 @@ async function assertDeniedOperationClearsView(
   TestBed.resetTestingModule();
 }
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('BillingDocumentLinksComponent', () => {
   it('lists issuer metadata and downloads verified bytes without inline PDF rendering', async () => {
     const blob = new Blob(['%PDF-1.7'], { type: 'application/octet-stream' });
@@ -132,7 +134,9 @@ describe('BillingDocumentLinksComponent', () => {
 
   it('drops a download that finishes after scope changes', async () => {
     let finish!: (blob: Blob) => void;
-    const page = setup(() => new Promise((resolve) => { finish = resolve; }));
+    const page = setup(() => new Promise((resolve) => {
+      finish = resolve;
+    }));
     page.click('billing-documents-list');
     await page.settle();
     page.click('billing-document-download');
@@ -146,7 +150,9 @@ describe('BillingDocumentLinksComponent', () => {
 
   it('drops a download after the component is destroyed', async () => {
     let finish!: (blob: Blob) => void;
-    const page = setup(() => new Promise((resolve) => { finish = resolve; }));
+    const page = setup(() => new Promise((resolve) => {
+      finish = resolve;
+    }));
     page.click('billing-documents-list');
     await page.settle();
     page.click('billing-document-download');
@@ -204,7 +210,9 @@ describe('BillingDocumentLinksComponent', () => {
     const delayed = setup(
       async () => new Blob(['%PDF-1.7'], { type: 'application/octet-stream' }),
       (_scope, _order, beforeVersion) =>
-        beforeVersion === undefined ? Promise.resolve([v3, v2]) : new Promise((resolve) => { resolveOlder = resolve; }),
+        beforeVersion === undefined ? Promise.resolve([v3, v2]) : new Promise((resolve) => {
+          resolveOlder = resolve;
+        }),
     );
     delayed.click('billing-documents-list');
     await delayed.settle();
@@ -216,9 +224,22 @@ describe('BillingDocumentLinksComponent', () => {
     expect(delayed.root.querySelectorAll('[data-testid="billing-document-item"]')).toHaveLength(0);
   });
 
-  it('clears displayed metadata and actions on 403 account denial for continuation, refresh and download without scope change', async () => {
-    const v2: BillingDocument = { ...row, versionId: '00000000-0000-4000-8000-000000000005', version: 2, supersedesVersionId: versionId, issuerReference: 'INV-V2' };
-    const v3: BillingDocument = { ...row, versionId: '00000000-0000-4000-8000-000000000006', version: 3, supersedesVersionId: v2.versionId, issuerReference: 'INV-V3' };
+  it('clears displayed metadata and actions on 403 account denial for continuation, refresh and download without scope change',
+    async () => {
+    const v2: BillingDocument = {
+      ...row,
+      versionId: '00000000-0000-4000-8000-000000000005',
+      version: 2,
+      supersedesVersionId: versionId,
+      issuerReference: 'INV-V2'
+    };
+    const v3: BillingDocument = {
+      ...row,
+      versionId: '00000000-0000-4000-8000-000000000006',
+      version: 3,
+      supersedesVersionId: v2.versionId,
+      issuerReference: 'INV-V3'
+    };
     const deniedJson = () => new HttpErrorResponse({ status: 403, error: { code: 'Billing.AccountAccessDenied' } });
     const deniedBlob = () => new HttpErrorResponse({
       status: 403,
@@ -246,7 +267,9 @@ describe('BillingDocumentLinksComponent', () => {
     const page = setup(
       async () => new Blob(['%PDF-1.7'], { type: 'application/octet-stream' }),
       (_scope, _order, beforeVersion) =>
-        beforeVersion === undefined ? Promise.resolve([v3, v2]) : new Promise((_res, rej) => { rejectOlder = rej; }),
+        beforeVersion === undefined ? Promise.resolve([v3, v2]) : new Promise((_res, rej) => {
+          rejectOlder = rej;
+        }),
     );
     page.click('billing-documents-list');
     await page.settle();
@@ -261,18 +284,27 @@ describe('BillingDocumentLinksComponent', () => {
     expect(page.text('billing-documents-error')).toBeNull();
   });
 
-  it('clears cached invoices and ignores late pre-denial reads or downloads when sibling account denial fires, while permitting fresh authorized reads', async () => {
+  it('clears cached invoices and ignores late pre-denial reads or downloads when sibling account denial ' +
+    'fires, while permitting fresh authorized reads',
+    async () => {
     let resolveList!: (docs: readonly BillingDocument[]) => void;
     let resolveDoc!: (blob: Blob) => void;
     let calls = 0;
     const list = vi.fn(() => {
       calls++;
-      if (calls === 1) return Promise.resolve([row]);
-      if (calls === 2) return new Promise<readonly BillingDocument[]>(resolve => { resolveList = resolve; });
-      if (calls === 3) return Promise.reject(new HttpErrorResponse({ status: 503 }));
+      if (calls === 1)
+        return Promise.resolve([row]);
+      if (calls === 2)
+        return new Promise<readonly BillingDocument[]>(resolve => {
+        resolveList = resolve;
+      });
+      if (calls === 3)
+        return Promise.reject(new HttpErrorResponse({ status: 503 }));
       return Promise.resolve([row]);
     });
-    const content = vi.fn(() => new Promise<Blob>(resolve => { resolveDoc = resolve; }));
+    const content = vi.fn(() => new Promise<Blob>(resolve => {
+      resolveDoc = resolve;
+    }));
     const page = setup(content, list);
     const authority = TestBed.inject(BillingAccountAuthority);
 
@@ -342,9 +374,13 @@ describe('BillingDocumentLinksComponent', () => {
     let calls = 0;
     const list = vi.fn(() => {
       calls++;
-      if (calls === 1) return Promise.reject(new HttpErrorResponse({ status: 503 }));
-      if (calls === 2) return Promise.reject(new HttpErrorResponse({ status: 401 }));
-      return new Promise<readonly BillingDocument[]>(resolve => { resolveInFlight = resolve; });
+      if (calls === 1)
+        return Promise.reject(new HttpErrorResponse({ status: 503 }));
+      if (calls === 2)
+        return Promise.reject(new HttpErrorResponse({ status: 401 }));
+      return new Promise<readonly BillingDocument[]>(resolve => {
+        resolveInFlight = resolve;
+      });
     });
     const page = setup(async () => new Blob(['%PDF-1.7']), list);
     const authority = TestBed.inject(BillingAccountAuthority);

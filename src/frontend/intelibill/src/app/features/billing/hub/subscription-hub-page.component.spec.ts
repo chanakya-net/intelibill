@@ -20,6 +20,7 @@ import type { ShopSubscriptionStatus, SubscriptionTermStatus } from '../status/s
 import { SubscriptionStatusService } from '../status/subscription-status.service';
 import { ShopTrialService, type TrialPreview } from '../trial/shop-trial.service';
 import { SubscriptionHubPageComponent } from './subscription-hub-page.component';
+import { requiredValue } from '../../../../../tests/helpers/required-value';
 
 const shopA = '11111111-1111-4111-8111-111111111111';
 const accountA = '33333333-3333-4333-8333-333333333333';
@@ -87,6 +88,7 @@ function trialPreviewFixture(overrides: Partial<TrialPreview> = {}): TrialPrevie
   };
 }
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('SubscriptionHubPageComponent', () => {
   afterEach(() => {
     vi.useRealTimers();
@@ -112,7 +114,9 @@ describe('SubscriptionHubPageComponent', () => {
       shops: [{ shopId: shopA, shopName: 'Sharma Kirana Store', role, isDefault: true, lastUsedAt: null }],
     });
     const listAccounts = vi.fn(() => of(options.accounts ?? []));
-    const shopStatusSpy = vi.fn(() => of(options.shopStatusProvider ? options.shopStatusProvider() : (options.shopStatus ?? statusFixture())));
+    const shopStatusSpy = vi.fn(
+      () => of(options.shopStatusProvider ? options.shopStatusProvider() : (options.shopStatus ?? statusFixture()))
+    );
     const previewTrialSpy = vi.fn(() =>
       options.trialPreviewProvider ? of(options.trialPreviewProvider()) : EMPTY,
     );
@@ -355,7 +359,7 @@ describe('SubscriptionHubPageComponent', () => {
       shopStatus: statusFixture({ state: 'PendingActivation', term: null, accountId: accountA }),
       trialPreviewProvider: () =>
         trialPreviewFixture({
-          policy: { ...trialPreviewFixture().policy!, memberCap: 3 },
+          policy: { ...requiredValue(trialPreviewFixture().policy), memberCap: 3 },
         }),
     });
     expect(multiCapPlans.page.textContent).toContain('Up to 3 members');

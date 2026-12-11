@@ -12,6 +12,7 @@ import { InventoryService } from '../../services/inventory.service';
 import { SuppliersFacade } from '../../../suppliers/state/suppliers.facade';
 import { BatchRowFormComponent } from './batch-row-form.component';
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('BatchRowFormComponent', () => {
   const inventoryService = {
     getProductDetailsByNameOrBarcode: vi.fn(() =>
@@ -43,7 +44,7 @@ describe('BatchRowFormComponent', () => {
   };
 
   const suppliersFacade = {
-    suppliers: signal<any[]>([]),
+    suppliers: signal<unknown[]>([]),
     load: vi.fn(),
   };
 

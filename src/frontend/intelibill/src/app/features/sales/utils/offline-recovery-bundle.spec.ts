@@ -18,7 +18,15 @@ function rec(clientSaleId: string, status: OfflineSaleQueueStatus, issuedByUserI
     pricing: {
       calculationVersion: 1,
       lines: [],
-      totals: { subtotalBeforeDiscount: 100, totalBeforeDiscount: 100, totalDiscount: 0, totalTax: 0, grandTotal: 100, paidAmount: 100, dueAmount: 0 },
+      totals: {
+        subtotalBeforeDiscount: 100,
+        totalBeforeDiscount: 100,
+        totalDiscount: 0,
+        totalTax: 0,
+        grandTotal: 100,
+        paidAmount: 100,
+        dueAmount: 0
+      },
     },
     paymentMethod: 1,
     customerId: null,
@@ -34,6 +42,7 @@ function rec(clientSaleId: string, status: OfflineSaleQueueStatus, issuedByUserI
   };
 }
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('buildSupportBundle', () => {
   const records = [rec('a', 'Pending', 'user-1'), rec('b', 'Failed'), rec('c', 'Syncing'), rec('d', 'NeedsReview', 'user-2'),
     rec('e', 'Synced'), rec('f', 'SyncedWithWarnings')];
@@ -69,7 +78,13 @@ describe('buildSupportBundle', () => {
     const bundle = await single();
     const parsed = JSON.parse(bundle.text);
 
-    expect(parsed).toMatchObject({ format: 'intelibill.offline-recovery', version: 1, shopId: 'shop-1', deviceId: 'dev/1', exportedAt: context.exportedAt });
+    expect(parsed).toMatchObject({
+      format: 'intelibill.offline-recovery',
+      version: 1,
+      shopId: 'shop-1',
+      deviceId: 'dev/1',
+      exportedAt: context.exportedAt
+    });
     expect(Object.keys(parsed).slice(0, 6)).toEqual(['format', 'version', 'shopId', 'deviceId', 'exportedAt', 'checksum']);
     expect(parsed.invoices[0]).toEqual(JSON.parse(JSON.stringify(buildSyncRequestFromQueuedSale(records[0]))));
     expect(parsed.invoices[0].issuedByUserId).toBe('user-1');
@@ -98,10 +113,20 @@ describe('buildSupportBundle', () => {
 
   it('checksums and exports the original per-line expiry proof without replacing absent or null fields', async () => {
     const original = rec('proof-sale', 'NeedsReview', 'issuer');
-    const proof = { evidenceId: 'retained-proof', catalogVersion: 3, policyVersion: 2, businessDate: '2026-11-01', expiryDate: null, decisionCode: 'Allowed' };
-    const line = { clientLineId: 'line-1', inventoryBatchId: 'batch-1', itemId: 'item-1', barcode: 'MILK', itemName: 'Milk', batchNumber: 'B1', quantity: 1,
-      salesPrice: 100, mrp: 100, costPrice: 80, taxRatePercent: 0, taxIncluded: false, hsnCode: null, preTaxAmount: 100, itemDiscountAmount: 0,
-      saleDiscountAmount: 0, taxableAmount: 100, taxAmount: 0, lineTotal: 100, configuredRuleId: null, lineType: 'goods' as const, serviceId: null, expiryEvidence: proof };
+    const proof = {
+      evidenceId: 'retained-proof',
+      catalogVersion: 3,
+      policyVersion: 2,
+      businessDate: '2026-11-01',
+      expiryDate: null,
+      decisionCode: 'Allowed'
+    };
+    const line = { clientLineId: 'line-1', inventoryBatchId: 'batch-1', itemId: 'item-1', barcode: 'MILK',
+      itemName: 'Milk', batchNumber: 'B1', quantity: 1,
+      salesPrice: 100, mrp: 100, costPrice: 80, taxRatePercent: 0, taxIncluded: false, hsnCode: null,
+        preTaxAmount: 100, itemDiscountAmount: 0,
+      saleDiscountAmount: 0, taxableAmount: 100, taxAmount: 0, lineTotal: 100, configuredRuleId: null,
+        lineType: 'goods' as const, serviceId: null, expiryEvidence: proof };
     const withProof = { ...original, payload: { ...original.payload, pricing: { ...original.payload.pricing, lines: [line] } } };
     const bundle = (await buildSupportBundle([withProof], context))[0];
     expect(JSON.parse(bundle.text).invoices[0].items[0].expiryEvidence).toEqual(proof);

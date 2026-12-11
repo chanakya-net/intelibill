@@ -1,4 +1,5 @@
-import { HttpClient, HttpErrorResponse, provideHttpClient, withInterceptors } from '@angular/common/http';
+import type { HttpErrorResponse } from '@angular/common/http';
+import { HttpClient, provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { firstValueFrom } from 'rxjs';
@@ -7,6 +8,7 @@ import { AdminSessionService } from '../../features/auth/admin-session.service';
 import { restoreAdminBrowserCoordination, stubAdminBrowserCoordination } from './admin-browser-coordination.testing';
 import { AdminRefreshCoordinator } from './admin-refresh-coordinator';
 import { adminSessionInterceptor } from './admin-session.interceptor';
+import { requiredValue } from '../../../../tests/helpers/required-value';
 
 const session = '/api/admin/auth/session';
 const invitations = '/api/admin/invitations/context';
@@ -41,6 +43,7 @@ async function signIn(backend: HttpTestingController, service: AdminSessionServi
   expect(await checked).toBe('active');
 }
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('admin session renewal', () => {
   beforeEach(stubAdminBrowserCoordination);
   afterEach(() => {
@@ -227,7 +230,7 @@ describe('admin session renewal', () => {
     await vi.waitFor(() => backend.expectOne(session).flush(snapshot()));
     expect(await recovered).toBe('active');
     expect(service.capabilities()).toEqual(['admin.invitations.manage']);
-    expect(JSON.parse(localStorage.getItem(coordinationKey)!)).toEqual({ generation: 'abandoned', state: 'uncertain' });
+    expect(JSON.parse(requiredValue(localStorage.getItem(coordinationKey)))).toEqual({ generation: 'abandoned', state: 'uncertain' });
     backend.expectNone(refresh);
   });
 
@@ -269,7 +272,7 @@ describe('admin session renewal', () => {
     release();
     await vi.waitFor(() => backend.expectOne(session).flush(snapshot()));
     await vi.waitFor(() => expect(outcome).toBe('active'));
-    expect(JSON.parse(localStorage.getItem(coordinationKey)!)).toEqual({ generation: 'live', state: 'ready' });
+    expect(JSON.parse(requiredValue(localStorage.getItem(coordinationKey)))).toEqual({ generation: 'live', state: 'ready' });
   });
 
   it('ends the session when the protected retry is refused', async () => {

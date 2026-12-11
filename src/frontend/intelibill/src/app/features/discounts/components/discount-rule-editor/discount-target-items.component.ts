@@ -1,11 +1,11 @@
 import {
+  type OnDestroy,
   ChangeDetectionStrategy,
   ChangeDetectorRef,
   Component,
   DestroyRef,
   EventEmitter,
   Input,
-  OnDestroy,
   Output,
   inject,
   signal,
@@ -18,7 +18,7 @@ import { LucideSearch, LucideX } from '@lucide/angular';
 import { EMPTY, Subject, catchError, debounceTime, finalize, of, switchMap, takeUntil } from 'rxjs';
 
 import { DateOnlyPipe } from '../../../../shared/pipes/date-only.pipe';
-import { AvailableBatchDto } from '../../../inventory/services/inventory.models';
+import type { AvailableBatchDto } from '../../../inventory/services/inventory.models';
 import { InventoryService } from '../../../inventory/services/inventory.service';
 
 @Component({

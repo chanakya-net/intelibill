@@ -22,8 +22,8 @@ export class SuppliersFilterBarComponent {
   @Input({ required: true }) searchValue = '';
   @Input({ required: true }) statusFilter: SupplierStatusFilter = 'all';
 
-  @Output() searchValueChange = new EventEmitter<string>();
-  @Output() statusFilterChange = new EventEmitter<SupplierStatusFilter>();
+  @Output() readonly searchValueChange = new EventEmitter<string>();
+  @Output() readonly statusFilterChange = new EventEmitter<SupplierStatusFilter>();
 
   readonly statusOptions: StatusOption[] = [
     { label: 'common.all', value: 'all' },

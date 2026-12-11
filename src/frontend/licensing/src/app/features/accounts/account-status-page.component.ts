@@ -27,7 +27,7 @@ import {
 import { ComplimentaryGrantComponent } from './complimentary-grant.component';
 import { devicePermitReaders } from './device-permit-api.service';
 import { DevicePermitPanelComponent } from './device-permit-panel.component';
-import { accountUuidPattern, parseAccountQueryLink, type LinkedFocus } from './linked-attention-link';
+import { accountUuidPattern, parseAccountQueryLink, type LinkedFocus, type ParsedAccountLink } from './linked-attention-link';
 import { TrialExtensionComponent } from './trial-extension.component';
 
 /**
@@ -228,10 +228,7 @@ export class AccountStatusPageComponent {
     }
 
     this.activeTab.set(resolveAccountTab(rawTab, parsed.focus, this.mayRead()));
-    const sameLink = !authChanged && this.selectedAccount === parsed.account
-      && this.focusedSection() === parsed.focus && this.focusedTerm() === parsed.term
-      && (this.linkedTarget()?.itemId ?? null) === parsed.item;
-    if (sameLink) {
+    if (!authChanged && this.isSelectedLink(parsed)) {
       return;
     }
 
@@ -258,6 +255,12 @@ export class AccountStatusPageComponent {
     if (parsed.kind && parsed.item) {
       this.linkedTarget.set({ kind: parsed.kind, itemId: parsed.item, accountId: parsed.account });
     }
+  }
+
+  private isSelectedLink(parsed: Extract<ParsedAccountLink, { state: 'valid' }>): boolean {
+    return this.selectedAccount === parsed.account
+      && this.focusedSection() === parsed.focus && this.focusedTerm() === parsed.term
+      && (this.linkedTarget()?.itemId ?? null) === parsed.item;
   }
 
   private clearSelection(): void {

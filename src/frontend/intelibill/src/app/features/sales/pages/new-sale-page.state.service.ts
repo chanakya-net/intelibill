@@ -1,17 +1,15 @@
+/* eslint-disable max-lines -- The checkout effects must initialize in the same order and share the same scope. */
+import { localizedErrorSignal } from '../../../core/i18n/localized-error-signal';
 import { of } from 'rxjs';
 import { TillContextService } from '../../tills/services/till-context.service';
 import { ShopGstCatalogueContextService } from '../../../shared/gst/shop-gst-catalogue-context.service';
 import { ShopContextService } from '../../../core/context/shop-context.service';
-import { Customer, CustomerService } from '../../customers/services/customer.service';
+import { type Customer, CustomerService } from '../../customers/services/customer.service';
 import { RemotePartySearch } from '../../../shared/models/remote-party-search';
 import { customerOptionLabel } from '../../../shared/models/party-directory.models';
-import type {
-  AffectedSaleItem,
-  LocalizedError,
-} from '../../../core/i18n/api-error-message.service';
-import { signal as errorSignal } from '@angular/core';
-import { shopBusinessDate } from '../../expiry/services/expiry-policy-evaluator';
+import type { AffectedSaleItem } from '../../../core/i18n/api-error-message.service';
 import { computed, DestroyRef, inject, Injectable, Injector, signal } from '@angular/core';
+import { shopBusinessDate } from '../../expiry/services/expiry-policy-evaluator';
 import { FormBuilder, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { InputValidators } from '../../../shared/forms/input-validation';
@@ -20,7 +18,7 @@ import {
   normalizeQuantity,
   quantityStep,
 } from '../../../shared/quantity/quantity-input';
-import { QuantityMessage, tooPreciseMessage } from '../../../shared/quantity/quantity-messages';
+import { type QuantityMessage, tooPreciseMessage } from '../../../shared/quantity/quantity-messages';
 import { TranslocoService } from '@jsverse/transloco';
 import { QUANTITY_SCALE_MAX } from '../../../shared/quantity/quantity-units';
 import { batchToGoodsSellable } from '../utils/sellable-goods.mapper';
@@ -30,38 +28,35 @@ import { AuthService } from '../../../core/auth/auth.service';
 import { NetworkStatusService } from '../../../core/services/network-status.service';
 import { ProductCatalogSyncService } from '../../../core/services/product-catalog-sync.service';
 import { ShopUpdatesSignalRService } from '../../../core/services/shop-updates-signalr.service';
-import { CustomersFacade } from '../../customers/state/customers.facade';
 import { InventoryService } from '../../inventory/services/inventory.service';
-import { AvailableBatchDto } from '../../inventory/services/inventory.models';
+import type { AvailableBatchDto } from '../../inventory/services/inventory.models';
 import {
   PAYMENT_METHOD_VALUES,
-  PaymentMethod,
-  SaleCreditOverride,
-  SellableDto,
-} from '../services/sale.models';
-import type {
-  AppliedCreditNote,
-  CreditNoteRedemptionRequest,
-  SalePreviewDto,
-  SalePreviewLineDto,
-  ServiceCartLine,
+  type AppliedCreditNote,
+  type CreditNoteRedemptionRequest,
+  type SalePreviewDto,
+  type SalePreviewLineDto,
+  type ServiceCartLine,
+  type PaymentMethod,
+  type SaleCreditOverride,
+  type SellableDto,
 } from '../services/sale.models';
 import {
+  type CartItem,
+  type QuantityRefusal,
   SaleCartStateService,
-  CartItem,
-  QuantityRefusal,
 } from '../services/sale-cart-state.service';
 import { SaleLicenceGateService } from '../services/sale-licence-gate.service';
 import { SaleService } from '../services/sale.service';
-import { CheckoutIntentService, CheckoutScope } from '../services/checkout-intent.service';
+import { type CheckoutScope, CheckoutIntentService } from '../services/checkout-intent.service';
 import type { CheckoutIntent } from '../../../core/storage/checkout-intent-indexeddb.service';
 import { OfflineSaleStateService } from '../services/offline-sale-state.service';
 import { SalePreviewService } from '../services/sale-preview.service';
 import { SalesFacade } from '../state/sales.facade';
-import { CustomerDto } from '../components/new-sale/sale-customer-section.component';
-import { PaymentMethodOption } from '../components/new-sale/sale-payment-section.component';
-import { CreateSaleResponse } from '../components/new-sale/sale-confirmation-dialog.component';
-import { SyncStatus } from '../components/new-sale/offline-status-banner.component';
+import type { CustomerDto } from '../components/new-sale/sale-customer-section.component';
+import type { PaymentMethodOption } from '../components/new-sale/sale-payment-section.component';
+import type { CreateSaleResponse } from '../components/new-sale/sale-confirmation-dialog.component';
+import type { SyncStatus } from '../components/new-sale/offline-status-banner.component';
 
 /** Why the cart refused a quantity, as the message the page shows. */
 export const QUANTITY_REFUSAL_KEYS: Readonly<Record<QuantityRefusal, string>> = {
@@ -266,7 +261,7 @@ export abstract class NewSalePageStateService {
   readonly isSubmitting = this.salesFacade.submitting;
   readonly serverError = this.salesFacade.errorMessage;
   readonly localizedError =
-    this.salesFacade.localizedError ?? errorSignal<LocalizedError | undefined>(undefined);
+    localizedErrorSignal(this.salesFacade.localizedError);
   readonly serverErrorItems = computed<readonly AffectedSaleItem[]>(
     () => this.localizedError()?.affectedItems ?? [],
   );

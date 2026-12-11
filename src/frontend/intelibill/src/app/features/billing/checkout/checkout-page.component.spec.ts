@@ -10,6 +10,7 @@ import {
   cleanupCheckoutPage, id, order, ordersPath, path, pathFor, render, reviewTime, scope, setupCheckoutPage, shopPage, shops,
   type CheckoutPageSetup,
 } from './checkout-page.test-utils';
+import { requiredValue } from '../../../../../tests/helpers/required-value';
 
 let http: CheckoutPageSetup['http'];
 let params: CheckoutPageSetup['params'];
@@ -46,11 +47,12 @@ async function showCoverage(page: ReturnType<typeof render>) {
 async function submit(page: ReturnType<typeof render>) {
   page.consent().click();
   await page.update();
-  page.button(en.billing.checkout.accept)!.click();
+  requiredValue(page.button(en.billing.checkout.accept)).click();
   await page.update();
   return http.expectOne({ method: 'POST', url: acceptPath });
 }
 
+// eslint-disable-next-line max-lines-per-function -- Keep Vitest registration order and the shared suite scope intact.
 describe('CheckoutPageComponent', () => {
   it('discloses forfeited trial time before the payment is accepted', async () => {
     quote = { ...quote, freshStart: { policy: 'paid-fresh-start/1', trialShopCount: 1, trialSourceHash: 'a'.repeat(64) } };
@@ -73,7 +75,9 @@ describe('CheckoutPageComponent', () => {
     expect(page.element('reference')?.textContent?.trim()).toBe('ORD-8M7P-K9V2');
     expect(page.element('capacity')?.textContent).toBe('3');
     expect(page.element('member-limit')?.textContent).toBe('8');
-    expect(Array.from(page.element('policies')!.querySelectorAll('dd'), item => item.textContent)).toEqual(['terms/3', 'refund/2']);
+    expect(Array.from(requiredValue(page.element('policies')).querySelectorAll('dd'), item => item.textContent)).toEqual(
+      ['terms/3', 'refund/2']
+    );
     expect(page.consent().disabled).toBe(true);
     expect(page.button(en.billing.checkout.accept)?.disabled).toBe(true);
 
@@ -152,7 +156,7 @@ describe('CheckoutPageComponent', () => {
     expect(reopened.button(en.billing.checkout.accept)).toBeUndefined();
     http.expectNone(acceptPath);
 
-    reopened.button(en.billing.checkout.retry)!.click();
+    requiredValue(reopened.button(en.billing.checkout.retry)).click();
     await reopened.update();
     const retry = http.expectOne({ method: 'POST', url: acceptPath });
     expect(retry.request.body).toEqual(command);
@@ -192,14 +196,7 @@ describe('CheckoutPageComponent', () => {
   it('replaces an accepted unpaid monthly draft when arriving from the hub with period=Year&auto=1', async () => {
     const singleShop = { shopId: id(5), name: 'Market Road', termId: null };
     const singleHash = await shopSetHash([singleShop.shopId]);
-    const acceptedMonthly: Quote = {
-      ...quote,
-      period: 'Month',
-      capacity: 1,
-      shopCount: 1,
-      shopHash: singleHash,
-      acceptance: { operationKey: id(8), snapshotHash: quote.snapshotHash, acceptedAt: reviewTime },
-    };
+    const acceptedMonthly: Quote = acceptedMonthlyQuote(singleHash);
     const drafts = TestBed.inject(CheckoutDrafts);
     await drafts.prepareCreate(scope, {
       operationKey: id(9),
@@ -273,6 +270,17 @@ describe('CheckoutPageComponent', () => {
     expect(page.element('total')?.textContent).toBe('₹2,700.00');
     expect(page.element('preview-dates')?.textContent).toContain('16 Nov 2027');
   });
+
+  function acceptedMonthlyQuote(singleHash: string): Quote {
+    return {
+      ...quote,
+      period: 'Month',
+      capacity: 1,
+      shopCount: 1,
+      shopHash: singleHash,
+      acceptance: { operationKey: id(8), snapshotHash: quote.snapshotHash, acceptedAt: reviewTime },
+    };
+  }
 });
 
 describe('CheckoutService.shops', () => {

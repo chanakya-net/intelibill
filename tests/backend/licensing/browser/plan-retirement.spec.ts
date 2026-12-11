@@ -1,10 +1,21 @@
+import { requiredValue } from './required-value';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { createOwner, origin, sessionPath, signIn } from './admin-recovery-fixture';
-import { confirm, draftPlan, draftTrial, enableCatalogue, history, name, openPlans, prepare, signInMerchant } from './catalogue-publication-fixture';
+import {
+  confirm,
+  draftPlan,
+  draftTrial,
+  enableCatalogue,
+  history,
+  name,
+  openPlans,
+  prepare,
+  signInMerchant
+} from './catalogue-publication-fixture';
 
-const evidence = process.env['CATALOGUE_PUBLICATION_EVIDENCE']!;
+const evidence = requiredValue(process.env['CATALOGUE_PUBLICATION_EVIDENCE']);
 const reason = 'Withdraw local fixture offer';
 const versionApi = '/api/billing/plans/versions/';
 
@@ -18,7 +29,7 @@ async function publishFixture(admin: Page) {
   await prepare(admin, 'plan');
   await confirm(admin, account);
   await admin.getByRole('button', { name: 'Close publication' }).click();
-  return (await history(admin)).find(row => row.snapshot.plan?.versionNumber === 1)!;
+  return requiredValue((await history(admin)).find(row => row.snapshot.plan?.versionNumber === 1));
 }
 
 function nextVersionRead(shop: Page) {
@@ -91,7 +102,7 @@ test('retirement disappears from new selection and exact terms remain recoverabl
     const historyRow = admin.locator('details').filter({ hasText: name + ' · version 1 · retired' });
     await expect(historyRow).toContainText(reason);
     await expect(historyRow.getByRole('button', { name: 'Retire from new purchase' })).toHaveCount(0);
-    const archived = (await history(admin)).find(row => row.versionId === original.versionId)!;
+    const archived = requiredValue((await history(admin)).find(row => row.versionId === original.versionId));
     expect(archived.snapshot).toEqual(original.snapshot);
     expect(archived.snapshotHash).toBe(original.snapshotHash);
     expect(archived.retirement).toMatchObject({ reason });

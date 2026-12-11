@@ -1,7 +1,7 @@
 import { createReducer, on } from '@ngrx/store';
 
 import { AppShellActions } from './app-shell.actions';
-import { AppShellState } from './app.state';
+import type { AppShellState } from './app.state';
 
 export const appShellFeatureKey = 'appShell';
 

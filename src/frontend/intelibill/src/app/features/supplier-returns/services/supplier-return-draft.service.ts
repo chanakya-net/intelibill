@@ -1,11 +1,7 @@
 import { Injectable } from '@angular/core';
 import type { ScopeOwner } from '../../../core/context/shop-scope';
 import { classifySupplierReturnFailure } from './supplier-return-errors';
-import type { SupplierReturnMutationPayload } from './supplier-return.models';
-import type {
-  SupplierReturnDraftRecord,
-  SupplierReturnEditableDraft,
-} from './supplier-return.models';
+import type { SupplierReturnMutationPayload, SupplierReturnDraftRecord, SupplierReturnEditableDraft } from './supplier-return.models';
 import { guidIdentity } from './supplier-return-outcome';
 
 function canonicalTarget(targetId: string): string {
@@ -106,7 +102,7 @@ export class SupplierReturnDraftService {
       },
       true,
     );
-    return record!;
+    return record;
   }
   /** A reopened retry must establish its uncertainty durably before it may send. The identity
    * and frozen content are checked inside the same claim transaction, so a disappeared or
@@ -132,7 +128,7 @@ export class SupplierReturnDraftService {
         updatedAt: new Date().toISOString(),
       };
     });
-    return claimed!;
+    return claimed;
   }
 
   async markUnknown(scope: ScopeOwner, targetId: string, operationKey: string): Promise<void> {
@@ -237,9 +233,29 @@ export class SupplierReturnDraftService {
     draft: SupplierReturnEditableDraft,
     operationKey: string,
   ): SupplierReturnMutationPayload {
-    return { ...draft.payload, operationKey } as SupplierReturnMutationPayload;
+    return { ...draft.payload, operationKey };
   }
 
+  private transact(
+    scope: ScopeOwner,
+    targetId: string,
+    mode: IDBTransactionMode,
+    update: (
+      current: SupplierReturnDraftRecord | null,
+      proofs: IDBObjectStore,
+    ) => SupplierReturnDraftRecord,
+    includeAliases?: boolean,
+  ): Promise<SupplierReturnDraftRecord>;
+  private transact(
+    scope: ScopeOwner,
+    targetId: string,
+    mode: IDBTransactionMode,
+    update: (
+      current: SupplierReturnDraftRecord | null,
+      proofs: IDBObjectStore,
+    ) => SupplierReturnDraftRecord | null,
+    includeAliases?: boolean,
+  ): Promise<SupplierReturnDraftRecord | null>;
   private async transact(
     scope: ScopeOwner,
     targetId: string,
@@ -276,8 +292,7 @@ export class SupplierReturnDraftService {
             result = update(current, tx.objectStore(this.confirmations));
             if (mode === 'readwrite') {
               const operationKey =
-                result?.confirmedOperationKey ??
-                (result === null ? current?.confirmedOperationKey : null);
+                this.confirmedOperationKey(result, current);
               if (operationKey)
                 tx.objectStore(this.confirmations).put({
                   userId: scope.userId,
@@ -301,6 +316,11 @@ export class SupplierReturnDraftService {
       db.close();
     }
   }
+  private confirmedOperationKey(result: SupplierReturnDraftRecord | null, current: SupplierReturnDraftRecord | null) {
+    return result?.confirmedOperationKey ??
+      (result === null ? current?.confirmedOperationKey : null);
+  }
+
   private open(): Promise<IDBDatabase> {
     if (typeof indexedDB === 'undefined')
       return Promise.reject(new Error('IndexedDB is unavailable.'));
