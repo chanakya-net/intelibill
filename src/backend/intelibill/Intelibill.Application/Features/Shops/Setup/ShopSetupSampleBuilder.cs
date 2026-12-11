@@ -57,12 +57,6 @@ public sealed class ShopSetupSampleBuilder(
             var services = await repository.GetServicesAsync(context.ShopId, offset, PageSize, ct);
             foreach (var service in services)
             {
-                if (context.Shop.RequiresSalesGstReviewFor(service.SalesGstApprovedRevision))
-                {
-                    reason ??= Errors.Sale.GstReviewRequired.Code;
-                    continue;
-                }
-
                 var line = new SalePricingLineCalculationRequest(SaleLineType.Service, Guid.Empty, service.Id,
                     1m, 0m, service.Price, service.Price, service.TaxRatePercent, service.TaxIncluded, NoDiscount, false);
                 var sample = await BuildAsync(
@@ -74,9 +68,19 @@ public sealed class ShopSetupSampleBuilder(
                     null,
                     service.SupplyClass,
                     ct);
-                if (!sample.IsError)
-                    return new(sample.Value, false, null, null);
-                reason ??= sample.FirstError.Code;
+                if (sample.IsError)
+                {
+                    reason ??= sample.FirstError.Code;
+                    continue;
+                }
+
+                if (context.Shop.RequiresSalesGstReviewFor(service.SalesGstApprovedRevision))
+                {
+                    reason ??= Errors.Sale.GstReviewRequired.Code;
+                    continue;
+                }
+
+                return new(sample.Value, false, null, null);
             }
 
             if (services.Count < PageSize)
@@ -110,12 +114,6 @@ public sealed class ShopSetupSampleBuilder(
                     return new(null, true, null, null);
 
                 var (item, batch, _) = candidate;
-                if (context.Shop.RequiresSalesGstReviewFor(item.SalesGstApprovedRevision))
-                {
-                    catalogReason ??= Errors.Sale.GstReviewRequired.Code;
-                    continue;
-                }
-
                 var line = new SalePricingLineCalculationRequest(batch.Id, stock.Value, batch.GetProfitCostPrice(),
                     batch.SalesPrice, batch.Mrp, batch.TaxRatePercent, batch.TaxIncluded, NoDiscount);
                 var sample = await BuildAsync(
@@ -127,9 +125,19 @@ public sealed class ShopSetupSampleBuilder(
                     item,
                     item.SupplyClass,
                     ct);
-                if (!sample.IsError)
-                    return new(sample.Value, true, null, null);
-                catalogReason ??= sample.FirstError.Code;
+                if (sample.IsError)
+                {
+                    catalogReason ??= sample.FirstError.Code;
+                    continue;
+                }
+
+                if (context.Shop.RequiresSalesGstReviewFor(item.SalesGstApprovedRevision))
+                {
+                    catalogReason ??= Errors.Sale.GstReviewRequired.Code;
+                    continue;
+                }
+
+                return new(sample.Value, true, null, null);
             }
 
             if (goods.Count < PageSize)

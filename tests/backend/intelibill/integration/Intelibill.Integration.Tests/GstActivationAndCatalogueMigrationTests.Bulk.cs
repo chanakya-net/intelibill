@@ -5,6 +5,7 @@ using ErrorOr;
 using Intelibill.Application.Common.Interfaces;
 using Intelibill.Domain.Entities;
 using Intelibill.Domain.Enums;
+using Intelibill.Infrastructure.Services.GstCataloguePreparation;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -284,19 +285,22 @@ public sealed partial class GstActivationAndCatalogueMigrationTests
         var started = await ReadSuccessAsync(startRes);
         var scanId = started.GetProperty("scanId").GetGuid();
 
-        // Wait for the live hosted GstCatalogueScanWorker to finish (or drive it directly if still queued).
-        JsonElement scanResult = default;
-        for (var attempt = 0; attempt < 40; attempt++)
+        // Claim and execute the queued scan deterministically via GstCatalogueScanClaimer + GstCatalogueScanRunner.
+        await using (var claimScope = host.Services.CreateAsyncScope())
         {
-            using var pollRes = await client.GetAsync(
-                $"/api/shops/{actor.Shop}/gst-catalogue-preparation/scans/{scanId}?status=ReadyToApply&page=1&pageSize=10", Ct);
-            scanResult = await ReadSuccessAsync(pollRes);
-            var state = scanResult.GetProperty("scan").GetProperty("status").GetString();
-            if (state is "Completed" or "Failed")
-                break;
+            var claimer = claimScope.ServiceProvider.GetRequiredService<GstCatalogueScanClaimer>();
+            var claim = await claimer.TryClaimNextAsync(Ct);
+            Assert.NotNull(claim);
+            Assert.Equal(scanId, claim.ScanId);
 
-            await Task.Delay(250, Ct);
+            await using var runScope = host.Services.CreateAsyncScope();
+            var runner = runScope.ServiceProvider.GetRequiredService<GstCatalogueScanRunner>();
+            await runner.RunAsync(claim, Ct);
         }
+
+        using var pollRes = await client.GetAsync(
+            $"/api/shops/{actor.Shop}/gst-catalogue-preparation/scans/{scanId}?status=ReadyToApply&page=1&pageSize=10", Ct);
+        var scanResult = await ReadSuccessAsync(pollRes);
 
         var summary = scanResult.GetProperty("scan");
         Assert.Equal("Completed", summary.GetProperty("status").GetString());

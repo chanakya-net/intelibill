@@ -252,6 +252,25 @@ public sealed class SingleSellableGstApprovalService(
 
         return new StagedLotApproval(batch, pricing.CustomerFinalPrice);
     }
+
+    internal static async Task<bool> CanAutoApproveNewSellableAsync(
+        Shop shop,
+        string? hsnCode,
+        GstSupplyClass supplyClass,
+        decimal taxRatePercent,
+        IGstFilingProfileReader? filingProfileReader,
+        IBusinessClock? businessClock,
+        CancellationToken ct)
+    {
+        if (shop.GstConversionRevision is null || SalesGstPolicy.From(shop.TaxRegime) == SalesGstMode.NoGst)
+            return false;
+
+        var minHsnDigits = filingProfileReader is not null && businessClock is not null
+            ? await GstGapRules.ResolveMinimumHsnDigitsAsync(shop, filingProfileReader, businessClock, ct)
+            : shop.TaxRegime == TaxRegime.Regular ? (shop.EInvoiceStatus == EInvoiceStatus.Exempt ? 6 : 4) : (int?)null;
+
+        return !ValidateTaxRule(shop.TaxRegime, hsnCode, supplyClass, taxRatePercent, minHsnDigits).IsError;
+    }
 }
 
 public sealed record StagedLotApproval(InventoryBatch Batch, decimal CustomerFinalPrice);

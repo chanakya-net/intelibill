@@ -91,7 +91,7 @@ public sealed class AddInventoryCommandHandler(
         var item = resolved.Value.Item;
 
         var salesGstMode = SalesGstPolicy.From(shop.TaxRegime);
-        var prepared = await intake.PrepareItemAsync(command, resolved.Value, salesGstMode, cancellationToken);
+        var prepared = await intake.PrepareItemAsync(command, resolved.Value, shop, salesGstMode, performedAt, cancellationToken);
         if (prepared.IsError)
             return prepared.Errors;
 

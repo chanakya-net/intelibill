@@ -1,4 +1,3 @@
-using Intelibill.Application.Common.Gst;
 using Intelibill.Application.Common.Time;
 using Intelibill.Application.Features.Sales.Services;
 using Intelibill.Application.Features.Shops.GstApproval;
@@ -72,20 +71,17 @@ public sealed class AddServiceCommandHandler(
             command.ActorUserId,
             noGst ? GstSupplyClass.Taxable : command.SupplyClass);
 
-        if (shop.GstConversionRevision is { } conversionRevision && !noGst)
-        {
-            var minHsnDigits = filingProfileReader is not null && businessClock is not null
-                ? await GstGapRules.ResolveMinimumHsnDigitsAsync(shop, filingProfileReader, businessClock, cancellationToken)
-                : shop.TaxRegime == TaxRegime.Regular ? (shop.EInvoiceStatus == EInvoiceStatus.Exempt ? 6 : 4) : (int?)null;
-            if (!SingleSellableGstApprovalService.ValidateTaxRule(
-                shop.TaxRegime,
+        if (shop.GstConversionRevision is { } conversionRevision
+            && await SingleSellableGstApprovalService.CanAutoApproveNewSellableAsync(
+                shop,
                 service.HsnCode,
                 service.SupplyClass,
                 service.TaxRatePercent,
-                minHsnDigits).IsError)
-            {
-                service.ApproveSalesGst(conversionRevision, command.ActorUserId, clock.GetUtcNow());
-            }
+                filingProfileReader,
+                businessClock,
+                cancellationToken))
+        {
+            service.ApproveSalesGst(conversionRevision, command.ActorUserId, clock.GetUtcNow());
         }
 
         await serviceRepository.AddAsync(service, cancellationToken);
