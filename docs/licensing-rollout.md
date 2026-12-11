@@ -23,21 +23,11 @@ scripts/dev/start-registration-stack.sh down    # stop and keep data
 - `licensing-runtime-role` and `db-bootstrap` fail on an unexpected role attribute, membership or owner. Fix the
   role as the superuser; do not edit the check.
 
-| Service | Loopback port | Override |
-| --- | --- | --- |
-| Merchant API / web | `5277` / `4000` | `INTELIBILL_MERCHANT_API_PORT` / `INTELIBILL_WEB_PORT` |
-| Licensing API / admin web | `5278` / `4001` | `INTELIBILL_LICENSING_API_PORT` / `INTELIBILL_ADMIN_WEB_PORT` |
-| Mailpit UI / SMTP | `8025` / `1025` | `INTELIBILL_MAILPIT_UI_PORT` / `INTELIBILL_MAILPIT_SMTP_PORT` |
-| PostgreSQL (all interfaces) | `5432` | `INTELIBILL_POSTGRES_PORT` |
-
-| Database | Owner and migrator | Runtime login |
-| --- | --- | --- |
-| `intelibill_dev` | `intelibill` (superuser) | `intelibill_app` |
-| `intelibill_licensing_dev` | `intelibill_licensing_migrator` | `intelibill_licensing_app` |
-
-Passwords are public development values in `docker-compose.yml`. Both runtime logins are `NOSUPERUSER
-NOBYPASSRLS NOINHERIT`, own nothing, cannot create objects and can connect only to their own database: PUBLIC
-`CONNECT` is revoked on both, so any other login needs its own `GRANT CONNECT`.
+`intelibill_dev` (`intelibill` -> `intelibill_app`) and `intelibill_licensing_dev`
+(`intelibill_licensing_migrator` -> `intelibill_licensing_app`) use public development passwords and port overrides
+defined in `docker-compose.yml`. Both runtime logins are `NOSUPERUSER NOBYPASSRLS NOINHERIT`, own nothing, cannot
+create objects and can connect only to their own database: PUBLIC `CONNECT` is revoked on both, so any other login
+needs its own `GRANT CONNECT`.
 
 ## How the two services trust each other locally
 
@@ -48,28 +38,11 @@ session-signing keys (`mfa-key`, `session-key`), and `mfa-key.fingerprint`.
 
 - Both `licensing-api` and `backend` listen on `https://<service>:8443` inside the Compose network and trust the
   local CA. `backend` sets `ASPNETCORE_HTTPS_PORT=-1` in the local overlay so plain HTTP on `8080` continues to
-  serve the web proxy and loopback port `5277` without redirecting.
-- All signed channels are wired bidirectionally with separate 3072-bit RSA keypairs (each generated lazily if its
-  `.pem` or `.pub` is missing, so existing checkouts pick up new channels without losing key material):
-  - `EntitlementDelivery` (merchant-to-licensing): `local-shop-registration` (`https://licensing-api:8443`)
-  - `EntitlementDelivery` (licensing-to-merchant snapshots): `local-licensing-entitlement` (`https://backend:8443`)
-  - `MerchantBillingDelegation` / `MerchantBillingVerification`: `local-billing-delegation`
-  - `ShopAffiliationDelivery`: `local-shop-affiliation`
-  - `ShopTrialDelivery`: `local-shop-trial`
-- Local enforcement switch rehearsal: `scripts/dev/registration-compose.yml` passes
-  `Licensing__EnforcementEnabled=${INTELIBILL_LICENSING_ENFORCEMENT_ENABLED:-false}` to `backend` (defaulting to
-  `false` when unset). Run with the switch enabled or rehearse a safe pause without rebuilding:
-
-```bash
-INTELIBILL_LICENSING_ENFORCEMENT_ENABLED=true scripts/dev/start-registration-stack.sh up -d
-INTELIBILL_LICENSING_ENFORCEMENT_ENABLED=false scripts/dev/start-registration-stack.sh up -d
-```
-
-- Local catalogue publication defaults: `scripts/dev/registration-compose.yml` wires
-  `CataloguePublication__Mode=LocalFixture` (with `CataloguePublication__Revision=local-dev-1`,
-  `CataloguePublication__PriceBasis=TaxInclusiveFinal` and
-  `CataloguePublication__AccountingTreatmentReference=local-dev-plan-v1`) on `licensing-api` for local catalogue
-  testing.
+  serve the web proxy and loopback port without redirecting.
+- Each signed channel gets its own lazy-generated 3072-bit RSA keypair in `.env.registration/` (wired in
+  `scripts/dev/registration-compose.yml`), so existing checkouts pick up new channels without losing key material.
+- Local enforcement rehearsal: pass `INTELIBILL_LICENSING_ENFORCEMENT_ENABLED=true` (or `false` to rehearse a safe
+  pause) to `scripts/dev/start-registration-stack.sh up -d`.
 
 - `INTELIBILL_ADMIN_MFA_LOCAL_KEY` and `INTELIBILL_ADMIN_SESSION_SIGNING_KEY`, when exported in the environment,
   take precedence over `.env.registration/mfa-key` and `.env.registration/session-key`.
@@ -93,6 +66,8 @@ scripts/dev/test-integration.sh --licensing -- --filter-class '*CommerceContinui
 bash scripts/dev/test-licensing-stack.sh --case all      # isolated Compose project; then --case cleanup
 ```
 
+- Run `scripts/dev/test-integration.sh` invocations sequentially: each run generates and deletes
+  `Internal/Generated` Wolverine handler folders in both APIs.
 - The licensing integration suite starts real merchant and licensing hosts. CI does not run it for a
   merchant-only change, so run it by hand when a merchant change touches licence enforcement, delegation or
   offline permits.
@@ -108,17 +83,11 @@ bash scripts/dev/test-licensing-stack.sh --case all      # isolated Compose proj
 
 ### Signed channels
 
-Each channel has its own RSA key; a key reused for another purpose is refused. With Key Vault the key ID (`kid`)
-is the key version.
+Each channel (`MerchantBillingDelegation` / `MerchantBillingVerification`, `ShopAffiliationDelivery`,
+`ShopTrialDelivery`, `EntitlementDelivery`) requires its own RSA key; a key reused for another purpose is refused.
+With Key Vault the key ID (`kid`) is the key version (`LocalKeyId` and `LocalPrivateKeyPem` replace `KeyVaultKeyId`
+in Development and Testing only).
 
-| Channel | Merchant | Licensing |
-| --- | --- | --- |
-| Calls for a user | `MerchantBillingDelegation:LicensingOrigin`, `KeyVaultKeyId` | `MerchantBillingVerification:PublicKeys:<kid>` |
-| Affiliation decisions | `ShopAffiliationDelivery:KeyVaultKeyId` | `ShopAffiliationDelivery:PublicKeys:<kid>` |
-| Trial consents | `ShopTrialDelivery:KeyVaultKeyId` | `ShopTrialDelivery:PublicKeys:<kid>` |
-| Snapshots, replies, registrations | `EntitlementDelivery:Enabled`, `PeerOrigin`, `KeyVaultKeyId`, `PublicKeys:<kid>` | the same four |
-
-- `LocalKeyId` and `LocalPrivateKeyPem` replace `KeyVaultKeyId` in Development and Testing only.
 - Rotation: if a signer uses a versionless reference, first pin the accepted version on every replica. Create the
   new version, add its public key on every verifier replica, then move the signer. Wait at least 60 seconds (the
   assertion lifetime) after the last old signature before removing the old public key. Remove a revoked key at
@@ -136,42 +105,19 @@ is the key version.
   rerun the grant step: locally any `up`; deployed, the bootstrap script with `-v post_migration=true`.
 - Enable WebSocket upgrades for `/api/admin/live/**` (admin web and licensing API) and `/hubs/billing-updates`
   (merchant). The admin connections are WebSocket-only and need no connection affinity.
-- `Notifications:ChangeDriven` (licensing) and `BillingChangeHints:Enabled` (merchant) default to true; turning
-  either off restores polling.
-- **`Licensing:EnforcementEnabled`** (merchant API; default `false`, omitted from all `appsettings*.json` files):
-  - When `false`, only shops whose `shop_license_states.enforcement_activated_at` is already set are enforced; new
-    and unactivated shops remain observe-only.
-  - When `true`, enforcement applies immediately to every shop—including shops with no entitlement projection yet,
-    which are blocked from new trading, general stock, purchase orders and operational capacity while basic owner
-    setup, billing, trial start and purchase remain reachable.
-  - Automatic one-way activation records `enforcement_activated_at` once per shop on its first applied or
-    superseded valid entitlement snapshot, and an idempotent activation sweep (`ShopEnforcementActivationSweep`,
-    run by the merchant entitlement delivery worker) backfills previously projected observe-only shops and queues
-    reconciliation so licensing receives the confirmed activation timestamp.
-- **Safe pause (`Licensing:EnforcementEnabled`: `true` → `false`)**:
-  - Turning the switch back to `false` stops further automatic activations and stops enforcing shops that were
-    never activated (including newly created shops after the pause).
-  - It **never** releases already-enforced shops: `shop_license_states.enforcement_activated_at` is one-way and
-    immutable, guarded in C# (`ShopLicenseState.ActivateEnforcement`) and by the PostgreSQL
-    `BEFORE UPDATE OR DELETE` trigger `retain_shop_enforcement_activation`.
-  - It **never** clears or unlocks expiry, trading or security suspensions, shop closures, committed payments or
-    refunds, audit logs, billing documents, or supported offline/historical recovery.
-  - Temporary commercial relaxation for an already-enforced shop requires an explicit, reasoned complimentary grant
-    by a Licensing Manager—never a configuration bypass or database edit.
-- **Dev catalogue publication**: removing `Transition` from `GraceExclusions` in published plan terms means any
-  already-published Dev catalogue offer whose stored snapshot still contains `Transition` will be rejected by
-  merchant catalogue validation until superseded by a new plan publication (or refreshed in the Dev database).
-  Publishing a successor plan version in Dev only requires confirming with a live 6-digit TOTP code in Provider
-  Console—no `.tofu/` snapshot hash approval or infrastructure apply is needed. For local testing,
-  `scripts/dev/registration-compose.yml` wires `CataloguePublication__Mode=LocalFixture` on `licensing-api`.
+- `Notifications:ChangeDriven` (licensing) and `BillingChangeHints:Enabled` (merchant) switch between change-driven
+  push and polling.
+- `Licensing:EnforcementEnabled` (merchant API; omitted from `appsettings*.json`, default `false`) enables one-way
+  per-shop licence enforcement, and setting it back to `false` pauses further shop activations without releasing
+  already-enforced shops: see [Enforcement scope](licensing-feature-rules.md#enforcement-scope).
 
 ### Delivery in Needs review
 
 - An entitlement event is retried with backoff capped at five minutes and becomes `DeadLetter` after 12
   attempts. Status then shows **Needs review** with the failure code and keeps the last confirmed revisions.
 - Find the event in `entitlement_outbox`, then fix the cause: peer origin, key trust on both sides, receiver
-  health, clocks. The merchant's routine reconciliation (every `EntitlementDelivery:ReconciliationSeconds`,
-  default 900) then makes licensing issue a fresh snapshot.
+  health, clocks. The merchant's routine reconciliation (`EntitlementDelivery:ReconciliationSeconds`) then makes
+  licensing issue a fresh snapshot.
 - A shop registration (`shop_registration_outbox`) reaches `NeedsReview` after 12 attempts or a 400 or 409 from
   licensing, and the merchant logs `Shop registration delivery delayed`. Alert on it. After repairing the cause
   (check licensing `shop_registration_conflicts` for a digest conflict), replay as the merchant database operator:

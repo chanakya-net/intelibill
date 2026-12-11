@@ -28,6 +28,15 @@ steps: [licensing-rollout.md](licensing-rollout.md). Wire contracts: `tests/cont
   complimentary grant—never a configuration bypass.
 - An enforced shop's projection grants permission until the earliest of its access end, its next boundary, a
   suspension start, or 48 hours after licensing verified it. Licensing re-verifies within 47 hours.
+- **Member seat capacity:** counts `Active` memberships (Owner, Manager or Staff) per shop; pending invitations,
+  `Suspended` and `Removed` memberships hold no seat, and `POST /api/shops` seats the bootstrap Owner before any
+  entitlement exists without counting. Under enforcement, a null `member_allowance` fails closed on admissions with
+  `503 Licence.VerificationUnavailable`, while status-only `MemberRemoval` stays open in every licence phase.
+  Seat-consuming admissions acquire locks in order: `licence fence -> users asc (revalidating session) -> shops FOR
+  UPDATE -> invitation -> membership`.
+- **Keyed bulk stock intake (`POST /api/inventory/inbound/batch`):** freezes ordered row identities and hashes in a
+  manifest. Retries with the same key replay committed rows under `Recovery` and check current `NewTrading` access
+  for uncommitted rows; mid-batch deadline expiry or unkeyed posting-fence contention answers HTTP `207`.
 
 ## Access status and time rules
 
@@ -133,9 +142,9 @@ Contract: `subscription-cancellation-v1.json`.
 
 Contract: `complimentary-grant-v1.json`. Policy `complimentary-access/1`.
 
-- A Licensing Manager only, with MFA under five minutes old to confirm or recover, grants dated access to 1 to
-  100 shops already affiliated with one account: explicit start, end-exclusive end, member allowance 1 to
-  100000, reason 1 to 500 characters. No defaults, no floating slots, no payment, price or grace.
+- A Licensing Manager only, with MFA under five minutes old to confirm or recover, grants dated access to shops
+  already affiliated with one account with an explicit start, end-exclusive end, member allowance and reason. No
+  defaults, no floating slots, no payment, price or grace.
 - A recorded start is never moved. A new grant must end in the future. Windows for one shop never overlap;
   adjacent windows are allowed.
 - Source shown at an instant: a baseline term (paid or trial) that is suspended, incomplete or needs review
@@ -150,8 +159,7 @@ Contract: `complimentary-grant-v1.json`. Policy `complimentary-access/1`.
 - A verified merchant user creates an account explicitly and becomes its only Owner; other members are Managers.
   Nothing derives an account from a shop, email, phone or GSTIN.
 - The account ID derives from the caller and the operation key: a retry with the same key and name returns the
-  same account, another name answers 409 `Billing.OperationPayloadMismatch`. Names hold at most 120 characters.
-  Creation is limited to 10 per caller per hour.
+  same account, another name answers 409 `Billing.OperationPayloadMismatch`.
 - Owner only: invitations, member removal, ownership transfer, capacity changes, coverage transfers and
   replacements, notice contacts, closure. A Manager may also read the account, request affiliations and coverage
   slots, schedule or withdraw a cancellation, use checkout, request refunds and read billing documents. The Owner
@@ -168,10 +176,9 @@ Contract: `complimentary-grant-v1.json`. Policy `complimentary-access/1`.
 
 - Only a Licensing Manager reads or saves drafts (Platform Owner alone: 403 `Catalogue.AccessDenied`). A save
   names `expectedVersion`; a stale one answers 409 `Catalogue.DraftVersionConflict`.
-- Draft facts are optional and listed as missing until set. Prices are whole INR paise, 0 to 1,000,000,000,000;
-  capacities are 1 to 100,000.
+- Draft facts are optional and listed as missing until set. Prices are whole INR paise.
 - Single-shop: one shop, no extra shops. Multi-shop: at least two shops, extra shops priced only when offered.
-  Custom: a negotiation reason of 1 to 500 characters, no extra shops, never listed in the merchant catalogue.
+  Custom: requires a negotiation reason, no extra shops, never listed in the merchant catalogue.
 - Publication is prepare then confirm. Confirming publication requires a live 6-digit TOTP code from the Licensing
   Manager's enrolled authenticator, replacing server-pinned `ApprovedSnapshots` hashes and server-pinned policy
   version strings (`TrialTermsVersion`, `CustomerTermsVersion`, `RefundPolicyVersion`). It needs a complete draft
@@ -207,9 +214,22 @@ Contract: `complimentary-grant-v1.json`. Policy `complimentary-access/1`.
 - Razorpay is the only real provider (`Payments:Mode = Razorpay`). The simulator (`LocalSimulator`) works only in
   Development and Testing hosts; elsewhere it is refused and its capture route is not mapped. With no usable
   adapter, starting answers 409 `Billing.PaymentUnavailable`.
-- Routing: a Platform Owner with MFA under five minutes old selects one of at most 32 `Payments:Profiles`. New
+- Routing: a Platform Owner with MFA under five minutes old selects a configured `Payments:Profiles` entry. New
   attempts then use the stored pin, never `Payments:Mode`. An attempt whose profile is missing reads
   `PendingVerification` and `NeedsReview` and never gets a second provider order.
+- **Razorpay verification and recovery:** Razorpay payments expose `created_at` (creation time), not capture time, so
+  `verified_payments.capture_time_basis` records `ObservedAtVerification` (versus `ProviderCapture` when the provider
+  proves the instant); renewals compare term classification at `created_at` versus verification and hold verified
+  funds in `PaidNeedsReview` if boundaries disagree. Verification requires consistent full-capture fields across
+  three authenticated reads (order, order payments collection, payment lookup) and ignores uncaptured late
+  authorizations auto-refunded in full, while holding any partial, pending or contradictory refund. A pending order
+  with failed payments is re-offered only on a proof-free recheck when every failed payment is over four days old
+  (clearing Razorpay's three-day late-authorization window). `Payments:Razorpay:Methods` must be configured
+  explicitly (no default methods, because configuration arrays merge).
+- **Manual payments:** `ManualPayments` is disabled unless explicitly configured. Reference uniqueness uses trimmed,
+  uppercased text within `(ReceivingAccountId, Environment)`; keep `ReceivingAccountId`, the 32-byte `ReferenceKey`,
+  and the purpose-bound Data Protection key ring stable across `ConfigurationVersion` updates so prior payment
+  references and operation replays remain verifiable.
 
 ## Payment confirmations and refunds
 
@@ -254,8 +274,8 @@ The reviewer's steps are in [licensing-rollout.md](licensing-rollout.md#administ
 - A reviewer cannot reset themselves (`Admin.RecoverySelfReview`). A reset that would leave no other active,
   MFA-enrolled platform owner is refused (409 `Admin.LastRecoverableOwner`).
 - A password alone never reopens enrollment for an administrator with recovery history.
-- Evidence references match `[A-Za-z0-9][A-Za-z0-9._:#/-]{2,63}`, so they cannot carry an address or a narrative.
-  Audit rows and logs never hold an email, password, code, continuation key or evidence reference.
+- Evidence references accept only compact token characters (no spaces or `@`), so they cannot carry an address or a
+  narrative. Audit rows and logs never hold an email, password, code, continuation key or evidence reference.
 - Two-person approval is deliberately not required.
 
 ## Readable references and pickers

@@ -23,28 +23,20 @@ Generate each with `openssl rand -base64 32` and supply it as a secret.
 
 ## 2. Local capture
 
-| Key | Value |
-|---|---|
-| `PhoneAuth__Enabled` | `true` |
-| `PhoneAuth__LocalCapture` | `true` |
-
-Nothing leaves the machine. `LocalCaptureSmsSender` writes the message, code included, to the application log
-at Information level with the number masked. That is the only place a code is logged, so startup refuses
-`PhoneAuth:LocalCapture` outside `Development` and `Testing`.
+Set `PhoneAuth__Enabled=true` and `PhoneAuth__LocalCapture=true`. Nothing leaves the machine:
+`LocalCaptureSmsSender` writes the message, code included, to the application log at Information level with the
+number masked. That is the only place a code is logged, so startup refuses `PhoneAuth:LocalCapture` outside
+`Development` and `Testing`.
 
 ## 3. Twilio
 
 Twilio is the only transport implemented: startup refuses any other `PhoneAuth:Provider`, and another vendor
 means a new `ISmsSender`. The API posts to `https://api.twilio.com` directly.
 
-| Key | Value |
-|---|---|
-| `PhoneAuth__Enabled` | `true` |
-| `PhoneAuth__LocalCapture` | `false` |
-| `PhoneAuth__Provider` | `Twilio` (the default) |
-| `PhoneAuth__AccountSid`, `PhoneAuth__AuthToken` | Twilio credentials, supplied as secrets |
-| `PhoneAuth__FromNumber` or `PhoneAuth__MessagingServiceSid` | One is required; the messaging service is used when both are set |
-| `PhoneAuth__DltEntityId`, `PhoneAuth__DltTemplateId` | Both empty or both set; startup refuses one without the other |
+Set `PhoneAuth__Enabled=true`, `PhoneAuth__LocalCapture=false`, and secrets `PhoneAuth__AccountSid` and
+`PhoneAuth__AuthToken`, plus either `PhoneAuth__FromNumber` or `PhoneAuth__MessagingServiceSid` (the messaging
+service wins when both are set). `PhoneAuth__DltEntityId` and `PhoneAuth__DltTemplateId` must be both empty or
+both set; startup refuses one without the other.
 
 Routing to Indian numbers:
 
@@ -56,22 +48,12 @@ Routing to Indian numbers:
 A trial account is enough for a rehearsal; it delivers only to recipient numbers verified in the Twilio
 console ([Twilio messaging docs](https://www.twilio.com/docs/messaging)).
 
-## 4. Code policy
+## 4. National number parsing
 
-All values are range-checked at startup.
-
-| Key | Default | Allowed |
-|---|---|---|
-| `PhoneAuth__CodeLength` | `6` | 6 to 10 |
-| `PhoneAuth__CodeLifetimeMinutes` | `5` | 1 to 30 |
-| `PhoneAuth__MaxAttempts` | `5` | 1 to 10 |
-| `PhoneAuth__ResendSpacingSeconds` | `60` | 15 to 600 |
-| `PhoneAuth__DestinationSendsPerHour` | `5` | 1 to 50 |
-| `PhoneAuth__DefaultCountryCode` | `+91` | A country code, or empty to require international format |
-
-`DefaultCountryCode` only selects a national rule that exists in `PhoneNumberFormat`
-(`Intelibill.Domain/ValueObjects`). Only `+91` has one: ten digits that start with 6 to 9. A number with a
-leading zero is refused, never rewritten. Another country's national format needs its rule added there.
+Code-length, lifetime, attempt and rate-limit bounds live on `PhoneAuthOptions` and are range-checked at startup.
+`PhoneAuth:DefaultCountryCode` only selects a national rule defined in `PhoneNumberFormat`
+(`Intelibill.Domain/ValueObjects`): only `+91` has one (ten digits starting with 6 to 9; a leading zero is
+refused, never rewritten). Supporting another country's national format requires adding its rule there.
 
 ## 5. Before enabling on a deployed environment
 

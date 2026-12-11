@@ -18,17 +18,10 @@ it becomes a review case. Design:
 - Use a dedicated browser profile with OS login and screen lock: it holds queued invoices, the invoice range,
   prices, stock and customer names. Do not share it or leave it unattended.
 
-## Limits
+## Lease, snapshot and permit renewal
 
-| Limit | Value | Held by |
-|---|---|---|
-| Invoice range | 200 numbers, at most 1000 | `InvoiceLeaseDefaults.DefaultBlockSize`, `MaxBlockSize` |
-| Range renewal | below 25 numbers left | `InvoiceLeaseDefaults.RenewalThreshold` |
-| Range lifetime | 7 days | `InvoiceLeaseDefaults.LeaseDurationDays` |
-| Snapshot warning | every 4 hours of age | `STALE_INTERVAL_4H` |
-| Snapshot refused | older than 48 hours | `MAX_OFFLINE_AGE_MS` |
-| Sign-in usable offline | 48 hours after it was last verified | `OFFLINE_AUTH_GRACE_WINDOW_MS` |
-| Synced invoices kept on the device | 3 days | `deleteOldSyncedRecords` |
+Block sizes, renewal thresholds and offline freshness windows are defined in `InvoiceLeaseDefaults` and the web
+offline store constants.
 
 - The range, snapshot and permit renew only while online, for the person who enabled the device. Bring the device
   online before a shift and after a long outage.
@@ -95,8 +88,8 @@ Cases are in the reconciliation console (`/sales/offline-reconciliation`).
   it holds unsynced invoices. The browser holds the only copy.
 - The "Retiring this browser" panel in the console says whether the browser is safe to clear. It covers only the
   current shop: switch to every shop that billed on the browser and check each one.
-- When a device cannot sync, export a support bundle from the console on that device and confirm the files are
-  saved. A bundle holds every undelivered invoice and no sign-in data; one file carries at most 100 invoices.
+- When a device cannot sync, export a support bundle from the console on that device and confirm every generated file
+  is saved. A bundle holds every undelivered invoice (split across numbered files when large) and no sign-in data.
 - An Owner or Manager imports the bundle on another browser. Every imported invoice opens a review case; nothing
   posts until it is approved. Keep the files until every invoice is recovered.
 - Lost or stolen device: end the sign-in sessions of the people who used it. Its unsynced invoices can be

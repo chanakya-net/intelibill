@@ -12,20 +12,10 @@ variables use `__` (`Email__Host`); `appsettings.Development.json` uses nested s
 stack (`docker compose --profile full up -d`) starts it and points both APIs at it. Read the mail at
 `http://localhost:8025`.
 
-For a merchant API that runs on the host:
-
-1. Start Mailpit alone: `docker compose --profile full up -d mailpit` (SMTP on `127.0.0.1:1025`).
-2. Run the API in `Development` with these settings.
-
-| Key | Value |
-|---|---|
-| `Email__Enabled` | `true` |
-| `Email__LocalCapture` | `true` |
-| `Email__Host` | `localhost` |
-| `Email__Port` | `1025` |
-| `Email__FromEmail`, `Email__FromName` | Any non-empty values |
-| `Identity__OutboxKey` | Output of `openssl rand -base64 32` |
-| `App__BaseUrl` | The web origin the links must open, for example `http://localhost:4200` |
+For a merchant API running on the host, start Mailpit (`docker compose --profile full up -d mailpit`, SMTP on
+`127.0.0.1:1025`) and run in `Development` with `Email__Enabled=true`, `Email__LocalCapture=true`,
+`Email__Host=localhost`, `Email__Port=1025`, non-empty `Email__FromEmail` / `Email__FromName`, `App__BaseUrl` (the
+web origin links open), and `Identity__OutboxKey` (`openssl rand -base64 32`).
 
 Rules:
 
@@ -43,8 +33,7 @@ Any provider with username and password authentication works, for example
 `Email__Port`, `Email__Username`, `Email__Password`, `Email__FromEmail` and `Email__FromName`, plus the outbox
 key and base URL above. Keep the password out of tracked files.
 
-- The connection is always encrypted: STARTTLS when `Email__UseStartTls=true` (the default, with port 587),
-  implicit TLS when it is `false`.
+- The connection is always encrypted: STARTTLS when `Email__UseStartTls=true`, implicit TLS when `false`.
 - Certificate revocation checking is skipped in `Development` and `Testing` only, because macOS cannot complete
   the lookup and the TLS handshake fails there. Every other environment keeps the check.
 

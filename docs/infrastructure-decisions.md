@@ -86,14 +86,13 @@ synthetic data.
 
 ### Private Azure Blob Storage for merchant tenant files, managed-identity only
 
-- Chosen: a `Standard_LRS` `StorageV2` account (`tenant_files_storage_account_name`, defaulting to `intelibilldevfiles`)
-  with HTTPS-only (`TLS1_2`), anonymous access off, shared-key access off, and one ARM-managed `tenant-files` container.
-  Only the Merchant API managed identity holds container-scoped `Storage Blob Data Contributor`; migrator, web, HSN
-  finder, and licensing hold no blob permissions.
+- Chosen: a `Standard_LRS` `StorageV2` account with HTTPS-only (`TLS1_2`), anonymous access off, shared-key access
+  off, and one ARM-managed `tenant-files` container. Only the Merchant API managed identity holds container-scoped
+  `Storage Blob Data Contributor`; migrator, web, HSN finder, and licensing hold no blob permissions.
 - Category-first prefixes (`exports/`, `tally-batches/`, `gstr2b-imports/`) let Azure lifecycle management enforce
-  orphan-safe retention without application scans: `delete-expired-exports` removes block blobs after 8 days (7-day app
-  retention plus 1-day grace), `delete-expired-tally-batches` removes them after 91 days (90-day retention plus 1-day
-  grace), and `gstr2b-imports/` has no auto-delete rule so GST audit uploads stay retained.
+  orphan-safe retention without application scans: exports and Tally batch blobs are deleted one grace day after their
+  application retention windows expire, while `gstr2b-imports/` has no auto-delete rule so GST audit uploads stay
+  retained.
 - Rejected: storing generated exports or uploaded filings as `bytea` in PostgreSQL (inflates the 32 GB `B_Standard_B2s`
   server and backups); per-tenant containers (control-plane churn); shared keys or SAS tokens (credentials to rotate
   and leak); Azure Files mounts (blob streaming and prefix lifecycle policies fit object storage better).
@@ -102,13 +101,13 @@ synthetic data.
 
 ### Audit storage: separate account, Hot append blobs, WORM, same region as the apps with sign-in-only access
 
-- Chosen: a separate `StorageV2` account (`audit_storage_account_name`, defaulting to `intelibilldevaudit`; `Standard_LRS`
-  in Dev) in `centralindia` beside the apps, with TLS 1.2+, shared-key access off, anonymous blob access off, and
-  `publicNetworkAccess = "Enabled"` with no IP rules. Access is enforced solely by Entra ID and two bootstrap custom
-  roles: `Intelibill Audit Writer` (blobs/entities `read` and `add/action` only — no `write`, `update/action` or
-  `delete`) for the Merchant API identity, and `Intelibill Audit Table Rotator` (`tableServices/tables/read|write|delete`
-  Actions only, no data actions) for a dedicated scheduled Container Apps job running a digest-pinned `azure-cli` image.
-  No human holds a data role by default.
+- Chosen: a separate `StorageV2` account (`Standard_LRS` in Dev) in `centralindia` beside the apps, with TLS 1.2+,
+  shared-key access off, anonymous blob access off, and `publicNetworkAccess = "Enabled"` with no IP rules. Access is
+  enforced solely by Entra ID and two bootstrap custom roles: `Intelibill Audit Writer` (blobs/entities `read` and
+  `add/action` only — no `write`, `update/action` or `delete`) for the Merchant API identity, and
+  `Intelibill Audit Table Rotator` (`tableServices/tables/read|write|delete` Actions only, no data actions) for a
+  dedicated scheduled Container Apps job running a digest-pinned `azure-cli` image. No human holds a data role by
+  default.
 - Why a separate account: an account containing locked WORM blobs cannot be deleted until retention expires; isolating
   audit storage keeps that constraint off `tenant-files` and separates its RBAC and immutability policies.
 - Why Hot append blobs with gzip members: Azure Storage cannot tier append blobs to Cool/Cold (nor can lifecycle rules),
@@ -126,9 +125,9 @@ synthetic data.
   `postgres_location` to apply IP rules (adds inter-region transfer cost and diverges from `tenant-files`); locking WORM
   from OpenTofu (cannot be undone if misconfigured); a custom .NET rotator project (adds CI scope for two short CLI
   runs a day).
-- Revisit: before production, choose `Standard_ZRS` or `Standard_GRS`, set `audit_retention_days = 2920`, add
-  `prevent_destroy`, lock the WORM policy via runbook, verify post-expiry lifecycle deletion in Dev, and add private
-  endpoints only if Container Apps moves into a virtual network.
+- Revisit: before production, switch to `Standard_ZRS` or `Standard_GRS`, add `prevent_destroy`, verify post-expiry
+  lifecycle deletion in Dev, lock the 8-year WORM policy via runbook, and add private endpoints only if Container Apps
+  moves into a virtual network.
 
 ## Identity and secrets
 
@@ -217,13 +216,10 @@ network, public GHCR, no Log Analytics workspace, and app sizes set from measure
   adds cost that synthetic data does not justify.
 - **Key Vault purge protection.** It cannot be turned off and reserves the vault name for the retention period,
   which blocks rebuilding Dev.
-- **Audit WORM lock, `prevent_destroy`, and multi-zone/geo redundancy.** Dev keeps a 1-day unlocked immutability policy
-  on `Standard_LRS` so the environment stays rebuildable; production uses 2,920 days (8 years), `prevent_destroy`,
-  `Standard_ZRS` or `Standard_GRS`, and locks the WORM policy via the runbook.
 - **Custom domains and a DNS zone.** No domain is chosen (`domain_name` is `null`). `App__BaseUrl` (the origin of
   links in mail), `AdminConsole__PublicOrigin` and `ADMIN_PUBLIC_ORIGIN` derive from the Container Apps hostnames
   and change with a domain.
-- **More than one replica, retained logs, alerts and budgets.** See the entries above.
+- **Audit WORM lock and redundancy, multiple replicas, retained logs, alerts and budgets.** See the entries above.
 
 ## Known limitation
 

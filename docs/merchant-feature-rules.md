@@ -9,13 +9,8 @@ No feature here has accountant or legal approval for a live shop, and none has a
 
 ## Till sessions and counted close
 
-All three switches must be on:
-
-| Switch | Default | Held by |
-|---|---|---|
-| `TillSessions:Enabled` | `false` | `TillSessionOptions` |
-| `TillSessions:AllowedShopIds` contains the shop | empty | `TillSessionOptions` |
-| Shop setting, changed by a live Owner with a reason | disabled | `PUT /api/shops/{shopId}/till-settings` |
+All three gates must be enabled: `TillSessions:Enabled`, the shop ID in `TillSessions:AllowedShopIds`
+(`TillSessionOptions`), and the per-shop setting changed by a live Owner with a reason (`PUT /api/shops/{shopId}/till-settings`).
 
 - `TillSessions:MixedTenderEnabled=true` stops startup. A sale takes exactly one external tender.
 - Turned off: sessions, closes, audit and replay of a saved operation by its key stay readable. A write that names
@@ -60,21 +55,15 @@ Rules:
 
 ## GST lookup during creation
 
-First-shop creation offers GST lookup, manual registered entry, and creation without a GSTIN. Lookup fills
-available fields for the owner to review. The owner confirms e-invoicing applicability separately from the
-provider's enablement indicator. Create Shop saves the reviewed fields and, when lookup was used, the original
-GST response for that GSTIN in the same transaction.
-
-Add Customer and Add Supplier offer the same lookup and manual entry choices. An owner can create both records
-from either form. The reviewed fields carry across, and the supplier needs its address, state, city and PIN and
-the customer needs a phone number. A customer created from a supplier starts without credit. Both records and
-the original lookup for the form's primary record are saved atomically. Each record has its own subsequent edits.
+Creating a shop, customer or supplier from a GSTIN lookup saves the reviewed profile and the raw provider lookup
+snapshot atomically; the shop owner attests e-invoicing applicability separately from the provider's indicator.
+Creating both a customer and a supplier together writes both records atomically (the customer starts without credit,
+and later edits remain independent).
 
 ## Expiry-aware selling and quarantine
 
-There is no deployment switch. Each shop has a policy that only an Owner changes, with a reason; an item can
-override it. The default (`ExpiryPolicy.Default`) is mode `Ignore`, date not required, sell through the expiry
-date, warn 7 days ahead, no override.
+There is no deployment switch. Each shop has a policy (`ExpiryPolicy.Default` starts in mode `Ignore`) that only an
+Owner changes, with a reason; an item can override it.
 
 `Ignore` is not an off switch:
 
@@ -88,9 +77,9 @@ Rules:
   not vouch for the dates entered.
 - `Block` has no override. `Warn` sells expired goods only when overrides are allowed and an Owner or Manager
   approves in their own session. Approval is online only: an offline device refuses the sale.
-- An offline sale carries server-issued expiry evidence, valid 7 days (`OfflineExpiryEvidence`). A policy or date
-  change made before the invoice was issued invalidates it on sync; a later one does not. Evidence that cannot be
-  proved holds the invoice as an `ExpiryReview` case, which has no "post anyway" action.
+- An offline sale carries server-issued expiry evidence (`OfflineExpiryEvidence`). A policy or date change made
+  before the invoice was issued invalidates it on sync; a later one does not. Evidence that cannot be proved holds
+  the invoice as an `ExpiryReview` case, which has no "post anyway" action.
 
 Quarantine:
 
@@ -104,8 +93,8 @@ Quarantine:
   whose lot has quarantine history cannot be reversed (`PurchaseReceipt.QuarantineHistory`).
 - Never change quarantine in SQL: no trigger guards it, only `BatchDispositionService`.
 
-Before a shop moves off `Ignore`, an Owner or Manager reads `GET /api/expiry-policies/readiness` (page size at
-most 100) and checks missing and expired lots with the merchant. Support gets the same counts from
+Before a shop moves off `Ignore`, an Owner or Manager reads `GET /api/expiry-policies/readiness` and checks missing
+and expired lots with the merchant. Support gets the same counts from
 [`scripts/db/audit-expiry-readiness.sql`](../scripts/db/audit-expiry-readiness.sql); empty output means the shop's
 expiry state is missing, not that the shop is ready. Never bulk-fill guessed dates.
 
@@ -148,36 +137,23 @@ can turn it off, and setup stays reachable from the shop menu.
 
 ## Bounded exports and reads
 
-No switch. These limits are deliberate contracts. A request over one is refused with 400 before any detail is
-read; no file is ever truncated.
-
-| Bound | Limit | Held by |
-|---|---:|---|
-| Sales export date window | 366 days | `SalesExportRange.MaxDays` |
-| PDF logical rows | 2,000 | `ExportReadLimits.PdfRows` |
-| XLSX and Tally XML logical rows | 50,000 | `ExportReadLimits.FileRows` |
-| Distinct source records per export (sales, Tally) | 50,000 | `ExportReadLimits.SourceRows` |
-| Outward rows read for a statutory return (GSTR-1, IFF, GSTR-3B outward) | 300,000 | `ExportReadLimits.StatutoryReturnRows` |
-| Customer and supplier directory page | 100, default 20 | directory query validators |
-| Directory search text | 200 characters | directory query validators |
-
-- Refusal codes: `Export.PdfRowLimitExceeded`, `Export.RowLimitExceeded`, `Export.ReadLimitExceeded`.
-- The limits are engineering caps, not capacity promises. They were not measured under concurrent exports or
-  production data, which may need a lower cap or background jobs. PDF and XLSX rendering is one synchronous
-  library call that a cancelled request cannot interrupt.
-- Directory search is a case-insensitive literal substring: `%`, `_` and backslash are plain characters.
-- `GET /api/customers` and `GET /api/suppliers` still return whole unbounded arrays. New callers use
-  `/directory` and the by-id routes.
+- Synchronous exports and statutory return reads enforce hard row and date-window caps (`ExportReadLimits`,
+  `SalesExportRange`, directory query validators) and refuse requests above a cap with HTTP `400`
+  (`Export.PdfRowLimitExceeded`, `Export.RowLimitExceeded`, `Export.ReadLimitExceeded`, `Export.DateRangeTooLong`)
+  before reading detail rows; no file is ever truncated.
+- These caps are engineering bounds, not capacity promises; synchronous PDF and XLSX rendering runs in one
+  non-interruptible library call.
+- Directory search is a case-insensitive literal substring: `%`, `_` and backslash are plain characters. Legacy
+  `GET /api/customers` and `GET /api/suppliers` still return whole arrays; new callers use `/directory` and by-id
+  routes.
 - **Background export jobs** (`POST /api/exports/jobs`, `GET /api/exports/jobs`, `GET /api/exports/jobs/{id}`,
-  `GET /api/exports/jobs/{id}/file`) are available to Owners and Managers under `History` access. Parameters are
-  validated synchronously at request time. Enqueueing is idempotent per `(shopId, operationKey)` and capped at
-  `ExportJobs:MaxActiveJobsPerShop` (default `5`) concurrent queued/running jobs per shop. The worker executes
-  at most `ExportJobs:MaxConcurrentJobs` (default `1`, range `1..4`) jobs at once, re-verifies live Owner/Manager
-  authority before generating output (`ExportJob.RequesterNoLongerAuthorised`), streams all eight export kinds
-  (`Sales`, `ProfitLoss`, `Tally`, `TallyBatch`, `TallyOpeningBalances`, `Gstr1`, `Gstr2b`, `Gstr3b`) directly to
-  tenant-scoped file storage (using bounded-memory page-by-page SAX streaming for Sales XLSX and crash-idempotent
-  tracked Tally batches keyed by job ID) for `FileStorage:ExportRetentionHours` (default `168` hours / 7 days,
-  range `1..192`, within the 8-day storage lifecycle for exports), and pushes an `ExportJobCompleted` SignalR notice on `Completed` or `Failed`.
+  `GET /api/exports/jobs/{id}/file`) run for Owners and Managers under `History` access. Parameters are validated
+  synchronously, enqueueing is idempotent per `(shopId, operationKey)` within per-shop and worker concurrency caps
+  (`ExportJobsOptions`), and the worker re-verifies live Owner/Manager authority at execution
+  (`ExportJob.RequesterNoLongerAuthorised`). Every `ExportJobKind` (including SAX-streamed Sales XLSX,
+  crash-idempotent Tally batches keyed by job ID, statutory GST exports, and `AuditSearch`) streams directly to
+  tenant-scoped file storage for `FileStorage:ExportRetentionHours` and pushes an `ExportJobCompleted` SignalR
+  notice on `Completed` or `Failed`.
 
 ## Tally export
 
@@ -201,13 +177,12 @@ An item-mode voucher export requires receiving evidence linked to posted supplie
   the next incremental file and re-download the original from history if the earlier import needs to be repeated.
   If the company already has files from the retired sales export, verify overlapping voucher IDs and ledger names
   in a backup company before importing the first tracked file.
-- **Bounds:** exports share the 366-day window and 50,000 source/output limits. A start after the end is refused with
-  `Export.InvalidDateRange`; a range over 366 days with `Export.DateRangeTooLong`. Opening balances are a `POST`
-  (the export records a batch and freezes party names), take an as-of date and use the same row limits. Party balances include open bill allocations and on-account balances. Cash uses the
-  latest counted close for each till through the cutoff, and bank openings are zero. Item-mode opening includes
+- **Bounds and opening balances:** exports enforce `SalesExportRange` and `ExportReadLimits` (`Export.InvalidDateRange`,
+  `Export.DateRangeTooLong`, `Export.RowLimitExceeded`). Opening balances are a `POST` (recording a batch and freezing
+  party names) for an as-of date: party balances include open bill allocations and on-account balances, cash uses the
+  latest counted close per till through the cutoff, bank openings are zero, and item-mode opening includes
   reconstructable batch quantities and stock value. Use a fresh company or back up existing balances before import.
-- **History:** the original file is available for 90 days. A periodic cleanup removes expired file bytes and keeps
-  batch and change metadata.
+- **History:** periodic cleanup removes expired archive bytes while keeping batch and change metadata.
 
 ## GST filing profile
 
@@ -247,11 +222,10 @@ registration date (`Shop.GstRegistrationDate`).
   snapshot-less legacy sales, zero-refund returns and purely commercial (non-tax) adjustments do not issue a GST credit
   note. A spendable customer balance issued from a return is a **store credit voucher** (`CreditNote`), distinct from the
   statutory GST credit note.
-- **Series and numbering:** Each shop configures `creditNoteSeriesCode` alongside its tax profile (default `CN`, up to
-  4 uppercase ASCII letters/digits, must differ from `invoiceSeriesCode` — otherwise `TaxProfile.SeriesCodesMustDiffer`).
-  Credit notes draw sequential numbers (`{series}/{YYZZ}/{000001}`) from `invoice_sequences` tagged with
-  `document_nature = 'CreditNote'`. Attempting to allocate a credit note on an invoice series (or vice versa) fails with
-  `Invoice.SeriesNatureConflict`.
+- **Series and numbering:** Each shop configures `creditNoteSeriesCode` alongside its tax profile (must differ from
+  `invoiceSeriesCode` — `TaxProfile.SeriesCodesMustDiffer`). Credit notes draw sequential numbers
+  (`{series}/{YYZZ}/{000001}`) from `invoice_sequences` tagged with `document_nature = 'CreditNote'`; allocating a
+  credit note on an invoice series (or vice versa) fails with `Invoice.SeriesNatureConflict`.
 - **Statutory time limit:** Under CGST Section 34(2), a GST credit note can be issued only on or before 30 November
   following the end of the original invoice's financial year. Later returns are refused before stock or numbering
   changes with `GstCreditNote.TimeLimitExpired` (carrying `lastIssueDate` and `invoiceFiscalYear`).
@@ -272,10 +246,9 @@ shops are marked `applicable: false` (`periods: []`).
 
 - **States:** `Open → Prepared → Filed`. A period can be prepared only after its last day has passed
   (`GstReturn.PeriodNotEnded`) and may be re-prepared while `Prepared`. Filing requires the `Prepared` state, a matching
-  64-hex SHA-256 figures hash (`GstReturn.FiguresChanged` if outward figures changed since preparation), a valid
-  15-character GST portal ARN (`GstReturn.ArnInvalid`), and a `filedOn` date strictly after `periodEnd` and not in the
-  future (`GstReturn.FiledOnInvalid`). `Filed` is terminal in phase 1 (`GstReturn.AlreadyFiled`); there is no un-filing
-  API.
+  SHA-256 figures hash (`GstReturn.FiguresChanged` if outward figures changed since preparation), a valid GST portal ARN
+  (`GstReturn.ArnInvalid`), and a `filedOn` date strictly after `periodEnd` and not in the future
+  (`GstReturn.FiledOnInvalid`). `Filed` is terminal (`GstReturn.AlreadyFiled`); there is no un-filing API.
 - **Authority and idempotency:** Owners and Managers read (`GET /api/gst-returns/periods`,
   `GET /api/gst-returns/{returnType}/{period}`, `History`); only a live Owner can prepare or file
   (`POST /api/gst-returns/{returnType}/{period}/prepare`, `POST /api/gst-returns/{returnType}/{period}/file`,
@@ -310,9 +283,9 @@ Regular GST shops inspect and export outward return figures from `gst_outward_li
   `GSTR1_{gstin}_{fp}.json|xlsx` (or `IFF_{gstin}_{fp}.json|xlsx`, with `fp` = `MMYYYY` of the period's ending month)
   and exposes the canonical SHA-256 hash in `X-Gst-Figures-Hash`.
 - **Snapshot & limits:** Reads run in a `REPEATABLE READ READ ONLY` transaction, capped at
-  `ExportReadLimits.StatutoryReturnRows` (300,000 outward ledger rows, enough for a busy QRMP quarter; a return cannot
-  be narrowed like a download; `Export.ReadLimitExceeded` beyond it) and paged in `ExportReadLimits.PageSize` (1,000) keyset batches.
-  Once a period is `Filed`, summary and exports serve the immutable `FiledFiguresJson` / `FiledHash` snapshot.
+  `ExportReadLimits.StatutoryReturnRows` (`Export.ReadLimitExceeded` beyond it, because a statutory return cannot be
+  narrowed like an ad-hoc download) and paged in keyset batches (`ExportReadLimits.PageSize`). Once a period is
+  `Filed`, summary and exports serve the immutable `FiledFiguresJson` / `FiledHash` snapshot.
 - **Pre-filing checklist & prepare lock:** Blocking items (`SnapshotlessSales`, `UnprojectedSales`, `MissingHsn`,
   `InvalidBuyerGstin`, `GstinChangedInPeriod`) refuse `prepare` with `GstReturn.Gstr1BlockingIssues` while draft
   summary and exports remain downloadable. `PeriodNotEnded` marks the summary `isDraft: true` and refuses `prepare` with

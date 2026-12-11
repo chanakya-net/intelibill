@@ -1,419 +1,84 @@
 # Licensing Service Architecture
 
-Scope: the licensing backend in `src/backend/licensing/` only. Other projects are linked, not described:
+Scope: `src/backend/licensing/` only. Peers and runbooks:
 [merchant backend](../../intelibill/architecture_doc/architecture.md),
 [shared libraries](../../shared/architecture_doc/architecture.md),
 [admin web](../../../frontend/licensing/architecture_doc/architecture.md),
-[infrastructure](../../../../.tofu/architecture_doc/architecture.md).
-Commands, configuration and first-owner setup are in the [README](../README.md).
+[infrastructure](../../../../.tofu/architecture_doc/architecture.md), and
+[README](../README.md).
 
-## Purpose
+## Purpose and boundaries
 
-The licensing service is a separately deployed ASP.NET Core API with its own PostgreSQL database. It owns:
+Separately deployed ASP.NET Core API with its own PostgreSQL database owning: provider administrator identities, MFA, sessions, capabilities, and audit; billing accounts, members, and shop affiliations; plan catalogue and trial policy; subscription terms (`Paid`, `Trial`, `Complimentary`, `Temporary`), capacity changes, cancellation, suspension, closure, and reopening; checkout orders, gateway/manual payments, refunds, and billing documents; and signed entitlement delivery to the merchant API.
 
-- provider (InteliBill staff) administrator identities, MFA, sessions, capabilities and audit;
-- billing accounts, their members, and the shops affiliated to them;
-- the plan catalogue and trial policy (draft, publish, retire);
-- subscription terms: trials, complimentary grants, temporary access, paid periods, capacity changes, cancellation,
-  suspension, closure and reopening (access bases are `Paid`, `Trial`, `Complimentary` and `Temporary`);
-- checkout orders, payments (gateway and manual), refunds and billing documents;
-- the entitlement snapshots delivered to the merchant API, and the merchant's signed replies.
+Callers are the admin web (`/api/admin/**`), the merchant API (`/internal/licensing/v1/**`), and payment gateways (`/api/payments/webhooks/{provider}`) — merchant end users never call licensing directly. Shop affiliations and trials start only from signed merchant owner decisions; the merchant reads only the published catalogue; licensing issues no offline permits (recording only signed merchant device observations).
 
-It has three callers: the admin web (`/api/admin/**`), the merchant API (`/internal/licensing/v1/**`), and
-payment gateways (`/api/payments/webhooks/{provider}`). Merchant end users never call it directly.
+## HTTP controllers, request gates, and Wolverine
 
-Boundaries with the merchant API:
+Every business route is an MVC controller action (`BusinessRouteDeclarationTests`) dispatching in-process via `IMessageBus.InvokeAsync<ErrorOr<T>>` (`AddInteliBillWolverine` registers no transport, message store, retry policy, or transactional middleware; `codegen` is the only JasperFx CLI command accepted so startup failures print only `Licensing host failed (<type>).`). Route inventory, bad-input, and wire goldens under `tests/backend/licensing/integration/` pin exact statuses, headers, and bytes and must never be re-recorded to make a breaking change pass.
 
-- A shop is affiliated to a billing account, and a shop trial starts, only on the shop owner's decision sent by
-  the merchant API.
-- The merchant reads only the published catalogue.
-- Licensing issues no offline permits. It only records the merchant's signed device observations.
-
-## Layers
-
-| Project | References | Holds |
-| --- | --- | --- |
-| `Intelibill.Licensing.Domain` | none | Entities and pure policies (billing calendar, proration, grace, renewal, quotes, subscription access) |
-| `Intelibill.Licensing.Application` | Domain, `Shared.Contracts`, `Shared.Security` (the verified service assertion type) | Wolverine message handlers, the operations workers and handlers call (`*Operation`), validators, store and gateway ports, the error catalogue (`Common/Errors/`) |
-| `Intelibill.Licensing.Infrastructure` | Domain, Application, `Shared.Web`, `Shared.Security` | `LicensingDbContext`, migrations, PostgreSQL stores, gateway adapters, entitlement transport, background workers |
-| `Intelibill.Licensing.Api` | Application, Infrastructure, `Shared.Web` | MVC controllers, the SignalR hub maps (`Realtime/`), authentication and policies, request gates, the `bootstrap-admin` command |
-
-The API registers Wolverine through the shared `AddInteliBillWolverine` (in-process dispatch only: no transport,
-message store, retry policy or transactional middleware, and no database objects). The one failure rule it carries,
-FluentValidation's discard of a queued message that fails validation, never applies to `InvokeAsync`. `codegen`
-commands are the only JasperFx commands the host accepts, so a failed start still prints only the safe
-`Licensing host failed (<type>).` line.
-
-## HTTP to Wolverine
-
-Every business route is an MVC controller that dispatches through Wolverine:
-controller → `IMessageBus.InvokeAsync<ErrorOr<T>>(message, token)` → handler in Licensing.Application. A moved route
-answers with the status, headers and bytes the route contract pins; the route inventory, bad-input and wire goldens
-under `tests/backend/licensing/integration/` hold them and are never re-recorded to make a change pass. What `Program` maps itself
-is framework plumbing: the health probes, the SignalR hubs (`BillingChangeHintsHub`, and in `Realtime/` the registered
-shop hub of `MapShopRegistrations` and the finance hub of `MapFinanceUpdates`) and the no-store branch for every
-`/internal/licensing/v1/customer` answer (`UseCustomerBillingNoStore`). `BusinessRouteDeclarationTests` fails when
-anything else is mapped outside a controller in Testing. Development also maps the OpenAPI document and Scalar. Every route carries an authorization policy unless
-`licensing-route-protocols.tsv` lists it with the protocol that admits its caller instead (setup proof, sign-in,
-invitation token, recovery proof, gateway signature, billing-contact proof, merchant signature or health probe);
-`LicensingRouteAuthorizationTests` holds the reason for each protocol. `LicensingHostRegistrationTests` fails if the
-host registers the merchant's shop suspension, tenant rate limits or audit storage.
-
-- **Controllers** are sealed `ControllerBase` classes, never `[ApiController]`, with the route, policy and name the
-  route contract pins. A policy is named, never inline (the customer
-  billing routes' `CustomerBillingDelegation`, the registered shop search's `ProviderShopRegistrationRead`, which holds
-  only the capability claim and sits beside `ProviderSubscriptionStatus`). Values bind explicitly (`[FromRoute]`,
-  `[FromQuery]`, `[FromHeader]`); a JSON body binds `[FromBody]` on an action marked `[Consumes("application/json")]`,
-  while a route that reads its own body (a bounded read, `ReadFromJsonAsync`, a delegation-bound body) keeps that read
-  and binds none. Request gates (origin and CSRF, the audited capability gate, proof binding, body limits) stay in the
-  action, in their order, before the dispatch. The invitation management actions are the one exception: they dispatch
-  `AuthorizeInvitationManagementQuery` before `InvitationRequestGate`, the order the route contract pins, so a request the
-  gate refuses has already reached the bus. Moving the gate first would change which 403 wins and which audit reason
-  is recorded. Actions return `IResult` through the existing writers (`LicensingProblems`, `Results.Json`), so JSON
-  responses use the Minimal API serializer options. `AuditDenial` (listed by
-  `AuditDenialRoutesTests`) is an attribute on the action or controller. A route that only answers (the
-  `/api/admin/access` business probe, the provider session and pending enrollment views, the sign-in, enrollment and
-  invitation acceptance request tokens) is an action that dispatches nothing. A controller takes no store: a gate
-  that must read one before any dispatch (the setup origin in `BootstrapRequestGate` and `MfaEnrollmentGate`, the
-  provider origin in `InvitationRequestGate`) owns that read. A route mapped only in Development and Testing (the
-  refund simulator, the checkout simulator capture) is an action marked `[LocalOnly]`: `LocalOnlyActions` removes it
-  from the application model in every other environment, so its path answers as one never mapped
-  (`LocalOnlyActionTests`).
-  `LicensingControllerConventionsTests` enforces the controller shape.
-- **Request adapters**: each kind of caller binds its request through its own adapter before anything is dispatched.
-  Merchant-delegated actions use `MerchantDelegationRequest`: `Bind` ties the verified delegation to the account (or
-  none, for an actor-scoped call), action, method, path and request ID; `BindEmpty` and `ReadGetProof` add the
-  empty-body digest and a request without a body; `ReadBoundBodyAsync` reads the bounded body the digest names;
-  `Invalid` and `Respond` write the refusal and the answer. Service-signed deliveries (the shop trial consent, the shop
-  affiliation decision) verify their own bearer and read the digest-bound body through `SignedJsonBody`, and write
-  their 401 through `LicensingProblems.MerchantProblem`, not the delegation adapter; a delivery whose endpoint carried
-  no authorization metadata keeps none on its controller (`ShopTrialDeliveryController`,
-  `ShopAffiliationDeliveryController`). The merchant's signed events and shop registrations
-  (`EntitlementMerchantEventsController`, `ShopRegistrationController`) stay `[AllowAnonymous]`: each reads the bounded
-  raw body through `PrivateIntegrationRequest` and verifies the service assertion for the exact path before decoding,
-  then dispatches: an event sends the decoded body, the exact signed bytes and the verified assertion
-  (`VerifiedServiceAssertion`); a registration sends the decoded shop and the verified digest. Their bare 204, 400,
-  401, 409 and 503 answers, and the catches that turn a JSON error into 400 and a storage failure into 503, stay in the
-  controller around the dispatch.
-  The payment gateway webhook (`GatewayWebhookController`) is `[AllowAnonymous]` too: it reads the bounded raw body
-  itself, before anything is dispatched, and its bare 204, 401, 404, 413 and 503 answers and the storage-failure catch
-  stay in the controller. The billing contact proof page (`BillingContactVerificationController`) answers without a
-  dispatch; its confirmation keeps the proof budget, the origin check and the bounded JSON read in the action, in that
-  order, before it dispatches.
-  Provider-admin actions read their caller through `ProviderSessions` and their own gates; the provider payment,
-  refund and billing document actions share `ProviderConsoleRequests.Caller` (the pinned console session header),
-  `SessionEnded` and `Respond` (the no-store answer).
-- **Route names** (an intended difference): an MVC route template has no leading `/`, so the `Route` the safe
-  diagnostic writer logs and the request span's `http.route` read `api/admin/accounts/{account:guid}/status`, as
-  merchant controller routes already do. No dashboard reads them (the licensing exporter is off).
-  `ConvertedRouteDiagnosticsTests` pins the form.
-- **Bad input**: controllers answer as Minimal API does, not as MVC does.
-  `AddLicensingControllers` binds route, query and header values with Minimal API's parsing (invariant culture,
-  case-sensitive enums, a repeated or empty value fails, an absent optional value takes its default), reads no form
-  values and runs no MVC model validation. `MinimalApiBindingParityFilter` runs after authentication and
-  authorization and before the action: a binding failure answers an empty 400, or 415 for a body media type no
-  formatter reads. Where Minimal API throws instead (`RouteHandlerOptions.ThrowOnBadRequest`, on in Development), the
-  filter throws the same `BadHttpRequestException` for the safe error middleware. A JSON body reads as deep as a
-  Minimal API body (64 levels, against MVC's 32), and an error anywhere in it answers 400.
-  `MinimalApiBindingParityTests` sends the same requests to an endpoint and an action in one host, in Testing and in
-  Development, and under de-DE.
-- **Validation**: a message's FluentValidation validator, if registered, runs before its handler and so before any
-  authority check. No dispatched message has one (`ValidatedMessageTypesTests`): handlers validate their input after
-  authority, so an unauthorized caller with an invalid body gets the refusal it always got. A message that gains a
-  registered validator must keep that order.
-- **Messages** are records in Licensing.Application. One that carries a caller, a proof or a payload overrides
-  `ToString()` so that none of it is printed.
-- **Handlers** are public sealed classes in Licensing.Application named `*Handler`, with a
-  `Handle(message, CancellationToken)` method. `LicensingMessaging` adds that assembly to Wolverine's conventional
-  discovery, and `WolverineHandlerGraphTests` pins the exact list of handled messages, one chain and one handler per
-  message, and that the controllers construct exactly the handled messages. A workflow that is not
-  dispatched is an `*Operation`, and its entry points never take the name `Handle`: `FulfilPaidOrderOperation`,
-  `ReconcilePaymentOperation` and `ProcessGatewayInboxOperation` run through `RunAsync`,
-  `ApplyCapacityIncreaseOperation` and `PrepareBootstrapAdminOperation` (called by the `bootstrap-admin` command)
-  through `PrepareAsync`, and `CataloguePublicationOperation` through `PrepareAsync` and `ConfirmAsync`.
-  `ReconcilePaymentOperation` also exposes `RunLeaseAsync`, `FulfilPaidOrderOperation`
-  exposes `RetryAsync`, and `ApplyCapacityIncreaseOperation` exposes `FundAsync`. `FinanceRevisionOperation` is the
-  non-dispatched workflow the finance hub calls through `FinanceRevisionAsync`; it uses `ApplicationClock` and a
-  scoped factory registration.
-  Licensing.Application references no Wolverine type. Wolverine builds a handler from its constructor in a DI scope of
-  its own (never the request's) and ignores service keys: a handler never takes a service that has keyed
-  registrations, such as `TimeProvider`, but a registered wrapper (`SubscriptionStatusClocks`, `ApplicationClock` for
-  the unkeyed clock, `BillingLookupClock`, `TrialDeliveryClock`, `CheckoutClock` for the checkout clock). It would
-  resolve a singleton once into the generated class, so a handler takes a scoped wrapper of one instead
-  (`ReportingCursors`, `InvoiceIssuanceTargets`, `AdminCredentialSecrets`, `AdminInvitationMail`), and it would
-  construct a public class registered by type itself, so such a dependency is registered by a factory
-  (`AuditEvidenceFactory`, `CataloguePublicationOperation`, `CoverageTransferAuthority`,
-  `SubscriptionCancellationDetails`, `ClosureProposalViews`, `ClosureMerchantConsent`, the billing document
-  validators). An Infrastructure reader a handler needs sits behind an Application port registered from the scoped
-  reader (`IBillingChangeStampReader`, `IEntitlementMerchantEvents`, `IShopRegistrationInbox`,
-  `IRegisteredShopLookup`).
-  A handler whose old call answered null turns it into a catalogue error the controller maps back to the same
-  answer (`Errors.ShopRegistration.Conflict`, a bare 409).
-- **Splitting a handler class**: a plain handler with several operations becomes one handler per message. What the
-  operations shared moves, unchanged, to an internal static class (`CoverageAdminAuthority`, `SuspensionImpacts`,
-  `LicenseNoticeProjections`, `AdminRecoveryProofs`, `AdminPasswordCheck`, `BootstrapEnrollments`,
-  `InvitationAuthority`, `ShopTrialCapacity`, `ShopClosureDigests`, `BillingDocumentRules`), or, when it reads a
-  store, a clock or the merchant API itself, to a collaborator registered by a factory
-  (`SubscriptionCancellationDetails`, `ClosureProposalViews`, `ClosureMerchantConsent`,
-  `PaymentReviewRecoveryPreviews`, `PaymentConfirmationReads`, `ManualPaymentInputs`, `RefundApprovalReviews`). A
-  static helper may take the store its handler already owns as an argument, as
-  `BillingDocumentRules.AcceptedOrderAsync` does; it never opens a transaction or saves. The authority helpers `CoverageAdminAuthority`, `ReopeningAuthority`,
-  `SuspensionAuthority`, `TrialExtensionAuthority` and `ComplimentaryGrantAuthority` are the explicit locking
-  exception: `LockProviderAndAuthorizeAsync` takes provider identity and session locks before any account lock.
-  Keep that order when calling them; the remaining static projection/validation helpers take no locks. A store port
-  declared in a handler class's file moves to a file of its own (`ICoverageSlotAssignmentStore`,
-  `ICoverageReplacementStore`, `ICoverageTransferStore`). A handler that shared a transaction helper opens its own
-  transaction in `Handle`, so the transaction stays in the top-level method. Local and parameter names that become
-  anonymous-type member names in a digest or audit payload (the suspension and reopening impacts) keep their names, or
-  the digest changes. A message whose natural name is already a request body record takes another verb
-  (`ConfirmSuspensionCommand` beside the `SuspendAccessCommand` body) or a suffix (`ConfirmManualPaymentCommand`
-  beside the `ConfirmManualPayment` body). A class that only forwarded a request to a store is folded into its handler
-  (`ConfirmBillingContactProofCommandHandler` checks the standalone proof and calls the store itself).
-  Events the route logged under the old handler class's category keep that category by name
-  (`ILoggerFactory.CreateLogger`): the recovery events under `AdminRecoveryHandler` and the invitation events under
-  `InviteAdminHandler` and `AcceptAdminInvitationHandler` (the names live in `AdminIdentityLogCategories`, pinned by
-  `AdminIdentityLogCategoryTests`), the payment webhook events under `ReceiveGatewayWebhookHandler`.
-- **Shared request helpers**: `LicensingProblems` (in `Http/`) holds the problem answers several features share:
-  the provider console's `Problem` (the request's trace identifier; an unlisted error kind answers 400) and the
-  merchant-facing `MerchantFailure` and `MerchantProblem` (`SafeTraceId`; an unlisted error kind answers 503). The two
-  families differ, so they are not merged. `ProviderConsoleWrites` (in `AdminIdentities/`) keeps the provider write
-  steps (`AcceptAsync`, the origin and CSRF gate; `ReadAsync`, the bounded strict JSON read) and
-  `ProviderConsoleRequests` the provider request steps above. `PaymentConfirmationAttachments` writes the
-  confirmation download answer, which the merchant-delegated document route shares. `CustomerBillingDelegation`
-  keeps the delegation policy and the no-store branch for every `/internal/licensing/v1/customer` response. None of
-  them maps a route.
-- **Cancellation**: the action passes the token the endpoint passed (`RequestAborted` or `CancellationToken.None`)
-  and no timeout argument. A local `InvokeAsync` ignores that argument and applies no execution timeout.
-  `WriteAfterDisconnectTests` drops the caller once a durable write has started: a checkout creation or a refund
-  request (`RequestAborted`) keeps nothing and its key records it afterwards; an invoice upload
-  (`CancellationToken.None`) still commits and its key replays.
-- **Failures**: a handler runs once. Its exception reaches `AdminRequestBoundary` and `ExceptionHandlingMiddleware`
-  unchanged. The shared `AddInteliBillWolverine` suppresses detailed handler failure logs and exception span events,
-  which can print message members and exception text. Queued error-queue summaries still pass through the redactor.
-- **Telemetry**: a dispatch starts Wolverine's own activity under the request span, tagged with the message and handler
-  type names, and records Wolverine's meters. Licensing's tracer subscribes to the Wolverine source, so the dispatch
-  is a span of the request's trace; the meters are not collected. No exporter is configured yet.
-- **Generated code**: Outside Development (including Production, Staging and Testing), hosts load the handler classes
-  `codegen write` compiled into the API and refuse to start without one. Test hosts compile at run time unless the integration script generated them.
-  A generated class takes only the scope factory and locates every dependency from the message scope; it constructs
-  nothing but the handler (`WolverineHandlerGraphTests`).
-
-Tests: `tests/backend/licensing/unit/` holds three projects, `Intelibill.Licensing.Domain.Unit.Tests` (policies),
-`Intelibill.Licensing.Application.Unit.Tests` (handlers on in-memory stores, the error catalogue) and
-`Intelibill.Licensing.Api.Unit.Tests` (`Messaging/`, `Mvc/`, `Http/`, `Observability/`: dispatch, controller shape,
-binding parity, problem mapping, telemetry redaction). The Api unit tests under `Messaging/` and the integration classes `WolverineHandlerGraphTests`,
-`RefusedRequestsNeverDispatchTests`, `AccountStatusFailuresRunOnceTests`, `ValidatedMessageTypesTests`,
-`TwoHostsGeneratedHandlersTests`, `LicensingStartupArgumentsTests`, `ConvertedRouteDiagnosticsTests` and
-`AuditDenialRoutesTests` pin this behaviour. `SignedReceiverSuccessTests` pins the success bytes of every signed call
-the merchant makes to licensing, and of the same request sent again. `CustomerPaymentsContractTests` pins the
-merchant's answers on the checkout, payment, refund request and billing document routes,
-`GatewayWebhookContractTests` every webhook answer, and `BillingContactProofContractTests` the proof page and its
-confirmation.
+- **Controller rules (`LicensingControllerConventionsTests`)**:
+  - Sealed `ControllerBase` classes, never `[ApiController]`, injecting no stores directly (gates needing pre-dispatch reads — `BootstrapRequestGate`, `MfaEnrollmentGate`, `InvitationRequestGate` — own those reads). Route templates omit a leading `/` in diagnostics and spans.
+  - Explicit parameter sources (`[FromRoute]`, `[FromQuery]`, `[FromHeader]`, or `[FromBody]` with `[Consumes("application/json")]`); actions performing bounded/signed raw-body reads bind **zero MVC parameters** (`MerchantDelegationRequest`, `SignedJsonBody`, `PrivateIntegrationRequest` on `EntitlementMerchantEventsController` and `ShopRegistrationController`, `GatewayWebhookController`, `BillingContactVerificationController`).
+  - Every route carries a named authorization policy unless listed in `licensing-route-protocols.tsv` (`LicensingRouteAuthorizationTests`). `[LocalOnly]` strips Development/Testing simulator actions from the MVC application model in all other environments (`LocalOnlyActionTests`).
+  - **`InvitationRequestGate` 403 audit ordering**: request gates (origin/CSRF, capability audit, proof binding, body limits) run in the controller action *before* Wolverine dispatch — **except** invitation management actions, which must dispatch `AuthorizeInvitationManagementQuery` *before* `InvitationRequestGate`. Running the gate first changes which `403` wins and which audit reason is recorded.
+  - **Distinct problem families**: `LicensingProblems.Problem` (provider console; request trace ID; unlisted error kinds map to `400`) and `LicensingProblems.MerchantFailure` / `MerchantProblem` (merchant-facing; `SafeTraceId`; unlisted error kinds map to `503`) intentionally differ and must not be merged.
+- **Minimal-API bad-input & validation parity**:
+  - `AddLicensingControllers` and `MinimalApiBindingParityFilter` reproduce Minimal API binding rather than MVC defaults: invariant culture, case-sensitive enums, repeated or empty values fail, no form binding or MVC model validation, empty `400` on binding error (`415` on unsupported media type, or `BadHttpRequestException` when `ThrowOnBadRequest` is active in `Development`), and 64-level JSON depth.
+  - **No pre-handler FluentValidation**: no dispatched message registers a FluentValidation validator (`ValidatedMessageTypesTests`), because Wolverine runs validators before handlers — handlers validate input *after* authority checks so unauthorized callers with invalid bodies still receive the authority refusal.
+  - **Disconnect cancellation**: actions pass either `RequestAborted` (checkout creation and refund requests abort cleanly before recording their operation key) or `CancellationToken.None` (invoice uploads still commit and replay) per route contract (`WriteAfterDisconnectTests`).
+- **Wolverine handler & DI traps (`WolverineHandlerGraphTests`)**:
+  - Dispatched messages (`record`s overriding `ToString()` whenever carrying callers, proofs, or payloads) map 1:1 to `public sealed *Handler` classes in `Licensing.Application` (`Licensing.Application` references no Wolverine types). Non-dispatched workflows are named `*Operation` and never expose a `Handle` method.
+  - Wolverine constructs handlers inside its own message DI scope (never the HTTP request scope):
+    1. **Keyed services are ignored**: never inject keyed `TimeProvider` directly; inject typed wrappers (`ApplicationClock`, `SubscriptionStatusClocks`, `BillingLookupClock`, `TrialDeliveryClock`, `CheckoutClock`).
+    2. **Singletons are resolved once into generated code**: inject scoped wrappers around singletons (`ReportingCursors`, `InvoiceIssuanceTargets`, `AdminCredentialSecrets`, `AdminInvitationMail`).
+    3. **Concrete public types registered by type are self-constructed by Wolverine**: register concrete collaborators via a factory delegate (or behind an Application interface port).
 
 ## Surfaces
 
-| Surface | Prefix | Authentication |
+| Surface | Prefix | Admission |
 | --- | --- | --- |
-| Provider console | `/api/admin/**` | `ProviderSession`: a host-only cookie carrying an access token that is checked against the persisted session on every request. `BootstrapEnrollment` covers pending MFA enrollment. `ProviderLocalFixture` is refused at startup outside Development/Testing. |
-| Provider live hints | `/api/admin/live/finance`, `/api/admin/live/registered-shops` | Provider session plus the matching capability, rechecked while connected |
-| Merchant delegation | `/internal/licensing/v1/customer/**` | `MerchantBillingDelegation`: a single-use RS256 assertion from the merchant API |
-| Merchant events | other `/internal/licensing/v1/**` receipt paths | `AllowAnonymous`; each verifies a signed service assertion over path and body before any work |
-| Merchant change hints | `/internal/licensing/v1/billing-change-hints` | Signed service assertion checked when the connection opens |
-| Gateway webhooks | `/api/payments/webhooks/{provider}` | `AllowAnonymous`; the adapter verifies the provider signature. Body limit 64 KiB. |
-| Billing contact proof | `/billing-contact/verify` | Anonymous, behind a global PostgreSQL budget |
-| Probes | `/health/live`, `/health/ready` | Anonymous |
+| Provider console | `/api/admin/**` | `ProviderSession` host-only cookie verified against PostgreSQL on every request (`BootstrapEnrollment` for pending MFA; `ProviderLocalFixture` refused outside `Development`/`Testing`). |
+| Provider live hints | `/api/admin/live/{finance,registered-shops}` | `ProviderSession` plus matching capability, rechecked while connected. |
+| Merchant delegation | `/internal/licensing/v1/customer/**` | `MerchantBillingDelegation` single-use RS256 assertion (`no-store` responses). |
+| Merchant events & hints | `/internal/licensing/v1/**` | `AllowAnonymous` actions/hub verifying signed service assertions over path and body before decoding. |
+| Gateway webhooks | `/api/payments/webhooks/{provider}` | `AllowAnonymous`; adapter verifies gateway signature on bounded 64 KiB raw body. |
+| Billing contact proof | `/billing-contact/verify` | Anonymous, gated by a global PostgreSQL rate budget. |
+| Probes | `/health/live`, `/health/ready` | Anonymous (`/health/ready` fails if runtime DB login holds schema/role authority). |
 
 ## Rules for every workflow
 
-- **Locks**: a write runs under the billing-account lock, plus the shop's trial or coverage lock when a shop
-  is involved. Eligibility, membership, coverage and state rules are decided in application code under those
-  locks; the database backs them only with keys and constraints.
-- **Outbound calls**: no SQL transaction is held across a call to a gateway, the merchant API or SMTP. Anything
-  read from outside is re-checked under the lock before it is used.
-- **Operation keys**: provider writes (catalogue, trial extensions, grants and others) take an operation key, so
-  a lost response can be recovered by re-reading the operation.
-- **Evidence**: a change is checked against the quote or source row it was made from. Recorded evidence
-  (payment confirmations, audit events, catalogue history) is immutable.
-- **Payments**: an attempt is pinned to one provider configuration and served only by the adapter matching
-  that pin; refunds go out once, through the same pin. Provider profiles hold credential references, never
-  secret values.
-- **References**: accounts, orders, payments and receipts get permanent readable references (ACC, ORD, PAY,
-  MAN, RCT), allocated under uniqueness constraints and frozen at issuance with the labels they describe.
-- **Errors**: every expected refusal is a member of the partial `Errors` catalogue in Licensing.Application, one
-  nested class per code group, so code `Group.Name` is `Errors.Group.Name`; Infrastructure and Api use the same
-  members. Twelve codes answer with more than one message, as they did before the catalogue: each message has its
-  own member, and `LicensingErrorCatalogueTests` lists them with the reason and checks one kind, one message and
-  one definition for every other code, and that no error is defined outside `Common/Errors/`. The codes of the
-  merchant's signed events and receipts have no description, because their receivers answer a bare status. The HTTP
-  gates' refusals (request too large, throttled, refused origin or CSRF proof, sign-in unavailable, the console
-  boundary's access refusal and its storage-unavailable answer) are catalogue members too; a gate writes a 413 or a
-  429 at that status (`LicensingProblems.Problem(context, 413, error)`, `BootstrapHttp.Throttled(..., error)`),
-  and the rest through the kind mapping.
-
-A plan switch freezes both package prices, the old paid interval and the unused credit in the accepted quote.
-The payment and confirmation use the balance due. The successor records its full package value for future proration.
-Fulfilment binds the successor to its predecessor, records a single cutover instant for coverage under the account lock,
-and allocates credit against the funding receipts in the same transaction. The retained allocations reduce refundable balances.
-If verification arrives after the quote expires or the predecessor ends, verified funds go to review and the old coverage keeps its original end.
+- **Lock orders**:
+  - Domain writes execute under the billing-account lock plus any involved shop's trial or coverage lock; all eligibility, membership, and state transitions are decided in application code under those locks.
+  - **Provider authority lock-order exception**: `CoverageAdminAuthority`, `ReopeningAuthority`, `SuspensionAuthority`, `TrialExtensionAuthority`, and `ComplimentaryGrantAuthority` call `LockProviderAndAuthorizeAsync`, which acquires **provider identity and session locks before any billing-account lock**. Always preserve `provider identity/session → billing account` lock ordering when combining provider authorization with account locks.
+- **No network I/O inside SQL transactions**: gateway, merchant API, and SMTP calls never run inside an open database transaction; external results are re-verified under locks before mutation.
+- **Operation keys, immutable evidence, and pinned payments**: provider mutations carry operation keys for replay recovery; payment confirmations, audit events (`provider_audit_events`), and catalogue history are append-only; payment attempts and refunds stay pinned to one provider profile (holding config references, never raw secrets); permanent `ACC`/`ORD`/`PAY`/`MAN`/`RCT` references freeze labels at issuance.
+- **Plan-switch cutover**: quotes freeze both package prices, prior paid interval, and unused credit; fulfilment binds successor to predecessor, records a single coverage cutover instant under the account lock, and allocates credit against funding receipts (reducing refundable balances). Late payment verifications arriving after quote expiry or predecessor end route funds to review without altering old coverage.
+- **Error catalogue**: all expected refusals live in `Licensing.Application/Common/Errors/` (`Errors.<Group>.<Name>`); frozen legacy multi-message codes in `LicensingErrorCatalogueTests` must never grow.
 
 ## Persistence
 
-- **Mappings**: all 147 application tables have EF mappings. The 118 formerly SQL-only tables use
-  catalogue-matched persistence records under `Data/Records/` and `ExcludeFromMigrations()`, preserving
-  existing deferred constraints, grants and forced RLS. The keyless closure-consent notice table remains
-  a read-only projection. Plain table reads and lock projections use LINQ; privileged function calls
-  retain their `SECURITY DEFINER` boundary. Both model snapshots describe the added mappings without
-  adding a migration or DDL. `MappedEntitiesMatchPostgreSqlCatalogTests` checks every column, including
-  nullability and store types, and refuses pending model changes.
-- **PostgreSQL primitives**: mapped identity and catalogue lock queries use the shared row-lock tags and the
-  context's registered `RowLockCommandInterceptor`. Locks retain their original modes, acquisition order and
-  tracked-row reloads. Transaction-local settings and supported advisory acquisitions use the shared helpers.
-  The SMTP account pin remains a physical-session lock across its Sending commit, not a transaction-local lock.
-- **Migrations**: the `Baseline` migration's `Down` throws; recreate the database instead of reverting.
-- **Row-level security**: stores open the operation's transaction and set the transaction-local settings
-  that policies read (`set_config(…, true)`), so commit or rollback clears them before the pooled connection
-  is reused.
-- **Database logic** follows `.agents/rules/maintainability.md` §4. `SqlLogicPolicyTests` compares every
-  trigger and SQL function with the lists in `tests/backend/licensing/integration/SchemaPolicy/`, so a new one
-  fails until it is listed deliberately. Report reads run only through `SECURITY DEFINER` entry points, the only
-  routines the runtime login may execute.
+- **Shared primitives & physical-session SMTP lock**: row-lock tags (`RowLockCommandInterceptor.Instance`), transaction-local RLS session settings (`LicensingRlsScope` / `set_config(..., true)`), `SingleValueQuery`, `StatementWriteContext`, and `PostgresJsonFunctions` follow [shared PostgreSQL persistence](../../shared/architecture_doc/architecture.md#postgresql-persistence). **Exception**: the account SMTP pin holds a **physical-session lock** across its `Sending` commit — a transaction-local lock cannot replace that boundary.
+- **Schema & SQL policy**: `Baseline` migration's `Down` throws (recreate DB instead of reverting). Triggers and functions are allowlisted in `tests/backend/licensing/integration/SchemaPolicy/` (`SqlLogicPolicyTests`); privileged report queries execute exclusively through `SECURITY DEFINER` entry points.
+- **Query semantics**: registered-shop name-prefix `LIKE` queries explicitly escape `\`, `%`, and `_` with a backslash `ESCAPE` clause. Required boolean consent/approval function projections stay non-nullable so an unexpected SQL `NULL` fails materialization rather than silently becoming `false` (while SQL `WHERE` and `CASE` retain three-valued logic).
 
 ## Merchant integration
 
-All contracts are the `V1` types in `Intelibill.Shared.Contracts`. The services share no database.
+All payloads use `Intelibill.Shared.Contracts.V1` with per-purpose keys (`MerchantBillingDelegation` single-use `jti` recorded in the operation's transaction with `<= 60s` lifetime; `MerchantEvents`; `ShopRegistrations`; `LicensingDelivery` over the shared leased HTTP outbox). Cross-purpose key reuse is rejected, and missing peer origin or signing key disables delivery cleanly.
 
-| Direction | Mechanism | Rule |
-| --- | --- | --- |
-| Merchant to licensing, for a user | Billing delegation assertion: RS256, at most 60 seconds | Action, method, path, request id and body digest must match the request. Membership is authorized and the assertion's `jti` recorded in the operation's transaction, so it is used once. |
-| Merchant to licensing, service events | `SignedServiceAssertion.MerchantEvents` over path and body | Acknowledgements, receipts, consents and device observations. Shop registrations use their own `ShopRegistrations` purpose. |
-| Licensing to merchant | `SignedServiceAssertion.LicensingDelivery` | Sent through the shared leased HTTP outbox; the merchant's acknowledgement digest is validated. |
-
-- Each purpose has its own keys; a key reused for another purpose is refused.
-- Synchronous calls to the merchant use a signed request and a signed reply and treat any fault as unavailable.
-- Without a merchant origin or signing key, delivery is disabled rather than attempted.
-- A confirmed `Applied` entitlement acknowledgement (`EntitlementAcknowledgementV1`) may include
-  `enforcementActivatedAt` (a UTC microsecond instant at or before `appliedAt`). `EntitlementSynchronizationReader`
-  reads `enforcementActivatedAt` monotonically across confirmed acknowledgements (never regressing from non-null to
-  null), and `SubscriptionStatusProjection` (`observeOnly`) and access reporting (`PropagationV1`) surface that
-  confirmed state rather than hardcoding observe-only.
-
-### Billing change stamps and hints
-
-- A billing change marks its account in the changing transaction, so a rollback discards the mark.
-- The merchant reads stamps with a short signed GET. Licensing rechecks the live membership on every read, in a
-  read-only transaction, and these reads never reach a mutation path.
-- On commit, a PostgreSQL `NOTIFY` is relayed to connected merchant replicas. A hint carries identifiers only
-  and grants nothing. `LISTEN` needs a session connection, so it does not work through a transaction-mode
-  pooler.
-
-Merchant-side enforcement is described in the [merchant backend doc](../../intelibill/architecture_doc/architecture.md).
+- **Monotonic enforcement acknowledgement**: `EntitlementSynchronizationReader` tracks `enforcementActivatedAt` monotonically across confirmed `Applied` acknowledgements (never regressing from non-null to null) for `observeOnly` and propagation reporting.
+- **Billing change stamps & `LISTEN`/`NOTIFY` pooler constraint**: billing mutations mark the account inside the changing transaction; commit emits a PostgreSQL `NOTIFY` relayed as an identifier-only hint to connected merchant replicas. Because `LISTEN` requires a persistent session connection, change-hint relay does not work through a transaction-mode connection pooler.
 
 ## Security invariants
 
-Infrastructure pins IdentityModel's standalone cryptography dependency directly through root Central Package
-Management: the transitive minimum can lag security fixes. Do not remove that floor without checking the
-current advisories. Deployed runtimes are patched independently of standalone NuGet packages.
-
-- Separate database, logins and signing keys from the merchant API. The migrator owns the schema; the runtime
-  login holds no schema or role authority, and `/health/ready` fails if it does.
-- No public sign-up. Administrators exist only through the bootstrap proof or a platform owner's invitation,
-  and hold no business session until MFA enrollment completes. Invitation tokens travel only in the URL
-  fragment.
-- Credentials at rest: passwords as bcrypt hashes; setup proofs, enrollment, invitation and refresh
-  credentials as digests.
-- Refresh credentials rotate on every use; presenting a used one revokes the whole session. Refresh never
-  extends the absolute session limit or the MFA time.
-- Session and capability claims are re-validated against PostgreSQL on every request and again inside write
-  transactions. Sensitive writes require recent MFA; catalogue publication confirmation requires a live 6-digit
-  TOTP code from the Licensing Manager's enrolled authenticator (`IAdminMfaVerifier.ConsumeTotpAsync`), verified in
-  its own transaction before the publication commit transaction (replacing static snapshot hash pinning and
-  server-pinned policy version strings while preserving `LocalFixture` vs `Live` environment/mode separation).
-- Every `/api/admin` endpoint declares authorization or `AllowAnonymous`; otherwise the boundary answers 403.
-  The default policy is `ProviderBusinessAccess`, so a bare `[Authorize]` is never weaker than the business
-  routes. Admin and delegated responses are `no-store`.
-- State-changing auth routes require the exact provider origin and a CSRF proof.
-- Rate budgets live in PostgreSQL and are shared by all replicas. Do not use ASP.NET Core rate-limiting
-  middleware: its timers outlive stopped hosts.
-- Service-to-service requests are bound to path and body digest, short-lived, and single-use where they
-  authorize a user action. Verification failures answer 401.
-- Payment secrets never enter the database or the routing API, only configuration references. The payment
-  simulator, local mail capture, admin fixtures and loopback HTTP are limited to Development and Testing.
-- Dependency failures fail closed: storage faults answer 503; a missing key disables its feature (sign-in,
-  MFA, delivery).
-- Logs pass through the shared redactor with PII masking on by default. Each host keeps its own Serilog sinks.
-- Tracing (`AddLicensingTelemetry`) covers requests, outbound HttpClient calls, EF Core commands and Wolverine
-  dispatch, as the merchant API's does. No span keeps a query string: the request span drops `url.query`, and an
-  outbound call's `url.full` keeps scheme, host, port and path only. No instrumentation records headers or bodies. The
-  shared `SafeSpanProcessor` then drops SQL text, bound values and exception text. No exporter is configured; one added
-  later goes after `SafeSpanProcessor`. `LicensingLogSafetyTests` and `LicensingTelemetryRedactionTests` send
-  sentinels in bodies, bearer tokens, signed headers, webhook payloads, queries and connection settings and find none in
-  logs or spans.
-- The OpenAPI document and Scalar reference exist in Development only (`LicensingApiReference`). Routes under
-  `/internal` and the payment webhook are left out; other operations describe their admission: named policies for sessions, action-level gates for session-less callers.
-- `provider_audit_events` is append-only at the database level.
-- A shop registration grants nothing: it creates no affiliation, consent, trial or paid access, and reading
-  the directory needs `ShopRegistrationsRead`.
+- Isolated database, roles, and signing keys from the merchant API; no public sign-up (bootstrap proof or owner invitation fragment token only; no business session before MFA enrollment).
+- Passwords stored as bcrypt hashes; setup, enrollment, invitation, and rotating single-use refresh tokens stored as digests (replaying a consumed refresh token revokes the entire session; refresh never extends absolute session lifetime or MFA freshness).
+- Capabilities and sessions revalidate against PostgreSQL on every request and inside write transactions. Catalogue publication confirmation consumes a live 6-digit TOTP code (`IAdminMfaVerifier.ConsumeTotpAsync`) in its **own committed transaction** before the publication commit transaction.
+- Default `/api/admin` policy is `ProviderBusinessAccess` (unmarked routes return `403`); state-changing auth routes enforce exact provider origin and CSRF proof; admin and delegated responses set `Cache-Control: no-store`.
+- PostgreSQL-backed rate budgets shared across replicas — **never use ASP.NET Core rate-limiting middleware** (its internal timers outlive stopped test/host instances).
+- PII-masked `LogEventRedactor` and `SafeSpanProcessor` scrub all logs and spans (`AddLicensingTelemetry` also strips `url.query` and trims outbound `url.full` to scheme/host/port/path before `SafeSpanProcessor`; any future exporter must sit after `SafeSpanProcessor`).
+- Shop registration records grant zero billing affiliation, consent, trial, or paid entitlement (`ShopRegistrationsRead` required to view directory).
 
 ## Tests
 
-Integration tests in `tests/backend/licensing/integration/` run real licensing and merchant hosts against
-Testcontainers PostgreSQL. Playwright specs are in `tests/backend/licensing/browser/`, acceptance criteria in
-`tests/backend/licensing/acceptance/`, and the JSON contract fixtures shared with the merchant side in
-`tests/contracts/licensing/`. How to run them is in the [README](../README.md#build-run-test).
-
-The MVC body/header binding paths are intentionally retained as tested parity infrastructure even though current
-controllers read bounded bodies and headers themselves. Probe hosts exercise 415, JSON depth and typed header
-binding; a future action must still pass the explicit-source and JSON-consumption conventions before using them.
-
-
-### Mapped function entry points
-
-Context partials map existing PostgreSQL entry points by `DbFunction`, keeping their exact function names,
-schemas, signatures and privilege boundaries. `Data/Functions/` describes table-valued function results;
-these keyless results do not create table mappings. Native scalar calls use `SingleValueQuery` as an inline
-one-row root rather than misrepresenting a scalar result as a named table column. Both ordinary reads and
-existing claim/transition functions retain their original database execution boundary; no function, grant
-or RLS predicate is created or changed by the mapping.
-
-### Statement-local record persistence and views
-
-SQL-only operational records are mapped with `ExcludeFromMigrations`; existing read-only views use keyless
-`ToView` mappings. Neither adds schema objects. Plain inserts explicitly save their one row through the shared
-`StatementWriteContext`, reusing the current connection and transaction without flushing caller tracking or
-save interceptors. Existing operation savepoints, lock/read/write order and provider-error classifications
-remain in their original stores. Constant defaults use identical CLR values with `ValueGeneratedNever` when
-readback would cross INSERT-only runtime grants; database default metadata remains unchanged. Generated
-business references are not fetched before the account's owner establishes read authority.
-
-The source-level SQL ratchet covers EF families, ADO command creation/execution, command text, and PostgreSQL
-batch commands. Its exact per-member counts reject additions and stale entries. Every retained site carries a
-reason; `Pending EF conversion:` is an explicit legacy exception, not a claim that EF cannot express the query.
-
-
-### Typed transaction policy keys
-
-Infrastructure calls use `LicensingSessionSetting` and `LicensingRlsScope` for existing transaction-local policy
-keys. The scope maps only names; it does not infer actors, change values, reorder settings, own a transaction or
-add round trips. Timestamp settings retain PostgreSQL's original timestamp text. Existing void function entry
-points are mapped natively and projected to a server-side null test, preserving execution without materializing
-PostgreSQL void. JSON extraction from legacy string-backed records remains native JSONB extraction and casts.
-
-Registered-shop name-prefix lookup escapes LIKE metacharacters before native normalization and case folding.
-Its explicit backslash ESCAPE preserves literal `%`, `_` and `\` even for parameterized patterns; exact-reference
-lookup and tuple cursor ordering remain separate branches of the same query.
-
-Boolean function results projected into required consent/approval fields retain their non-nullable contract: an
-unexpected SQL NULL fails materialization rather than silently becoming false. WHERE and CASE predicates still
-use PostgreSQL's three-valued logic; a NULL predicate does not select a row or choose the true CASE branch.
-
-
-### CI execution isolation
-
-Each licensing integration shard has its own runner, PostgreSQL fixtures, templates and four-slot pool. Test
-classes remain intact, including collection isolation and in-process fixture reuse. A deterministic greedy
-assignment weights classes by runnable xUnit discovery entries (a proxy, not measured duration), retains
-skipped/explicit classes, and emits exact NUL-delimited class-filter arguments. The workflow checks the
-helper's exit status before reading those arguments. Unit and shared projects are never class-filtered.
-
-The missing-generated-handlers process probe runs from a clean source copy in an independent job. Both
-shards and that probe feed the same aggregate publication gate; no test is removed to shorten the critical path.
+Commands and startup checks: [README](../README.md#build-run-test). MVC typed body and header binding parity paths remain covered by probe hosts (`415`, 64-level JSON depth, typed headers) even where current controllers read bounded raw bodies directly.
