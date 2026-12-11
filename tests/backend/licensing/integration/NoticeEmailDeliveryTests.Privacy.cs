@@ -1,9 +1,11 @@
 using System.Net;
 using System.Net.Http.Json;
+using ErrorOr;
 using Intelibill.Domain.Enums;
 using Intelibill.Licensing.Application.Notifications;
 using Intelibill.Shared.Contracts.V1;
 using Microsoft.Extensions.DependencyInjection;
+using Wolverine;
 using static Intelibill.Licensing.Integration.Tests.AccessStatusFixture;
 
 namespace Intelibill.Licensing.Integration.Tests;
@@ -80,9 +82,10 @@ public sealed partial class NoticeEmailDeliveryTests
         var contact = (await response.Content.ReadFromJsonAsync<BillingContactV1>())!;
         var proof = await mailpit.ReadProofAsync(fixture.Hosts.Licensing.Services, address, contact.ContactId);
         await using var scope = fixture.Hosts.Licensing.Services.CreateAsyncScope();
-        var consent = scope.ServiceProvider.GetRequiredService<BillingContactConsentHandler>();
-        var confirmed = await consent.ConfirmStandaloneProofAsync(account, contact.ContactId,
-            new ConfirmBillingContactConsentRequestV1(Guid.NewGuid(), address, proof, true, "en-IN"), CancellationToken.None);
+        var bus = scope.ServiceProvider.GetRequiredService<IMessageBus>();
+        var confirmed = await bus.InvokeAsync<ErrorOr<BillingContactV1>>(new ConfirmBillingContactProofCommand(account,
+            contact.ContactId, new ConfirmBillingContactConsentRequestV1(Guid.NewGuid(), address, proof, true, "en-IN")),
+            CancellationToken.None);
         Assert.False(confirmed.IsError);
         Assert.True(confirmed.Value.Eligible);
     }

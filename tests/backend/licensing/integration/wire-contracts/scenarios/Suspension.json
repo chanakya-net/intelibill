@@ -1,0 +1,297 @@
+{
+  "listed": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": [
+      {
+        "id": "{guid1}",
+        "accountId": "{guid2}",
+        "shopId": null,
+        "version": 1,
+        "mode": "Security",
+        "effectiveAt": "{instant}",
+        "customerExplanation": "Contact support about shop access.",
+        "recordedAt": "{instant}",
+        "propagation": "Pending",
+        "shops": [
+          {
+            "shopId": "{guid3}",
+            "shopName": "Status Trading {suffix}",
+            "accountRevision": 2,
+            "shopRevision": 2,
+            "status": "Pending"
+          }
+        ],
+        "release": null
+      }
+    ],
+    "compactJson": false
+  },
+  "preview": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "accountId": "{guid1}",
+      "accountName": "Status Fixture Payer",
+      "selection": {
+        "scope": "Account",
+        "shopId": null
+      },
+      "version": 0,
+      "alreadySuspended": false,
+      "shops": [
+        {
+          "shopId": "{guid2}",
+          "shopName": "Status Trading {suffix}",
+          "affiliationId": "{guid3}",
+          "coverageMode": "Independent"
+        }
+      ],
+      "impactDigest": "{digest}"
+    },
+    "compactJson": true
+  },
+  "read": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "id": "{guid1}",
+      "accountId": "{guid2}",
+      "shopId": null,
+      "version": 1,
+      "mode": "Security",
+      "effectiveAt": "{instant}",
+      "customerExplanation": "Contact support about shop access.",
+      "recordedAt": "{instant}",
+      "propagation": "Pending",
+      "shops": [
+        {
+          "shopId": "{guid3}",
+          "shopName": "Status Trading {suffix}",
+          "accountRevision": 2,
+          "shopRevision": 2,
+          "status": "Pending"
+        }
+      ],
+      "release": null
+    },
+    "compactJson": false
+  },
+  "read unknown": {
+    "status": 404,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 404,
+      "code": "Suspension.NotFound",
+      "title": "A 'Not Found' error has occurred.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/404"
+    },
+    "compactJson": false
+  },
+  "release preview": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "restrictionId": "{guid1}",
+      "version": 1,
+      "evaluatedAt": "{instant}",
+      "shops": [
+        {
+          "shopId": "{guid2}",
+          "shopName": "Status Trading {suffix}",
+          "affiliationId": "{guid3}",
+          "state": "Active",
+          "termId": "{guid4}",
+          "basis": "Paid",
+          "startsAt": "{instant}",
+          "paidThrough": "{instant}",
+          "graceEndsAt": "{instant}",
+          "accessEndsAt": "{instant}",
+          "memberAllowance": 5,
+          "survivingSuspension": null
+        }
+      ],
+      "impactDigest": "{digest}"
+    },
+    "compactJson": false
+  },
+  "release preview after release": {
+    "status": 409,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 409,
+      "code": "Suspension.VersionConflict",
+      "title": "The selected scope or its impact changed. Preview it again.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/409"
+    },
+    "compactJson": true
+  },
+  "released": {
+    "status": 201,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "id": "{guid1}",
+      "accountId": "{guid2}",
+      "shopId": null,
+      "version": 1,
+      "mode": "Security",
+      "effectiveAt": "{instant}",
+      "customerExplanation": "Contact support about shop access.",
+      "recordedAt": "{instant}",
+      "propagation": "Pending",
+      "shops": [
+        {
+          "shopId": "{guid3}",
+          "shopName": "Status Trading {suffix}",
+          "accountRevision": 2,
+          "shopRevision": 2,
+          "status": "Pending"
+        }
+      ],
+      "release": {
+        "id": "{guid4}",
+        "version": 2,
+        "releasedAt": "{instant}",
+        "releasedBy": "{guid5}",
+        "propagation": "Pending",
+        "shops": [
+          {
+            "shopId": "{guid3}",
+            "shopName": "Status Trading {suffix}",
+            "accountRevision": 3,
+            "shopRevision": 3,
+            "status": "Pending"
+          }
+        ]
+      }
+    },
+    "compactJson": false
+  },
+  "released replay": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "id": "{guid1}",
+      "accountId": "{guid2}",
+      "shopId": null,
+      "version": 1,
+      "mode": "Security",
+      "effectiveAt": "{instant}",
+      "customerExplanation": "Contact support about shop access.",
+      "recordedAt": "{instant}",
+      "propagation": "Pending",
+      "shops": [
+        {
+          "shopId": "{guid3}",
+          "shopName": "Status Trading {suffix}",
+          "accountRevision": 2,
+          "shopRevision": 2,
+          "status": "Pending"
+        }
+      ],
+      "release": {
+        "id": "{guid4}",
+        "version": 2,
+        "releasedAt": "{instant}",
+        "releasedBy": "{guid5}",
+        "propagation": "Pending",
+        "shops": [
+          {
+            "shopId": "{guid3}",
+            "shopName": "Status Trading {suffix}",
+            "accountRevision": 3,
+            "shopRevision": 3,
+            "status": "Pending"
+          }
+        ]
+      }
+    },
+    "compactJson": false
+  },
+  "suspended": {
+    "status": 201,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "id": "{guid1}",
+      "accountId": "{guid2}",
+      "shopId": null,
+      "version": 1,
+      "mode": "Security",
+      "effectiveAt": "{instant}",
+      "customerExplanation": "Contact support about shop access.",
+      "recordedAt": "{instant}",
+      "propagation": "Pending",
+      "shops": [
+        {
+          "shopId": "{guid3}",
+          "shopName": "Status Trading {suffix}",
+          "accountRevision": 2,
+          "shopRevision": 2,
+          "status": "Pending"
+        }
+      ],
+      "release": null
+    },
+    "compactJson": false
+  },
+  "suspended replay": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "id": "{guid1}",
+      "accountId": "{guid2}",
+      "shopId": null,
+      "version": 1,
+      "mode": "Security",
+      "effectiveAt": "{instant}",
+      "customerExplanation": "Contact support about shop access.",
+      "recordedAt": "{instant}",
+      "propagation": "Pending",
+      "shops": [
+        {
+          "shopId": "{guid3}",
+          "shopName": "Status Trading {suffix}",
+          "accountRevision": 2,
+          "shopRevision": 2,
+          "status": "Pending"
+        }
+      ],
+      "release": null
+    },
+    "compactJson": false
+  }
+}

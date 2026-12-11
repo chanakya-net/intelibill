@@ -1,3 +1,4 @@
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Shared.Web.Persistence;
 using Intelibill.Licensing.Application.Entitlements;
 using System.Data;
@@ -20,7 +21,10 @@ namespace Intelibill.Licensing.Infrastructure.Grants;
 /// writes the revision, grant, coverage term, receipt, named shops and any service restoration adjustment; deferrable
 /// foreign keys require the grant's receipt and, for a receipt naming a payment order, its adjustment.
 /// </summary>
-internal sealed partial class ComplimentaryGrantStore(LicensingDbContext db, ILogger<ComplimentaryGrantStore> logger, IEntitlementPublisher publisher)
+internal sealed partial class ComplimentaryGrantStore(
+    LicensingDbContext db,
+    ILogger<ComplimentaryGrantStore> logger,
+    IEntitlementPublisher publisher)
     : IComplimentaryGrantStore
 {
     public async Task<ErrorOr<T>> InTransactionAsync<T>(Func<CancellationToken, Task<ErrorOr<T>>> operation, CancellationToken ct)
@@ -35,18 +39,19 @@ internal sealed partial class ComplimentaryGrantStore(LicensingDbContext db, ILo
         }
         catch (Exception error) when (SqlState(error) is PostgresErrorCodes.LockNotAvailable or PostgresErrorCodes.DeadlockDetected)
         {
-            return ComplimentaryGrantErrors.Busy;
+            return Errors.Grant.Busy;
         }
         catch (Exception error) when (SqlState(error) is PostgresErrorCodes.UniqueViolation)
         {
             // A competing confirmation committed first; the caller previews again (or replays its own key).
-            return ComplimentaryGrantErrors.VersionConflict;
+            return Errors.Grant.VersionConflict;
         }
-        catch (Exception error) when (error is NpgsqlException or TimeoutException or InvalidOperationException { InnerException: NpgsqlException })
+        catch (Exception error) when (error is NpgsqlException or TimeoutException
+            or InvalidOperationException { InnerException: NpgsqlException })
         {
             ct.ThrowIfCancellationRequested();
             LogUnavailable(logger, SqlState(error) ?? error.GetType().Name);
-            return ComplimentaryGrantErrors.Unavailable;
+            return Errors.Grant.Unavailable;
         }
     }
 

@@ -1,0 +1,419 @@
+{
+  "approval preview": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "accountId": "{guid1}",
+      "refundRequestId": "{guid2}",
+      "orderId": "{guid3}",
+      "confirmationId": "{guid4}",
+      "status": "Requested",
+      "verifiedAmountPaise": 12000,
+      "requestedAmountPaise": 6000,
+      "occupiedAmountPaise": 0,
+      "remainingAmountPaise": 12000,
+      "proposedAmountPaise": 4500,
+      "proposedRemainingAmountPaise": 7500,
+      "currency": "INR",
+      "paymentSource": "Online",
+      "providerId": "development-simulator",
+      "providerAccountId": "local-simulator",
+      "environment": "Development",
+      "configurationVersion": "development-simulator/1",
+      "refundPolicyVersion": "refund-local-1",
+      "receiptVersion": 0,
+      "impactDigest": "{digest}",
+      "access": {
+        "treatment": "EndAt",
+        "termId": "{guid5}",
+        "shops": [
+          {
+            "shopId": "{guid6}",
+            "shopName": "Replay Shop",
+            "restricted": false,
+            "scheduledRestrictionAt": null,
+            "closed": false,
+            "courtesyEndsAt": null
+          }
+        ],
+        "effectiveAt": "{instant}",
+        "previousPaidThrough": "{instant}",
+        "previousAccessEndsAt": "{instant}",
+        "newPaidThrough": "{instant}",
+        "newAccessEndsAt": "{instant}"
+      },
+      "schemaVersion": 1
+    },
+    "compactJson": false
+  },
+  "approval preview over the request": {
+    "status": 409,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+      "title": "The amount exceeds the request or what remains refundable on the verified payment.",
+      "status": 409,
+      "code": "Refund.AmountExceedsRemaining",
+      "traceId": "{traceId}",
+      "remainingAmountPaise": 12000
+    },
+    "compactJson": true
+  },
+  "approval recovered": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "approvalId": "{guid1}",
+      "reservationId": "{guid2}",
+      "accessDecisionId": "{guid3}",
+      "accountId": "{guid4}",
+      "refundRequestId": "{guid5}",
+      "orderId": "{guid6}",
+      "confirmationId": "{guid7}",
+      "operationKey": "{guid8}",
+      "status": "Pending",
+      "approvedAmountPaise": 4500,
+      "requestedAmountPaise": 6000,
+      "verifiedAmountPaise": 12000,
+      "remainingBeforePaise": 12000,
+      "remainingAfterPaise": 7500,
+      "currency": "INR",
+      "receiptVersion": 1,
+      "adminId": "{guid9}",
+      "mfaVerifiedAt": "{instant}",
+      "decidedAt": "{instant}",
+      "reason": "Duplicate branch purchased before go-live",
+      "access": {
+        "treatment": "EndAt",
+        "termId": "{guid10}",
+        "shops": [
+          {
+            "shopId": "{guid11}",
+            "shopName": "Replay Shop",
+            "restricted": false,
+            "scheduledRestrictionAt": null,
+            "closed": false,
+            "courtesyEndsAt": null
+          }
+        ],
+        "effectiveAt": "{instant}",
+        "previousPaidThrough": "{instant}",
+        "previousAccessEndsAt": "{instant}",
+        "newPaidThrough": "{instant}",
+        "newAccessEndsAt": "{instant}"
+      },
+      "schemaVersion": 1
+    },
+    "compactJson": false
+  },
+  "approval replay": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "approvalId": "{guid1}",
+      "reservationId": "{guid2}",
+      "accessDecisionId": "{guid3}",
+      "accountId": "{guid4}",
+      "refundRequestId": "{guid5}",
+      "orderId": "{guid6}",
+      "confirmationId": "{guid7}",
+      "operationKey": "{guid8}",
+      "status": "Pending",
+      "approvedAmountPaise": 4500,
+      "requestedAmountPaise": 6000,
+      "verifiedAmountPaise": 12000,
+      "remainingBeforePaise": 12000,
+      "remainingAfterPaise": 7500,
+      "currency": "INR",
+      "receiptVersion": 1,
+      "adminId": "{guid9}",
+      "mfaVerifiedAt": "{instant}",
+      "decidedAt": "{instant}",
+      "reason": "Duplicate branch purchased before go-live",
+      "access": {
+        "treatment": "EndAt",
+        "termId": "{guid10}",
+        "shops": [
+          {
+            "shopId": "{guid11}",
+            "shopName": "Replay Shop",
+            "restricted": false,
+            "scheduledRestrictionAt": null,
+            "closed": false,
+            "courtesyEndsAt": null
+          }
+        ],
+        "effectiveAt": "{instant}",
+        "previousPaidThrough": "{instant}",
+        "previousAccessEndsAt": "{instant}",
+        "newPaidThrough": "{instant}",
+        "newAccessEndsAt": "{instant}"
+      },
+      "schemaVersion": 1
+    },
+    "compactJson": false
+  },
+  "approval unknown operation": {
+    "status": 404,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 404,
+      "code": "Refund.OperationNotFound",
+      "title": "This approval is unavailable.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/404"
+    },
+    "compactJson": true
+  },
+  "approved": {
+    "status": 201,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "approvalId": "{guid1}",
+      "reservationId": "{guid2}",
+      "accessDecisionId": "{guid3}",
+      "accountId": "{guid4}",
+      "refundRequestId": "{guid5}",
+      "orderId": "{guid6}",
+      "confirmationId": "{guid7}",
+      "operationKey": "{guid8}",
+      "status": "Pending",
+      "approvedAmountPaise": 4500,
+      "requestedAmountPaise": 6000,
+      "verifiedAmountPaise": 12000,
+      "remainingBeforePaise": 12000,
+      "remainingAfterPaise": 7500,
+      "currency": "INR",
+      "receiptVersion": 1,
+      "adminId": "{guid9}",
+      "mfaVerifiedAt": "{instant}",
+      "decidedAt": "{instant}",
+      "reason": "Duplicate branch purchased before go-live",
+      "access": {
+        "treatment": "EndAt",
+        "termId": "{guid10}",
+        "shops": [
+          {
+            "shopId": "{guid11}",
+            "shopName": "Replay Shop",
+            "restricted": false,
+            "scheduledRestrictionAt": null,
+            "closed": false,
+            "courtesyEndsAt": null
+          }
+        ],
+        "effectiveAt": "{instant}",
+        "previousPaidThrough": "{instant}",
+        "previousAccessEndsAt": "{instant}",
+        "newPaidThrough": "{instant}",
+        "newAccessEndsAt": "{instant}"
+      },
+      "schemaVersion": 1
+    },
+    "compactJson": false
+  },
+  "intake": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "accountId": "{guid1}",
+      "items": [
+        {
+          "refundRequestId": "{guid2}",
+          "accountId": "{guid1}",
+          "orderId": "{guid3}",
+          "confirmationId": "{guid4}",
+          "actorId": "{guid5}",
+          "paymentSource": "Online",
+          "status": "Requested",
+          "amountPaise": 6000,
+          "paymentAmountPaise": 12000,
+          "currency": "INR",
+          "reason": "Customer asked for part of the payment back",
+          "requestedAt": "{instant}",
+          "providerId": "development-simulator",
+          "providerAccountId": "local-simulator",
+          "environment": "Development",
+          "configurationVersion": "development-simulator/1",
+          "reference": "REF-{reference}",
+          "confirmationReference": "RCT-{reference}",
+          "refundReference": null,
+          "observationReason": null,
+          "lastCheckedAt": null,
+          "approvedAmountPaise": null,
+          "providerState": null,
+          "accessDisposition": null
+        }
+      ],
+      "nextCursor": null,
+      "schemaVersion": 1
+    },
+    "compactJson": false
+  },
+  "intake after approval": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "accountId": "{guid1}",
+      "items": [
+        {
+          "refundRequestId": "{guid2}",
+          "accountId": "{guid1}",
+          "orderId": "{guid3}",
+          "confirmationId": "{guid4}",
+          "actorId": "{guid5}",
+          "paymentSource": "Online",
+          "status": "Unknown",
+          "amountPaise": 6000,
+          "paymentAmountPaise": 12000,
+          "currency": "INR",
+          "reason": "Customer asked for part of the payment back",
+          "requestedAt": "{instant}",
+          "providerId": "development-simulator",
+          "providerAccountId": "local-simulator",
+          "environment": "Development",
+          "configurationVersion": "development-simulator/1",
+          "reference": "REF-{reference}",
+          "confirmationReference": "RCT-{reference}",
+          "refundReference": null,
+          "observationReason": "DispatchUncertain",
+          "lastCheckedAt": "{instant}",
+          "approvedAmountPaise": 4500,
+          "providerState": "Unknown",
+          "accessDisposition": "AwaitingConfirmation"
+        }
+      ],
+      "nextCursor": null,
+      "schemaVersion": 1
+    },
+    "compactJson": false
+  },
+  "intake after the request": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "accountId": "{guid1}",
+      "items": [],
+      "nextCursor": null,
+      "schemaVersion": 1
+    },
+    "compactJson": true
+  },
+  "intake of one request": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "accountId": "{guid1}",
+      "items": [
+        {
+          "refundRequestId": "{guid2}",
+          "accountId": "{guid1}",
+          "orderId": "{guid3}",
+          "confirmationId": "{guid4}",
+          "actorId": "{guid5}",
+          "paymentSource": "Online",
+          "status": "Requested",
+          "amountPaise": 6000,
+          "paymentAmountPaise": 12000,
+          "currency": "INR",
+          "reason": "Customer asked for part of the payment back",
+          "requestedAt": "{instant}",
+          "providerId": "development-simulator",
+          "providerAccountId": "local-simulator",
+          "environment": "Development",
+          "configurationVersion": "development-simulator/1",
+          "reference": "REF-{reference}",
+          "confirmationReference": "RCT-{reference}",
+          "refundReference": null,
+          "observationReason": null,
+          "lastCheckedAt": null,
+          "approvedAmountPaise": null,
+          "providerState": null,
+          "accessDisposition": null
+        }
+      ],
+      "nextCursor": null,
+      "schemaVersion": 1
+    },
+    "compactJson": false
+  },
+  "reconcile after a send": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": true,
+    "compactJson": true
+  },
+  "reconcile before a send": {
+    "status": 404,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 404,
+      "code": "Refund.RequestNotFound",
+      "title": "This refund request is unavailable.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/404"
+    },
+    "compactJson": true
+  },
+  "reconcile with an outcome": {
+    "status": 400,
+    "headers": {
+      "cache-control": "no-store"
+    },
+    "body": null
+  },
+  "simulator timeout": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": true,
+    "compactJson": true
+  },
+  "simulator unknown outcome": {
+    "status": 400,
+    "headers": {
+      "cache-control": "no-store"
+    },
+    "body": null
+  }
+}

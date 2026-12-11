@@ -52,12 +52,23 @@ licensing_change=src/backend/licensing/Intelibill.Licensing.Api/Program.cs
 expect 'licensing API' backend_suites "[${licensing_suite}]" "${licensing_change}"
 expect 'licensing API' images "[${licensing_api_image},${licensing_migrate_image}]" "${licensing_change}"
 expect 'licensing API' merchant_web false "${licensing_change}"
+for project in Domain Application Api; do
+  expect "licensing ${project} unit tests" backend_suites "[${licensing_suite}]" \
+    "tests/backend/licensing/unit/Intelibill.Licensing.${project}.Unit.Tests/SomeTests.cs"
+  expect "licensing ${project} unit tests" images "[${licensing_api_image},${licensing_migrate_image}]" \
+    "tests/backend/licensing/unit/Intelibill.Licensing.${project}.Unit.Tests/SomeTests.cs"
+done
 expect 'licensing contracts' backend_suites "[${licensing_suite}]" \
   tests/contracts/licensing/billing-accounts-v1.json
 expect 'merchant contracts' backend_suites "[${merchant_suite}]" \
   tests/contracts/gst-outward-lines-v1.json
 expect 'merchant contracts' merchant_web true tests/contracts/offline-invoice-document-v3.json
 expect 'merchant contracts' admin_web false tests/contracts/offline-invoice-document-v3.json
+
+expect 'linked observability capture' backend_suites "${merchant_and_licensing_suites}" \
+  tests/backend/shared/CapturingSpans.cs
+expect 'isolated licensing startup check' backend_suites "${all_suites}" \
+  .github/scripts/test-licensing-startup-without-handlers.sh
 
 # A web change runs that web app and no backend.
 merchant_web_change=src/frontend/intelibill/src/app/app.ts
@@ -100,6 +111,11 @@ expect 'shared backend library' backend_suites "${merchant_and_licensing_suites}
   src/backend/shared/Intelibill.Shared.Web/SafeErrorFactory.cs
 expect 'shared backend library' merchant_web false \
   src/backend/shared/Intelibill.Shared.Web/SafeErrorFactory.cs
+# The shared Wolverine setup runs in both API hosts, so both suites run and both API images are built.
+shared_wolverine=src/backend/shared/Intelibill.Shared.Web/Messaging/WolverineHostExtensions.cs
+expect 'shared Wolverine setup' backend_suites "${merchant_and_licensing_suites}" "${shared_wolverine}"
+expect 'shared Wolverine setup' images \
+  "[${api_image},${migrate_image},${licensing_api_image},${licensing_migrate_image}]" "${shared_wolverine}"
 expect 'shared web package' merchant_web true src/frontend/shared/ui/src/index.ts
 expect 'shared web package' admin_web true src/frontend/shared/ui/src/index.ts
 expect 'shared web package' backend_suites '[]' src/frontend/shared/ui/src/index.ts
@@ -111,6 +127,15 @@ expect 'shared regressions' backend_suites "[${shared_suite}]" \
   tests/backend/shared/SafeDiagnosticsConsumerRegressionTests/SomeTests.cs
 expect 'shared regressions' images '[]' \
   tests/backend/shared/SafeDiagnosticsConsumerRegressionTests/SomeTests.cs
+
+# Test sources linked into both integration projects select both backend suites; consumer regression
+# project files select only the shared suite.
+for path in tests/backend/shared/RouteInventoryRows.cs tests/backend/shared/IntegrationTestRuntime.cs \
+  tests/backend/shared/FastPasswordHashing.cs tests/backend/shared/TestSales.cs; do
+  expect "${path}" backend_suites "${merchant_and_licensing_suites}" "${path}"
+  expect "${path}" images "[${api_image},${migrate_image},${licensing_api_image},${licensing_migrate_image}]" "${path}"
+  expect "${path}" merchant_web false "${path}"
+done
 
 # Repository-wide inputs select everything.
 for path in .github/workflows/build.yml .github/scripts/detect-changed-projects.sh \
@@ -124,7 +149,7 @@ done
 # Documentation selects nothing, wherever it lives.
 for path in README.md docs/licensing-rollout.md src/backend/intelibill/README.md \
   src/frontend/intelibill/architecture_doc/architecture.md \
-  tests/backend/licensing/acceptance/p01-foundation.md; do
+  tests/backend/licensing/acceptance/foundation-acceptance.md; do
   expect "${path}" backend_suites '[]' "${path}"
   expect "${path}" images '[]' "${path}"
   expect "${path}" merchant_web false "${path}"

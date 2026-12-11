@@ -11,16 +11,44 @@ Running it with the merchant API (local stack, ports, signed channels, operator 
 
 ## Build, run, test
 
+NuGet vulnerability auditing remains enabled. Infrastructure explicitly references the patched cryptography
+package used by IdentityModel; keep its security floor in the root `Directory.Packages.props`. Docker SDK and
+runtime digests move together across all backend images.
+
 Run from the repository root.
 
 ```bash
 dotnet build src/backend/licensing/Intelibill.Licensing.slnx
 dotnet run --project src/backend/licensing/Intelibill.Licensing.Api
+dotnet test --project tests/backend/licensing/unit/Intelibill.Licensing.Domain.Unit.Tests/Intelibill.Licensing.Domain.Unit.Tests.csproj
+dotnet test --project tests/backend/licensing/unit/Intelibill.Licensing.Application.Unit.Tests/Intelibill.Licensing.Application.Unit.Tests.csproj
+dotnet test --project tests/backend/licensing/unit/Intelibill.Licensing.Api.Unit.Tests/Intelibill.Licensing.Api.Unit.Tests.csproj
 scripts/dev/test-integration.sh --licensing                              # Docker required
+.github/scripts/test-licensing-startup-without-handlers.sh                # source-only process startup check
 scripts/dev/test-integration.sh --licensing -- --filter-class '*OwnerBootstrapTests'
 ```
 
-A change must pass the integration tests for the area it touches. A change to shared database, entitlement or
+The licensing suite starts the merchant API as well, so the integration script generates the Wolverine handlers of
+both APIs ahead of time (cached per API under `.cache/wolverine-codegen/`) and removes them afterwards.
+A plain `dotnet test` run compiles the handlers at run time instead (set `INTEGRATION_TEST_PREGENERATED_HANDLERS=1` only
+when they were generated). One test runs only there: the API process started in `Production` without generated
+handlers, which must exit with nothing but the safe line. Build the test project before a plain `--no-build` run that
+follows the script: its output still holds the API the script compiled with generated handlers, which starts.
+Outside `Development` (including Production, Staging and Testing), the API loads only pre-generated handlers and refuses to start if one is missing.
+The `Dockerfile` generates them. To publish outside Docker, first run
+`dotnet run --project src/backend/licensing/Intelibill.Licensing.Api --no-launch-profile -c Release -- codegen write`;
+the output (`Intelibill.Licensing.Api/Internal/Generated/`) is gitignored and never committed.
+
+In Development the API serves its OpenAPI document at `/openapi/v1.json` and a Scalar reference at `/scalar/v1`. The
+document leaves out the routes other services call with a signed request (`/internal/...` and the payment webhook). No
+other environment maps either endpoint. Session-less operations still enforce their own request gates; the reference
+says so rather than implying that these operations are unrestricted.
+
+`LicensingLogSafetyTests` exercises both refused calls and successful signed shop registrations and delegated account
+reads with tracing enabled and a restricted database role. It checks the actual assertion strings as well as payload
+canaries at log sinks, exported spans and in-process activity listeners.
+
+A change must pass the unit tests of every layer it touches and the integration tests for the area it touches. A change to shared database, entitlement or
 delegation code must pass the whole suite.
 
 An active paid plan switch quotes the selected monthly or annual price less the unused value of the old term.
@@ -44,7 +72,7 @@ Successful payment starts the selected calendar period. The checkout screen show
 | `Payments` | `Mode` (`Razorpay`, or `LocalSimulator` in Development/Testing), `Profiles`, `ReconcileInBackground`. |
 | `Notifications`, `BillingEmail` | Licence notice planning and email delivery. |
 | `Reporting:InvoiceIssuanceTarget` | Optional `TimeSpan` for the missing-invoice attention queue. |
-| `Observability:Logging` | Optional `MinimumLevel`, `EnablePiiMasking`, `AsyncBufferSize`. |
+| `Observability:Logging` | Optional `MinimumLevel`, `EnablePiiMasking`, `AsyncBufferSize`. Traces have no exporter yet, so there is nothing to configure for them. |
 
 ## Migrations
 
@@ -89,3 +117,7 @@ dotnet run --project src/backend/licensing/Intelibill.Licensing.Api -- \
 ```
 
 Then open `/auth/bootstrap` on the admin origin and enter the proof.
+
+For a quick unit run without the explicit timeout probes, pass `--filter-not-trait Category=Timing` to the licensing
+Api unit test runner. CI and final verification run those probes too. Bad-input builders discover MVC actions through
+their action descriptor, and scenario fixtures fail if any checked-in answer was not replayed by their class.

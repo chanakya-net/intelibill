@@ -1,0 +1,112 @@
+{
+  "cases": [
+    {
+      "route": "POST /internal/licensing/v1/customer/affiliation-decisions",
+      "case": "anonymous",
+      "caller": "anonymous",
+      "request": {
+        "method": "POST",
+        "path": "/internal/licensing/v1/customer/affiliation-decisions",
+        "contentType": "application/json",
+        "body": "{}"
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 401,
+          "code": "Billing.DelegationInvalid",
+          "title": "The billing delegation is invalid.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/401"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /internal/licensing/v1/customer/affiliation-decisions",
+      "case": "empty-body",
+      "caller": "anonymous",
+      "request": {
+        "method": "POST",
+        "path": "/internal/licensing/v1/customer/affiliation-decisions",
+        "contentType": "application/json",
+        "body": ""
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 401,
+          "code": "Billing.DelegationInvalid",
+          "title": "The billing delegation is invalid.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/401"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /internal/licensing/v1/customer/affiliation-decisions",
+      "case": "malformed-json",
+      "caller": "anonymous",
+      "request": {
+        "method": "POST",
+        "path": "/internal/licensing/v1/customer/affiliation-decisions",
+        "contentType": "application/json",
+        "body": "{\"broken\":"
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 401,
+          "code": "Billing.DelegationInvalid",
+          "title": "The billing delegation is invalid.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/401"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /internal/licensing/v1/customer/affiliation-decisions",
+      "case": "wrong-media-type",
+      "caller": "anonymous",
+      "request": {
+        "method": "POST",
+        "path": "/internal/licensing/v1/customer/affiliation-decisions",
+        "contentType": "text/plain",
+        "body": "{}"
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 401,
+          "code": "Billing.DelegationInvalid",
+          "title": "The billing delegation is invalid.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/401"
+        },
+        "compactJson": true
+      }
+    }
+  ]
+}

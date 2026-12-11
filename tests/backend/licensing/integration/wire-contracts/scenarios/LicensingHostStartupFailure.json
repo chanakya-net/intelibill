@@ -1,0 +1,56 @@
+{
+  "fixture-sessions-outside-development": {
+    "exitCode": 1,
+    "stdout": [
+      {
+        "@mt": "Hosting failed to start",
+        "@l": "Error",
+        "EventId": {
+          "Id": 11,
+          "Name": "HostedServiceStartupFaulted"
+        },
+        "SourceContext": "Microsoft.Extensions.Hosting.Internal.Host",
+        "ExceptionTypes": [
+          "Microsoft.Extensions.Options.OptionsValidationException"
+        ]
+      }
+    ],
+    "stderr": "Licensing host failed (OptionsValidationException).\n"
+  },
+  "invalid-session-signing-key": {
+    "exitCode": 1,
+    "stdout": [
+      {
+        "@mt": "Hosting failed to start",
+        "@l": "Error",
+        "EventId": {
+          "Id": 11,
+          "Name": "HostedServiceStartupFaulted"
+        },
+        "SourceContext": "Microsoft.Extensions.Hosting.Internal.Host",
+        "ExceptionTypes": [
+          "Microsoft.Extensions.Options.OptionsValidationException"
+        ]
+      }
+    ],
+    "stderr": "Licensing host failed (OptionsValidationException).\n"
+  },
+  "no-database-configuration": {
+    "exitCode": 1,
+    "stdout": [
+      {
+        "@mt": "Hosting failed to start",
+        "@l": "Error",
+        "EventId": {
+          "Id": 11,
+          "Name": "HostedServiceStartupFaulted"
+        },
+        "SourceContext": "Microsoft.Extensions.Hosting.Internal.Host",
+        "ExceptionTypes": [
+          "Microsoft.Extensions.Options.OptionsValidationException"
+        ]
+      }
+    ],
+    "stderr": "Licensing host failed (OptionsValidationException).\n"
+  }
+}

@@ -1,5 +1,6 @@
 using ErrorOr;
 using Intelibill.Licensing.Application.AdminIdentities;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Licensing.Domain.Entities;
 using Intelibill.Licensing.Domain.Policies;
 
@@ -18,10 +19,10 @@ internal static class CatalogueAuthority
         var now = clock.GetUtcNow();
         if (session is null || now >= caller.AccessExpiresAt || !session.IsLiveAt(now)
             || actor is not { DeactivatedAt: null, MfaEnrolledAt: not null })
-            return AdminRefreshErrors.SessionEnded;
-        if (!actor.Capabilities.HasFlag(AdminCapability.LicensingManager)) return CatalogueErrors.AccessDenied;
+            return Errors.Admin.SessionEnded;
+        if (!actor.Capabilities.HasFlag(AdminCapability.LicensingManager)) return Errors.Catalogue.AccessDenied;
         if (recentMfa && !new ProviderActor(caller.AdminId, session.MfaVerifiedAt).HasRecentMfa(now))
-            return CataloguePublicationErrors.Mfa;
+            return Errors.Catalogue.RecentMfaRequired;
         await store.EnterCatalogueAsync(actor.Id, token);
         return null;
     }
@@ -44,12 +45,12 @@ internal static class CatalogueAuthority
     internal static Error? ToError(CatalogueRuleViolation violation) => violation switch
     {
         CatalogueRuleViolation.None => null,
-        CatalogueRuleViolation.NameInvalid => CatalogueErrors.NameInvalid,
-        CatalogueRuleViolation.AmountInvalid => CatalogueErrors.AmountInvalid,
-        CatalogueRuleViolation.CapacityInvalid => CatalogueErrors.CapacityInvalid,
-        CatalogueRuleViolation.ExtraShopTermsInvalid => CatalogueErrors.ExtraShopTermsInvalid,
-        CatalogueRuleViolation.PolicyVersionInvalid => CatalogueErrors.PolicyVersionInvalid,
-        CatalogueRuleViolation.CustomReasonRequired => CatalogueErrors.CustomReasonRequired,
-        _ => CatalogueErrors.DraftInvalid,
+        CatalogueRuleViolation.NameInvalid => Errors.Catalogue.NameInvalid,
+        CatalogueRuleViolation.AmountInvalid => Errors.Catalogue.AmountInvalid,
+        CatalogueRuleViolation.CapacityInvalid => Errors.Catalogue.CapacityInvalid,
+        CatalogueRuleViolation.ExtraShopTermsInvalid => Errors.Catalogue.ExtraShopTermsInvalid,
+        CatalogueRuleViolation.PolicyVersionInvalid => Errors.Catalogue.PolicyVersionInvalid,
+        CatalogueRuleViolation.CustomReasonRequired => Errors.Catalogue.CustomReasonRequired,
+        _ => Errors.Catalogue.DraftInvalid,
     };
 }

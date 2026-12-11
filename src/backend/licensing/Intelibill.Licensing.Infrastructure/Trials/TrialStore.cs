@@ -1,7 +1,7 @@
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Shared.Web.Persistence;
 using Intelibill.Licensing.Application.Entitlements;
 using ErrorOr;
-using Intelibill.Licensing.Application.Billing;
 using Intelibill.Licensing.Application.Trials;
 using Intelibill.Licensing.Domain.Entities;
 using Intelibill.Licensing.Infrastructure.Billing;
@@ -36,11 +36,11 @@ internal sealed partial class TrialStore(LicensingDbContext db, TimeProvider aut
                 SELECT pg_advisory_xact_lock(hashtextextended({'t' + consent.ShopId.ToString("D")}, 0))
                 """, ct);
             if (authClock.GetUtcNow() >= proof.ExpiresAt || !await ConsumeAsync(consent, proof, ct))
-                return BillingDelegationErrors.Replayed;
+                return Errors.Billing.DelegationReplayed;
 
             var result = await apply(affiliation, ct);
             if (authClock.GetUtcNow() >= proof.ExpiresAt)
-                return BillingDelegationErrors.Invalid;
+                return Errors.Billing.DelegationInvalid;
             if (!result.IsError)
                 await tx.CommitAsync(ct);
             return result;
@@ -49,7 +49,7 @@ internal sealed partial class TrialStore(LicensingDbContext db, TimeProvider aut
         {
             ct.ThrowIfCancellationRequested();
             LogStorageFailure(logger, (error as PostgresException)?.SqlState ?? error.GetType().Name);
-            return BillingDelegationErrors.StorageUnavailable;
+            return Errors.Billing.DelegationUnavailable;
         }
     }
 

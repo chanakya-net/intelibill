@@ -1,0 +1,1085 @@
+{
+  "cases": [
+    {
+      "route": "GET /api/admin/accounts/{account:guid}/grants/complimentary/operations/{operationKey:guid}",
+      "case": "accept-xml",
+      "caller": "provider-owner",
+      "request": {
+        "method": "GET",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/grants/complimentary/operations/00000002-0000-4000-8000-000000000001",
+        "contentType": null,
+        "body": null,
+        "accept": "application/xml"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Grant.AccessDenied",
+          "title": "Only a Licensing Manager can grant complimentary access.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "GET /api/admin/accounts/{account:guid}/grants/complimentary/operations/{operationKey:guid}",
+      "case": "anonymous",
+      "caller": "anonymous",
+      "request": {
+        "method": "GET",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/grants/complimentary/operations/00000002-0000-4000-8000-000000000001",
+        "contentType": null,
+        "body": null
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
+      }
+    },
+    {
+      "route": "GET /api/admin/accounts/{account:guid}/grants/complimentary/operations/{operationKey:guid}",
+      "case": "authenticated-well-formed",
+      "caller": "provider-owner",
+      "request": {
+        "method": "GET",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/grants/complimentary/operations/00000002-0000-4000-8000-000000000001",
+        "contentType": null,
+        "body": null
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Grant.AccessDenied",
+          "title": "Only a Licensing Manager can grant complimentary access.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "GET /api/admin/accounts/{account:guid}/grants/complimentary/operations/{operationKey:guid}",
+      "case": "malformed-route-value",
+      "caller": "provider-owner",
+      "request": {
+        "method": "GET",
+        "path": "/api/admin/accounts/malformed/grants/complimentary/operations/00000002-0000-4000-8000-000000000001",
+        "contentType": null,
+        "body": null
+      },
+      "response": {
+        "status": 404,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/grants/complimentary",
+      "case": "anonymous",
+      "caller": "anonymous",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/grants/complimentary",
+        "contentType": null,
+        "body": null
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/grants/complimentary",
+      "case": "authenticated-well-formed",
+      "caller": "provider-owner",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/grants/complimentary",
+        "contentType": "application/json",
+        "body": "{}"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Grant.AccessDenied",
+          "title": "Only a Licensing Manager can grant complimentary access.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/grants/complimentary",
+      "case": "empty-body",
+      "caller": "provider-owner",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/grants/complimentary",
+        "contentType": "application/json",
+        "body": ""
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Grant.AccessDenied",
+          "title": "Only a Licensing Manager can grant complimentary access.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/grants/complimentary",
+      "case": "malformed-json",
+      "caller": "provider-owner",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/grants/complimentary",
+        "contentType": "application/json",
+        "body": "{\"broken\":"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Grant.AccessDenied",
+          "title": "Only a Licensing Manager can grant complimentary access.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/grants/complimentary",
+      "case": "malformed-route-value",
+      "caller": "provider-owner",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/malformed/grants/complimentary",
+        "contentType": "application/json",
+        "body": "{}"
+      },
+      "response": {
+        "status": 404,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/grants/complimentary",
+      "case": "operator-authenticated-well-formed",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/grants/complimentary",
+        "contentType": "application/json",
+        "body": "{}"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Grant.Invalid",
+          "title": "Name 1 to 100 distinct shops, an explicit start before an explicit end, a member allowance of 1 to 100000, a reason of 1 to 500 characters and confirm the preview.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/grants/complimentary",
+      "case": "operator-case-changed-property",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/grants/complimentary",
+        "contentType": "application/json",
+        "body": "{\"OperationKey\":\"00000000-0000-4000-8000-000000000001\"}"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Grant.Invalid",
+          "title": "Name 1 to 100 distinct shops, an explicit start before an explicit end, a member allowance of 1 to 100000, a reason of 1 to 500 characters and confirm the preview.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/grants/complimentary",
+      "case": "operator-duplicate-property",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/grants/complimentary",
+        "contentType": "application/json",
+        "body": "{\"operationKey\":\"00000000-0000-4000-8000-000000000001\",\"operationKey\":\"00000000-0000-4000-8000-000000000001\"}"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Grant.Invalid",
+          "title": "Name 1 to 100 distinct shops, an explicit start before an explicit end, a member allowance of 1 to 100000, a reason of 1 to 500 characters and confirm the preview.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/grants/complimentary",
+      "case": "operator-empty-body",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/grants/complimentary",
+        "contentType": "application/json",
+        "body": ""
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Grant.Invalid",
+          "title": "Name 1 to 100 distinct shops, an explicit start before an explicit end, a member allowance of 1 to 100000, a reason of 1 to 500 characters and confirm the preview.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/grants/complimentary",
+      "case": "operator-json-array",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/grants/complimentary",
+        "contentType": "application/json",
+        "body": "[]"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Grant.Invalid",
+          "title": "Name 1 to 100 distinct shops, an explicit start before an explicit end, a member allowance of 1 to 100000, a reason of 1 to 500 characters and confirm the preview.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/grants/complimentary",
+      "case": "operator-json-null",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/grants/complimentary",
+        "contentType": "application/json",
+        "body": "null"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Grant.Invalid",
+          "title": "Name 1 to 100 distinct shops, an explicit start before an explicit end, a member allowance of 1 to 100000, a reason of 1 to 500 characters and confirm the preview.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/grants/complimentary",
+      "case": "operator-known-property",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/grants/complimentary",
+        "contentType": "application/json",
+        "body": "{\"operationKey\":\"00000000-0000-4000-8000-000000000001\"}"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Grant.Invalid",
+          "title": "Name 1 to 100 distinct shops, an explicit start before an explicit end, a member allowance of 1 to 100000, a reason of 1 to 500 characters and confirm the preview.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/grants/complimentary",
+      "case": "operator-malformed-json",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/grants/complimentary",
+        "contentType": "application/json",
+        "body": "{\"broken\":"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Grant.Invalid",
+          "title": "Name 1 to 100 distinct shops, an explicit start before an explicit end, a member allowance of 1 to 100000, a reason of 1 to 500 characters and confirm the preview.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/grants/complimentary",
+      "case": "operator-missing-media-type",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/grants/complimentary",
+        "contentType": null,
+        "body": "{}"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Grant.Invalid",
+          "title": "Name 1 to 100 distinct shops, an explicit start before an explicit end, a member allowance of 1 to 100000, a reason of 1 to 500 characters and confirm the preview.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/grants/complimentary",
+      "case": "operator-quoted-number",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/grants/complimentary",
+        "contentType": "application/json",
+        "body": "{\"memberAllowance\":\"1\"}"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Grant.Invalid",
+          "title": "Name 1 to 100 distinct shops, an explicit start before an explicit end, a member allowance of 1 to 100000, a reason of 1 to 500 characters and confirm the preview.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/grants/complimentary",
+      "case": "operator-unknown-property",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/grants/complimentary",
+        "contentType": "application/json",
+        "body": "{\"unexpectedProperty\":1}"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Grant.Invalid",
+          "title": "Name 1 to 100 distinct shops, an explicit start before an explicit end, a member allowance of 1 to 100000, a reason of 1 to 500 characters and confirm the preview.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/grants/complimentary",
+      "case": "operator-wrong-media-type",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/grants/complimentary",
+        "contentType": "text/plain",
+        "body": "{}"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Grant.Invalid",
+          "title": "Name 1 to 100 distinct shops, an explicit start before an explicit end, a member allowance of 1 to 100000, a reason of 1 to 500 characters and confirm the preview.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/grants/complimentary",
+      "case": "operator-wrong-type-property",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/grants/complimentary",
+        "contentType": "application/json",
+        "body": "{\"operationKey\":[]}"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Grant.Invalid",
+          "title": "Name 1 to 100 distinct shops, an explicit start before an explicit end, a member allowance of 1 to 100000, a reason of 1 to 500 characters and confirm the preview.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/grants/complimentary",
+      "case": "wrong-media-type",
+      "caller": "provider-owner",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/grants/complimentary",
+        "contentType": "text/plain",
+        "body": "{}"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Grant.AccessDenied",
+          "title": "Only a Licensing Manager can grant complimentary access.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/grants/complimentary/preview",
+      "case": "anonymous",
+      "caller": "anonymous",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/grants/complimentary/preview",
+        "contentType": null,
+        "body": null
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/grants/complimentary/preview",
+      "case": "authenticated-well-formed",
+      "caller": "provider-owner",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/grants/complimentary/preview",
+        "contentType": "application/json",
+        "body": "{}"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Grant.AccessDenied",
+          "title": "Only a Licensing Manager can grant complimentary access.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/grants/complimentary/preview",
+      "case": "empty-body",
+      "caller": "provider-owner",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/grants/complimentary/preview",
+        "contentType": "application/json",
+        "body": ""
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Grant.AccessDenied",
+          "title": "Only a Licensing Manager can grant complimentary access.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/grants/complimentary/preview",
+      "case": "malformed-json",
+      "caller": "provider-owner",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/grants/complimentary/preview",
+        "contentType": "application/json",
+        "body": "{\"broken\":"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Grant.AccessDenied",
+          "title": "Only a Licensing Manager can grant complimentary access.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/grants/complimentary/preview",
+      "case": "malformed-route-value",
+      "caller": "provider-owner",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/malformed/grants/complimentary/preview",
+        "contentType": "application/json",
+        "body": "{}"
+      },
+      "response": {
+        "status": 404,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/grants/complimentary/preview",
+      "case": "operator-authenticated-well-formed",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/grants/complimentary/preview",
+        "contentType": "application/json",
+        "body": "{}"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Grant.Invalid",
+          "title": "Name 1 to 100 distinct shops, an explicit start before an explicit end, a member allowance of 1 to 100000, a reason of 1 to 500 characters and confirm the preview.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/grants/complimentary/preview",
+      "case": "operator-case-changed-property",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/grants/complimentary/preview",
+        "contentType": "application/json",
+        "body": "{\"ShopIds\":[]}"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Grant.Invalid",
+          "title": "Name 1 to 100 distinct shops, an explicit start before an explicit end, a member allowance of 1 to 100000, a reason of 1 to 500 characters and confirm the preview.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/grants/complimentary/preview",
+      "case": "operator-duplicate-property",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/grants/complimentary/preview",
+        "contentType": "application/json",
+        "body": "{\"shopIds\":[],\"shopIds\":[]}"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Grant.Invalid",
+          "title": "Name 1 to 100 distinct shops, an explicit start before an explicit end, a member allowance of 1 to 100000, a reason of 1 to 500 characters and confirm the preview.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/grants/complimentary/preview",
+      "case": "operator-empty-body",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/grants/complimentary/preview",
+        "contentType": "application/json",
+        "body": ""
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Grant.Invalid",
+          "title": "Name 1 to 100 distinct shops, an explicit start before an explicit end, a member allowance of 1 to 100000, a reason of 1 to 500 characters and confirm the preview.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/grants/complimentary/preview",
+      "case": "operator-json-array",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/grants/complimentary/preview",
+        "contentType": "application/json",
+        "body": "[]"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Grant.Invalid",
+          "title": "Name 1 to 100 distinct shops, an explicit start before an explicit end, a member allowance of 1 to 100000, a reason of 1 to 500 characters and confirm the preview.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/grants/complimentary/preview",
+      "case": "operator-json-null",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/grants/complimentary/preview",
+        "contentType": "application/json",
+        "body": "null"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Grant.Invalid",
+          "title": "Name 1 to 100 distinct shops, an explicit start before an explicit end, a member allowance of 1 to 100000, a reason of 1 to 500 characters and confirm the preview.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/grants/complimentary/preview",
+      "case": "operator-known-property",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/grants/complimentary/preview",
+        "contentType": "application/json",
+        "body": "{\"shopIds\":[]}"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Grant.Invalid",
+          "title": "Name 1 to 100 distinct shops, an explicit start before an explicit end, a member allowance of 1 to 100000, a reason of 1 to 500 characters and confirm the preview.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/grants/complimentary/preview",
+      "case": "operator-malformed-json",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/grants/complimentary/preview",
+        "contentType": "application/json",
+        "body": "{\"broken\":"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Grant.Invalid",
+          "title": "Name 1 to 100 distinct shops, an explicit start before an explicit end, a member allowance of 1 to 100000, a reason of 1 to 500 characters and confirm the preview.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/grants/complimentary/preview",
+      "case": "operator-missing-media-type",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/grants/complimentary/preview",
+        "contentType": null,
+        "body": "{}"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Grant.Invalid",
+          "title": "Name 1 to 100 distinct shops, an explicit start before an explicit end, a member allowance of 1 to 100000, a reason of 1 to 500 characters and confirm the preview.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/grants/complimentary/preview",
+      "case": "operator-quoted-number",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/grants/complimentary/preview",
+        "contentType": "application/json",
+        "body": "{\"memberAllowance\":\"1\"}"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Grant.Invalid",
+          "title": "Name 1 to 100 distinct shops, an explicit start before an explicit end, a member allowance of 1 to 100000, a reason of 1 to 500 characters and confirm the preview.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/grants/complimentary/preview",
+      "case": "operator-unknown-property",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/grants/complimentary/preview",
+        "contentType": "application/json",
+        "body": "{\"unexpectedProperty\":1}"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Grant.Invalid",
+          "title": "Name 1 to 100 distinct shops, an explicit start before an explicit end, a member allowance of 1 to 100000, a reason of 1 to 500 characters and confirm the preview.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/grants/complimentary/preview",
+      "case": "operator-wrong-media-type",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/grants/complimentary/preview",
+        "contentType": "text/plain",
+        "body": "{}"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Grant.Invalid",
+          "title": "Name 1 to 100 distinct shops, an explicit start before an explicit end, a member allowance of 1 to 100000, a reason of 1 to 500 characters and confirm the preview.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/grants/complimentary/preview",
+      "case": "operator-wrong-type-property",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/grants/complimentary/preview",
+        "contentType": "application/json",
+        "body": "{\"shopIds\":\"fixture\"}"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Grant.Invalid",
+          "title": "Name 1 to 100 distinct shops, an explicit start before an explicit end, a member allowance of 1 to 100000, a reason of 1 to 500 characters and confirm the preview.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/grants/complimentary/preview",
+      "case": "wrong-media-type",
+      "caller": "provider-owner",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/grants/complimentary/preview",
+        "contentType": "text/plain",
+        "body": "{}"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Grant.AccessDenied",
+          "title": "Only a Licensing Manager can grant complimentary access.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        },
+        "compactJson": true
+      }
+    }
+  ]
+}

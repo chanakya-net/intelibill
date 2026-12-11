@@ -1,6 +1,8 @@
 using System.Text.Json;
 using ErrorOr;
 using Intelibill.Licensing.Application.AdminIdentities;
+using Intelibill.Licensing.Application.Common.Errors;
+using Intelibill.Licensing.Application.Registrations;
 using Intelibill.Licensing.Application.Reporting;
 using Intelibill.Licensing.Application.Status;
 using Intelibill.Licensing.Domain.Entities;
@@ -9,25 +11,19 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Intelibill.Licensing.Infrastructure.Registrations;
 
-public sealed record RegisteredShopRequest(string? Query = null, string? After = null);
-public sealed record RegisteredShop(Guid ShopId, string Name, string City, string ShopReference);
-public sealed record RegisteredShopPage(IReadOnlyList<RegisteredShop> Items, string? NextCursor);
-
 public sealed class RegisteredShopLookup(LicensingDbContext db, ISubscriptionStatusStore authority,
-    IReportingCursorProtector cursors, TimeProvider clock)
+    IReportingCursorProtector cursors, TimeProvider clock) : IRegisteredShopLookup
 {
     private const int PageSize = 25;
-    private static readonly Error Denied = Error.Forbidden("ShopRegistration.AccessDenied", "Registration read permission is required.");
-    private static readonly Error Invalid = Error.Validation("ShopRegistration.InvalidLookup", "Refresh the registered shop search.");
 
     public Task<ErrorOr<RegisteredShopPage>> ReadAsync(AdminSessionCaller caller, RegisteredShopRequest? request, CancellationToken ct) =>
         WithReaderAsync<RegisteredShopPage>(caller, async token =>
         {
             if (request is null || request.Query?.Length > 100 || request.Query?.Any(char.IsControl) == true
-                || request.After is { Length: 0 or > 2048 }) return Invalid;
+                || request.After is { Length: 0 or > 2048 }) return Errors.ShopRegistration.InvalidLookup;
             var filter = request.Query?.Trim() ?? "";
             var cursor = Decode(caller, filter, request.After);
-            if (request.After is not null && cursor is null) return Invalid;
+            if (request.After is not null && cursor is null) return Errors.ShopRegistration.InvalidLookup;
             return await FetchAsync(caller, filter, cursor, token);
         }, ct);
 
@@ -43,15 +39,15 @@ public sealed class RegisteredShopLookup(LicensingDbContext db, ISubscriptionSta
             var now = clock.GetUtcNow();
             if (actor is not { DeactivatedAt: null, MfaEnrolledAt: not null } || session is null
                 || !session.IsLiveAt(now) || caller.AccessExpiresAt <= now)
-                return AdminRefreshErrors.SessionEnded;
-            if (!actor.Capabilities.HasFlag(AdminCapability.ShopRegistrationsRead)) return Denied;
+                return Errors.Admin.SessionEnded;
+            if (!actor.Capabilities.HasFlag(AdminCapability.ShopRegistrationsRead)) return Errors.ShopRegistration.AccessDenied;
             await db.Database.ExecuteSqlAsync($"""
                 SELECT set_config('app.registration_reader',{caller.AdminId.ToString("D")},true),
                     set_config('app.registration_session',{caller.SessionId.ToString("D")},true)
                 """, token);
             var result = await read(token);
             var finishedAt = clock.GetUtcNow();
-            return session.IsLiveAt(finishedAt) && finishedAt < caller.AccessExpiresAt ? result : AdminRefreshErrors.SessionEnded;
+            return session.IsLiveAt(finishedAt) && finishedAt < caller.AccessExpiresAt ? result : Errors.Admin.SessionEnded;
         }, ct);
 
     private async Task<RegisteredShopPage> FetchAsync(AdminSessionCaller caller, string filter, Cursor? after, CancellationToken ct)

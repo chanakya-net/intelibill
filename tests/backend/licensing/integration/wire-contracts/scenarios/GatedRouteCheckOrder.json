@@ -1,0 +1,1516 @@
+{
+  "bootstrap foreign-origin malformed-json": {
+    "status": 403,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 403,
+      "code": "Bootstrap.RequestRejected",
+      "title": "The setup request was refused.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/403"
+    },
+    "compactJson": true,
+    "observed": {
+      "budgetsCharged": {}
+    }
+  },
+  "bootstrap foreign-origin valid-proof malformed-json": {
+    "status": 403,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 403,
+      "code": "Bootstrap.RequestRejected",
+      "title": "The setup request was refused.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/403"
+    },
+    "compactJson": true,
+    "observed": {
+      "budgetsCharged": {}
+    }
+  },
+  "bootstrap no-proof malformed-json": {
+    "status": 403,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 403,
+      "code": "Bootstrap.RequestRejected",
+      "title": "The setup request was refused.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/403"
+    },
+    "compactJson": true,
+    "observed": {
+      "budgetsCharged": {}
+    }
+  },
+  "bootstrap prepared-unconsumed foreign-origin malformed-json": {
+    "status": 403,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 403,
+      "code": "Bootstrap.RequestRejected",
+      "title": "The setup request was refused.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/403"
+    },
+    "compactJson": true,
+    "observed": {
+      "budgetsCharged": {}
+    }
+  },
+  "bootstrap prepared-unconsumed foreign-origin valid-proof malformed-json": {
+    "status": 403,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 403,
+      "code": "Bootstrap.RequestRejected",
+      "title": "The setup request was refused.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/403"
+    },
+    "compactJson": true,
+    "observed": {
+      "budgetsCharged": {}
+    }
+  },
+  "bootstrap prepared-unconsumed no-proof malformed-json": {
+    "status": 403,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 403,
+      "code": "Bootstrap.RequestRejected",
+      "title": "The setup request was refused.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/403"
+    },
+    "compactJson": true,
+    "observed": {
+      "budgetsCharged": {}
+    }
+  },
+  "bootstrap prepared-unconsumed valid-proof malformed-json": {
+    "status": 400,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 400,
+      "code": "Bootstrap.InvalidSetup",
+      "title": "Check the setup proof and password requirements.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/400"
+    },
+    "compactJson": true,
+    "observed": {
+      "budgetsCharged": {
+        "bootstrap-bucket-1": 1,
+        "bootstrap-bucket-2": 1
+      }
+    }
+  },
+  "bootstrap valid-proof malformed-json": {
+    "status": 403,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 403,
+      "code": "Bootstrap.RequestRejected",
+      "title": "The setup request was refused.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/403"
+    },
+    "compactJson": true,
+    "observed": {
+      "budgetsCharged": {}
+    }
+  },
+  "bootstrap-resume foreign-origin malformed-json": {
+    "status": 403,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 403,
+      "code": "Bootstrap.RequestRejected",
+      "title": "The setup request was refused.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/403"
+    },
+    "compactJson": true,
+    "observed": {
+      "budgetsCharged": {}
+    }
+  },
+  "bootstrap-resume foreign-origin valid-proof malformed-json": {
+    "status": 403,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 403,
+      "code": "Bootstrap.RequestRejected",
+      "title": "The setup request was refused.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/403"
+    },
+    "compactJson": true,
+    "observed": {
+      "budgetsCharged": {}
+    }
+  },
+  "bootstrap-resume no-proof malformed-json": {
+    "status": 403,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 403,
+      "code": "Bootstrap.RequestRejected",
+      "title": "The setup request was refused.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/403"
+    },
+    "compactJson": true,
+    "observed": {
+      "budgetsCharged": {}
+    }
+  },
+  "bootstrap-resume prepared-unconsumed foreign-origin malformed-json": {
+    "status": 403,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 403,
+      "code": "Bootstrap.RequestRejected",
+      "title": "The setup request was refused.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/403"
+    },
+    "compactJson": true,
+    "observed": {
+      "budgetsCharged": {}
+    }
+  },
+  "bootstrap-resume prepared-unconsumed foreign-origin valid-proof malformed-json": {
+    "status": 403,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 403,
+      "code": "Bootstrap.RequestRejected",
+      "title": "The setup request was refused.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/403"
+    },
+    "compactJson": true,
+    "observed": {
+      "budgetsCharged": {}
+    }
+  },
+  "bootstrap-resume prepared-unconsumed no-proof malformed-json": {
+    "status": 403,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 403,
+      "code": "Bootstrap.RequestRejected",
+      "title": "The setup request was refused.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/403"
+    },
+    "compactJson": true,
+    "observed": {
+      "budgetsCharged": {}
+    }
+  },
+  "bootstrap-resume prepared-unconsumed valid-proof malformed-json": {
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 401,
+      "code": "Bootstrap.ResumeRefused",
+      "title": "Enrollment could not be resumed.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/401"
+    },
+    "compactJson": true,
+    "observed": {
+      "budgetsCharged": {
+        "bootstrap-bucket-1": 1,
+        "bootstrap-bucket-3": 1
+      }
+    }
+  },
+  "bootstrap-resume valid-proof malformed-json": {
+    "status": 403,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 403,
+      "code": "Bootstrap.RequestRejected",
+      "title": "The setup request was refused.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/403"
+    },
+    "compactJson": true,
+    "observed": {
+      "budgetsCharged": {}
+    }
+  },
+  "capabilities foreign-origin malformed-json": {
+    "status": 403,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 403,
+      "code": "Admin.RequestRejected",
+      "title": "The request was refused. Reload the page and try again.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/403"
+    },
+    "compactJson": true,
+    "observed": {
+      "budgetsCharged": {}
+    }
+  },
+  "capabilities foreign-origin valid-proof malformed-json": {
+    "status": 403,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 403,
+      "code": "Admin.RequestRejected",
+      "title": "The request was refused. Reload the page and try again.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/403"
+    },
+    "compactJson": true,
+    "observed": {
+      "budgetsCharged": {}
+    }
+  },
+  "capabilities no-proof malformed-json": {
+    "status": 403,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 403,
+      "code": "Admin.RequestRejected",
+      "title": "The request was refused. Reload the page and try again.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/403"
+    },
+    "compactJson": true,
+    "observed": {
+      "budgetsCharged": {}
+    }
+  },
+  "capabilities valid-proof malformed-json": {
+    "status": 400,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 400,
+      "code": "Admin.CapabilityUpdateInvalid",
+      "title": "Select valid grants and a reason, then confirm the change.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/400"
+    },
+    "compactJson": true,
+    "observed": {
+      "budgetsCharged": {}
+    }
+  },
+  "contact-verify foreign-origin malformed-json": {
+    "status": 403,
+    "headers": {
+      "cache-control": "no-store",
+      "referrer-policy": "no-referrer",
+      "x-content-type-options": "nosniff"
+    },
+    "body": null,
+    "observed": {
+      "budgetsCharged": {
+        "bootstrap-bucket-6": 1
+      }
+    }
+  },
+  "contact-verify foreign-origin valid-proof malformed-json": {
+    "status": 403,
+    "headers": {
+      "cache-control": "no-store",
+      "referrer-policy": "no-referrer",
+      "x-content-type-options": "nosniff"
+    },
+    "body": null,
+    "observed": {
+      "budgetsCharged": {
+        "bootstrap-bucket-6": 1
+      }
+    }
+  },
+  "contact-verify no-proof malformed-json": {
+    "status": 403,
+    "headers": {
+      "cache-control": "no-store",
+      "referrer-policy": "no-referrer",
+      "x-content-type-options": "nosniff"
+    },
+    "body": null,
+    "observed": {
+      "budgetsCharged": {
+        "bootstrap-bucket-6": 1
+      }
+    }
+  },
+  "contact-verify valid-proof malformed-json": {
+    "status": 403,
+    "headers": {
+      "cache-control": "no-store",
+      "referrer-policy": "no-referrer",
+      "x-content-type-options": "nosniff"
+    },
+    "body": null,
+    "observed": {
+      "budgetsCharged": {
+        "bootstrap-bucket-6": 1
+      }
+    }
+  },
+  "invitation-accept foreign-origin malformed-json": {
+    "status": 403,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 403,
+      "code": "Admin.RequestRejected",
+      "title": "The request was refused. Reload the page and try again.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/403"
+    },
+    "compactJson": true,
+    "observed": {
+      "budgetsCharged": {}
+    }
+  },
+  "invitation-accept foreign-origin valid-proof malformed-json": {
+    "status": 403,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 403,
+      "code": "Admin.RequestRejected",
+      "title": "The request was refused. Reload the page and try again.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/403"
+    },
+    "compactJson": true,
+    "observed": {
+      "budgetsCharged": {}
+    }
+  },
+  "invitation-accept no-proof malformed-json": {
+    "status": 403,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 403,
+      "code": "Admin.RequestRejected",
+      "title": "The request was refused. Reload the page and try again.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/403"
+    },
+    "compactJson": true,
+    "observed": {
+      "budgetsCharged": {}
+    }
+  },
+  "invitation-accept prepared-unconsumed foreign-origin malformed-json": {
+    "status": 403,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 403,
+      "code": "Admin.RequestRejected",
+      "title": "The request was refused. Reload the page and try again.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/403"
+    },
+    "compactJson": true,
+    "observed": {
+      "budgetsCharged": {}
+    }
+  },
+  "invitation-accept prepared-unconsumed foreign-origin valid-proof malformed-json": {
+    "status": 403,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 403,
+      "code": "Admin.RequestRejected",
+      "title": "The request was refused. Reload the page and try again.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/403"
+    },
+    "compactJson": true,
+    "observed": {
+      "budgetsCharged": {}
+    }
+  },
+  "invitation-accept prepared-unconsumed no-proof malformed-json": {
+    "status": 403,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 403,
+      "code": "Admin.RequestRejected",
+      "title": "The request was refused. Reload the page and try again.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/403"
+    },
+    "compactJson": true,
+    "observed": {
+      "budgetsCharged": {}
+    }
+  },
+  "invitation-accept prepared-unconsumed valid-proof malformed-json": {
+    "status": 403,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 403,
+      "code": "Admin.RequestRejected",
+      "title": "The request was refused. Reload the page and try again.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/403"
+    },
+    "compactJson": true,
+    "observed": {
+      "budgetsCharged": {}
+    }
+  },
+  "invitation-accept valid-proof malformed-json": {
+    "status": 400,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 400,
+      "code": "Invitation.Invalid",
+      "title": "Check the invitation link, your email and the password requirements.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/400"
+    },
+    "compactJson": true,
+    "observed": {
+      "budgetsCharged": {
+        "bootstrap-bucket-4": 1
+      }
+    }
+  },
+  "invitation-issue foreign-origin malformed-json": {
+    "status": 403,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 403,
+      "code": "Admin.RequestRejected",
+      "title": "The request was refused. Reload the page and try again.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/403"
+    },
+    "compactJson": true,
+    "observed": {
+      "budgetsCharged": {}
+    }
+  },
+  "invitation-issue foreign-origin valid-proof malformed-json": {
+    "status": 403,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 403,
+      "code": "Admin.RequestRejected",
+      "title": "The request was refused. Reload the page and try again.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/403"
+    },
+    "compactJson": true,
+    "observed": {
+      "budgetsCharged": {}
+    }
+  },
+  "invitation-issue no-proof malformed-json": {
+    "status": 403,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 403,
+      "code": "Admin.RequestRejected",
+      "title": "The request was refused. Reload the page and try again.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/403"
+    },
+    "compactJson": true,
+    "observed": {
+      "budgetsCharged": {}
+    }
+  },
+  "invitation-issue valid-proof malformed-json": {
+    "status": 400,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 400,
+      "code": "Invitation.InvalidEmail",
+      "title": "Enter the administrator's email address.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/400"
+    },
+    "compactJson": false,
+    "observed": {
+      "budgetsCharged": {
+        "bootstrap-bucket-5": 1
+      }
+    }
+  },
+  "plan-draft foreign-origin malformed-json": {
+    "status": 403,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 403,
+      "code": "Admin.RequestRejected",
+      "title": "The request was refused. Reload the page and try again.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/403"
+    },
+    "compactJson": true,
+    "observed": {
+      "budgetsCharged": {}
+    }
+  },
+  "plan-draft foreign-origin valid-proof malformed-json": {
+    "status": 403,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 403,
+      "code": "Admin.RequestRejected",
+      "title": "The request was refused. Reload the page and try again.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/403"
+    },
+    "compactJson": true,
+    "observed": {
+      "budgetsCharged": {}
+    }
+  },
+  "plan-draft no-proof malformed-json": {
+    "status": 403,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 403,
+      "code": "Admin.RequestRejected",
+      "title": "The request was refused. Reload the page and try again.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/403"
+    },
+    "compactJson": true,
+    "observed": {
+      "budgetsCharged": {}
+    }
+  },
+  "plan-draft valid-proof malformed-json": {
+    "status": 403,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 403,
+      "code": "Catalogue.AccessDenied",
+      "title": "Only a Licensing Manager can draft plans.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/403"
+    },
+    "compactJson": true,
+    "observed": {
+      "budgetsCharged": {}
+    }
+  },
+  "plan-publish foreign-origin malformed-json": {
+    "status": 403,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 403,
+      "code": "Admin.RequestRejected",
+      "title": "The request was refused. Reload the page and try again.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/403"
+    },
+    "compactJson": true,
+    "observed": {
+      "budgetsCharged": {}
+    }
+  },
+  "plan-publish foreign-origin valid-proof malformed-json": {
+    "status": 403,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 403,
+      "code": "Admin.RequestRejected",
+      "title": "The request was refused. Reload the page and try again.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/403"
+    },
+    "compactJson": true,
+    "observed": {
+      "budgetsCharged": {}
+    }
+  },
+  "plan-publish no-proof malformed-json": {
+    "status": 403,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 403,
+      "code": "Admin.RequestRejected",
+      "title": "The request was refused. Reload the page and try again.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/403"
+    },
+    "compactJson": true,
+    "observed": {
+      "budgetsCharged": {}
+    }
+  },
+  "plan-publish valid-proof malformed-json": {
+    "status": 400,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 400,
+      "code": "Catalogue.DraftInvalid",
+      "title": "The draft could not be read. Check every field.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/400"
+    },
+    "compactJson": true,
+    "observed": {
+      "budgetsCharged": {}
+    }
+  },
+  "recovery-code foreign-origin malformed-json": {
+    "status": 403,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 403,
+      "code": "Admin.RequestRejected",
+      "title": "The request was refused. Reload the page and try again.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/403"
+    },
+    "compactJson": true,
+    "observed": {
+      "budgetsCharged": {}
+    }
+  },
+  "recovery-code foreign-origin valid-proof malformed-json": {
+    "status": 403,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 403,
+      "code": "Admin.RequestRejected",
+      "title": "The request was refused. Reload the page and try again.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/403"
+    },
+    "compactJson": true,
+    "observed": {
+      "budgetsCharged": {}
+    }
+  },
+  "recovery-code no-proof malformed-json": {
+    "status": 403,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 403,
+      "code": "Admin.RequestRejected",
+      "title": "The request was refused. Reload the page and try again.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/403"
+    },
+    "compactJson": true,
+    "observed": {
+      "budgetsCharged": {}
+    }
+  },
+  "recovery-code valid-proof malformed-json": {
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 401,
+      "code": "Admin.RecoveryRefused",
+      "title": "The recovery details could not be verified.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/401"
+    },
+    "compactJson": true,
+    "observed": {
+      "budgetsCharged": {
+        "sign-in-attempts": 2
+      }
+    }
+  },
+  "recovery-continue foreign-origin malformed-json": {
+    "status": 403,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 403,
+      "code": "Admin.RequestRejected",
+      "title": "The request was refused. Reload the page and try again.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/403"
+    },
+    "compactJson": true,
+    "observed": {
+      "budgetsCharged": {}
+    }
+  },
+  "recovery-continue foreign-origin valid-proof malformed-json": {
+    "status": 403,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 403,
+      "code": "Admin.RequestRejected",
+      "title": "The request was refused. Reload the page and try again.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/403"
+    },
+    "compactJson": true,
+    "observed": {
+      "budgetsCharged": {}
+    }
+  },
+  "recovery-continue no-proof malformed-json": {
+    "status": 403,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 403,
+      "code": "Admin.RequestRejected",
+      "title": "The request was refused. Reload the page and try again.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/403"
+    },
+    "compactJson": true,
+    "observed": {
+      "budgetsCharged": {}
+    }
+  },
+  "recovery-continue valid-proof malformed-json": {
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 401,
+      "code": "Admin.RecoveryRefused",
+      "title": "The recovery details could not be verified.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/401"
+    },
+    "compactJson": true,
+    "observed": {
+      "budgetsCharged": {
+        "sign-in-attempts": 2
+      }
+    }
+  },
+  "recovery-reset foreign-origin malformed-json": {
+    "status": 403,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 403,
+      "code": "Admin.RequestRejected",
+      "title": "The request was refused. Reload the page and try again.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/403"
+    },
+    "compactJson": true,
+    "observed": {
+      "budgetsCharged": {}
+    }
+  },
+  "recovery-reset foreign-origin valid-proof malformed-json": {
+    "status": 403,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 403,
+      "code": "Admin.RequestRejected",
+      "title": "The request was refused. Reload the page and try again.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/403"
+    },
+    "compactJson": true,
+    "observed": {
+      "budgetsCharged": {}
+    }
+  },
+  "recovery-reset no-proof malformed-json": {
+    "status": 403,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 403,
+      "code": "Admin.RequestRejected",
+      "title": "The request was refused. Reload the page and try again.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/403"
+    },
+    "compactJson": true,
+    "observed": {
+      "budgetsCharged": {}
+    }
+  },
+  "recovery-reset valid-proof malformed-json": {
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 401,
+      "code": "Admin.RecoveryRefused",
+      "title": "The recovery details could not be verified.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/401"
+    },
+    "compactJson": true,
+    "observed": {
+      "budgetsCharged": {
+        "sign-in-attempts": 2
+      }
+    }
+  },
+  "recovery-review foreign-origin malformed-json": {
+    "status": 403,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 403,
+      "code": "Admin.RequestRejected",
+      "title": "The request was refused. Reload the page and try again.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/403"
+    },
+    "compactJson": true,
+    "observed": {
+      "budgetsCharged": {}
+    }
+  },
+  "recovery-review foreign-origin valid-proof malformed-json": {
+    "status": 403,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 403,
+      "code": "Admin.RequestRejected",
+      "title": "The request was refused. Reload the page and try again.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/403"
+    },
+    "compactJson": true,
+    "observed": {
+      "budgetsCharged": {}
+    }
+  },
+  "recovery-review no-proof malformed-json": {
+    "status": 403,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 403,
+      "code": "Admin.RequestRejected",
+      "title": "The request was refused. Reload the page and try again.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/403"
+    },
+    "compactJson": true,
+    "observed": {
+      "budgetsCharged": {}
+    }
+  },
+  "recovery-review valid-proof malformed-json": {
+    "status": 400,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 400,
+      "code": "Admin.RecoveryReviewInvalid",
+      "title": "Select the reason and verification, enter the evidence reference and confirm the review.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/400"
+    },
+    "compactJson": true,
+    "observed": {
+      "budgetsCharged": {
+        "sign-in-attempts": 2
+      }
+    }
+  },
+  "refresh foreign-origin malformed-json": {
+    "status": 403,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 403,
+      "code": "Admin.RequestRejected",
+      "title": "The request was refused. Reload the page and try again.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/403"
+    },
+    "compactJson": true,
+    "observed": {
+      "budgetsCharged": {}
+    }
+  },
+  "refresh foreign-origin valid-proof malformed-json": {
+    "status": 403,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 403,
+      "code": "Admin.RequestRejected",
+      "title": "The request was refused. Reload the page and try again.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/403"
+    },
+    "compactJson": true,
+    "observed": {
+      "budgetsCharged": {}
+    }
+  },
+  "refresh no-proof malformed-json": {
+    "status": 403,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 403,
+      "code": "Admin.RequestRejected",
+      "title": "The request was refused. Reload the page and try again.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/403"
+    },
+    "compactJson": true,
+    "observed": {
+      "budgetsCharged": {}
+    }
+  },
+  "refresh valid-proof malformed-json": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8",
+      "set-cookie": [
+        "__Host-InteliBill.Admin.Access={value}; max-age=900; path=/; secure; samesite=strict; httponly",
+        "__Host-InteliBill.Admin.Refresh={value}; max-age=43200; path=/; secure; samesite=strict; httponly"
+      ]
+    },
+    "body": {
+      "accessExpiresAt": "2026-11-14T12:15:30+00:00"
+    },
+    "compactJson": false,
+    "observed": {
+      "budgetsCharged": {}
+    }
+  },
+  "session-revoke foreign-origin malformed-json": {
+    "status": 403,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 403,
+      "code": "Admin.RequestRejected",
+      "title": "The request was refused. Reload the page and try again.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/403"
+    },
+    "compactJson": true,
+    "observed": {
+      "budgetsCharged": {}
+    }
+  },
+  "session-revoke foreign-origin valid-proof malformed-json": {
+    "status": 403,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 403,
+      "code": "Admin.RequestRejected",
+      "title": "The request was refused. Reload the page and try again.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/403"
+    },
+    "compactJson": true,
+    "observed": {
+      "budgetsCharged": {}
+    }
+  },
+  "session-revoke no-proof malformed-json": {
+    "status": 403,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 403,
+      "code": "Admin.RequestRejected",
+      "title": "The request was refused. Reload the page and try again.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/403"
+    },
+    "compactJson": true,
+    "observed": {
+      "budgetsCharged": {}
+    }
+  },
+  "session-revoke valid-proof malformed-json": {
+    "status": 400,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 400,
+      "code": "Admin.SessionReasonRequired",
+      "title": "Select a device revocation reason.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/400"
+    },
+    "compactJson": true,
+    "observed": {
+      "budgetsCharged": {}
+    }
+  },
+  "sign-in foreign-origin malformed-json": {
+    "status": 403,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 403,
+      "code": "Admin.RequestRejected",
+      "title": "The request was refused. Reload the page and try again.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/403"
+    },
+    "compactJson": true,
+    "observed": {
+      "budgetsCharged": {}
+    }
+  },
+  "sign-in foreign-origin valid-proof malformed-json": {
+    "status": 403,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 403,
+      "code": "Admin.RequestRejected",
+      "title": "The request was refused. Reload the page and try again.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/403"
+    },
+    "compactJson": true,
+    "observed": {
+      "budgetsCharged": {}
+    }
+  },
+  "sign-in no-proof malformed-json": {
+    "status": 403,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 403,
+      "code": "Admin.RequestRejected",
+      "title": "The request was refused. Reload the page and try again.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/403"
+    },
+    "compactJson": true,
+    "observed": {
+      "budgetsCharged": {}
+    }
+  },
+  "sign-in valid-proof malformed-json": {
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 401,
+      "code": "Admin.InvalidSignIn",
+      "title": "The sign-in details could not be verified.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/401"
+    },
+    "compactJson": true,
+    "observed": {
+      "budgetsCharged": {
+        "sign-in-attempts": 2
+      }
+    }
+  },
+  "sign-out foreign-origin malformed-json": {
+    "status": 403,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 403,
+      "code": "Admin.RequestRejected",
+      "title": "The request was refused. Reload the page and try again.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/403"
+    },
+    "compactJson": true,
+    "observed": {
+      "budgetsCharged": {}
+    }
+  },
+  "sign-out foreign-origin valid-proof malformed-json": {
+    "status": 403,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 403,
+      "code": "Admin.RequestRejected",
+      "title": "The request was refused. Reload the page and try again.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/403"
+    },
+    "compactJson": true,
+    "observed": {
+      "budgetsCharged": {}
+    }
+  },
+  "sign-out no-proof malformed-json": {
+    "status": 403,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 403,
+      "code": "Admin.RequestRejected",
+      "title": "The request was refused. Reload the page and try again.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/403"
+    },
+    "compactJson": true,
+    "observed": {
+      "budgetsCharged": {}
+    }
+  },
+  "sign-out valid-proof malformed-json": {
+    "status": 204,
+    "headers": {
+      "cache-control": "no-store",
+      "set-cookie": [
+        "__Host-InteliBill.Admin.Access=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/; secure; samesite=strict; httponly",
+        "__Host-InteliBill.Admin.Refresh=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/; secure; samesite=strict; httponly"
+      ]
+    },
+    "body": null,
+    "observed": {
+      "budgetsCharged": {}
+    }
+  },
+  "trial-policy-draft foreign-origin malformed-json": {
+    "status": 403,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 403,
+      "code": "Admin.RequestRejected",
+      "title": "The request was refused. Reload the page and try again.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/403"
+    },
+    "compactJson": true,
+    "observed": {
+      "budgetsCharged": {}
+    }
+  },
+  "trial-policy-draft foreign-origin valid-proof malformed-json": {
+    "status": 403,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 403,
+      "code": "Admin.RequestRejected",
+      "title": "The request was refused. Reload the page and try again.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/403"
+    },
+    "compactJson": true,
+    "observed": {
+      "budgetsCharged": {}
+    }
+  },
+  "trial-policy-draft no-proof malformed-json": {
+    "status": 403,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 403,
+      "code": "Admin.RequestRejected",
+      "title": "The request was refused. Reload the page and try again.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/403"
+    },
+    "compactJson": true,
+    "observed": {
+      "budgetsCharged": {}
+    }
+  },
+  "trial-policy-draft valid-proof malformed-json": {
+    "status": 403,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 403,
+      "code": "Catalogue.AccessDenied",
+      "title": "Only a Licensing Manager can draft plans.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/403"
+    },
+    "compactJson": true,
+    "observed": {
+      "budgetsCharged": {}
+    }
+  }
+}

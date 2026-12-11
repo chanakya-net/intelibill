@@ -1,4 +1,6 @@
 using System.Globalization;
+using JasperFx;
+using JasperFx.CodeGeneration;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -49,6 +51,18 @@ internal static class HostProbes
             services.AddHostedService<WorkerProbe>();
             services.ConfigureOpenTelemetryTracerProvider(tracing => tracing.SetSampler(new AlwaysOnSampler()).AddProcessor(spans));
         });
+
+    internal static void ConfigureHandlerLoading(IServiceCollection services)
+    {
+        // Testing uses the Production profile; cold test builds have no generated handlers.
+        if (Environment.GetEnvironmentVariable("INTEGRATION_TEST_PREGENERATED_HANDLERS") == "1")
+            return;
+        services.CritterStackDefaults(options =>
+        {
+            options.Production.GeneratedCodeMode = TypeLoadMode.Dynamic;
+            options.Production.AssertAllPreGeneratedTypesExist = false;
+        });
+    }
 
     internal static HttpClient HttpsClient<T>(WebApplicationFactory<T> factory)
         where T : class =>
@@ -116,6 +130,7 @@ internal sealed class MerchantHost(NpgsqlConnectionStringBuilder runtime, bool m
             foreach (var worker in workers)
                 services.Remove(worker);
         });
+        builder.ConfigureTestServices(HostProbes.ConfigureHandlerLoading);
         HostProbes.Install(builder, Sink, Spans);
     }
 
@@ -148,6 +163,7 @@ internal sealed class LicensingHost(NpgsqlConnectionStringBuilder runtime, bool 
             settings["Observability:Logging:MinimumLevel"] = minimumLevel;
             configuration.AddInMemoryCollection(settings);
         });
+        builder.ConfigureTestServices(HostProbes.ConfigureHandlerLoading);
         HostProbes.Install(builder, Sink, Spans);
     }
 }

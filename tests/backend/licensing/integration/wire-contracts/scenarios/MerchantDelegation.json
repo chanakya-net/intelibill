@@ -1,0 +1,841 @@
+{
+  "account access": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "accountId": "{guid1}",
+      "actions": [
+        "billing.account.read"
+      ]
+    },
+    "compactJson": true,
+    "request": "GET /internal/licensing/v1/customer/accounts/{id}/access"
+  },
+  "account access proof replayed": {
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 401,
+      "code": "Billing.DelegationReplayed",
+      "title": "The billing delegation has already been used.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/401"
+    },
+    "compactJson": true
+  },
+  "account change stamps": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "catalogue": "{stamp}",
+      "account": "{stamp}",
+      "memberships": null
+    },
+    "compactJson": true
+  },
+  "account created": {
+    "status": 201,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "accountId": "{guid1}",
+      "name": "Delegation Golden Payer",
+      "role": "Owner",
+      "createdAt": "{instant}",
+      "reference": "ACC-{reference}"
+    },
+    "compactJson": false,
+    "request": "POST /internal/licensing/v1/customer/accounts"
+  },
+  "account created for members": {
+    "status": 201,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "accountId": "{guid1}",
+      "name": "Delegation Golden Payer",
+      "role": "Owner",
+      "createdAt": "{instant}",
+      "reference": "ACC-{reference}"
+    },
+    "compactJson": false,
+    "request": "POST /internal/licensing/v1/customer/accounts"
+  },
+  "account creation proof replayed": {
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 401,
+      "code": "Billing.DelegationReplayed",
+      "title": "The billing delegation has already been used.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/401"
+    },
+    "compactJson": true
+  },
+  "account creation replayed": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "accountId": "{guid1}",
+      "name": "Delegation Golden Payer",
+      "role": "Owner",
+      "createdAt": "{instant}",
+      "reference": "ACC-{reference}"
+    },
+    "compactJson": false,
+    "request": "POST /internal/licensing/v1/customer/accounts"
+  },
+  "account subscriptions": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "schemaVersion": 1,
+      "accountId": "{guid1}",
+      "evaluatedAt": "{instant}",
+      "items": [
+        {
+          "status": {
+            "termId": "{guid2}",
+            "state": "Active",
+            "evidenceState": "Complete",
+            "basis": "Trial",
+            "billingPeriod": null,
+            "timeZone": "Asia/Kolkata",
+            "startsAt": "{instant}",
+            "paidThrough": "{instant}",
+            "graceEndsAt": null,
+            "accessEndsAt": "{instant}",
+            "nextDeadline": "{instant}",
+            "nextPeriodEndsAt": null,
+            "coverageMode": "Independent",
+            "purchasedCapacity": 1,
+            "memberAllowance": 5,
+            "sourceReference": "shop-trial/1",
+            "developmentFixture": true,
+            "commercial": null
+          },
+          "coveredShops": [
+            {
+              "shopId": "{guid3}",
+              "shopName": "Status Fixture Shop",
+              "synchronization": {
+                "state": "Pending",
+                "delivery": "Queued",
+                "savedAccountRevision": 1,
+                "savedShopRevision": 2,
+                "savedVerifiedAt": "{instant}",
+                "appliedAccountRevision": null,
+                "appliedShopRevision": null,
+                "lastSynchronizedAt": null,
+                "attention": null
+              }
+            }
+          ],
+          "coveredShopCount": 1
+        }
+      ],
+      "nextCursor": null,
+      "observeOnly": true,
+      "entitlementSynchronization": "Pending",
+      "paymentVerification": "NotAvailable"
+    },
+    "compactJson": false,
+    "request": "GET /internal/licensing/v1/customer/accounts/{id}/subscriptions"
+  },
+  "account subscriptions after": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "schemaVersion": 1,
+      "accountId": "{guid1}",
+      "evaluatedAt": "{instant}",
+      "items": [],
+      "nextCursor": null,
+      "observeOnly": true,
+      "entitlementSynchronization": "NotAvailable",
+      "paymentVerification": "NotAvailable"
+    },
+    "compactJson": false,
+    "request": "GET /internal/licensing/v1/customer/accounts/{id}/subscriptions/after/{id}"
+  },
+  "accounts listed": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "accounts": [
+        {
+          "accountId": "{guid1}",
+          "name": "Delegation Golden Payer",
+          "role": "Owner",
+          "createdAt": "{instant}",
+          "reference": "ACC-{reference}"
+        }
+      ],
+      "nextCursor": null
+    },
+    "compactJson": false,
+    "request": "GET /internal/licensing/v1/customer/accounts"
+  },
+  "accounts listed after": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "accounts": [],
+      "nextCursor": null
+    },
+    "compactJson": true,
+    "request": "GET /internal/licensing/v1/customer/accounts/after/{id}"
+  },
+  "affiliation read by the shop owner": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "requestId": "{guid1}",
+      "accountId": "{guid2}",
+      "accountName": "Delegation Golden Payer",
+      "shopId": "{guid3}",
+      "term": null,
+      "expiresAt": "{instant}",
+      "status": "AwaitingConsent",
+      "shopName": null,
+      "ownerName": null,
+      "appliedAt": null
+    },
+    "compactJson": false,
+    "request": "GET /internal/licensing/v1/customer/accounts/{id}/affiliations/{id}/{id}/owner"
+  },
+  "affiliation requested": {
+    "status": 201,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "requestId": "{guid1}",
+      "accountId": "{guid2}",
+      "accountName": "Delegation Golden Payer",
+      "shopId": "{guid3}",
+      "term": null,
+      "expiresAt": "{instant}",
+      "status": "AwaitingConsent",
+      "shopName": null,
+      "ownerName": null,
+      "appliedAt": null
+    },
+    "compactJson": false,
+    "request": "POST /internal/licensing/v1/customer/accounts/{id}/affiliations"
+  },
+  "affiliations listed": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "accountId": "{guid1}",
+      "accountName": "Delegation Golden Payer",
+      "requests": [
+        {
+          "requestId": "{guid2}",
+          "accountId": "{guid1}",
+          "accountName": "Delegation Golden Payer",
+          "shopId": "{guid3}",
+          "term": null,
+          "expiresAt": "{instant}",
+          "status": "AwaitingConsent",
+          "shopName": null,
+          "ownerName": null,
+          "appliedAt": null
+        }
+      ],
+      "terms": []
+    },
+    "compactJson": false,
+    "request": "GET /internal/licensing/v1/customer/accounts/{id}/affiliations"
+  },
+  "catalogue change stamps": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "catalogue": "{stamp}",
+      "account": null,
+      "memberships": "{stamp}"
+    },
+    "compactJson": true
+  },
+  "invitation accepted #1": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "token": "{secret}",
+      "revision": 1
+    },
+    "compactJson": true,
+    "request": "POST /internal/licensing/v1/customer/invitations/{id}/proof"
+  },
+  "invitation accepted #2": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "accountId": "{guid1}",
+      "name": "Delegation Golden Payer",
+      "role": "Manager",
+      "createdAt": "{instant}",
+      "reference": "ACC-{reference}"
+    },
+    "compactJson": false,
+    "request": "POST /internal/licensing/v1/customer/invitations/{id}/accept"
+  },
+  "invitation inbox": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "invitations": [
+        {
+          "invitationId": "{guid1}",
+          "accountId": "{guid2}",
+          "accountName": "Delegation Golden Payer",
+          "revision": 1,
+          "expiresAt": "{instant}"
+        }
+      ],
+      "nextCursor": null
+    },
+    "compactJson": false,
+    "request": "GET /internal/licensing/v1/customer/invitations"
+  },
+  "invitation inbox after": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "invitations": [],
+      "nextCursor": null
+    },
+    "compactJson": true,
+    "request": "GET /internal/licensing/v1/customer/invitations/after/{id}"
+  },
+  "invitation issued #1": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "ownerRevision": 1
+    },
+    "compactJson": true,
+    "request": "GET /internal/licensing/v1/customer/accounts/{id}/invitations/owner"
+  },
+  "invitation issued #2": {
+    "status": 202,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "operationKey": "{guid1}"
+    },
+    "compactJson": true,
+    "request": "POST /internal/licensing/v1/customer/accounts/{id}/invitations"
+  },
+  "manager removed": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "accountId": "{guid1}",
+      "memberId": "{guid2}",
+      "operationKey": "{guid3}",
+      "status": "Removed",
+      "revision": 2,
+      "removedAt": "{instant}"
+    },
+    "compactJson": false,
+    "request": "POST /internal/licensing/v1/customer/accounts/{id}/members/{id}/remove"
+  },
+  "member lookup #1": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "ownerRevision": 1
+    },
+    "compactJson": true,
+    "request": "GET /internal/licensing/v1/customer/accounts/{id}/invitations/owner"
+  },
+  "member lookup #2": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "member": {
+        "memberId": "{guid1}",
+        "role": "Manager",
+        "revision": 1,
+        "isCurrent": false,
+        "reference": "MEM-{reference}",
+        "displayName": "Golden Manager"
+      }
+    },
+    "compactJson": true,
+    "request": "POST /internal/licensing/v1/customer/accounts/{id}/members/lookup"
+  },
+  "member name edited": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "memberId": "{guid1}",
+      "role": "Manager",
+      "revision": 1,
+      "isCurrent": true,
+      "reference": "MEM-{reference}",
+      "displayName": "Golden Manager"
+    },
+    "compactJson": true,
+    "request": "POST /internal/licensing/v1/customer/accounts/{id}/members/me/name"
+  },
+  "ownership acceptance recovered": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "operationKey": "{guid1}",
+      "accountId": "{guid2}",
+      "transferId": "{guid3}",
+      "effectiveAt": "{instant}",
+      "role": "Owner"
+    },
+    "compactJson": false,
+    "request": "GET /internal/licensing/v1/customer/ownership-transfer-operations/accept/{id}"
+  },
+  "ownership accepted": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "operationKey": "{guid1}",
+      "accountId": "{guid2}",
+      "transferId": "{guid3}",
+      "effectiveAt": "{instant}",
+      "role": "Owner"
+    },
+    "compactJson": false,
+    "request": "POST /internal/licensing/v1/customer/ownership-transfers/{id}/accept"
+  },
+  "ownership inbox": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "transfers": [
+        {
+          "transferId": "{guid1}",
+          "accountId": "{guid2}",
+          "accountName": "Delegation Golden Payer",
+          "ownerActorId": "{guid3}",
+          "recipientActorId": "{guid4}",
+          "revision": 1,
+          "responsibilityPolicyVersion": "prospective-billing-owner/1",
+          "expiresAt": "{instant}",
+          "ownerReference": null,
+          "ownerDisplayName": null
+        }
+      ],
+      "nextCursor": null
+    },
+    "compactJson": false,
+    "request": "GET /internal/licensing/v1/customer/ownership-transfers"
+  },
+  "ownership inbox after": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "transfers": [],
+      "nextCursor": null
+    },
+    "compactJson": true,
+    "request": "GET /internal/licensing/v1/customer/ownership-transfers/after/{id}"
+  },
+  "ownership issue recovered": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "operationKey": "{guid1}"
+    },
+    "compactJson": true,
+    "request": "GET /internal/licensing/v1/customer/ownership-transfer-operations/issue/{id}"
+  },
+  "ownership preview": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "transferId": "{guid1}",
+      "accountId": "{guid2}",
+      "accountName": "Delegation Golden Payer",
+      "ownerActorId": "{guid3}",
+      "recipientActorId": "{guid4}",
+      "revision": 1,
+      "responsibilityPolicyVersion": "prospective-billing-owner/1",
+      "expiresAt": "{instant}",
+      "ownerReference": null,
+      "ownerDisplayName": null
+    },
+    "compactJson": false,
+    "request": "GET /internal/licensing/v1/customer/ownership-transfers/{id}"
+  },
+  "ownership transfer issued #1": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "ownerRevision": 1
+    },
+    "compactJson": true,
+    "request": "GET /internal/licensing/v1/customer/accounts/{id}/invitations/owner"
+  },
+  "ownership transfer issued #2": {
+    "status": 202,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "operationKey": "{guid1}"
+    },
+    "compactJson": true,
+    "request": "POST /internal/licensing/v1/customer/accounts/{id}/ownership-transfers"
+  },
+  "plan version": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "terms": {
+        "planId": "{guid1}",
+        "versionId": "{guid2}",
+        "versionNumber": 1,
+        "kind": "multi-shop",
+        "name": "Local growth",
+        "monthlyPricePaise": 12000,
+        "annualPricePaise": 120000,
+        "includedShops": 3,
+        "membersPerShop": 5,
+        "extraShopsOffered": true,
+        "extraShopMonthlyPricePaise": 15000,
+        "extraShopAnnualPricePaise": 150000,
+        "customerTermsVersion": "customer-local-1",
+        "refundPolicyVersion": "refund-local-1",
+        "trialPolicy": {
+          "versionId": "{guid3}",
+          "versionNumber": 1,
+          "durationDays": 14,
+          "activeMemberCap": 5,
+          "maxConcurrentTrialShops": 1,
+          "trialTermsVersion": "trial-local-1",
+          "developmentFixture": true
+        },
+        "developmentFixture": true,
+        "schemaVersion": 1,
+        "currency": "INR",
+        "priceBasis": "TaxInclusiveFinal",
+        "termCalendar": "CalendarMonthOrYear",
+        "billingTimeZone": "Asia/Kolkata",
+        "eligiblePaidGraceDays": 7,
+        "graceExclusions": [
+          "Trial",
+          "Complimentary",
+          "Temporary",
+          "ScheduledCancellation",
+          "Suspension"
+        ],
+        "paymentConfirmationIsTaxInvoice": false
+      },
+      "availableForNewPurchase": true
+    },
+    "compactJson": true,
+    "request": "GET /internal/licensing/v1/customer/plans/versions/{id}"
+  },
+  "plans": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "items": [
+        {
+          "planId": "{guid1}",
+          "versionId": "{guid2}",
+          "versionNumber": 1,
+          "kind": "multi-shop",
+          "name": "Local growth",
+          "monthlyPricePaise": 12000,
+          "annualPricePaise": 120000,
+          "includedShops": 3,
+          "membersPerShop": 5,
+          "extraShopsOffered": true,
+          "extraShopMonthlyPricePaise": 15000,
+          "extraShopAnnualPricePaise": 150000,
+          "customerTermsVersion": "customer-local-1",
+          "refundPolicyVersion": "refund-local-1",
+          "trialPolicy": {
+            "versionId": "{guid3}",
+            "versionNumber": 1,
+            "durationDays": 14,
+            "activeMemberCap": 5,
+            "maxConcurrentTrialShops": 1,
+            "trialTermsVersion": "trial-local-1",
+            "developmentFixture": true
+          },
+          "developmentFixture": true,
+          "schemaVersion": 1,
+          "currency": "INR",
+          "priceBasis": "TaxInclusiveFinal",
+          "termCalendar": "CalendarMonthOrYear",
+          "billingTimeZone": "Asia/Kolkata",
+          "eligiblePaidGraceDays": 7,
+          "graceExclusions": [
+            "Trial",
+            "Complimentary",
+            "Temporary",
+            "ScheduledCancellation",
+            "Suspension"
+          ],
+          "paymentConfirmationIsTaxInvoice": false
+        }
+      ],
+      "nextCursor": null
+    },
+    "compactJson": true,
+    "request": "GET /internal/licensing/v1/customer/plans"
+  },
+  "plans after": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "items": [],
+      "nextCursor": null
+    },
+    "compactJson": true,
+    "request": "GET /internal/licensing/v1/customer/plans/after/{id}"
+  },
+  "roster": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "accountName": "Delegation Golden Payer",
+      "members": [
+        {
+          "memberId": "{guid1}",
+          "role": "Owner",
+          "revision": 1,
+          "isCurrent": true,
+          "reference": "MEM-{reference}",
+          "displayName": null
+        }
+      ],
+      "nextCursor": null,
+      "ownerRevision": 1
+    },
+    "compactJson": true,
+    "request": "GET /internal/licensing/v1/customer/accounts/{id}/members"
+  },
+  "roster after": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "accountName": "Delegation Golden Payer",
+      "members": [],
+      "nextCursor": null,
+      "ownerRevision": 1
+    },
+    "compactJson": true,
+    "request": "GET /internal/licensing/v1/customer/accounts/{id}/members/after/{id}"
+  },
+  "shop status": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "schemaVersion": 1,
+      "shopId": "{guid1}",
+      "evaluatedAt": "{instant}",
+      "state": "Active",
+      "term": {
+        "termId": "{guid2}",
+        "state": "Active",
+        "evidenceState": "Complete",
+        "basis": "Trial",
+        "billingPeriod": null,
+        "timeZone": "Asia/Kolkata",
+        "startsAt": "{instant}",
+        "paidThrough": "{instant}",
+        "graceEndsAt": null,
+        "accessEndsAt": "{instant}",
+        "nextDeadline": "{instant}",
+        "nextPeriodEndsAt": null,
+        "coverageMode": "Independent",
+        "purchasedCapacity": 1,
+        "memberAllowance": 5,
+        "sourceReference": "shop-trial/1",
+        "developmentFixture": true,
+        "commercial": null
+      },
+      "accountId": null,
+      "observeOnly": true,
+      "entitlementSynchronization": "Pending",
+      "paymentVerification": "NotAvailable",
+      "synchronization": {
+        "state": "Pending",
+        "delivery": "Queued",
+        "savedAccountRevision": 1,
+        "savedShopRevision": 2,
+        "savedVerifiedAt": "{instant}",
+        "appliedAccountRevision": null,
+        "appliedShopRevision": null,
+        "lastSynchronizedAt": null,
+        "attention": null
+      }
+    },
+    "compactJson": false,
+    "request": "GET /internal/licensing/v1/customer/shops/{id}/status"
+  },
+  "trial consent delivered": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "eventId": "{guid1}",
+      "status": "Applied",
+      "reason": null
+    },
+    "compactJson": true,
+    "request": "POST /internal/licensing/v1/customer/shop-trial-consents"
+  },
+  "trial consent delivered (exact bytes)": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": "{\"eventId\":\"{guid1}\",\"status\":\"Applied\",\"reason\":null}"
+  },
+  "trial preview": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "shopId": "{guid1}",
+      "policy": {
+        "policyId": "{guid2}",
+        "policyRevision": 2,
+        "termsVersion": "trial-local-1",
+        "memberCap": 5,
+        "accountTrialCap": 1,
+        "developmentFixture": true
+      },
+      "eligible": true,
+      "reason": null,
+      "evaluatedAt": "{instant}",
+      "prospectiveEnd": "{instant}",
+      "activeMembers": null
+    },
+    "compactJson": false,
+    "request": "GET /internal/licensing/v1/customer/shops/{id}/trial"
+  }
+}

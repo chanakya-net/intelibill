@@ -15,7 +15,7 @@ Checkout quotes carry the frozen old price, unused credit and new full price whe
 |---|---|
 | `Intelibill.Shared.Contracts/V1/` | Versioned DTOs, paths, limits and validation shared by both services (`*V1` types). |
 | `Intelibill.Shared.Security/` | Password hashing, opaque tokens, signed service assertions, entitlement transport options. |
-| `Intelibill.Shared.Web/` | Safe errors and logging, span scrubbing, private integration requests, lock timeouts, the leased HTTP outbox. |
+| `Intelibill.Shared.Web/` | Safe errors and logging, span scrubbing, private integration requests, lock timeouts, the leased HTTP outbox, the shared Wolverine setup. |
 | `../../../tests/backend/shared/` | The two consumer regression test projects, plus helper source files linked into the merchant and licensing test projects. |
 
 ## Build
@@ -39,6 +39,10 @@ dotnet test tests/backend/shared/SafeDiagnosticsConsumerRegressionTests   # Shar
 dotnet test tests/backend/shared/SharedSecurityConsumerRegressionTests   # Shared.Security / Contracts: hashing, tokens, boundaries
 ```
 
+Consumer test factories compile handlers at run time in cold builds, including under Testing. Set
+`INTEGRATION_TEST_PREGENERATED_HANDLERS=1` only when the API assemblies were built with generated handlers.
+This test-only override does not change the production host's missing-handler refusal.
+
 The merchant API unit tests (`Logging/` and `Middleware/ExceptionHandlingMiddlewareTests.cs` in
 `Intelibill.Api.Unit.Tests`) also cover `Shared.Web` types.
 
@@ -56,3 +60,7 @@ The merchant API unit tests (`Logging/` and `Middleware/ExceptionHandlingMiddlew
   response more informative; see the invariants in the architecture doc.
 - Adding a shared project means adding it to all three `.slnx` files and to the restore `COPY`
   lines of the `Dockerfile` and `Dockerfile.migrate` of both backends.
+
+The shared Wolverine setup uses the built-in message-failure log-level policy: detailed handler logs and exception
+span events are suppressed, while queued error-queue summaries still pass through redaction. Handlers compile at run
+time only in Development; every other environment requires pre-generated code in its own API assembly.

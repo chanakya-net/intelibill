@@ -30,7 +30,10 @@
 #                       the root solution, .dockerignore
 #
 # The consumer regression suites in tests/backend/shared run with the merchant
-# or licensing suite. Documentation never selects anything.
+# or licensing suite. A test source file directly in tests/backend/shared is
+# compiled into both integration projects, so it selects both backend suites.
+# The licensing unit, integration and acceptance projects all sit under
+# tests/backend/licensing and run with the licensing suite. Documentation never selects anything.
 set -euo pipefail
 
 merchant_backend=false
@@ -82,7 +85,14 @@ classify() {
       merchant_backend=true
       merchant_web=true
       ;;
+    # Files linked into the merchant and licensing integration projects (IntegrationTestRuntime.cs,
+    # RouteInventoryRows.cs and the like) sit directly in tests/backend/shared and compile into both suites.
+    tests/backend/shared/*/*)
+      shared_regressions=true
+      ;;
     tests/backend/shared/*)
+      merchant_backend=true
+      licensing_backend=true
       shared_regressions=true
       ;;
     src/frontend/shared/* | package.json | bun.lock)

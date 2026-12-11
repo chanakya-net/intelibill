@@ -2,6 +2,7 @@ using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using ErrorOr;
 using Intelibill.Licensing.Application.Billing;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Licensing.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -200,7 +201,7 @@ internal sealed class BillingDelegationFixture(
             Guid actorId,
             string action,
             CancellationToken cancellationToken) =>
-            Task.FromResult<ErrorOr<Success>>(BillingDelegationErrors.MembershipUnavailable);
+            Task.FromResult<ErrorOr<Success>>(Errors.Billing.MembershipUnavailable);
     }
 
     private sealed class FixtureBillingAuthority(
@@ -220,7 +221,7 @@ internal sealed class BillingDelegationFixture(
                 FOR SHARE
                 """).ToListAsync(cancellationToken);
             if (members is not [true])
-                return BillingDelegationErrors.Denied;
+                return Errors.Billing.AccountAccessDenied;
 
             if (gate is not null)
                 await gate.ArriveAsync(cancellationToken);

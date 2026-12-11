@@ -1,6 +1,7 @@
 using System.Data;
 using System.Security.Cryptography;
 using ErrorOr;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Licensing.Application.Notifications;
 using Intelibill.Licensing.Infrastructure.Billing;
 using Intelibill.Shared.Contracts.V1;
@@ -22,7 +23,7 @@ internal sealed partial class BillingContactStore
     {
         var row = await LockContactForAccountAsync(accountId, contactId, ct);
         if (row is null)
-            return NotificationErrors.ContactNotFound;
+            return Errors.Notifications.ContactNotFound;
 
         return await RevokeLockedAsync(row, ActionOwnerRevoke, ownerActorId, operationKey, now, ct);
     }
@@ -36,17 +37,17 @@ internal sealed partial class BillingContactStore
     {
         var accountId = await ResolveHolderAccountAsync(actorId, contactId, ct);
         if (accountId is not { } targetAccount)
-            return NotificationErrors.ContactNotFound;
+            return Errors.Notifications.ContactNotFound;
 
         await EnterAccountLockAsync(targetAccount, ct);
         var row = await LockContactForAccountAsync(targetAccount, contactId, ct);
         if (row is null || row.MerchantUserId != actorId)
-            return NotificationErrors.ContactNotFound;
+            return Errors.Notifications.ContactNotFound;
 
         var normalizedEmail = NotificationPlanner.NormalizeEmail(request.VerifiedEmail!);
         var emailHash = NotificationDestinationProtector.HashEmail(normalizedEmail);
         if (!CryptographicOperations.FixedTimeEquals(row.DestinationHash, emailHash))
-            return NotificationErrors.ContactProofInvalid;
+            return Errors.Notifications.ContactProofInvalid;
 
         var localeToken = NormalizeRequestedLocaleToken(request.Locale);
         var payloadHash = HashOperationPayload(
@@ -92,7 +93,7 @@ internal sealed partial class BillingContactStore
         catch (Exception error) when (error is NpgsqlException or TimeoutException)
         {
             ct.ThrowIfCancellationRequested();
-            return NotificationErrors.Unavailable;
+            return Errors.Notifications.Unavailable;
         }
     }
 
@@ -105,12 +106,12 @@ internal sealed partial class BillingContactStore
     {
         var accountId = await ResolveHolderAccountAsync(actorId, contactId, ct);
         if (accountId is not { } targetAccount)
-            return NotificationErrors.ContactNotFound;
+            return Errors.Notifications.ContactNotFound;
 
         await EnterAccountLockAsync(targetAccount, ct);
         var row = await LockContactForAccountAsync(targetAccount, contactId, ct);
         if (row is null || row.MerchantUserId != actorId)
-            return NotificationErrors.ContactNotFound;
+            return Errors.Notifications.ContactNotFound;
 
         return await RevokeLockedAsync(row, ActionHolderRevoke, actorId, operationKey, now, ct);
     }
@@ -124,12 +125,12 @@ internal sealed partial class BillingContactStore
     {
         var row = await LockContactForAccountAsync(accountId, contactId, ct);
         if (row is null || row.MerchantUserId is not null)
-            return NotificationErrors.ContactProofInvalid;
+            return Errors.Notifications.ContactProofInvalid;
 
         var normalizedEmail = NotificationPlanner.NormalizeEmail(request.VerifiedEmail!);
         var emailHash = NotificationDestinationProtector.HashEmail(normalizedEmail);
         if (!CryptographicOperations.FixedTimeEquals(row.DestinationHash, emailHash))
-            return NotificationErrors.ContactProofInvalid;
+            return Errors.Notifications.ContactProofInvalid;
 
         var presentedHash = NotificationDestinationProtector.HashProof(
             accountId, contactId, row.DestinationHash, request.ProofToken!);
@@ -149,11 +150,11 @@ internal sealed partial class BillingContactStore
         {
             return MatchesOperation(existingOp, contactId, actorId: null, payloadHash)
                 ? ToContract(row)
-                : NotificationErrors.ContactOperationMismatch;
+                : Errors.Notifications.ContactOperationMismatch;
         }
 
         if (!IsStandaloneProofLiveAndValid(row, presentedHash, now))
-            return NotificationErrors.ContactProofInvalid;
+            return Errors.Notifications.ContactProofInvalid;
 
         return await ApplyNewConsentAsync(
             row, ActionStandaloneConsent, null, request.OperationKey, request.OptedIn, request.Locale, payloadHash, now, ct);
@@ -182,11 +183,11 @@ internal sealed partial class BillingContactStore
         {
             return MatchesOperation(existingOp, row.Id, actorId, payloadHash)
                 ? ToContract(row)
-                : NotificationErrors.ContactOperationMismatch;
+                : Errors.Notifications.ContactOperationMismatch;
         }
 
         if (row.RevokedAt is not null)
-            return NotificationErrors.ContactNotFound;
+            return Errors.Notifications.ContactNotFound;
 
         return await ApplyNewConsentAsync(
             row,
@@ -285,7 +286,7 @@ internal sealed partial class BillingContactStore
         {
             return MatchesOperation(existingOp, row.Id, actorId, payloadHash)
                 ? ToContract(row)
-                : NotificationErrors.ContactOperationMismatch;
+                : Errors.Notifications.ContactOperationMismatch;
         }
 
         if (row.RevokedAt is not null)

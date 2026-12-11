@@ -1,4 +1,5 @@
 using ErrorOr;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Licensing.Application.Coverage;
 using Intelibill.Licensing.Application.Subscriptions;
 using Intelibill.Licensing.Infrastructure.Data;
@@ -14,11 +15,11 @@ internal sealed partial class CoverageReplacementStore(LicensingDbContext db, IC
     public async Task<ErrorOr<CoverageReplacementPreviewV1>> ReadAsync(Guid account, Guid term, int page, CancellationToken ct)
     {
         const int size = CoverageReplacementsV1.PageSize;
-        if (page is < 1 or > int.MaxValue / size) return Error.Validation("Coverage.ReplacementInvalid");
+        if (page is < 1 or > int.MaxValue / size) return Errors.Coverage.ReplacementInvalid;
         var offset = (page - 1) * size;
         var now = EntitlementSnapshotsV1.Instant(clock);
         var source = await terms.SourceAsync(account, term, now, ct);
-        if (source is not { Basis: "Paid", MemberAllowance: { } members }) return Error.NotFound("Coverage.ReplacementNotFound");
+        if (source is not { Basis: "Paid", MemberAllowance: { } members }) return Errors.Coverage.ReplacementNotFound;
         var covered = source.Shops.OrderBy(s => s.Name, StringComparer.Ordinal).ThenBy(s => s.ShopId).Skip(offset).Take(size).ToArray();
         var deadlines = await db.Database.SqlQuery<Deadline>($"""
             SELECT shop_id, affiliation_request_id, max(valid_until) AS valid_until FROM public.offline_device_observations
@@ -42,7 +43,8 @@ internal sealed partial class CoverageReplacementStore(LicensingDbContext db, IC
                 """).SingleAsync(ct);
         return new CoverageReplacementPreviewV1(term, source.Capacity, members, source.EndsAt, canSchedule,
             [.. covered.Select(s => new ReplacementCoveredShopV1(s.ShopId, s.Name, deadlines.GetValueOrDefault((s.ShopId, s.RequestId))))],
-            [.. shops.Take(size)], [.. changes.Take(size)], changes.Length > size || source.Shops.Length - offset > size || shops.Length > size);
+            [.. shops.Take(size)], [.. changes.Take(size)],
+            changes.Length > size || source.Shops.Length - offset > size || shops.Length > size);
     }
 
     private sealed record Deadline(Guid ShopId, Guid AffiliationRequestId, DateTimeOffset? ValidUntil);

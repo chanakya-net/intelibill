@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using ErrorOr;
 using Intelibill.Licensing.Application.AdminIdentities;
+using Intelibill.Licensing.Application.Common.Errors;
 
 namespace Intelibill.Licensing.Application.Reporting;
 
@@ -42,7 +43,7 @@ public sealed record BillingMoneyReportCursor(int V, Guid Admin, Guid Session, G
         return cursor is { V: 1, Fence.Length: > 0, LastKind.Length: > 0 } && cursor.Admin == caller.AdminId
             && cursor.Session == caller.SessionId && cursor.Account == selection.Account
             && cursor.Currency == selection.Currency && cursor.From == selection.From && cursor.To == selection.To
-                ? cursor : ReportingErrors.InvalidPage;
+                ? cursor : Errors.Reporting.InvalidPage;
     }
 }
 
@@ -57,17 +58,17 @@ public sealed partial record MoneyReportSelection(Guid? Account, string Currency
     {
         if (!Instant(request.From, out var from) || !Instant(request.To, out var to) || from >= to || to - from > MaxSpan
             || request.Currency is not { } currency || !Currencies.Contains(currency, StringComparer.Ordinal))
-            return MoneyReportErrors.InvalidFilter;
+            return Errors.Reporting.InvalidFilter;
         Guid? account = null;
         if (request.AccountId is { } text)
         {
-            if (!Guid.TryParseExact(text, "D", out var id) || id == Guid.Empty) return MoneyReportErrors.InvalidFilter;
+            if (!Guid.TryParseExact(text, "D", out var id) || id == Guid.Empty) return Errors.Reporting.InvalidFilter;
             account = id;
         }
         var limit = ReportingPartitions.DefaultPageSize;
         if (request.Limit is { } size && (!int.TryParse(size, NumberStyles.None, CultureInfo.InvariantCulture, out limit)
             || limit is < 1 or > ReportingPartitions.MaxPageSize))
-            return ReportingErrors.InvalidPage;
+            return Errors.Reporting.InvalidPage;
         return new MoneyReportSelection(account, currency, from, to, limit);
     }
 

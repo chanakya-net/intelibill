@@ -1,0 +1,813 @@
+{
+  "confirmation document": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-disposition": "attachment; filename=payment-confirmation-RCT-{reference}.txt; filename*=UTF-8''payment-confirmation-RCT-{reference}.txt",
+      "content-type": "text/plain; charset=utf-8",
+      "x-confirmation-id": "{guid1}",
+      "x-content-type-options": "nosniff"
+    },
+    "body": {
+      "text": "PAYMENT CONFIRMATION\nThis is not a tax invoice, not a GST document and not a merchant sale receipt.\nVerified receipt only; this document does not prove applied access.\nConfirmation: RCT-{reference}\nBilling account: ACC-{reference}\nOrder: ORD-{reference}\nSource: Manual\nReceipt reference: MAN-{reference}\nGross amount: 120.00 INR\nGross amount (paise): 12000 INR\nVerified receipt: 2027-02-10T00:00:00.123456Z / 2027-02-10 05:30:00.123456 Asia/Kolkata\nEffective receipt: 2027-02-10T00:00:00.123456Z / 2027-02-10 05:30:00.123456 Asia/Kolkata\nEffective time basis: VerifiedManualEvidence\nIssued: 2027-02-10T00:00:00.123456Z / 2027-02-10 05:30:00.123456 Asia/Kolkata\nIssuance basis: Verification\nParty details below were recorded at confirmation issuance.\nBilling account name at issuance: Status Fixture Payer\nAccepted by merchant user ID: {guid2}\nLegal party name, address and tax identity: not recorded by this confirmation.\nProvider: manual / fixture-bank / Test\nProvider configuration: fixture/1\nProvider order reference: Not recorded\nProvider payment reference: Not disclosed; manual receipt reference above\nFulfilment at issuance (historical): Fulfilled\nPurchased plan: Local growth / version 1 / {guid3}\nPurchased period: Month; start rule: Fulfilment\nCapacity: 3; named shops: 1; members per shop: 5\nAccepted: 2027-02-10T00:00:00.123456Z / 2027-02-10 05:30:00.123456 Asia/Kolkata; quote revision: 1\nAccepted snapshot: {digest}\nPolicies: terms customer-local-1; refund refund-local-1; calendar calendar-month-year/1; renewal renewal/1\nBilling time zone: Asia/Kolkata\nCovered shop: {guid4} / Status Fixture Shop\n"
+    }
+  },
+  "confirmation document unknown": {
+    "status": 404,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 404,
+      "code": "Billing.PaymentConfirmationNotFound",
+      "title": "The payment confirmation was not found.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/404"
+    },
+    "compactJson": true
+  },
+  "confirmations": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": [
+      {
+        "confirmationId": "{guid1}",
+        "accountId": "{guid2}",
+        "orderId": "{guid3}",
+        "source": "Manual",
+        "amountPaise": 12000,
+        "currency": "INR",
+        "verifiedAt": "{instant}",
+        "issuedAt": "{instant}",
+        "issuanceBasis": "Verification",
+        "reference": "RCT-{reference}",
+        "paymentReference": "MAN-{reference}",
+        "accountReference": "ACC-{reference}",
+        "orderReference": "ORD-{reference}",
+        "refundableAmountPaise": 12000
+      }
+    ],
+    "compactJson": false
+  },
+  "confirmations after path": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": [],
+    "compactJson": true
+  },
+  "confirmations after query": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": [],
+    "compactJson": true
+  },
+  "manual confirmed": {
+    "status": 201,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "receiptId": "{guid1}",
+      "operationKey": "{guid2}",
+      "adminId": "{guid3}",
+      "mfaVerifiedAt": "{instant}",
+      "receivedAt": "{instant}",
+      "verifiedAt": "{instant}",
+      "amountPaise": 12000,
+      "currency": "INR",
+      "receivingAccountId": "fixture-bank",
+      "configurationVersion": "fixture/1",
+      "evidencePolicyVersion": "fixture/1",
+      "environment": "Test",
+      "reviewReason": null,
+      "termId": "{guid4}",
+      "reference": "MAN-{reference}",
+      "source": "Manual",
+      "payment": "Verified",
+      "fulfilment": "Fulfilled"
+    },
+    "compactJson": false
+  },
+  "manual duplicate": {
+    "status": 201,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "receiptId": "{guid1}",
+      "operationKey": "{guid2}",
+      "adminId": "{guid3}",
+      "mfaVerifiedAt": "{instant}",
+      "receivedAt": "{instant}",
+      "verifiedAt": "{instant}",
+      "amountPaise": 12000,
+      "currency": "INR",
+      "receivingAccountId": "fixture-bank",
+      "configurationVersion": "fixture/1",
+      "evidencePolicyVersion": "fixture/1",
+      "environment": "Test",
+      "reviewReason": "DuplicateFunds",
+      "termId": null,
+      "reference": "MAN-{reference}",
+      "source": "Manual",
+      "payment": "Verified",
+      "fulfilment": "NeedsReview"
+    },
+    "compactJson": false
+  },
+  "manual evidence": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "reference": "BANK-{reference}",
+      "evidence": "STATEMENT-LOCAL-TEST",
+      "reason": "Reconciled against local fixture statement"
+    },
+    "compactJson": true
+  },
+  "manual preview": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "order": {
+        "accountId": "{guid1}",
+        "orderId": "{guid2}",
+        "revision": 1,
+        "snapshotHash": "{digest}",
+        "planName": "Local growth",
+        "period": "Month",
+        "amountPaise": 12000,
+        "currency": "INR",
+        "acceptedAt": "{instant}",
+        "shopCount": 1,
+        "shops": [
+          {
+            "shopId": "{guid3}",
+            "name": "Status Fixture Shop",
+            "termId": null,
+            "city": null,
+            "shopReference": null,
+            "termReference": null,
+            "termStartsAt": null,
+            "termEndsAt": null
+          }
+        ],
+        "nextShop": null
+      },
+      "receivingAccount": {
+        "id": "fixture-bank",
+        "label": "Local fixture receiving account",
+        "environment": "Test",
+        "configurationVersion": "fixture/1",
+        "evidencePolicyVersion": "fixture/1"
+      },
+      "receivedAt": "{instant}",
+      "reviewReason": null,
+      "estimatedStart": "{instant}",
+      "estimatedEnd": "{instant}"
+    },
+    "compactJson": false
+  },
+  "manual read": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "order": {
+        "accountId": "{guid1}",
+        "orderId": "{guid2}",
+        "revision": 1,
+        "snapshotHash": "{digest}",
+        "planName": "Local growth",
+        "period": "Month",
+        "amountPaise": 12000,
+        "currency": "INR",
+        "acceptedAt": "{instant}",
+        "shopCount": 1,
+        "shops": [
+          {
+            "shopId": "{guid3}",
+            "name": "Status Fixture Shop",
+            "termId": null,
+            "city": null,
+            "shopReference": null,
+            "termReference": null,
+            "termStartsAt": null,
+            "termEndsAt": null
+          }
+        ],
+        "nextShop": null
+      },
+      "receivingAccount": {
+        "id": "fixture-bank",
+        "label": "Local fixture receiving account",
+        "environment": "Test",
+        "configurationVersion": "fixture/1",
+        "evidencePolicyVersion": "fixture/1"
+      },
+      "status": {
+        "accountId": "{guid1}",
+        "orderId": "{guid2}",
+        "attemptId": null,
+        "payment": "NotStarted",
+        "fulfilment": "NotFulfilled",
+        "access": "NotApplicable",
+        "amountPaise": 12000,
+        "currency": "INR",
+        "startedAt": null,
+        "verifiedAt": null,
+        "termId": null,
+        "termStartsAt": null,
+        "termEndsAt": null,
+        "shopsTotal": 1,
+        "shopsApplied": 0,
+        "canStart": true,
+        "launch": null,
+        "schemaVersion": 1
+      },
+      "onlineFundsNeedReview": false,
+      "receipts": []
+    },
+    "compactJson": false
+  },
+  "manual read after receipt": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "order": {
+        "accountId": "{guid1}",
+        "orderId": "{guid2}",
+        "revision": 1,
+        "snapshotHash": "{digest}",
+        "planName": "Local growth",
+        "period": "Month",
+        "amountPaise": 12000,
+        "currency": "INR",
+        "acceptedAt": "{instant}",
+        "shopCount": 1,
+        "shops": [
+          {
+            "shopId": "{guid3}",
+            "name": "Status Fixture Shop",
+            "termId": null,
+            "city": null,
+            "shopReference": null,
+            "termReference": null,
+            "termStartsAt": null,
+            "termEndsAt": null
+          }
+        ],
+        "nextShop": null
+      },
+      "receivingAccount": {
+        "id": "fixture-bank",
+        "label": "Local fixture receiving account",
+        "environment": "Test",
+        "configurationVersion": "fixture/1",
+        "evidencePolicyVersion": "fixture/1"
+      },
+      "status": {
+        "accountId": "{guid1}",
+        "orderId": "{guid2}",
+        "attemptId": null,
+        "payment": "Verified",
+        "fulfilment": "Fulfilled",
+        "access": "Applying",
+        "amountPaise": 12000,
+        "currency": "INR",
+        "startedAt": null,
+        "verifiedAt": "{instant}",
+        "termId": "{guid4}",
+        "termStartsAt": "{instant}",
+        "termEndsAt": "{instant}",
+        "shopsTotal": 1,
+        "shopsApplied": 0,
+        "canStart": false,
+        "launch": null,
+        "manualPayment": {
+          "payment": "Verified",
+          "verifiedAt": "{instant}"
+        },
+        "schemaVersion": 1
+      },
+      "onlineFundsNeedReview": false,
+      "receipts": [
+        {
+          "receiptId": "{guid5}",
+          "operationKey": "{guid6}",
+          "adminId": "{guid7}",
+          "mfaVerifiedAt": "{instant}",
+          "receivedAt": "{instant}",
+          "verifiedAt": "{instant}",
+          "amountPaise": 12000,
+          "currency": "INR",
+          "receivingAccountId": "fixture-bank",
+          "configurationVersion": "fixture/1",
+          "evidencePolicyVersion": "fixture/1",
+          "environment": "Test",
+          "reviewReason": null,
+          "termId": "{guid4}",
+          "reference": "MAN-{reference}",
+          "source": "Manual",
+          "payment": "Verified",
+          "fulfilment": "Fulfilled"
+        }
+      ]
+    },
+    "compactJson": false
+  },
+  "manual recovered": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "receiptId": "{guid1}",
+      "operationKey": "{guid2}",
+      "adminId": "{guid3}",
+      "mfaVerifiedAt": "{instant}",
+      "receivedAt": "{instant}",
+      "verifiedAt": "{instant}",
+      "amountPaise": 12000,
+      "currency": "INR",
+      "receivingAccountId": "fixture-bank",
+      "configurationVersion": "fixture/1",
+      "evidencePolicyVersion": "fixture/1",
+      "environment": "Test",
+      "reviewReason": null,
+      "termId": "{guid4}",
+      "reference": "MAN-{reference}",
+      "source": "Manual",
+      "payment": "Verified",
+      "fulfilment": "Fulfilled"
+    },
+    "compactJson": false
+  },
+  "manual replay": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "receiptId": "{guid1}",
+      "operationKey": "{guid2}",
+      "adminId": "{guid3}",
+      "mfaVerifiedAt": "{instant}",
+      "receivedAt": "{instant}",
+      "verifiedAt": "{instant}",
+      "amountPaise": 12000,
+      "currency": "INR",
+      "receivingAccountId": "fixture-bank",
+      "configurationVersion": "fixture/1",
+      "evidencePolicyVersion": "fixture/1",
+      "environment": "Test",
+      "reviewReason": null,
+      "termId": "{guid4}",
+      "reference": "MAN-{reference}",
+      "source": "Manual",
+      "payment": "Verified",
+      "fulfilment": "Fulfilled"
+    },
+    "compactJson": false
+  },
+  "manual unknown operation": {
+    "status": 404,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 404,
+      "code": "ManualPayment.OperationNotFound",
+      "title": "This confirmation is unavailable.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/404"
+    },
+    "compactJson": true
+  },
+  "review decided": {
+    "status": 201,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "caseId": "{guid1}",
+      "operationKey": "{guid2}",
+      "version": 1,
+      "action": "ReferForRefundReview",
+      "disposition": "RefundReviewPending",
+      "adminId": "{guid3}",
+      "decidedAt": "{instant}",
+      "mfaVerifiedAt": "{instant}",
+      "reason": "Duplicate fixture statement credit",
+      "evidence": "STATEMENT-REFERENCE",
+      "termId": null
+    },
+    "compactJson": false
+  },
+  "review decision recovered": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "caseId": "{guid1}",
+      "operationKey": "{guid2}",
+      "version": 1,
+      "action": "ReferForRefundReview",
+      "disposition": "RefundReviewPending",
+      "adminId": "{guid3}",
+      "decidedAt": "{instant}",
+      "mfaVerifiedAt": "{instant}",
+      "reason": "Duplicate fixture statement credit",
+      "evidence": "STATEMENT-REFERENCE",
+      "termId": null
+    },
+    "compactJson": false
+  },
+  "review decision replay": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "caseId": "{guid1}",
+      "operationKey": "{guid2}",
+      "version": 1,
+      "action": "ReferForRefundReview",
+      "disposition": "RefundReviewPending",
+      "adminId": "{guid3}",
+      "decidedAt": "{instant}",
+      "mfaVerifiedAt": "{instant}",
+      "reason": "Duplicate fixture statement credit",
+      "evidence": "STATEMENT-REFERENCE",
+      "termId": null
+    },
+    "compactJson": false
+  },
+  "review decision stale": {
+    "status": 409,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 409,
+      "code": "PaymentReview.CaseVersionConflict",
+      "title": "The payment review changed. Refresh and review the evidence again.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/409"
+    },
+    "compactJson": true
+  },
+  "review decision unknown operation": {
+    "status": 404,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 404,
+      "code": "PaymentReview.OperationNotFound",
+      "title": "The payment decision is unavailable.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/404"
+    },
+    "compactJson": true
+  },
+  "review detail": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "case": {
+        "caseId": "{guid1}",
+        "orderId": "{guid2}",
+        "attemptId": null,
+        "manualReceiptId": "{guid3}",
+        "classification": "DuplicateFunds",
+        "expectedAmountPaise": 12000,
+        "expectedCurrency": "INR",
+        "observedAmountPaise": 12000,
+        "observedCurrency": "INR",
+        "providerId": "manual",
+        "receivingAccountId": "fixture-bank",
+        "environment": "Test",
+        "configurationVersion": "fixture/1",
+        "observedAt": "{instant}",
+        "capturedAt": "{instant}",
+        "createdAt": null,
+        "inboxId": null,
+        "disposition": null
+      },
+      "version": 0,
+      "decision": null,
+      "order": {
+        "accountId": "{guid4}",
+        "orderId": "{guid2}",
+        "revision": 1,
+        "planId": "{guid5}",
+        "planVersionId": "{guid6}",
+        "planVersion": 1,
+        "planName": "Local growth",
+        "period": "Month",
+        "termId": null,
+        "capacity": 3,
+        "membersPerShop": 5,
+        "shopCount": 1,
+        "shopHash": "{digest}",
+        "sourceHash": "{digest}",
+        "amountPaise": 12000,
+        "currency": "INR",
+        "priceBasis": "TaxInclusiveFinal",
+        "customerTermsVersion": "customer-local-1",
+        "refundPolicyVersion": "refund-local-1",
+        "billingTimeZone": "Asia/Kolkata",
+        "calendarVersion": "calendar-month-year/1",
+        "renewalPolicyVersion": "renewal/1",
+        "startRule": "Fulfilment",
+        "previewStartsAt": "{instant}",
+        "previewEndsAt": "{instant}",
+        "graceDaysIncluded": 0,
+        "anchorLocal": "2027-02-10T05:30:01",
+        "ordinal": 0,
+        "createdAt": "{instant}",
+        "expiresAt": "{instant}",
+        "developmentFixture": true,
+        "snapshotHash": "{digest}",
+        "acceptance": {
+          "operationKey": "{guid7}",
+          "quoteRevision": 1,
+          "snapshotHash": "{digest}",
+          "acceptedAt": "{instant}"
+        },
+        "freshStart": {
+          "policy": "paid-fresh-start/1",
+          "trialShopCount": 0,
+          "trialSourceHash": "{digest}"
+        },
+        "schemaVersion": 1,
+        "reference": "ORD-{reference}"
+      },
+      "shops": {
+        "accountId": "{guid4}",
+        "orderId": "{guid2}",
+        "items": [
+          {
+            "shopId": "{guid8}",
+            "name": "Status Fixture Shop",
+            "termId": null,
+            "city": null,
+            "shopReference": null,
+            "termReference": null,
+            "termStartsAt": null,
+            "termEndsAt": null
+          }
+        ],
+        "nextCursor": null
+      },
+      "expectedReceivingAccount": "fixture-bank",
+      "expectedEnvironment": "Test",
+      "expectedConfigurationVersion": "fixture/1",
+      "recoverySourceHash": null,
+      "recoveryBlocker": "DuplicateFunds",
+      "recoveryStartsAt": null,
+      "recoveryEndsAt": null,
+      "references": {
+        "expectedOrder": null,
+        "observedOrder": null,
+        "observedPayment": null,
+        "verifiedAmountPaise": null,
+        "verifiedCurrency": null,
+        "verifiedAt": null
+      }
+    },
+    "compactJson": false
+  },
+  "review detail after decision": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "case": {
+        "caseId": "{guid1}",
+        "orderId": "{guid2}",
+        "attemptId": null,
+        "manualReceiptId": "{guid3}",
+        "classification": "DuplicateFunds",
+        "expectedAmountPaise": 12000,
+        "expectedCurrency": "INR",
+        "observedAmountPaise": 12000,
+        "observedCurrency": "INR",
+        "providerId": "manual",
+        "receivingAccountId": "fixture-bank",
+        "environment": "Test",
+        "configurationVersion": "fixture/1",
+        "observedAt": "{instant}",
+        "capturedAt": "{instant}",
+        "createdAt": null,
+        "inboxId": null,
+        "disposition": "RefundReviewPending"
+      },
+      "version": 1,
+      "decision": {
+        "caseId": "{guid1}",
+        "operationKey": "{guid4}",
+        "version": 1,
+        "action": "ReferForRefundReview",
+        "disposition": "RefundReviewPending",
+        "adminId": "{guid5}",
+        "decidedAt": "{instant}",
+        "mfaVerifiedAt": "{instant}",
+        "reason": "Duplicate fixture statement credit",
+        "evidence": "STATEMENT-REFERENCE",
+        "termId": null
+      },
+      "order": {
+        "accountId": "{guid6}",
+        "orderId": "{guid2}",
+        "revision": 1,
+        "planId": "{guid7}",
+        "planVersionId": "{guid8}",
+        "planVersion": 1,
+        "planName": "Local growth",
+        "period": "Month",
+        "termId": null,
+        "capacity": 3,
+        "membersPerShop": 5,
+        "shopCount": 1,
+        "shopHash": "{digest}",
+        "sourceHash": "{digest}",
+        "amountPaise": 12000,
+        "currency": "INR",
+        "priceBasis": "TaxInclusiveFinal",
+        "customerTermsVersion": "customer-local-1",
+        "refundPolicyVersion": "refund-local-1",
+        "billingTimeZone": "Asia/Kolkata",
+        "calendarVersion": "calendar-month-year/1",
+        "renewalPolicyVersion": "renewal/1",
+        "startRule": "Fulfilment",
+        "previewStartsAt": "{instant}",
+        "previewEndsAt": "{instant}",
+        "graceDaysIncluded": 0,
+        "anchorLocal": "2027-02-10T05:30:01",
+        "ordinal": 0,
+        "createdAt": "{instant}",
+        "expiresAt": "{instant}",
+        "developmentFixture": true,
+        "snapshotHash": "{digest}",
+        "acceptance": {
+          "operationKey": "{guid9}",
+          "quoteRevision": 1,
+          "snapshotHash": "{digest}",
+          "acceptedAt": "{instant}"
+        },
+        "freshStart": {
+          "policy": "paid-fresh-start/1",
+          "trialShopCount": 0,
+          "trialSourceHash": "{digest}"
+        },
+        "schemaVersion": 1,
+        "reference": "ORD-{reference}"
+      },
+      "shops": {
+        "accountId": "{guid6}",
+        "orderId": "{guid2}",
+        "items": [
+          {
+            "shopId": "{guid10}",
+            "name": "Status Fixture Shop",
+            "termId": null,
+            "city": null,
+            "shopReference": null,
+            "termReference": null,
+            "termStartsAt": null,
+            "termEndsAt": null
+          }
+        ],
+        "nextCursor": null
+      },
+      "expectedReceivingAccount": "fixture-bank",
+      "expectedEnvironment": "Test",
+      "expectedConfigurationVersion": "fixture/1",
+      "recoverySourceHash": null,
+      "recoveryBlocker": null,
+      "recoveryStartsAt": null,
+      "recoveryEndsAt": null,
+      "references": {
+        "expectedOrder": null,
+        "observedOrder": null,
+        "observedPayment": null,
+        "verifiedAmountPaise": null,
+        "verifiedCurrency": null,
+        "verifiedAt": null
+      }
+    },
+    "compactJson": false
+  },
+  "reviews": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": [
+      {
+        "caseId": "{guid1}",
+        "orderId": "{guid2}",
+        "attemptId": null,
+        "manualReceiptId": "{guid3}",
+        "classification": "DuplicateFunds",
+        "expectedAmountPaise": 12000,
+        "expectedCurrency": "INR",
+        "observedAmountPaise": 12000,
+        "observedCurrency": "INR",
+        "providerId": "manual",
+        "receivingAccountId": "fixture-bank",
+        "environment": "Test",
+        "configurationVersion": "fixture/1",
+        "observedAt": "{instant}",
+        "capturedAt": "{instant}",
+        "createdAt": null,
+        "inboxId": null,
+        "disposition": null
+      }
+    ],
+    "compactJson": false
+  },
+  "reviews after the case": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": [],
+    "compactJson": true
+  },
+  "reviews of the order": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": [
+      {
+        "caseId": "{guid1}",
+        "orderId": "{guid2}",
+        "attemptId": null,
+        "manualReceiptId": "{guid3}",
+        "classification": "DuplicateFunds",
+        "expectedAmountPaise": 12000,
+        "expectedCurrency": "INR",
+        "observedAmountPaise": 12000,
+        "observedCurrency": "INR",
+        "providerId": "manual",
+        "receivingAccountId": "fixture-bank",
+        "environment": "Test",
+        "configurationVersion": "fixture/1",
+        "observedAt": "{instant}",
+        "capturedAt": "{instant}",
+        "createdAt": null,
+        "inboxId": null,
+        "disposition": null
+      }
+    ],
+    "compactJson": false
+  }
+}

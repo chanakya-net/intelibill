@@ -1,5 +1,6 @@
 using ErrorOr;
 using Intelibill.Licensing.Application.BillingAccounts;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Licensing.Application.Status;
 using Intelibill.Licensing.Application.Restrictions;
 using Intelibill.Shared.Contracts.V1;
@@ -22,7 +23,7 @@ public sealed class CheckoutPaymentStatusReader(ICheckoutOrderStore orders, IPay
     public async Task<ErrorOr<CheckoutPaymentV1>> ReadAsync(Guid account, Guid order, CancellationToken ct)
     {
         if (await orders.FindAsync(account, order, false, ct) is not { Quote: var quote })
-            return CheckoutOrderErrors.Missing;
+            return Errors.Billing.CheckoutNotFound;
         var row = await store.ReadStatusAsync(account, order, ct);
         var shops = row.Deliveries.Select(delivery => delivery.ShopId).ToArray();
         var synced = shops.Length == 0 ? new Dictionary<Guid, EntitlementSynchronizationV1>()
@@ -51,7 +52,7 @@ public sealed class CheckoutPaymentStatusReader(ICheckoutOrderStore orders, IPay
         if (selected.Pin is not { } pin || gateways.ForPin(pin) is not { } gateway ||
             !gateway.SupportsAmount(quote.AmountPaise, quote.Currency)) return false;
         if (quote.Increase is { } change && (change.RoutingRevision != selected.Revision ||
-            change.PinHash != Subscriptions.ConvertCapacityQuoteHandler.PinHash(pin))) return false;
+            change.PinHash != Subscriptions.CapacityChangeQuoteFactory.PinHash(pin))) return false;
         return Startable(quote) && now < quote.ExpiresAt && CheckoutRenewalPolicy.WindowOpen(quote, now) &&
             await CheckoutRenewalPolicy.SourceIsCurrentAsync(orders, quote, now, ct);
     }

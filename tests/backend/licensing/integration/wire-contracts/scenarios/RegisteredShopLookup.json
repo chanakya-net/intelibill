@@ -1,0 +1,21 @@
+{
+  "registered shop found by name": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "items": [
+        {
+          "shopId": "{guid1}",
+          "name": "Status Trading {suffix}",
+          "city": "Bengaluru",
+          "shopReference": "SHP-{reference}"
+        }
+      ],
+      "nextCursor": null
+    },
+    "compactJson": true
+  }
+}

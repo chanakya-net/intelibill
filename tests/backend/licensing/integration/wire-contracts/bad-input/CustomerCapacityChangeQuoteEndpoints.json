@@ -1,0 +1,1044 @@
+{
+  "cases": [
+    {
+      "route": "GET /internal/licensing/v1/customer/accounts/{account:guid}/subscriptions/{term:guid}/capacity-change-quotes/{quote:guid}/shops",
+      "case": "accept-xml",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "GET",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/subscriptions/00000002-0000-4000-8000-000000000001/capacity-change-quotes/00000003-0000-4000-8000-000000000001/shops",
+        "contentType": null,
+        "body": null,
+        "accept": "application/xml",
+        "action": "billing.capacity-change.shops"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Billing.AccountAccessDenied",
+          "title": "Billing account access was denied.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "GET /internal/licensing/v1/customer/accounts/{account:guid}/subscriptions/{term:guid}/capacity-change-quotes/{quote:guid}/shops",
+      "case": "anonymous",
+      "caller": "anonymous",
+      "request": {
+        "method": "GET",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/subscriptions/00000002-0000-4000-8000-000000000001/capacity-change-quotes/00000003-0000-4000-8000-000000000001/shops",
+        "contentType": null,
+        "body": null
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json",
+          "www-authenticate": "Bearer"
+        },
+        "body": {
+          "status": 401,
+          "code": "Billing.DelegationInvalid",
+          "title": "The billing delegation is invalid.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/401"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "GET /internal/licensing/v1/customer/accounts/{account:guid}/subscriptions/{term:guid}/capacity-change-quotes/{quote:guid}/shops",
+      "case": "authenticated-well-formed",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "GET",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/subscriptions/00000002-0000-4000-8000-000000000001/capacity-change-quotes/00000003-0000-4000-8000-000000000001/shops",
+        "contentType": null,
+        "body": null,
+        "action": "billing.capacity-change.shops"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Billing.AccountAccessDenied",
+          "title": "Billing account access was denied.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "GET /internal/licensing/v1/customer/accounts/{account:guid}/subscriptions/{term:guid}/capacity-change-quotes/{quote:guid}/shops",
+      "case": "bad-query-after",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "GET",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/subscriptions/00000002-0000-4000-8000-000000000001/capacity-change-quotes/00000003-0000-4000-8000-000000000001/shops?after=abc",
+        "contentType": null,
+        "body": null,
+        "action": "billing.capacity-change.shops"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
+      }
+    },
+    {
+      "route": "GET /internal/licensing/v1/customer/accounts/{account:guid}/subscriptions/{term:guid}/capacity-change-quotes/{quote:guid}/shops",
+      "case": "malformed-route-value",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "GET",
+        "path": "/internal/licensing/v1/customer/accounts/malformed/subscriptions/00000002-0000-4000-8000-000000000001/capacity-change-quotes/00000003-0000-4000-8000-000000000001/shops",
+        "contentType": null,
+        "body": null,
+        "action": "billing.capacity-change.shops"
+      },
+      "response": {
+        "status": 404,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
+      }
+    },
+    {
+      "route": "GET /internal/licensing/v1/customer/accounts/{account:guid}/subscriptions/{term:guid}/capacity-change-quotes/{quote:guid}/shops",
+      "case": "repeated-query-after",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "GET",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/subscriptions/00000002-0000-4000-8000-000000000001/capacity-change-quotes/00000003-0000-4000-8000-000000000001/shops?after=00000000-0000-4000-8000-000000000001&after=00000000-0000-4000-8000-000000000001",
+        "contentType": null,
+        "body": null,
+        "action": "billing.capacity-change.shops"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
+      }
+    },
+    {
+      "route": "GET /internal/licensing/v1/customer/accounts/{account:guid}/subscriptions/{term:guid}/capacity-change-quotes/{quote:guid}/shops/after/{after:guid}",
+      "case": "accept-xml",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "GET",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/subscriptions/00000002-0000-4000-8000-000000000001/capacity-change-quotes/00000003-0000-4000-8000-000000000001/shops/after/00000004-0000-4000-8000-000000000001",
+        "contentType": null,
+        "body": null,
+        "accept": "application/xml",
+        "action": "billing.capacity-change.shops"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Billing.AccountAccessDenied",
+          "title": "Billing account access was denied.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "GET /internal/licensing/v1/customer/accounts/{account:guid}/subscriptions/{term:guid}/capacity-change-quotes/{quote:guid}/shops/after/{after:guid}",
+      "case": "anonymous",
+      "caller": "anonymous",
+      "request": {
+        "method": "GET",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/subscriptions/00000002-0000-4000-8000-000000000001/capacity-change-quotes/00000003-0000-4000-8000-000000000001/shops/after/00000004-0000-4000-8000-000000000001",
+        "contentType": null,
+        "body": null
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json",
+          "www-authenticate": "Bearer"
+        },
+        "body": {
+          "status": 401,
+          "code": "Billing.DelegationInvalid",
+          "title": "The billing delegation is invalid.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/401"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "GET /internal/licensing/v1/customer/accounts/{account:guid}/subscriptions/{term:guid}/capacity-change-quotes/{quote:guid}/shops/after/{after:guid}",
+      "case": "authenticated-well-formed",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "GET",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/subscriptions/00000002-0000-4000-8000-000000000001/capacity-change-quotes/00000003-0000-4000-8000-000000000001/shops/after/00000004-0000-4000-8000-000000000001",
+        "contentType": null,
+        "body": null,
+        "action": "billing.capacity-change.shops"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Billing.AccountAccessDenied",
+          "title": "Billing account access was denied.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "GET /internal/licensing/v1/customer/accounts/{account:guid}/subscriptions/{term:guid}/capacity-change-quotes/{quote:guid}/shops/after/{after:guid}",
+      "case": "malformed-route-value",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "GET",
+        "path": "/internal/licensing/v1/customer/accounts/malformed/subscriptions/00000002-0000-4000-8000-000000000001/capacity-change-quotes/00000003-0000-4000-8000-000000000001/shops/after/00000004-0000-4000-8000-000000000001",
+        "contentType": null,
+        "body": null,
+        "action": "billing.capacity-change.shops"
+      },
+      "response": {
+        "status": 404,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
+      }
+    },
+    {
+      "route": "POST /internal/licensing/v1/customer/accounts/{account:guid}/subscriptions/{term:guid}/capacity-change-quotes",
+      "case": "anonymous",
+      "caller": "anonymous",
+      "request": {
+        "method": "POST",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/subscriptions/00000002-0000-4000-8000-000000000001/capacity-change-quotes",
+        "contentType": null,
+        "body": null
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json",
+          "www-authenticate": "Bearer"
+        },
+        "body": {
+          "status": 401,
+          "code": "Billing.DelegationInvalid",
+          "title": "The billing delegation is invalid.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/401"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /internal/licensing/v1/customer/accounts/{account:guid}/subscriptions/{term:guid}/capacity-change-quotes",
+      "case": "authenticated-well-formed",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "POST",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/subscriptions/00000002-0000-4000-8000-000000000001/capacity-change-quotes",
+        "contentType": "application/json",
+        "body": "{}",
+        "action": "billing.capacity-change.quote"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Billing.AccountAccessDenied",
+          "title": "Billing account access was denied.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /internal/licensing/v1/customer/accounts/{account:guid}/subscriptions/{term:guid}/capacity-change-quotes",
+      "case": "case-changed-property",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "POST",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/subscriptions/00000002-0000-4000-8000-000000000001/capacity-change-quotes",
+        "contentType": "application/json",
+        "body": "{\"OperationKey\":\"00000000-0000-4000-8000-000000000001\"}",
+        "action": "billing.capacity-change.quote"
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 401,
+          "code": "Billing.DelegationInvalid",
+          "title": "The billing delegation is invalid.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/401"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /internal/licensing/v1/customer/accounts/{account:guid}/subscriptions/{term:guid}/capacity-change-quotes",
+      "case": "duplicate-property",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "POST",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/subscriptions/00000002-0000-4000-8000-000000000001/capacity-change-quotes",
+        "contentType": "application/json",
+        "body": "{\"operationKey\":\"00000000-0000-4000-8000-000000000001\",\"operationKey\":\"00000000-0000-4000-8000-000000000001\"}",
+        "action": "billing.capacity-change.quote"
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 401,
+          "code": "Billing.DelegationInvalid",
+          "title": "The billing delegation is invalid.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/401"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /internal/licensing/v1/customer/accounts/{account:guid}/subscriptions/{term:guid}/capacity-change-quotes",
+      "case": "empty-body",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "POST",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/subscriptions/00000002-0000-4000-8000-000000000001/capacity-change-quotes",
+        "contentType": "application/json",
+        "body": "",
+        "action": "billing.capacity-change.quote"
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 401,
+          "code": "Billing.DelegationInvalid",
+          "title": "The billing delegation is invalid.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/401"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /internal/licensing/v1/customer/accounts/{account:guid}/subscriptions/{term:guid}/capacity-change-quotes",
+      "case": "json-array",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "POST",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/subscriptions/00000002-0000-4000-8000-000000000001/capacity-change-quotes",
+        "contentType": "application/json",
+        "body": "[]",
+        "action": "billing.capacity-change.quote"
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 401,
+          "code": "Billing.DelegationInvalid",
+          "title": "The billing delegation is invalid.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/401"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /internal/licensing/v1/customer/accounts/{account:guid}/subscriptions/{term:guid}/capacity-change-quotes",
+      "case": "json-null",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "POST",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/subscriptions/00000002-0000-4000-8000-000000000001/capacity-change-quotes",
+        "contentType": "application/json",
+        "body": "null",
+        "action": "billing.capacity-change.quote"
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 401,
+          "code": "Billing.DelegationInvalid",
+          "title": "The billing delegation is invalid.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/401"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /internal/licensing/v1/customer/accounts/{account:guid}/subscriptions/{term:guid}/capacity-change-quotes",
+      "case": "known-property",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "POST",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/subscriptions/00000002-0000-4000-8000-000000000001/capacity-change-quotes",
+        "contentType": "application/json",
+        "body": "{\"operationKey\":\"00000000-0000-4000-8000-000000000001\"}",
+        "action": "billing.capacity-change.quote"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Billing.AccountAccessDenied",
+          "title": "Billing account access was denied.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /internal/licensing/v1/customer/accounts/{account:guid}/subscriptions/{term:guid}/capacity-change-quotes",
+      "case": "malformed-json",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "POST",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/subscriptions/00000002-0000-4000-8000-000000000001/capacity-change-quotes",
+        "contentType": "application/json",
+        "body": "{\"broken\":",
+        "action": "billing.capacity-change.quote"
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 401,
+          "code": "Billing.DelegationInvalid",
+          "title": "The billing delegation is invalid.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/401"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /internal/licensing/v1/customer/accounts/{account:guid}/subscriptions/{term:guid}/capacity-change-quotes",
+      "case": "malformed-route-value",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "POST",
+        "path": "/internal/licensing/v1/customer/accounts/malformed/subscriptions/00000002-0000-4000-8000-000000000001/capacity-change-quotes",
+        "contentType": "application/json",
+        "body": "{}",
+        "action": "billing.capacity-change.quote"
+      },
+      "response": {
+        "status": 404,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
+      }
+    },
+    {
+      "route": "POST /internal/licensing/v1/customer/accounts/{account:guid}/subscriptions/{term:guid}/capacity-change-quotes",
+      "case": "missing-media-type",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "POST",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/subscriptions/00000002-0000-4000-8000-000000000001/capacity-change-quotes",
+        "contentType": null,
+        "body": "{}",
+        "action": "billing.capacity-change.quote"
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 401,
+          "code": "Billing.DelegationInvalid",
+          "title": "The billing delegation is invalid.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/401"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /internal/licensing/v1/customer/accounts/{account:guid}/subscriptions/{term:guid}/capacity-change-quotes",
+      "case": "quoted-number",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "POST",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/subscriptions/00000002-0000-4000-8000-000000000001/capacity-change-quotes",
+        "contentType": "application/json",
+        "body": "{\"targetCapacity\":\"1\"}",
+        "action": "billing.capacity-change.quote"
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 401,
+          "code": "Billing.DelegationInvalid",
+          "title": "The billing delegation is invalid.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/401"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /internal/licensing/v1/customer/accounts/{account:guid}/subscriptions/{term:guid}/capacity-change-quotes",
+      "case": "unknown-property",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "POST",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/subscriptions/00000002-0000-4000-8000-000000000001/capacity-change-quotes",
+        "contentType": "application/json",
+        "body": "{\"unexpectedProperty\":1}",
+        "action": "billing.capacity-change.quote"
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 401,
+          "code": "Billing.DelegationInvalid",
+          "title": "The billing delegation is invalid.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/401"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /internal/licensing/v1/customer/accounts/{account:guid}/subscriptions/{term:guid}/capacity-change-quotes",
+      "case": "wrong-media-type",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "POST",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/subscriptions/00000002-0000-4000-8000-000000000001/capacity-change-quotes",
+        "contentType": "text/plain",
+        "body": "{}",
+        "action": "billing.capacity-change.quote"
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 401,
+          "code": "Billing.DelegationInvalid",
+          "title": "The billing delegation is invalid.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/401"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /internal/licensing/v1/customer/accounts/{account:guid}/subscriptions/{term:guid}/capacity-change-quotes",
+      "case": "wrong-type-property",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "POST",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/subscriptions/00000002-0000-4000-8000-000000000001/capacity-change-quotes",
+        "contentType": "application/json",
+        "body": "{\"operationKey\":[]}",
+        "action": "billing.capacity-change.quote"
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 401,
+          "code": "Billing.DelegationInvalid",
+          "title": "The billing delegation is invalid.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/401"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /internal/licensing/v1/customer/accounts/{account:guid}/subscriptions/{term:guid}/capacity-change-quotes/{quote:guid}/order",
+      "case": "anonymous",
+      "caller": "anonymous",
+      "request": {
+        "method": "POST",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/subscriptions/00000002-0000-4000-8000-000000000001/capacity-change-quotes/00000003-0000-4000-8000-000000000001/order",
+        "contentType": null,
+        "body": null
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json",
+          "www-authenticate": "Bearer"
+        },
+        "body": {
+          "status": 401,
+          "code": "Billing.DelegationInvalid",
+          "title": "The billing delegation is invalid.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/401"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /internal/licensing/v1/customer/accounts/{account:guid}/subscriptions/{term:guid}/capacity-change-quotes/{quote:guid}/order",
+      "case": "authenticated-well-formed",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "POST",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/subscriptions/00000002-0000-4000-8000-000000000001/capacity-change-quotes/00000003-0000-4000-8000-000000000001/order",
+        "contentType": "application/json",
+        "body": "{}",
+        "action": "billing.checkout.create"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Billing.AccountAccessDenied",
+          "title": "Billing account access was denied.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /internal/licensing/v1/customer/accounts/{account:guid}/subscriptions/{term:guid}/capacity-change-quotes/{quote:guid}/order",
+      "case": "case-changed-property",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "POST",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/subscriptions/00000002-0000-4000-8000-000000000001/capacity-change-quotes/00000003-0000-4000-8000-000000000001/order",
+        "contentType": "application/json",
+        "body": "{\"OperationKey\":\"00000000-0000-4000-8000-000000000001\"}",
+        "action": "billing.checkout.create"
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 401,
+          "code": "Billing.DelegationInvalid",
+          "title": "The billing delegation is invalid.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/401"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /internal/licensing/v1/customer/accounts/{account:guid}/subscriptions/{term:guid}/capacity-change-quotes/{quote:guid}/order",
+      "case": "duplicate-property",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "POST",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/subscriptions/00000002-0000-4000-8000-000000000001/capacity-change-quotes/00000003-0000-4000-8000-000000000001/order",
+        "contentType": "application/json",
+        "body": "{\"operationKey\":\"00000000-0000-4000-8000-000000000001\",\"operationKey\":\"00000000-0000-4000-8000-000000000001\"}",
+        "action": "billing.checkout.create"
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 401,
+          "code": "Billing.DelegationInvalid",
+          "title": "The billing delegation is invalid.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/401"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /internal/licensing/v1/customer/accounts/{account:guid}/subscriptions/{term:guid}/capacity-change-quotes/{quote:guid}/order",
+      "case": "empty-body",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "POST",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/subscriptions/00000002-0000-4000-8000-000000000001/capacity-change-quotes/00000003-0000-4000-8000-000000000001/order",
+        "contentType": "application/json",
+        "body": "",
+        "action": "billing.checkout.create"
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 401,
+          "code": "Billing.DelegationInvalid",
+          "title": "The billing delegation is invalid.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/401"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /internal/licensing/v1/customer/accounts/{account:guid}/subscriptions/{term:guid}/capacity-change-quotes/{quote:guid}/order",
+      "case": "json-array",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "POST",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/subscriptions/00000002-0000-4000-8000-000000000001/capacity-change-quotes/00000003-0000-4000-8000-000000000001/order",
+        "contentType": "application/json",
+        "body": "[]",
+        "action": "billing.checkout.create"
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 401,
+          "code": "Billing.DelegationInvalid",
+          "title": "The billing delegation is invalid.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/401"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /internal/licensing/v1/customer/accounts/{account:guid}/subscriptions/{term:guid}/capacity-change-quotes/{quote:guid}/order",
+      "case": "json-null",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "POST",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/subscriptions/00000002-0000-4000-8000-000000000001/capacity-change-quotes/00000003-0000-4000-8000-000000000001/order",
+        "contentType": "application/json",
+        "body": "null",
+        "action": "billing.checkout.create"
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 401,
+          "code": "Billing.DelegationInvalid",
+          "title": "The billing delegation is invalid.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/401"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /internal/licensing/v1/customer/accounts/{account:guid}/subscriptions/{term:guid}/capacity-change-quotes/{quote:guid}/order",
+      "case": "known-property",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "POST",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/subscriptions/00000002-0000-4000-8000-000000000001/capacity-change-quotes/00000003-0000-4000-8000-000000000001/order",
+        "contentType": "application/json",
+        "body": "{\"operationKey\":\"00000000-0000-4000-8000-000000000001\"}",
+        "action": "billing.checkout.create"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Billing.AccountAccessDenied",
+          "title": "Billing account access was denied.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /internal/licensing/v1/customer/accounts/{account:guid}/subscriptions/{term:guid}/capacity-change-quotes/{quote:guid}/order",
+      "case": "malformed-json",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "POST",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/subscriptions/00000002-0000-4000-8000-000000000001/capacity-change-quotes/00000003-0000-4000-8000-000000000001/order",
+        "contentType": "application/json",
+        "body": "{\"broken\":",
+        "action": "billing.checkout.create"
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 401,
+          "code": "Billing.DelegationInvalid",
+          "title": "The billing delegation is invalid.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/401"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /internal/licensing/v1/customer/accounts/{account:guid}/subscriptions/{term:guid}/capacity-change-quotes/{quote:guid}/order",
+      "case": "malformed-route-value",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "POST",
+        "path": "/internal/licensing/v1/customer/accounts/malformed/subscriptions/00000002-0000-4000-8000-000000000001/capacity-change-quotes/00000003-0000-4000-8000-000000000001/order",
+        "contentType": "application/json",
+        "body": "{}",
+        "action": "billing.checkout.create"
+      },
+      "response": {
+        "status": 404,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
+      }
+    },
+    {
+      "route": "POST /internal/licensing/v1/customer/accounts/{account:guid}/subscriptions/{term:guid}/capacity-change-quotes/{quote:guid}/order",
+      "case": "missing-media-type",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "POST",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/subscriptions/00000002-0000-4000-8000-000000000001/capacity-change-quotes/00000003-0000-4000-8000-000000000001/order",
+        "contentType": null,
+        "body": "{}",
+        "action": "billing.checkout.create"
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 401,
+          "code": "Billing.DelegationInvalid",
+          "title": "The billing delegation is invalid.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/401"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /internal/licensing/v1/customer/accounts/{account:guid}/subscriptions/{term:guid}/capacity-change-quotes/{quote:guid}/order",
+      "case": "unknown-property",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "POST",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/subscriptions/00000002-0000-4000-8000-000000000001/capacity-change-quotes/00000003-0000-4000-8000-000000000001/order",
+        "contentType": "application/json",
+        "body": "{\"unexpectedProperty\":1}",
+        "action": "billing.checkout.create"
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 401,
+          "code": "Billing.DelegationInvalid",
+          "title": "The billing delegation is invalid.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/401"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /internal/licensing/v1/customer/accounts/{account:guid}/subscriptions/{term:guid}/capacity-change-quotes/{quote:guid}/order",
+      "case": "wrong-media-type",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "POST",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/subscriptions/00000002-0000-4000-8000-000000000001/capacity-change-quotes/00000003-0000-4000-8000-000000000001/order",
+        "contentType": "text/plain",
+        "body": "{}",
+        "action": "billing.checkout.create"
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 401,
+          "code": "Billing.DelegationInvalid",
+          "title": "The billing delegation is invalid.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/401"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /internal/licensing/v1/customer/accounts/{account:guid}/subscriptions/{term:guid}/capacity-change-quotes/{quote:guid}/order",
+      "case": "wrong-type-property",
+      "caller": "merchant-delegation",
+      "request": {
+        "method": "POST",
+        "path": "/internal/licensing/v1/customer/accounts/00000001-0000-4000-8000-000000000001/subscriptions/00000002-0000-4000-8000-000000000001/capacity-change-quotes/00000003-0000-4000-8000-000000000001/order",
+        "contentType": "application/json",
+        "body": "{\"operationKey\":[]}",
+        "action": "billing.checkout.create"
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 401,
+          "code": "Billing.DelegationInvalid",
+          "title": "The billing delegation is invalid.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/401"
+        },
+        "compactJson": true
+      }
+    }
+  ]
+}

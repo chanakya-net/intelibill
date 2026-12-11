@@ -1,0 +1,164 @@
+{
+  "code": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8",
+      "set-cookie": [
+        "__Host-InteliBill.Admin.Access=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/; secure; samesite=strict; httponly",
+        "__Host-InteliBill.Admin.Refresh=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/; secure; samesite=strict; httponly",
+        "Intelibill.Admin.BootstrapEnrollment={value}; max-age=900; path=/api/admin; secure; samesite=strict; httponly"
+      ]
+    },
+    "body": {
+      "state": "enrollmentRequired",
+      "expiresAt": "2026-11-14T12:15:30+00:00"
+    },
+    "compactJson": false
+  },
+  "code refused": {
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 401,
+      "code": "Admin.RecoveryRefused",
+      "title": "The recovery details could not be verified.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/401"
+    },
+    "compactJson": true
+  },
+  "continue": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8",
+      "set-cookie": [
+        "__Host-InteliBill.Admin.Access=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/; secure; samesite=strict; httponly",
+        "__Host-InteliBill.Admin.Refresh=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/; secure; samesite=strict; httponly",
+        "Intelibill.Admin.BootstrapEnrollment={value}; max-age=900; path=/api/admin; secure; samesite=strict; httponly"
+      ]
+    },
+    "body": {
+      "state": "enrollmentRequired",
+      "expiresAt": "2026-11-14T12:15:30+00:00"
+    },
+    "compactJson": false
+  },
+  "final code": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8",
+      "set-cookie": [
+        "__Host-InteliBill.Admin.Access=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/; secure; samesite=strict; httponly",
+        "__Host-InteliBill.Admin.Refresh=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/; secure; samesite=strict; httponly",
+        "Intelibill.Admin.BootstrapEnrollment={value}; max-age=900; path=/api/admin; secure; samesite=strict; httponly"
+      ]
+    },
+    "body": {
+      "state": "enrollmentRequired",
+      "expiresAt": "2026-11-14T12:15:30+00:00"
+    },
+    "compactJson": false
+  },
+  "final code without continuation": {
+    "status": 409,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 409,
+      "code": "Admin.RecoveryContinuationRequired",
+      "title": "Save an enrollment continuation key before using your final recovery code.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/409"
+    },
+    "compactJson": true
+  },
+  "recovery throttled": {
+    "status": 429,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json",
+      "retry-after": "900"
+    },
+    "body": {
+      "status": 429,
+      "code": "Admin.Throttled",
+      "title": "Too many attempts. Try again later.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/429"
+    },
+    "compactJson": true
+  },
+  "reset": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8",
+      "set-cookie": [
+        "__Host-InteliBill.Admin.Access=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/; secure; samesite=strict; httponly",
+        "__Host-InteliBill.Admin.Refresh=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/; secure; samesite=strict; httponly",
+        "Intelibill.Admin.BootstrapEnrollment={value}; max-age=900; path=/api/admin; secure; samesite=strict; httponly"
+      ]
+    },
+    "body": {
+      "state": "enrollmentRequired",
+      "expiresAt": "2026-11-14T12:16:30+00:00"
+    },
+    "compactJson": false
+  },
+  "reset replayed": {
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 401,
+      "code": "Admin.RecoveryRefused",
+      "title": "The recovery details could not be verified.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/401"
+    },
+    "compactJson": true
+  },
+  "review": {
+    "status": 201,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "recoveryId": "{guid1}",
+      "resetToken": "{secret}",
+      "expiresAt": "2026-11-15T12:01:30+00:00"
+    },
+    "compactJson": false
+  },
+  "review without recent mfa": {
+    "status": 403,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 403,
+      "code": "Admin.RecentMfaRequired",
+      "title": "Verify your authenticator again to review a recovery.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/403"
+    },
+    "compactJson": true
+  }
+}

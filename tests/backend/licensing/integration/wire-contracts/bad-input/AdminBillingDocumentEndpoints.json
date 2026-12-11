@@ -1,0 +1,2257 @@
+{
+  "cases": [
+    {
+      "route": "GET /api/admin/accounts/{account:guid}/orders/{order:guid}/billing-documents",
+      "case": "accept-xml",
+      "caller": "provider-owner",
+      "request": {
+        "method": "GET",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/orders/00000002-0000-4000-8000-000000000001/billing-documents",
+        "contentType": null,
+        "body": null,
+        "accept": "application/xml"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "ManualPayment.AccessDenied",
+          "title": "Billing capability is required.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "GET /api/admin/accounts/{account:guid}/orders/{order:guid}/billing-documents",
+      "case": "anonymous",
+      "caller": "anonymous",
+      "request": {
+        "method": "GET",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/orders/00000002-0000-4000-8000-000000000001/billing-documents",
+        "contentType": null,
+        "body": null
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
+      }
+    },
+    {
+      "route": "GET /api/admin/accounts/{account:guid}/orders/{order:guid}/billing-documents",
+      "case": "authenticated-well-formed",
+      "caller": "provider-owner",
+      "request": {
+        "method": "GET",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/orders/00000002-0000-4000-8000-000000000001/billing-documents",
+        "contentType": null,
+        "body": null
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "ManualPayment.AccessDenied",
+          "title": "Billing capability is required.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "GET /api/admin/accounts/{account:guid}/orders/{order:guid}/billing-documents",
+      "case": "malformed-route-value",
+      "caller": "provider-owner",
+      "request": {
+        "method": "GET",
+        "path": "/api/admin/accounts/malformed/orders/00000002-0000-4000-8000-000000000001/billing-documents",
+        "contentType": null,
+        "body": null
+      },
+      "response": {
+        "status": 404,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
+      }
+    },
+    {
+      "route": "GET /api/admin/accounts/{account:guid}/orders/{order:guid}/billing-documents/before/{beforeVersion:int}",
+      "case": "accept-xml",
+      "caller": "provider-owner",
+      "request": {
+        "method": "GET",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/orders/00000002-0000-4000-8000-000000000001/billing-documents/before/3",
+        "contentType": null,
+        "body": null,
+        "accept": "application/xml"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "ManualPayment.AccessDenied",
+          "title": "Billing capability is required.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "GET /api/admin/accounts/{account:guid}/orders/{order:guid}/billing-documents/before/{beforeVersion:int}",
+      "case": "anonymous",
+      "caller": "anonymous",
+      "request": {
+        "method": "GET",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/orders/00000002-0000-4000-8000-000000000001/billing-documents/before/3",
+        "contentType": null,
+        "body": null
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
+      }
+    },
+    {
+      "route": "GET /api/admin/accounts/{account:guid}/orders/{order:guid}/billing-documents/before/{beforeVersion:int}",
+      "case": "authenticated-well-formed",
+      "caller": "provider-owner",
+      "request": {
+        "method": "GET",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/orders/00000002-0000-4000-8000-000000000001/billing-documents/before/3",
+        "contentType": null,
+        "body": null
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "ManualPayment.AccessDenied",
+          "title": "Billing capability is required.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "GET /api/admin/accounts/{account:guid}/orders/{order:guid}/billing-documents/before/{beforeVersion:int}",
+      "case": "malformed-route-value",
+      "caller": "provider-owner",
+      "request": {
+        "method": "GET",
+        "path": "/api/admin/accounts/malformed/orders/00000002-0000-4000-8000-000000000001/billing-documents/before/3",
+        "contentType": null,
+        "body": null
+      },
+      "response": {
+        "status": 404,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
+      }
+    },
+    {
+      "route": "GET /api/admin/accounts/{account:guid}/orders/{order:guid}/billing-documents/operations/{operationKey:guid}",
+      "case": "accept-xml",
+      "caller": "provider-owner",
+      "request": {
+        "method": "GET",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/orders/00000002-0000-4000-8000-000000000001/billing-documents/operations/00000003-0000-4000-8000-000000000001",
+        "contentType": null,
+        "body": null,
+        "accept": "application/xml"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "ManualPayment.AccessDenied",
+          "title": "Billing capability is required.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "GET /api/admin/accounts/{account:guid}/orders/{order:guid}/billing-documents/operations/{operationKey:guid}",
+      "case": "anonymous",
+      "caller": "anonymous",
+      "request": {
+        "method": "GET",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/orders/00000002-0000-4000-8000-000000000001/billing-documents/operations/00000003-0000-4000-8000-000000000001",
+        "contentType": null,
+        "body": null
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
+      }
+    },
+    {
+      "route": "GET /api/admin/accounts/{account:guid}/orders/{order:guid}/billing-documents/operations/{operationKey:guid}",
+      "case": "authenticated-well-formed",
+      "caller": "provider-owner",
+      "request": {
+        "method": "GET",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/orders/00000002-0000-4000-8000-000000000001/billing-documents/operations/00000003-0000-4000-8000-000000000001",
+        "contentType": null,
+        "body": null
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "ManualPayment.AccessDenied",
+          "title": "Billing capability is required.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "GET /api/admin/accounts/{account:guid}/orders/{order:guid}/billing-documents/operations/{operationKey:guid}",
+      "case": "malformed-route-value",
+      "caller": "provider-owner",
+      "request": {
+        "method": "GET",
+        "path": "/api/admin/accounts/malformed/orders/00000002-0000-4000-8000-000000000001/billing-documents/operations/00000003-0000-4000-8000-000000000001",
+        "contentType": null,
+        "body": null
+      },
+      "response": {
+        "status": 404,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/orders/{order:guid}/billing-documents",
+      "case": "anonymous",
+      "caller": "anonymous",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/orders/00000002-0000-4000-8000-000000000001/billing-documents",
+        "contentType": null,
+        "body": null
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/orders/{order:guid}/billing-documents",
+      "case": "authenticated-well-formed",
+      "caller": "provider-owner",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/orders/00000002-0000-4000-8000-000000000001/billing-documents",
+        "contentType": "application/json",
+        "body": "{}"
+      },
+      "response": {
+        "status": 415,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 415,
+          "code": "BillingDocument.MediaTypeUnsupported",
+          "title": "Only PDF content is accepted.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/415"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/orders/{order:guid}/billing-documents",
+      "case": "empty-body",
+      "caller": "provider-owner",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/orders/00000002-0000-4000-8000-000000000001/billing-documents",
+        "contentType": "application/json",
+        "body": ""
+      },
+      "response": {
+        "status": 415,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 415,
+          "code": "BillingDocument.MediaTypeUnsupported",
+          "title": "Only PDF content is accepted.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/415"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/orders/{order:guid}/billing-documents",
+      "case": "malformed-json",
+      "caller": "provider-owner",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/orders/00000002-0000-4000-8000-000000000001/billing-documents",
+        "contentType": "application/json",
+        "body": "{\"broken\":"
+      },
+      "response": {
+        "status": 415,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 415,
+          "code": "BillingDocument.MediaTypeUnsupported",
+          "title": "Only PDF content is accepted.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/415"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/orders/{order:guid}/billing-documents",
+      "case": "malformed-route-value",
+      "caller": "provider-owner",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/malformed/orders/00000002-0000-4000-8000-000000000001/billing-documents",
+        "contentType": "application/json",
+        "body": "{}"
+      },
+      "response": {
+        "status": 404,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/orders/{order:guid}/billing-documents",
+      "case": "operator-authenticated-well-formed",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/orders/00000002-0000-4000-8000-000000000001/billing-documents",
+        "contentType": "application/json",
+        "body": "{}"
+      },
+      "response": {
+        "status": 415,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 415,
+          "code": "BillingDocument.MediaTypeUnsupported",
+          "title": "Only PDF content is accepted.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/415"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/orders/{order:guid}/billing-documents",
+      "case": "operator-case-changed-property",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/orders/00000002-0000-4000-8000-000000000001/billing-documents",
+        "contentType": "application/json",
+        "body": "{\"Kind\":\"fixture\"}"
+      },
+      "response": {
+        "status": 415,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 415,
+          "code": "BillingDocument.MediaTypeUnsupported",
+          "title": "Only PDF content is accepted.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/415"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/orders/{order:guid}/billing-documents",
+      "case": "operator-duplicate-property",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/orders/00000002-0000-4000-8000-000000000001/billing-documents",
+        "contentType": "application/json",
+        "body": "{\"kind\":\"fixture\",\"kind\":\"fixture\"}"
+      },
+      "response": {
+        "status": 415,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 415,
+          "code": "BillingDocument.MediaTypeUnsupported",
+          "title": "Only PDF content is accepted.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/415"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/orders/{order:guid}/billing-documents",
+      "case": "operator-empty-body",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/orders/00000002-0000-4000-8000-000000000001/billing-documents",
+        "contentType": "application/json",
+        "body": ""
+      },
+      "response": {
+        "status": 415,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 415,
+          "code": "BillingDocument.MediaTypeUnsupported",
+          "title": "Only PDF content is accepted.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/415"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/orders/{order:guid}/billing-documents",
+      "case": "operator-json-array",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/orders/00000002-0000-4000-8000-000000000001/billing-documents",
+        "contentType": "application/json",
+        "body": "[]"
+      },
+      "response": {
+        "status": 415,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 415,
+          "code": "BillingDocument.MediaTypeUnsupported",
+          "title": "Only PDF content is accepted.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/415"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/orders/{order:guid}/billing-documents",
+      "case": "operator-json-null",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/orders/00000002-0000-4000-8000-000000000001/billing-documents",
+        "contentType": "application/json",
+        "body": "null"
+      },
+      "response": {
+        "status": 415,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 415,
+          "code": "BillingDocument.MediaTypeUnsupported",
+          "title": "Only PDF content is accepted.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/415"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/orders/{order:guid}/billing-documents",
+      "case": "operator-known-property",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/orders/00000002-0000-4000-8000-000000000001/billing-documents",
+        "contentType": "application/json",
+        "body": "{\"kind\":\"fixture\"}"
+      },
+      "response": {
+        "status": 415,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 415,
+          "code": "BillingDocument.MediaTypeUnsupported",
+          "title": "Only PDF content is accepted.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/415"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/orders/{order:guid}/billing-documents",
+      "case": "operator-malformed-json",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/orders/00000002-0000-4000-8000-000000000001/billing-documents",
+        "contentType": "application/json",
+        "body": "{\"broken\":"
+      },
+      "response": {
+        "status": 415,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 415,
+          "code": "BillingDocument.MediaTypeUnsupported",
+          "title": "Only PDF content is accepted.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/415"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/orders/{order:guid}/billing-documents",
+      "case": "operator-missing-media-type",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/orders/00000002-0000-4000-8000-000000000001/billing-documents",
+        "contentType": null,
+        "body": "{}"
+      },
+      "response": {
+        "status": 415,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 415,
+          "code": "BillingDocument.MediaTypeUnsupported",
+          "title": "Only PDF content is accepted.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/415"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/orders/{order:guid}/billing-documents",
+      "case": "operator-quoted-number",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/orders/00000002-0000-4000-8000-000000000001/billing-documents",
+        "contentType": "application/json",
+        "body": "{\"byteLength\":\"1\"}"
+      },
+      "response": {
+        "status": 415,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 415,
+          "code": "BillingDocument.MediaTypeUnsupported",
+          "title": "Only PDF content is accepted.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/415"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/orders/{order:guid}/billing-documents",
+      "case": "operator-unknown-property",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/orders/00000002-0000-4000-8000-000000000001/billing-documents",
+        "contentType": "application/json",
+        "body": "{\"unexpectedProperty\":1}"
+      },
+      "response": {
+        "status": 415,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 415,
+          "code": "BillingDocument.MediaTypeUnsupported",
+          "title": "Only PDF content is accepted.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/415"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/orders/{order:guid}/billing-documents",
+      "case": "operator-wrong-media-type",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/orders/00000002-0000-4000-8000-000000000001/billing-documents",
+        "contentType": "text/plain",
+        "body": "{}"
+      },
+      "response": {
+        "status": 415,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 415,
+          "code": "BillingDocument.MediaTypeUnsupported",
+          "title": "Only PDF content is accepted.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/415"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/orders/{order:guid}/billing-documents",
+      "case": "operator-wrong-type-property",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/orders/00000002-0000-4000-8000-000000000001/billing-documents",
+        "contentType": "application/json",
+        "body": "{\"kind\":[]}"
+      },
+      "response": {
+        "status": 415,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 415,
+          "code": "BillingDocument.MediaTypeUnsupported",
+          "title": "Only PDF content is accepted.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/415"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/orders/{order:guid}/billing-documents",
+      "case": "wrong-media-type",
+      "caller": "provider-owner",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/orders/00000002-0000-4000-8000-000000000001/billing-documents",
+        "contentType": "text/plain",
+        "body": "{}"
+      },
+      "response": {
+        "status": 415,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 415,
+          "code": "BillingDocument.MediaTypeUnsupported",
+          "title": "Only PDF content is accepted.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/415"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/orders/{order:guid}/billing-documents/preview",
+      "case": "anonymous",
+      "caller": "anonymous",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/orders/00000002-0000-4000-8000-000000000001/billing-documents/preview",
+        "contentType": null,
+        "body": null
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/orders/{order:guid}/billing-documents/preview",
+      "case": "authenticated-well-formed",
+      "caller": "provider-owner",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/orders/00000002-0000-4000-8000-000000000001/billing-documents/preview",
+        "contentType": "application/json",
+        "body": "{}"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "ManualPayment.AccessDenied",
+          "title": "Billing capability is required.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/orders/{order:guid}/billing-documents/preview",
+      "case": "empty-body",
+      "caller": "provider-owner",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/orders/00000002-0000-4000-8000-000000000001/billing-documents/preview",
+        "contentType": "application/json",
+        "body": ""
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "ManualPayment.AccessDenied",
+          "title": "Billing capability is required.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/orders/{order:guid}/billing-documents/preview",
+      "case": "malformed-json",
+      "caller": "provider-owner",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/orders/00000002-0000-4000-8000-000000000001/billing-documents/preview",
+        "contentType": "application/json",
+        "body": "{\"broken\":"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "ManualPayment.AccessDenied",
+          "title": "Billing capability is required.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/orders/{order:guid}/billing-documents/preview",
+      "case": "malformed-route-value",
+      "caller": "provider-owner",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/malformed/orders/00000002-0000-4000-8000-000000000001/billing-documents/preview",
+        "contentType": "application/json",
+        "body": "{}"
+      },
+      "response": {
+        "status": 404,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/orders/{order:guid}/billing-documents/preview",
+      "case": "operator-authenticated-well-formed",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/orders/00000002-0000-4000-8000-000000000001/billing-documents/preview",
+        "contentType": "application/json",
+        "body": "{}"
+      },
+      "response": {
+        "status": 415,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 415,
+          "code": "BillingDocument.MediaTypeUnsupported",
+          "title": "Only PDF content is accepted.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/415"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/orders/{order:guid}/billing-documents/preview",
+      "case": "operator-case-changed-property",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/orders/00000002-0000-4000-8000-000000000001/billing-documents/preview",
+        "contentType": "application/json",
+        "body": "{\"Kind\":\"fixture\"}"
+      },
+      "response": {
+        "status": 415,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 415,
+          "code": "BillingDocument.MediaTypeUnsupported",
+          "title": "Only PDF content is accepted.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/415"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/orders/{order:guid}/billing-documents/preview",
+      "case": "operator-duplicate-property",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/orders/00000002-0000-4000-8000-000000000001/billing-documents/preview",
+        "contentType": "application/json",
+        "body": "{\"kind\":\"fixture\",\"kind\":\"fixture\"}"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "BillingDocument.Invalid",
+          "title": "Check the invoice metadata and confirmation.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/orders/{order:guid}/billing-documents/preview",
+      "case": "operator-empty-body",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/orders/00000002-0000-4000-8000-000000000001/billing-documents/preview",
+        "contentType": "application/json",
+        "body": ""
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "BillingDocument.Invalid",
+          "title": "Check the invoice metadata and confirmation.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/orders/{order:guid}/billing-documents/preview",
+      "case": "operator-json-array",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/orders/00000002-0000-4000-8000-000000000001/billing-documents/preview",
+        "contentType": "application/json",
+        "body": "[]"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "BillingDocument.Invalid",
+          "title": "Check the invoice metadata and confirmation.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/orders/{order:guid}/billing-documents/preview",
+      "case": "operator-json-null",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/orders/00000002-0000-4000-8000-000000000001/billing-documents/preview",
+        "contentType": "application/json",
+        "body": "null"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "BillingDocument.Invalid",
+          "title": "Check the invoice metadata and confirmation.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/orders/{order:guid}/billing-documents/preview",
+      "case": "operator-known-property",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/orders/00000002-0000-4000-8000-000000000001/billing-documents/preview",
+        "contentType": "application/json",
+        "body": "{\"kind\":\"fixture\"}"
+      },
+      "response": {
+        "status": 415,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 415,
+          "code": "BillingDocument.MediaTypeUnsupported",
+          "title": "Only PDF content is accepted.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/415"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/orders/{order:guid}/billing-documents/preview",
+      "case": "operator-malformed-json",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/orders/00000002-0000-4000-8000-000000000001/billing-documents/preview",
+        "contentType": "application/json",
+        "body": "{\"broken\":"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "BillingDocument.Invalid",
+          "title": "Check the invoice metadata and confirmation.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/orders/{order:guid}/billing-documents/preview",
+      "case": "operator-missing-media-type",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/orders/00000002-0000-4000-8000-000000000001/billing-documents/preview",
+        "contentType": null,
+        "body": "{}"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "BillingDocument.Invalid",
+          "title": "Check the invoice metadata and confirmation.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/orders/{order:guid}/billing-documents/preview",
+      "case": "operator-quoted-number",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/orders/00000002-0000-4000-8000-000000000001/billing-documents/preview",
+        "contentType": "application/json",
+        "body": "{\"byteLength\":\"1\"}"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "BillingDocument.Invalid",
+          "title": "Check the invoice metadata and confirmation.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/orders/{order:guid}/billing-documents/preview",
+      "case": "operator-unknown-property",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/orders/00000002-0000-4000-8000-000000000001/billing-documents/preview",
+        "contentType": "application/json",
+        "body": "{\"unexpectedProperty\":1}"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "BillingDocument.Invalid",
+          "title": "Check the invoice metadata and confirmation.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/orders/{order:guid}/billing-documents/preview",
+      "case": "operator-wrong-media-type",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/orders/00000002-0000-4000-8000-000000000001/billing-documents/preview",
+        "contentType": "text/plain",
+        "body": "{}"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "BillingDocument.Invalid",
+          "title": "Check the invoice metadata and confirmation.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/orders/{order:guid}/billing-documents/preview",
+      "case": "operator-wrong-type-property",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/orders/00000002-0000-4000-8000-000000000001/billing-documents/preview",
+        "contentType": "application/json",
+        "body": "{\"kind\":[]}"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "BillingDocument.Invalid",
+          "title": "Check the invoice metadata and confirmation.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/orders/{order:guid}/billing-documents/preview",
+      "case": "wrong-media-type",
+      "caller": "provider-owner",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/orders/00000002-0000-4000-8000-000000000001/billing-documents/preview",
+        "contentType": "text/plain",
+        "body": "{}"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "ManualPayment.AccessDenied",
+          "title": "Billing capability is required.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/orders/{order:guid}/billing-documents/{predecessor:guid}/supersede",
+      "case": "anonymous",
+      "caller": "anonymous",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/orders/00000002-0000-4000-8000-000000000001/billing-documents/00000003-0000-4000-8000-000000000001/supersede",
+        "contentType": null,
+        "body": null
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/orders/{order:guid}/billing-documents/{predecessor:guid}/supersede",
+      "case": "authenticated-well-formed",
+      "caller": "provider-owner",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/orders/00000002-0000-4000-8000-000000000001/billing-documents/00000003-0000-4000-8000-000000000001/supersede",
+        "contentType": "application/json",
+        "body": "{}"
+      },
+      "response": {
+        "status": 415,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 415,
+          "code": "BillingDocument.MediaTypeUnsupported",
+          "title": "Only PDF content is accepted.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/415"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/orders/{order:guid}/billing-documents/{predecessor:guid}/supersede",
+      "case": "empty-body",
+      "caller": "provider-owner",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/orders/00000002-0000-4000-8000-000000000001/billing-documents/00000003-0000-4000-8000-000000000001/supersede",
+        "contentType": "application/json",
+        "body": ""
+      },
+      "response": {
+        "status": 415,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 415,
+          "code": "BillingDocument.MediaTypeUnsupported",
+          "title": "Only PDF content is accepted.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/415"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/orders/{order:guid}/billing-documents/{predecessor:guid}/supersede",
+      "case": "malformed-json",
+      "caller": "provider-owner",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/orders/00000002-0000-4000-8000-000000000001/billing-documents/00000003-0000-4000-8000-000000000001/supersede",
+        "contentType": "application/json",
+        "body": "{\"broken\":"
+      },
+      "response": {
+        "status": 415,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 415,
+          "code": "BillingDocument.MediaTypeUnsupported",
+          "title": "Only PDF content is accepted.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/415"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/orders/{order:guid}/billing-documents/{predecessor:guid}/supersede",
+      "case": "malformed-route-value",
+      "caller": "provider-owner",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/malformed/orders/00000002-0000-4000-8000-000000000001/billing-documents/00000003-0000-4000-8000-000000000001/supersede",
+        "contentType": "application/json",
+        "body": "{}"
+      },
+      "response": {
+        "status": 404,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/orders/{order:guid}/billing-documents/{predecessor:guid}/supersede",
+      "case": "operator-authenticated-well-formed",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/orders/00000002-0000-4000-8000-000000000001/billing-documents/00000003-0000-4000-8000-000000000001/supersede",
+        "contentType": "application/json",
+        "body": "{}"
+      },
+      "response": {
+        "status": 415,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 415,
+          "code": "BillingDocument.MediaTypeUnsupported",
+          "title": "Only PDF content is accepted.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/415"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/orders/{order:guid}/billing-documents/{predecessor:guid}/supersede",
+      "case": "operator-case-changed-property",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/orders/00000002-0000-4000-8000-000000000001/billing-documents/00000003-0000-4000-8000-000000000001/supersede",
+        "contentType": "application/json",
+        "body": "{\"Kind\":\"fixture\"}"
+      },
+      "response": {
+        "status": 415,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 415,
+          "code": "BillingDocument.MediaTypeUnsupported",
+          "title": "Only PDF content is accepted.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/415"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/orders/{order:guid}/billing-documents/{predecessor:guid}/supersede",
+      "case": "operator-duplicate-property",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/orders/00000002-0000-4000-8000-000000000001/billing-documents/00000003-0000-4000-8000-000000000001/supersede",
+        "contentType": "application/json",
+        "body": "{\"kind\":\"fixture\",\"kind\":\"fixture\"}"
+      },
+      "response": {
+        "status": 415,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 415,
+          "code": "BillingDocument.MediaTypeUnsupported",
+          "title": "Only PDF content is accepted.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/415"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/orders/{order:guid}/billing-documents/{predecessor:guid}/supersede",
+      "case": "operator-empty-body",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/orders/00000002-0000-4000-8000-000000000001/billing-documents/00000003-0000-4000-8000-000000000001/supersede",
+        "contentType": "application/json",
+        "body": ""
+      },
+      "response": {
+        "status": 415,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 415,
+          "code": "BillingDocument.MediaTypeUnsupported",
+          "title": "Only PDF content is accepted.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/415"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/orders/{order:guid}/billing-documents/{predecessor:guid}/supersede",
+      "case": "operator-json-array",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/orders/00000002-0000-4000-8000-000000000001/billing-documents/00000003-0000-4000-8000-000000000001/supersede",
+        "contentType": "application/json",
+        "body": "[]"
+      },
+      "response": {
+        "status": 415,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 415,
+          "code": "BillingDocument.MediaTypeUnsupported",
+          "title": "Only PDF content is accepted.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/415"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/orders/{order:guid}/billing-documents/{predecessor:guid}/supersede",
+      "case": "operator-json-null",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/orders/00000002-0000-4000-8000-000000000001/billing-documents/00000003-0000-4000-8000-000000000001/supersede",
+        "contentType": "application/json",
+        "body": "null"
+      },
+      "response": {
+        "status": 415,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 415,
+          "code": "BillingDocument.MediaTypeUnsupported",
+          "title": "Only PDF content is accepted.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/415"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/orders/{order:guid}/billing-documents/{predecessor:guid}/supersede",
+      "case": "operator-known-property",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/orders/00000002-0000-4000-8000-000000000001/billing-documents/00000003-0000-4000-8000-000000000001/supersede",
+        "contentType": "application/json",
+        "body": "{\"kind\":\"fixture\"}"
+      },
+      "response": {
+        "status": 415,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 415,
+          "code": "BillingDocument.MediaTypeUnsupported",
+          "title": "Only PDF content is accepted.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/415"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/orders/{order:guid}/billing-documents/{predecessor:guid}/supersede",
+      "case": "operator-malformed-json",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/orders/00000002-0000-4000-8000-000000000001/billing-documents/00000003-0000-4000-8000-000000000001/supersede",
+        "contentType": "application/json",
+        "body": "{\"broken\":"
+      },
+      "response": {
+        "status": 415,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 415,
+          "code": "BillingDocument.MediaTypeUnsupported",
+          "title": "Only PDF content is accepted.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/415"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/orders/{order:guid}/billing-documents/{predecessor:guid}/supersede",
+      "case": "operator-missing-media-type",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/orders/00000002-0000-4000-8000-000000000001/billing-documents/00000003-0000-4000-8000-000000000001/supersede",
+        "contentType": null,
+        "body": "{}"
+      },
+      "response": {
+        "status": 415,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 415,
+          "code": "BillingDocument.MediaTypeUnsupported",
+          "title": "Only PDF content is accepted.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/415"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/orders/{order:guid}/billing-documents/{predecessor:guid}/supersede",
+      "case": "operator-quoted-number",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/orders/00000002-0000-4000-8000-000000000001/billing-documents/00000003-0000-4000-8000-000000000001/supersede",
+        "contentType": "application/json",
+        "body": "{\"byteLength\":\"1\"}"
+      },
+      "response": {
+        "status": 415,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 415,
+          "code": "BillingDocument.MediaTypeUnsupported",
+          "title": "Only PDF content is accepted.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/415"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/orders/{order:guid}/billing-documents/{predecessor:guid}/supersede",
+      "case": "operator-unknown-property",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/orders/00000002-0000-4000-8000-000000000001/billing-documents/00000003-0000-4000-8000-000000000001/supersede",
+        "contentType": "application/json",
+        "body": "{\"unexpectedProperty\":1}"
+      },
+      "response": {
+        "status": 415,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 415,
+          "code": "BillingDocument.MediaTypeUnsupported",
+          "title": "Only PDF content is accepted.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/415"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/orders/{order:guid}/billing-documents/{predecessor:guid}/supersede",
+      "case": "operator-wrong-media-type",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/orders/00000002-0000-4000-8000-000000000001/billing-documents/00000003-0000-4000-8000-000000000001/supersede",
+        "contentType": "text/plain",
+        "body": "{}"
+      },
+      "response": {
+        "status": 415,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 415,
+          "code": "BillingDocument.MediaTypeUnsupported",
+          "title": "Only PDF content is accepted.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/415"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/orders/{order:guid}/billing-documents/{predecessor:guid}/supersede",
+      "case": "operator-wrong-type-property",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/orders/00000002-0000-4000-8000-000000000001/billing-documents/00000003-0000-4000-8000-000000000001/supersede",
+        "contentType": "application/json",
+        "body": "{\"kind\":[]}"
+      },
+      "response": {
+        "status": 415,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 415,
+          "code": "BillingDocument.MediaTypeUnsupported",
+          "title": "Only PDF content is accepted.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/415"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/orders/{order:guid}/billing-documents/{predecessor:guid}/supersede",
+      "case": "wrong-media-type",
+      "caller": "provider-owner",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/orders/00000002-0000-4000-8000-000000000001/billing-documents/00000003-0000-4000-8000-000000000001/supersede",
+        "contentType": "text/plain",
+        "body": "{}"
+      },
+      "response": {
+        "status": 415,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 415,
+          "code": "BillingDocument.MediaTypeUnsupported",
+          "title": "Only PDF content is accepted.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/415"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/orders/{order:guid}/billing-documents/{predecessor:guid}/supersede/preview",
+      "case": "anonymous",
+      "caller": "anonymous",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/orders/00000002-0000-4000-8000-000000000001/billing-documents/00000003-0000-4000-8000-000000000001/supersede/preview",
+        "contentType": null,
+        "body": null
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/orders/{order:guid}/billing-documents/{predecessor:guid}/supersede/preview",
+      "case": "authenticated-well-formed",
+      "caller": "provider-owner",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/orders/00000002-0000-4000-8000-000000000001/billing-documents/00000003-0000-4000-8000-000000000001/supersede/preview",
+        "contentType": "application/json",
+        "body": "{}"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "ManualPayment.AccessDenied",
+          "title": "Billing capability is required.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/orders/{order:guid}/billing-documents/{predecessor:guid}/supersede/preview",
+      "case": "empty-body",
+      "caller": "provider-owner",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/orders/00000002-0000-4000-8000-000000000001/billing-documents/00000003-0000-4000-8000-000000000001/supersede/preview",
+        "contentType": "application/json",
+        "body": ""
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "ManualPayment.AccessDenied",
+          "title": "Billing capability is required.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/orders/{order:guid}/billing-documents/{predecessor:guid}/supersede/preview",
+      "case": "malformed-json",
+      "caller": "provider-owner",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/orders/00000002-0000-4000-8000-000000000001/billing-documents/00000003-0000-4000-8000-000000000001/supersede/preview",
+        "contentType": "application/json",
+        "body": "{\"broken\":"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "ManualPayment.AccessDenied",
+          "title": "Billing capability is required.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/orders/{order:guid}/billing-documents/{predecessor:guid}/supersede/preview",
+      "case": "malformed-route-value",
+      "caller": "provider-owner",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/malformed/orders/00000002-0000-4000-8000-000000000001/billing-documents/00000003-0000-4000-8000-000000000001/supersede/preview",
+        "contentType": "application/json",
+        "body": "{}"
+      },
+      "response": {
+        "status": 404,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/orders/{order:guid}/billing-documents/{predecessor:guid}/supersede/preview",
+      "case": "operator-authenticated-well-formed",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/orders/00000002-0000-4000-8000-000000000001/billing-documents/00000003-0000-4000-8000-000000000001/supersede/preview",
+        "contentType": "application/json",
+        "body": "{}"
+      },
+      "response": {
+        "status": 415,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 415,
+          "code": "BillingDocument.MediaTypeUnsupported",
+          "title": "Only PDF content is accepted.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/415"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/orders/{order:guid}/billing-documents/{predecessor:guid}/supersede/preview",
+      "case": "operator-case-changed-property",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/orders/00000002-0000-4000-8000-000000000001/billing-documents/00000003-0000-4000-8000-000000000001/supersede/preview",
+        "contentType": "application/json",
+        "body": "{\"Kind\":\"fixture\"}"
+      },
+      "response": {
+        "status": 415,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 415,
+          "code": "BillingDocument.MediaTypeUnsupported",
+          "title": "Only PDF content is accepted.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/415"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/orders/{order:guid}/billing-documents/{predecessor:guid}/supersede/preview",
+      "case": "operator-duplicate-property",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/orders/00000002-0000-4000-8000-000000000001/billing-documents/00000003-0000-4000-8000-000000000001/supersede/preview",
+        "contentType": "application/json",
+        "body": "{\"kind\":\"fixture\",\"kind\":\"fixture\"}"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "BillingDocument.Invalid",
+          "title": "Check the invoice metadata and confirmation.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/orders/{order:guid}/billing-documents/{predecessor:guid}/supersede/preview",
+      "case": "operator-empty-body",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/orders/00000002-0000-4000-8000-000000000001/billing-documents/00000003-0000-4000-8000-000000000001/supersede/preview",
+        "contentType": "application/json",
+        "body": ""
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "BillingDocument.Invalid",
+          "title": "Check the invoice metadata and confirmation.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/orders/{order:guid}/billing-documents/{predecessor:guid}/supersede/preview",
+      "case": "operator-json-array",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/orders/00000002-0000-4000-8000-000000000001/billing-documents/00000003-0000-4000-8000-000000000001/supersede/preview",
+        "contentType": "application/json",
+        "body": "[]"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "BillingDocument.Invalid",
+          "title": "Check the invoice metadata and confirmation.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/orders/{order:guid}/billing-documents/{predecessor:guid}/supersede/preview",
+      "case": "operator-json-null",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/orders/00000002-0000-4000-8000-000000000001/billing-documents/00000003-0000-4000-8000-000000000001/supersede/preview",
+        "contentType": "application/json",
+        "body": "null"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "BillingDocument.Invalid",
+          "title": "Check the invoice metadata and confirmation.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/orders/{order:guid}/billing-documents/{predecessor:guid}/supersede/preview",
+      "case": "operator-known-property",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/orders/00000002-0000-4000-8000-000000000001/billing-documents/00000003-0000-4000-8000-000000000001/supersede/preview",
+        "contentType": "application/json",
+        "body": "{\"kind\":\"fixture\"}"
+      },
+      "response": {
+        "status": 415,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 415,
+          "code": "BillingDocument.MediaTypeUnsupported",
+          "title": "Only PDF content is accepted.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/415"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/orders/{order:guid}/billing-documents/{predecessor:guid}/supersede/preview",
+      "case": "operator-malformed-json",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/orders/00000002-0000-4000-8000-000000000001/billing-documents/00000003-0000-4000-8000-000000000001/supersede/preview",
+        "contentType": "application/json",
+        "body": "{\"broken\":"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "BillingDocument.Invalid",
+          "title": "Check the invoice metadata and confirmation.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/orders/{order:guid}/billing-documents/{predecessor:guid}/supersede/preview",
+      "case": "operator-missing-media-type",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/orders/00000002-0000-4000-8000-000000000001/billing-documents/00000003-0000-4000-8000-000000000001/supersede/preview",
+        "contentType": null,
+        "body": "{}"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "BillingDocument.Invalid",
+          "title": "Check the invoice metadata and confirmation.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/orders/{order:guid}/billing-documents/{predecessor:guid}/supersede/preview",
+      "case": "operator-quoted-number",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/orders/00000002-0000-4000-8000-000000000001/billing-documents/00000003-0000-4000-8000-000000000001/supersede/preview",
+        "contentType": "application/json",
+        "body": "{\"byteLength\":\"1\"}"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "BillingDocument.Invalid",
+          "title": "Check the invoice metadata and confirmation.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/orders/{order:guid}/billing-documents/{predecessor:guid}/supersede/preview",
+      "case": "operator-unknown-property",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/orders/00000002-0000-4000-8000-000000000001/billing-documents/00000003-0000-4000-8000-000000000001/supersede/preview",
+        "contentType": "application/json",
+        "body": "{\"unexpectedProperty\":1}"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "BillingDocument.Invalid",
+          "title": "Check the invoice metadata and confirmation.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/orders/{order:guid}/billing-documents/{predecessor:guid}/supersede/preview",
+      "case": "operator-wrong-media-type",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/orders/00000002-0000-4000-8000-000000000001/billing-documents/00000003-0000-4000-8000-000000000001/supersede/preview",
+        "contentType": "text/plain",
+        "body": "{}"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "BillingDocument.Invalid",
+          "title": "Check the invoice metadata and confirmation.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/orders/{order:guid}/billing-documents/{predecessor:guid}/supersede/preview",
+      "case": "operator-wrong-type-property",
+      "caller": "provider-operator",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/orders/00000002-0000-4000-8000-000000000001/billing-documents/00000003-0000-4000-8000-000000000001/supersede/preview",
+        "contentType": "application/json",
+        "body": "{\"kind\":[]}"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "BillingDocument.Invalid",
+          "title": "Check the invoice metadata and confirmation.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "POST /api/admin/accounts/{account:guid}/orders/{order:guid}/billing-documents/{predecessor:guid}/supersede/preview",
+      "case": "wrong-media-type",
+      "caller": "provider-owner",
+      "request": {
+        "method": "POST",
+        "path": "/api/admin/accounts/00000001-0000-4000-8000-000000000001/orders/00000002-0000-4000-8000-000000000001/billing-documents/00000003-0000-4000-8000-000000000001/supersede/preview",
+        "contentType": "text/plain",
+        "body": "{}"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "ManualPayment.AccessDenied",
+          "title": "Billing capability is required.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        },
+        "compactJson": true
+      }
+    }
+  ]
+}

@@ -1,6 +1,7 @@
 using System.Text.Json;
 using ErrorOr;
 using Intelibill.Licensing.Application.AdminIdentities;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Licensing.Application.Status;
 using Intelibill.Licensing.Domain.Entities;
 
@@ -44,10 +45,10 @@ public static class ReportingReadScope
         var now = sessionClock.GetUtcNow();
         if (session is null || now >= caller.AccessExpiresAt || !session.IsLiveAt(now)
             || actor is not { DeactivatedAt: null, MfaEnrolledAt: not null })
-            return AdminRefreshErrors.SessionEnded;
+            return Errors.Admin.SessionEnded;
         var partitions = Sections.Where(section => (actor.Capabilities & section.Readers) != 0)
             .Select(section => section.Partition).ToArray();
-        if (partitions.Length == 0) return ReportingErrors.Denied;
+        if (partitions.Length == 0) return Errors.Reporting.AccessDenied;
         var idleEnd = session.LastSeenAt + AdminSession.IdleLifetime;
         var deadline = new[] { caller.AccessExpiresAt, session.AbsoluteEnd, idleEnd }.Min();
         return new ReportingGrant(partitions, deadline);
@@ -70,13 +71,13 @@ public static class ReportingReadScope
             || !session.IsLiveAt(now)
             || actor is not { DeactivatedAt: null, MfaEnrolledAt: not null })
         {
-            return AdminRefreshErrors.SessionEnded;
+            return Errors.Admin.SessionEnded;
         }
 
         var allowedKinds = AccessAttentionKinds.AllowedFor(actor.Capabilities);
         if (allowedKinds.Length == 0)
         {
-            return ReportingErrors.Denied;
+            return Errors.Reporting.AccessDenied;
         }
 
         var idleEnd = session.LastSeenAt + AdminSession.IdleLifetime;
@@ -138,7 +139,7 @@ public sealed record ReportingCursor(int V, string Kind, Guid Account, Guid? Sho
             cursor = null;
         }
         return cursor is { V: 1, Partitions: not null } && cursor.Kind == kind && cursor.Account == account && cursor.Shop == shop
-            ? cursor : ReportingErrors.InvalidPage;
+            ? cursor : Errors.Reporting.InvalidPage;
     }
 
     public bool SameView(string[] partitions) => Partitions.SequenceEqual(partitions);

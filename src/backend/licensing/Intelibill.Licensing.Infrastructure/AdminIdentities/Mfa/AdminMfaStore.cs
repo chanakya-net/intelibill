@@ -1,5 +1,6 @@
 using Intelibill.Shared.Web.Persistence;
 using Intelibill.Licensing.Application.Audit;
+using Intelibill.Licensing.Application.Common.Errors;
 using ErrorOr;
 using Intelibill.Licensing.Domain.Entities;
 using Intelibill.Licensing.Infrastructure.Data;
@@ -15,7 +16,7 @@ internal sealed class AdminMfaStore(LicensingDbContext context, AuditEvidenceFac
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
         await context.SetLockTimeoutAsync(LockWait.Brief, cancellationToken);
         var admin = await LockAdminAsync(context, adminId, cancellationToken);
-        if (admin is null) return AdminMfaEnrollmentService.Refused;
+        if (admin is null) return Errors.Mfa.Unavailable;
 
         var result = await operation(admin);
         await context.SaveChangesAsync(cancellationToken);
@@ -38,7 +39,7 @@ internal sealed class AdminMfaStore(LicensingDbContext context, AuditEvidenceFac
             .ToListAsync(cancellationToken);
         var admin = rows.SingleOrDefault();
         if (admin is null)
-            return AdminMfaEnrollmentService.Refused;
+            return Errors.Mfa.Unavailable;
 
         var result = await operation(admin);
         await context.SaveChangesAsync(cancellationToken);

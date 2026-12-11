@@ -29,7 +29,7 @@ public sealed partial class PaymentReviewTests
             new CheckoutVerification(original.ProviderOrderReference!, original.AmountPaise, original.Currency), CancellationToken.None);
         var observation = Assert.IsType<PaymentObservation>(result.Value);
         var foreign = observation with { Pin = observation.Pin with { ProviderAccountId = "different-fixture-account" } };
-        var refused = await services.GetRequiredService<FulfilPaidOrderHandler>().HandleAsync(original, foreign, CancellationToken.None);
+        var refused = await services.GetRequiredService<FulfilPaidOrderOperation>().RunAsync(original, foreign, CancellationToken.None);
         Assert.Equal(FulfilmentOutcome.Rejected, refused.Value);
         Assert.Equal(0L, await fixture.CountAsync("payment_fulfilments"));
         Assert.Equal(0L, await fixture.CountAsync("verified_payments"));

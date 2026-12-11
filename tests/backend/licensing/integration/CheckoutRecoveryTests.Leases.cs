@@ -167,8 +167,8 @@ public sealed partial class CheckoutRecoveryTests
     internal static async Task<bool> ApplyLeaseAsync(IServiceProvider root, PendingPaymentLease lease)
     {
         await using var scope = root.CreateAsyncScope();
-        var outcome = await scope.ServiceProvider.GetRequiredService<ReconcilePaymentHandler>()
-            .HandleLeaseAsync(lease, CancellationToken.None);
+        var outcome = await scope.ServiceProvider.GetRequiredService<ReconcilePaymentOperation>()
+            .RunLeaseAsync(lease, CancellationToken.None);
         Assert.False(outcome.IsError, outcome.IsError ? outcome.FirstError.Code : null);
         return outcome.Value;
     }

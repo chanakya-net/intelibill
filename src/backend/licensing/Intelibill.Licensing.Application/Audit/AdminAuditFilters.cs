@@ -14,7 +14,7 @@ public sealed partial record AdminAuditFilters(BootstrapAuditAction? Action, Dat
     {
         var pageSize = 25;
         if (size is not null && (!int.TryParse(size, NumberStyles.None, CultureInfo.InvariantCulture, out pageSize)
-            || pageSize is < 1 or > AdminAuditQuery.MaxPageSize))
+            || pageSize is < 1 or > AdminAuditScope.MaxPageSize))
             return null;
 
         var actionEntry = action is null ? null : AdminAuditActions.Find(action);
@@ -44,8 +44,8 @@ public sealed partial record AdminAuditFilters(BootstrapAuditAction? Action, Dat
         return time < FromUtc || time >= ToUtc ? null : this with { BeforeTime = time, BeforeId = id };
     }
 
-    private string Fingerprint() => Convert.ToHexString(SHA256.HashData(Encoding.ASCII.GetBytes(
-        FormattableString.Invariant($"{AdminAuditQuery.IdentityScope}|{(int?)Action}|{FromUtc?.UtcTicks}|{ToUtc?.UtcTicks}|{PageSize}"))));
+    private string Fingerprint() => Convert.ToHexString(SHA256.HashData(Encoding.ASCII.GetBytes(FormattableString.Invariant(
+        $"{AdminAuditScope.IdentityScope}|{(int?)Action}|{FromUtc?.UtcTicks}|{ToUtc?.UtcTicks}|{PageSize}"))));
 
     private static bool TryReadTime(string? value, out DateTimeOffset? time)
     {

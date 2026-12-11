@@ -1,0 +1,693 @@
+{
+  "cancellation read": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "schemaVersion": 1,
+      "accountId": "{guid1}",
+      "termId": "{guid2}",
+      "version": 0,
+      "changeId": null,
+      "effectiveAt": "{instant}",
+      "policyVersion": "term-boundary/1",
+      "timeZone": "Asia/Kolkata",
+      "basis": "Paid",
+      "commercial": {
+        "pricePaise": 149900,
+        "currency": "INR",
+        "planVersionId": null
+      },
+      "sourceHash": "{digest}",
+      "affectedShopSetHash": "{digest}",
+      "affectedShopCount": 1,
+      "affectedShops": [
+        {
+          "shopId": "{guid3}",
+          "shopName": "Status Fixture Shop"
+        }
+      ],
+      "nextCursor": null,
+      "noRefund": true,
+      "noGrace": true
+    },
+    "compactJson": false,
+    "request": "GET /internal/licensing/v1/customer/accounts/{id}/subscriptions/{id}/cancellation"
+  },
+  "cancellation read after": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "schemaVersion": 1,
+      "accountId": "{guid1}",
+      "termId": "{guid2}",
+      "version": 0,
+      "changeId": null,
+      "effectiveAt": "{instant}",
+      "policyVersion": "term-boundary/1",
+      "timeZone": "Asia/Kolkata",
+      "basis": "Paid",
+      "commercial": {
+        "pricePaise": 149900,
+        "currency": "INR",
+        "planVersionId": null
+      },
+      "sourceHash": "{digest}",
+      "affectedShopSetHash": "{digest}",
+      "affectedShopCount": 1,
+      "affectedShops": [],
+      "nextCursor": null,
+      "noRefund": true,
+      "noGrace": true
+    },
+    "compactJson": false,
+    "request": "GET /internal/licensing/v1/customer/accounts/{id}/subscriptions/{id}/cancellation/after/{id}"
+  },
+  "cancellation recovered": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "schemaVersion": 1,
+      "accountId": "{guid1}",
+      "termId": "{guid2}",
+      "operationKey": "{guid3}",
+      "cancellation": {
+        "changeId": "{guid4}",
+        "version": 1,
+        "effectiveAt": "{instant}",
+        "policyVersion": "term-boundary/1"
+      },
+      "affectedShopCount": 1
+    },
+    "compactJson": false,
+    "request": "GET /internal/licensing/v1/customer/accounts/{id}/subscriptions/{id}/cancellation/operations/{id}"
+  },
+  "cancellation scheduled": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "schemaVersion": 1,
+      "accountId": "{guid1}",
+      "termId": "{guid2}",
+      "operationKey": "{guid3}",
+      "cancellation": {
+        "changeId": "{guid4}",
+        "version": 1,
+        "effectiveAt": "{instant}",
+        "policyVersion": "term-boundary/1"
+      },
+      "affectedShopCount": 1
+    },
+    "compactJson": false,
+    "request": "POST /internal/licensing/v1/customer/accounts/{id}/subscriptions/{id}/cancellation"
+  },
+  "cancellation withdrawal recovered": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "schemaVersion": 1,
+      "accountId": "{guid1}",
+      "termId": "{guid2}",
+      "operationKey": "{guid3}",
+      "withdrawnChangeId": "{guid4}",
+      "version": 2,
+      "effectiveAt": "{instant}",
+      "withdrawnAt": "{instant}",
+      "affectedShopCount": 1
+    },
+    "compactJson": false,
+    "request": "GET /internal/licensing/v1/customer/accounts/{id}/subscriptions/{id}/cancellation/withdrawal/operations/{id}"
+  },
+  "cancellation withdrawn": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "schemaVersion": 1,
+      "accountId": "{guid1}",
+      "termId": "{guid2}",
+      "operationKey": "{guid3}",
+      "withdrawnChangeId": "{guid4}",
+      "version": 2,
+      "effectiveAt": "{instant}",
+      "withdrawnAt": "{instant}",
+      "affectedShopCount": 1
+    },
+    "compactJson": false,
+    "request": "POST /internal/licensing/v1/customer/accounts/{id}/subscriptions/{id}/cancellation/withdrawal"
+  },
+  "capacity quote created": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "accountId": "{guid1}",
+      "quoteId": "{guid2}",
+      "termId": "{guid3}",
+      "outcome": "Payable",
+      "reason": null,
+      "actions": [
+        "AcceptIncrease"
+      ],
+      "sourcePlanVersionId": "{guid4}",
+      "targetPlanId": "{guid5}",
+      "targetPlanVersionId": "{guid6}",
+      "targetPlanVersion": 2,
+      "targetPlanName": "Local growth",
+      "period": "Month",
+      "priorCapacity": 3,
+      "targetCapacity": 4,
+      "priorMemberAllowance": 5,
+      "targetMemberAllowance": 5,
+      "shopCount": 2,
+      "shopHash": "{digest}",
+      "sourceHash": "{digest}",
+      "purchasedGrossPaise": 12000,
+      "targetGrossPaise": 33000,
+      "differencePaise": 21000,
+      "amountPaise": 10862,
+      "currency": "INR",
+      "priceBasis": "TaxInclusiveFinal",
+      "intervalStartsAt": "{instant}",
+      "paidThrough": "{instant}",
+      "evaluatedAt": "{instant}",
+      "totalSeconds": 2505600,
+      "remainingSeconds": 1296000,
+      "anchorLocal": "2028-01-31T10:00:00",
+      "ordinal": 0,
+      "billingTimeZone": "Asia/Kolkata",
+      "prorationVersion": "proration/1",
+      "calendarVersion": "calendar-month-year/1",
+      "suspensionDisclosed": false,
+      "createdAt": "{instant}",
+      "expiresAt": "{instant}",
+      "validUntil": "{instant}",
+      "developmentFixture": true,
+      "snapshotHash": "{digest}",
+      "reference": "QTE-{reference}",
+      "schemaVersion": 1
+    },
+    "compactJson": false,
+    "request": "POST /internal/licensing/v1/customer/accounts/{id}/subscriptions/{id}/capacity-change-quotes"
+  },
+  "capacity quote ordered": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "accountId": "{guid1}",
+      "orderId": "{guid2}",
+      "revision": 1,
+      "planId": "{guid3}",
+      "planVersionId": "{guid4}",
+      "planVersion": 2,
+      "planName": "Local growth",
+      "period": "Month",
+      "termId": "{guid5}",
+      "capacity": 4,
+      "membersPerShop": 5,
+      "shopCount": 2,
+      "shopHash": "{digest}",
+      "sourceHash": "{digest}",
+      "amountPaise": 10862,
+      "currency": "INR",
+      "priceBasis": "TaxInclusiveFinal",
+      "customerTermsVersion": "customer-local-1",
+      "refundPolicyVersion": "refund-local-1",
+      "billingTimeZone": "Asia/Kolkata",
+      "calendarVersion": "calendar-month-year/1",
+      "renewalPolicyVersion": "renewal/1",
+      "startRule": "CapacityIncrease",
+      "previewStartsAt": "{instant}",
+      "previewEndsAt": "{instant}",
+      "graceDaysIncluded": 0,
+      "anchorLocal": "2028-01-31T10:00:00",
+      "ordinal": 0,
+      "createdAt": "{instant}",
+      "expiresAt": "{instant}",
+      "developmentFixture": true,
+      "snapshotHash": "{digest}",
+      "acceptance": null,
+      "increase": {
+        "quoteHash": "{digest}",
+        "pinHash": "{digest}",
+        "routingRevision": 1,
+        "sourceRevision": 0
+      },
+      "schemaVersion": 1,
+      "reference": "ORD-{reference}"
+    },
+    "compactJson": false,
+    "request": "POST /internal/licensing/v1/customer/accounts/{id}/subscriptions/{id}/capacity-change-quotes/{id}/order"
+  },
+  "capacity quote shops": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "accountId": "{guid1}",
+      "quoteId": "{guid2}",
+      "items": [
+        {
+          "shopId": "{guid3}",
+          "name": "Leap Central"
+        },
+        {
+          "shopId": "{guid4}",
+          "name": "Leap East"
+        }
+      ],
+      "nextCursor": null
+    },
+    "compactJson": true,
+    "request": "GET /internal/licensing/v1/customer/accounts/{id}/subscriptions/{id}/capacity-change-quotes/{id}/shops"
+  },
+  "capacity quote shops after": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "accountId": "{guid1}",
+      "quoteId": "{guid2}",
+      "items": [],
+      "nextCursor": null
+    },
+    "compactJson": true,
+    "request": "GET /internal/licensing/v1/customer/accounts/{id}/subscriptions/{id}/capacity-change-quotes/{id}/shops/after/{id}"
+  },
+  "reduction ordered": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "accountId": "{guid1}",
+      "orderId": "{guid2}",
+      "revision": 1,
+      "planId": "{guid3}",
+      "planVersionId": "{guid4}",
+      "planVersion": 1,
+      "planName": "Dual Branch",
+      "period": "Month",
+      "termId": "{guid5}",
+      "capacity": 2,
+      "membersPerShop": 5,
+      "shopCount": 2,
+      "shopHash": "{digest}",
+      "sourceHash": "{digest}",
+      "amountPaise": 10000,
+      "currency": "INR",
+      "priceBasis": "TaxInclusiveFinal",
+      "customerTermsVersion": "customer-local-1",
+      "refundPolicyVersion": "refund-local-1",
+      "billingTimeZone": "Asia/Kolkata",
+      "calendarVersion": "calendar-month-year/1",
+      "renewalPolicyVersion": "renewal/1",
+      "startRule": "PriorPaidThrough",
+      "previewStartsAt": "{instant}",
+      "previewEndsAt": "{instant}",
+      "graceDaysIncluded": 0,
+      "anchorLocal": "2028-01-31T10:00:00",
+      "ordinal": 1,
+      "createdAt": "{instant}",
+      "expiresAt": "{instant}",
+      "developmentFixture": true,
+      "snapshotHash": "{digest}",
+      "acceptance": null,
+      "reduction": {
+        "scheduleId": "{guid6}",
+        "scheduleHash": "{digest}",
+        "sourceShopCount": 2,
+        "sourceShopHash": "{digest}"
+      },
+      "schemaVersion": 1,
+      "reference": "ORD-{reference}"
+    },
+    "compactJson": false,
+    "request": "POST /internal/licensing/v1/customer/accounts/{id}/subscriptions/{id}/capacity-reductions/{id}/order"
+  },
+  "reduction preview shops": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "accountId": "{guid1}",
+      "referenceId": "{guid2}",
+      "items": [
+        {
+          "shopId": "{guid3}",
+          "name": "Leap Central",
+          "affiliationRequestId": "{guid4}",
+          "activeMembers": 1,
+          "exceedsAllowance": false,
+          "excessMembers": 0
+        },
+        {
+          "shopId": "{guid5}",
+          "name": "Leap East",
+          "affiliationRequestId": "{guid6}",
+          "activeMembers": 1,
+          "exceedsAllowance": false,
+          "excessMembers": 0
+        }
+      ],
+      "nextCursor": null
+    },
+    "compactJson": true,
+    "request": "GET /internal/licensing/v1/customer/accounts/{id}/subscriptions/{id}/capacity-reductions/previews/{id}/shops"
+  },
+  "reduction preview shops after": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "accountId": "{guid1}",
+      "referenceId": "{guid2}",
+      "items": [],
+      "nextCursor": null
+    },
+    "compactJson": true,
+    "request": "GET /internal/licensing/v1/customer/accounts/{id}/subscriptions/{id}/capacity-reductions/previews/{id}/shops/after/{id}"
+  },
+  "reduction previewed": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "accountId": "{guid1}",
+      "previewId": "{guid2}",
+      "termId": "{guid3}",
+      "sourcePlanVersionId": "{guid4}",
+      "targetPlanId": "{guid5}",
+      "targetPlanVersionId": "{guid6}",
+      "targetPlanVersion": 1,
+      "targetPlanName": "Dual Branch",
+      "period": "Month",
+      "priorCapacity": 3,
+      "targetCapacity": 2,
+      "priorMemberAllowance": 5,
+      "targetMemberAllowance": 5,
+      "targetMode": "Grouped",
+      "slotsRemoved": 1,
+      "unusedSlots": 1,
+      "minimumShopsToRemove": 0,
+      "sourceShopCount": 2,
+      "sourceShopHash": "{digest}",
+      "sourceHash": "{digest}",
+      "observationDigest": "{digest}",
+      "hasMemberConflicts": false,
+      "conflictedShopCount": 0,
+      "amountPaise": 10000,
+      "currency": "INR",
+      "priceBasis": "TaxInclusiveFinal",
+      "customerTermsVersion": "customer-local-1",
+      "refundPolicyVersion": "refund-local-1",
+      "billingTimeZone": "Asia/Kolkata",
+      "calendarVersion": "calendar-month-year/1",
+      "renewalPolicyVersion": "renewal/1",
+      "anchorLocal": "2028-01-31T10:00:00",
+      "ordinal": 1,
+      "currentStartsAt": "{instant}",
+      "currentPaidThrough": "{instant}",
+      "renewalStartsAt": "{instant}",
+      "renewalEndsAt": "{instant}",
+      "suspensionDisclosed": false,
+      "createdAt": "{instant}",
+      "expiresAt": "{instant}",
+      "developmentFixture": true,
+      "snapshotHash": "{digest}",
+      "schemaVersion": 1
+    },
+    "compactJson": false,
+    "request": "POST /internal/licensing/v1/customer/accounts/{id}/subscriptions/{id}/capacity-reductions/previews"
+  },
+  "reduction read": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "accountId": "{guid1}",
+      "scheduleId": "{guid2}",
+      "previewId": "{guid3}",
+      "termId": "{guid4}",
+      "state": "Scheduled",
+      "reason": null,
+      "targetPlanId": "{guid5}",
+      "targetPlanVersionId": "{guid6}",
+      "targetPlanVersion": 1,
+      "targetPlanName": "Dual Branch",
+      "period": "Month",
+      "priorCapacity": 3,
+      "targetCapacity": 2,
+      "priorMemberAllowance": 5,
+      "targetMemberAllowance": 5,
+      "targetMode": "Grouped",
+      "sourceShopCount": 2,
+      "sourceShopHash": "{digest}",
+      "retainedShopCount": 2,
+      "retainedShopHash": "{digest}",
+      "sourceHash": "{digest}",
+      "observationDigest": "{digest}",
+      "amountPaise": 10000,
+      "currency": "INR",
+      "priceBasis": "TaxInclusiveFinal",
+      "customerTermsVersion": "customer-local-1",
+      "refundPolicyVersion": "refund-local-1",
+      "billingTimeZone": "Asia/Kolkata",
+      "calendarVersion": "calendar-month-year/1",
+      "renewalPolicyVersion": "renewal/1",
+      "anchorLocal": "2028-01-31T10:00:00",
+      "ordinal": 1,
+      "currentStartsAt": "{instant}",
+      "currentPaidThrough": "{instant}",
+      "effectiveAt": "{instant}",
+      "renewalEndsAt": "{instant}",
+      "resolutionGeneration": 0,
+      "orderId": null,
+      "appliedTermId": null,
+      "suspensionDisclosed": false,
+      "developmentFixture": true,
+      "createdAt": "{instant}",
+      "fundedAt": null,
+      "appliedAt": null,
+      "snapshotHash": "{digest}",
+      "schemaVersion": 1
+    },
+    "compactJson": false,
+    "request": "GET /internal/licensing/v1/customer/accounts/{id}/subscriptions/{id}/capacity-reductions"
+  },
+  "reduction recovered": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "accountId": "{guid1}",
+      "scheduleId": "{guid2}",
+      "previewId": "{guid3}",
+      "termId": "{guid4}",
+      "state": "Scheduled",
+      "reason": null,
+      "targetPlanId": "{guid5}",
+      "targetPlanVersionId": "{guid6}",
+      "targetPlanVersion": 1,
+      "targetPlanName": "Dual Branch",
+      "period": "Month",
+      "priorCapacity": 3,
+      "targetCapacity": 2,
+      "priorMemberAllowance": 5,
+      "targetMemberAllowance": 5,
+      "targetMode": "Grouped",
+      "sourceShopCount": 2,
+      "sourceShopHash": "{digest}",
+      "retainedShopCount": 2,
+      "retainedShopHash": "{digest}",
+      "sourceHash": "{digest}",
+      "observationDigest": "{digest}",
+      "amountPaise": 10000,
+      "currency": "INR",
+      "priceBasis": "TaxInclusiveFinal",
+      "customerTermsVersion": "customer-local-1",
+      "refundPolicyVersion": "refund-local-1",
+      "billingTimeZone": "Asia/Kolkata",
+      "calendarVersion": "calendar-month-year/1",
+      "renewalPolicyVersion": "renewal/1",
+      "anchorLocal": "2028-01-31T10:00:00",
+      "ordinal": 1,
+      "currentStartsAt": "{instant}",
+      "currentPaidThrough": "{instant}",
+      "effectiveAt": "{instant}",
+      "renewalEndsAt": "{instant}",
+      "resolutionGeneration": 0,
+      "orderId": null,
+      "appliedTermId": null,
+      "suspensionDisclosed": false,
+      "developmentFixture": true,
+      "createdAt": "{instant}",
+      "fundedAt": null,
+      "appliedAt": null,
+      "snapshotHash": "{digest}",
+      "schemaVersion": 1
+    },
+    "compactJson": false,
+    "request": "GET /internal/licensing/v1/customer/accounts/{id}/subscriptions/{id}/capacity-reductions/operations/{id}"
+  },
+  "reduction resolve without drift": {
+    "status": 409,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 409,
+      "code": "Billing.CapacityReductionSourceChanged",
+      "title": "The subscription coverage or active counts changed. Review the current shops before confirming.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/409"
+    },
+    "compactJson": true,
+    "request": "POST /internal/licensing/v1/customer/accounts/{id}/subscriptions/{id}/capacity-reductions/{id}/resolve"
+  },
+  "reduction scheduled": {
+    "status": 201,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8",
+      "location": "/internal/licensing/v1/customer/accounts/{guid1}/subscriptions/{guid2}/capacity-reductions/{guid3}"
+    },
+    "body": {
+      "accountId": "{guid1}",
+      "scheduleId": "{guid3}",
+      "previewId": "{guid4}",
+      "termId": "{guid2}",
+      "state": "Scheduled",
+      "reason": null,
+      "targetPlanId": "{guid5}",
+      "targetPlanVersionId": "{guid6}",
+      "targetPlanVersion": 1,
+      "targetPlanName": "Dual Branch",
+      "period": "Month",
+      "priorCapacity": 3,
+      "targetCapacity": 2,
+      "priorMemberAllowance": 5,
+      "targetMemberAllowance": 5,
+      "targetMode": "Grouped",
+      "sourceShopCount": 2,
+      "sourceShopHash": "{digest}",
+      "retainedShopCount": 2,
+      "retainedShopHash": "{digest}",
+      "sourceHash": "{digest}",
+      "observationDigest": "{digest}",
+      "amountPaise": 10000,
+      "currency": "INR",
+      "priceBasis": "TaxInclusiveFinal",
+      "customerTermsVersion": "customer-local-1",
+      "refundPolicyVersion": "refund-local-1",
+      "billingTimeZone": "Asia/Kolkata",
+      "calendarVersion": "calendar-month-year/1",
+      "renewalPolicyVersion": "renewal/1",
+      "anchorLocal": "2028-01-31T10:00:00",
+      "ordinal": 1,
+      "currentStartsAt": "{instant}",
+      "currentPaidThrough": "{instant}",
+      "effectiveAt": "{instant}",
+      "renewalEndsAt": "{instant}",
+      "resolutionGeneration": 0,
+      "orderId": null,
+      "appliedTermId": null,
+      "suspensionDisclosed": false,
+      "developmentFixture": true,
+      "createdAt": "{instant}",
+      "fundedAt": null,
+      "appliedAt": null,
+      "snapshotHash": "{digest}",
+      "schemaVersion": 1
+    },
+    "compactJson": false,
+    "request": "POST /internal/licensing/v1/customer/accounts/{id}/subscriptions/{id}/capacity-reductions"
+  },
+  "reduction shops": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "accountId": "{guid1}",
+      "referenceId": "{guid2}",
+      "items": [
+        {
+          "shopId": "{guid3}",
+          "name": "Leap Central",
+          "affiliationRequestId": "{guid4}",
+          "activeMembers": 1,
+          "exceedsAllowance": false,
+          "excessMembers": 0,
+          "retained": true
+        },
+        {
+          "shopId": "{guid5}",
+          "name": "Leap East",
+          "affiliationRequestId": "{guid6}",
+          "activeMembers": 1,
+          "exceedsAllowance": false,
+          "excessMembers": 0,
+          "retained": true
+        }
+      ],
+      "nextCursor": null
+    },
+    "compactJson": true,
+    "request": "GET /internal/licensing/v1/customer/accounts/{id}/subscriptions/{id}/capacity-reductions/{id}/shops"
+  },
+  "reduction shops after": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "accountId": "{guid1}",
+      "referenceId": "{guid2}",
+      "items": [],
+      "nextCursor": null
+    },
+    "compactJson": true,
+    "request": "GET /internal/licensing/v1/customer/accounts/{id}/subscriptions/{id}/capacity-reductions/{id}/shops/after/{id}"
+  }
+}

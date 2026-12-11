@@ -1,0 +1,1158 @@
+{
+  "cases": [
+    {
+      "route": "GET /api/admin/plans",
+      "case": "accept-xml",
+      "caller": "provider-owner",
+      "request": {
+        "method": "GET",
+        "path": "/api/admin/plans",
+        "contentType": null,
+        "body": null,
+        "accept": "application/xml"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Catalogue.AccessDenied",
+          "title": "Only a Licensing Manager can draft plans.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "GET /api/admin/plans",
+      "case": "anonymous",
+      "caller": "anonymous",
+      "request": {
+        "method": "GET",
+        "path": "/api/admin/plans",
+        "contentType": null,
+        "body": null
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
+      }
+    },
+    {
+      "route": "GET /api/admin/plans",
+      "case": "authenticated-well-formed",
+      "caller": "provider-owner",
+      "request": {
+        "method": "GET",
+        "path": "/api/admin/plans",
+        "contentType": null,
+        "body": null
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Catalogue.AccessDenied",
+          "title": "Only a Licensing Manager can draft plans.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "GET /api/admin/plans",
+      "case": "bad-query-cursor",
+      "caller": "provider-owner",
+      "request": {
+        "method": "GET",
+        "path": "/api/admin/plans?cursor=abc",
+        "contentType": null,
+        "body": null
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
+      }
+    },
+    {
+      "route": "GET /api/admin/plans",
+      "case": "repeated-query-cursor",
+      "caller": "provider-owner",
+      "request": {
+        "method": "GET",
+        "path": "/api/admin/plans?cursor=00000000-0000-4000-8000-000000000001&cursor=00000000-0000-4000-8000-000000000001",
+        "contentType": null,
+        "body": null
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
+      }
+    },
+    {
+      "route": "GET /api/admin/trial-policy/draft",
+      "case": "accept-xml",
+      "caller": "provider-owner",
+      "request": {
+        "method": "GET",
+        "path": "/api/admin/trial-policy/draft",
+        "contentType": null,
+        "body": null,
+        "accept": "application/xml"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Catalogue.AccessDenied",
+          "title": "Only a Licensing Manager can draft plans.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "GET /api/admin/trial-policy/draft",
+      "case": "anonymous",
+      "caller": "anonymous",
+      "request": {
+        "method": "GET",
+        "path": "/api/admin/trial-policy/draft",
+        "contentType": null,
+        "body": null
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
+      }
+    },
+    {
+      "route": "GET /api/admin/trial-policy/draft",
+      "case": "authenticated-well-formed",
+      "caller": "provider-owner",
+      "request": {
+        "method": "GET",
+        "path": "/api/admin/trial-policy/draft",
+        "contentType": null,
+        "body": null
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Catalogue.AccessDenied",
+          "title": "Only a Licensing Manager can draft plans.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "PUT /api/admin/plans/{planId:guid}/draft",
+      "case": "anonymous",
+      "caller": "anonymous",
+      "request": {
+        "method": "PUT",
+        "path": "/api/admin/plans/00000001-0000-4000-8000-000000000001/draft",
+        "contentType": null,
+        "body": null
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
+      }
+    },
+    {
+      "route": "PUT /api/admin/plans/{planId:guid}/draft",
+      "case": "authenticated-well-formed",
+      "caller": "provider-owner",
+      "request": {
+        "method": "PUT",
+        "path": "/api/admin/plans/00000001-0000-4000-8000-000000000001/draft",
+        "contentType": "application/json",
+        "body": "{}"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Catalogue.AccessDenied",
+          "title": "Only a Licensing Manager can draft plans.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "PUT /api/admin/plans/{planId:guid}/draft",
+      "case": "empty-body",
+      "caller": "provider-owner",
+      "request": {
+        "method": "PUT",
+        "path": "/api/admin/plans/00000001-0000-4000-8000-000000000001/draft",
+        "contentType": "application/json",
+        "body": ""
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Catalogue.AccessDenied",
+          "title": "Only a Licensing Manager can draft plans.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "PUT /api/admin/plans/{planId:guid}/draft",
+      "case": "malformed-json",
+      "caller": "provider-owner",
+      "request": {
+        "method": "PUT",
+        "path": "/api/admin/plans/00000001-0000-4000-8000-000000000001/draft",
+        "contentType": "application/json",
+        "body": "{\"broken\":"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Catalogue.AccessDenied",
+          "title": "Only a Licensing Manager can draft plans.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "PUT /api/admin/plans/{planId:guid}/draft",
+      "case": "malformed-route-value",
+      "caller": "provider-owner",
+      "request": {
+        "method": "PUT",
+        "path": "/api/admin/plans/malformed/draft",
+        "contentType": "application/json",
+        "body": "{}"
+      },
+      "response": {
+        "status": 404,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
+      }
+    },
+    {
+      "route": "PUT /api/admin/plans/{planId:guid}/draft",
+      "case": "operator-authenticated-well-formed",
+      "caller": "provider-operator",
+      "request": {
+        "method": "PUT",
+        "path": "/api/admin/plans/00000001-0000-4000-8000-000000000001/draft",
+        "contentType": "application/json",
+        "body": "{}"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Catalogue.DraftInvalid",
+          "title": "The draft could not be read. Check every field.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "PUT /api/admin/plans/{planId:guid}/draft",
+      "case": "operator-case-changed-property",
+      "caller": "provider-operator",
+      "request": {
+        "method": "PUT",
+        "path": "/api/admin/plans/00000001-0000-4000-8000-000000000001/draft",
+        "contentType": "application/json",
+        "body": "{\"ExpectedVersion\":1}"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Catalogue.DraftInvalid",
+          "title": "The draft could not be read. Check every field.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "PUT /api/admin/plans/{planId:guid}/draft",
+      "case": "operator-duplicate-property",
+      "caller": "provider-operator",
+      "request": {
+        "method": "PUT",
+        "path": "/api/admin/plans/00000001-0000-4000-8000-000000000001/draft",
+        "contentType": "application/json",
+        "body": "{\"expectedVersion\":1,\"expectedVersion\":1}"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Catalogue.DraftInvalid",
+          "title": "The draft could not be read. Check every field.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "PUT /api/admin/plans/{planId:guid}/draft",
+      "case": "operator-empty-body",
+      "caller": "provider-operator",
+      "request": {
+        "method": "PUT",
+        "path": "/api/admin/plans/00000001-0000-4000-8000-000000000001/draft",
+        "contentType": "application/json",
+        "body": ""
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Catalogue.DraftInvalid",
+          "title": "The draft could not be read. Check every field.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "PUT /api/admin/plans/{planId:guid}/draft",
+      "case": "operator-json-array",
+      "caller": "provider-operator",
+      "request": {
+        "method": "PUT",
+        "path": "/api/admin/plans/00000001-0000-4000-8000-000000000001/draft",
+        "contentType": "application/json",
+        "body": "[]"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Catalogue.DraftInvalid",
+          "title": "The draft could not be read. Check every field.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "PUT /api/admin/plans/{planId:guid}/draft",
+      "case": "operator-json-null",
+      "caller": "provider-operator",
+      "request": {
+        "method": "PUT",
+        "path": "/api/admin/plans/00000001-0000-4000-8000-000000000001/draft",
+        "contentType": "application/json",
+        "body": "null"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Catalogue.DraftInvalid",
+          "title": "The draft could not be read. Check every field.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "PUT /api/admin/plans/{planId:guid}/draft",
+      "case": "operator-known-property",
+      "caller": "provider-operator",
+      "request": {
+        "method": "PUT",
+        "path": "/api/admin/plans/00000001-0000-4000-8000-000000000001/draft",
+        "contentType": "application/json",
+        "body": "{\"expectedVersion\":1}"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Catalogue.DraftInvalid",
+          "title": "The draft could not be read. Check every field.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "PUT /api/admin/plans/{planId:guid}/draft",
+      "case": "operator-malformed-json",
+      "caller": "provider-operator",
+      "request": {
+        "method": "PUT",
+        "path": "/api/admin/plans/00000001-0000-4000-8000-000000000001/draft",
+        "contentType": "application/json",
+        "body": "{\"broken\":"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Catalogue.DraftInvalid",
+          "title": "The draft could not be read. Check every field.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "PUT /api/admin/plans/{planId:guid}/draft",
+      "case": "operator-missing-media-type",
+      "caller": "provider-operator",
+      "request": {
+        "method": "PUT",
+        "path": "/api/admin/plans/00000001-0000-4000-8000-000000000001/draft",
+        "contentType": null,
+        "body": "{}"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Catalogue.DraftInvalid",
+          "title": "The draft could not be read. Check every field.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "PUT /api/admin/plans/{planId:guid}/draft",
+      "case": "operator-quoted-number",
+      "caller": "provider-operator",
+      "request": {
+        "method": "PUT",
+        "path": "/api/admin/plans/00000001-0000-4000-8000-000000000001/draft",
+        "contentType": "application/json",
+        "body": "{\"expectedVersion\":\"1\"}"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Catalogue.DraftInvalid",
+          "title": "The draft could not be read. Check every field.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "PUT /api/admin/plans/{planId:guid}/draft",
+      "case": "operator-unknown-property",
+      "caller": "provider-operator",
+      "request": {
+        "method": "PUT",
+        "path": "/api/admin/plans/00000001-0000-4000-8000-000000000001/draft",
+        "contentType": "application/json",
+        "body": "{\"unexpectedProperty\":1}"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Catalogue.DraftInvalid",
+          "title": "The draft could not be read. Check every field.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "PUT /api/admin/plans/{planId:guid}/draft",
+      "case": "operator-wrong-media-type",
+      "caller": "provider-operator",
+      "request": {
+        "method": "PUT",
+        "path": "/api/admin/plans/00000001-0000-4000-8000-000000000001/draft",
+        "contentType": "text/plain",
+        "body": "{}"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Catalogue.DraftInvalid",
+          "title": "The draft could not be read. Check every field.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "PUT /api/admin/plans/{planId:guid}/draft",
+      "case": "operator-wrong-type-property",
+      "caller": "provider-operator",
+      "request": {
+        "method": "PUT",
+        "path": "/api/admin/plans/00000001-0000-4000-8000-000000000001/draft",
+        "contentType": "application/json",
+        "body": "{\"expectedVersion\":[]}"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Catalogue.DraftInvalid",
+          "title": "The draft could not be read. Check every field.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "PUT /api/admin/plans/{planId:guid}/draft",
+      "case": "wrong-media-type",
+      "caller": "provider-owner",
+      "request": {
+        "method": "PUT",
+        "path": "/api/admin/plans/00000001-0000-4000-8000-000000000001/draft",
+        "contentType": "text/plain",
+        "body": "{}"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Catalogue.AccessDenied",
+          "title": "Only a Licensing Manager can draft plans.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "PUT /api/admin/trial-policy/draft",
+      "case": "anonymous",
+      "caller": "anonymous",
+      "request": {
+        "method": "PUT",
+        "path": "/api/admin/trial-policy/draft",
+        "contentType": null,
+        "body": null
+      },
+      "response": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store"
+        },
+        "body": null
+      }
+    },
+    {
+      "route": "PUT /api/admin/trial-policy/draft",
+      "case": "authenticated-well-formed",
+      "caller": "provider-owner",
+      "request": {
+        "method": "PUT",
+        "path": "/api/admin/trial-policy/draft",
+        "contentType": "application/json",
+        "body": "{}"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Catalogue.AccessDenied",
+          "title": "Only a Licensing Manager can draft plans.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "PUT /api/admin/trial-policy/draft",
+      "case": "empty-body",
+      "caller": "provider-owner",
+      "request": {
+        "method": "PUT",
+        "path": "/api/admin/trial-policy/draft",
+        "contentType": "application/json",
+        "body": ""
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Catalogue.AccessDenied",
+          "title": "Only a Licensing Manager can draft plans.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "PUT /api/admin/trial-policy/draft",
+      "case": "malformed-json",
+      "caller": "provider-owner",
+      "request": {
+        "method": "PUT",
+        "path": "/api/admin/trial-policy/draft",
+        "contentType": "application/json",
+        "body": "{\"broken\":"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Catalogue.AccessDenied",
+          "title": "Only a Licensing Manager can draft plans.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "PUT /api/admin/trial-policy/draft",
+      "case": "operator-authenticated-well-formed",
+      "caller": "provider-operator",
+      "request": {
+        "method": "PUT",
+        "path": "/api/admin/trial-policy/draft",
+        "contentType": "application/json",
+        "body": "{}"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Catalogue.DraftInvalid",
+          "title": "The draft could not be read. Check every field.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "PUT /api/admin/trial-policy/draft",
+      "case": "operator-case-changed-property",
+      "caller": "provider-operator",
+      "request": {
+        "method": "PUT",
+        "path": "/api/admin/trial-policy/draft",
+        "contentType": "application/json",
+        "body": "{\"ExpectedVersion\":1}"
+      },
+      "response": {
+        "status": 404,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 404,
+          "code": "Catalogue.DraftNotFound",
+          "title": "The draft was not found. Reload the catalogue.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/404"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "PUT /api/admin/trial-policy/draft",
+      "case": "operator-duplicate-property",
+      "caller": "provider-operator",
+      "request": {
+        "method": "PUT",
+        "path": "/api/admin/trial-policy/draft",
+        "contentType": "application/json",
+        "body": "{\"expectedVersion\":1,\"expectedVersion\":1}"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Catalogue.DraftInvalid",
+          "title": "The draft could not be read. Check every field.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "PUT /api/admin/trial-policy/draft",
+      "case": "operator-empty-body",
+      "caller": "provider-operator",
+      "request": {
+        "method": "PUT",
+        "path": "/api/admin/trial-policy/draft",
+        "contentType": "application/json",
+        "body": ""
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Catalogue.DraftInvalid",
+          "title": "The draft could not be read. Check every field.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "PUT /api/admin/trial-policy/draft",
+      "case": "operator-json-array",
+      "caller": "provider-operator",
+      "request": {
+        "method": "PUT",
+        "path": "/api/admin/trial-policy/draft",
+        "contentType": "application/json",
+        "body": "[]"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Catalogue.DraftInvalid",
+          "title": "The draft could not be read. Check every field.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "PUT /api/admin/trial-policy/draft",
+      "case": "operator-json-null",
+      "caller": "provider-operator",
+      "request": {
+        "method": "PUT",
+        "path": "/api/admin/trial-policy/draft",
+        "contentType": "application/json",
+        "body": "null"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Catalogue.DraftInvalid",
+          "title": "The draft could not be read. Check every field.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "PUT /api/admin/trial-policy/draft",
+      "case": "operator-known-property",
+      "caller": "provider-operator",
+      "request": {
+        "method": "PUT",
+        "path": "/api/admin/trial-policy/draft",
+        "contentType": "application/json",
+        "body": "{\"expectedVersion\":1}"
+      },
+      "response": {
+        "status": 404,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 404,
+          "code": "Catalogue.DraftNotFound",
+          "title": "The draft was not found. Reload the catalogue.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/404"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "PUT /api/admin/trial-policy/draft",
+      "case": "operator-malformed-json",
+      "caller": "provider-operator",
+      "request": {
+        "method": "PUT",
+        "path": "/api/admin/trial-policy/draft",
+        "contentType": "application/json",
+        "body": "{\"broken\":"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Catalogue.DraftInvalid",
+          "title": "The draft could not be read. Check every field.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "PUT /api/admin/trial-policy/draft",
+      "case": "operator-missing-media-type",
+      "caller": "provider-operator",
+      "request": {
+        "method": "PUT",
+        "path": "/api/admin/trial-policy/draft",
+        "contentType": null,
+        "body": "{}"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Catalogue.DraftInvalid",
+          "title": "The draft could not be read. Check every field.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "PUT /api/admin/trial-policy/draft",
+      "case": "operator-quoted-number",
+      "caller": "provider-operator",
+      "request": {
+        "method": "PUT",
+        "path": "/api/admin/trial-policy/draft",
+        "contentType": "application/json",
+        "body": "{\"expectedVersion\":\"1\"}"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Catalogue.DraftInvalid",
+          "title": "The draft could not be read. Check every field.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "PUT /api/admin/trial-policy/draft",
+      "case": "operator-unknown-property",
+      "caller": "provider-operator",
+      "request": {
+        "method": "PUT",
+        "path": "/api/admin/trial-policy/draft",
+        "contentType": "application/json",
+        "body": "{\"unexpectedProperty\":1}"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Catalogue.DraftInvalid",
+          "title": "The draft could not be read. Check every field.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "PUT /api/admin/trial-policy/draft",
+      "case": "operator-wrong-media-type",
+      "caller": "provider-operator",
+      "request": {
+        "method": "PUT",
+        "path": "/api/admin/trial-policy/draft",
+        "contentType": "text/plain",
+        "body": "{}"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Catalogue.DraftInvalid",
+          "title": "The draft could not be read. Check every field.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "PUT /api/admin/trial-policy/draft",
+      "case": "operator-wrong-type-property",
+      "caller": "provider-operator",
+      "request": {
+        "method": "PUT",
+        "path": "/api/admin/trial-policy/draft",
+        "contentType": "application/json",
+        "body": "{\"expectedVersion\":[]}"
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 400,
+          "code": "Catalogue.DraftInvalid",
+          "title": "The draft could not be read. Check every field.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/400"
+        },
+        "compactJson": true
+      }
+    },
+    {
+      "route": "PUT /api/admin/trial-policy/draft",
+      "case": "wrong-media-type",
+      "caller": "provider-owner",
+      "request": {
+        "method": "PUT",
+        "path": "/api/admin/trial-policy/draft",
+        "contentType": "text/plain",
+        "body": "{}"
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/problem+json"
+        },
+        "body": {
+          "status": 403,
+          "code": "Catalogue.AccessDenied",
+          "title": "Only a Licensing Manager can draft plans.",
+          "traceId": "{traceId}",
+          "errors": null,
+          "type": "https://httpstatuses.com/403"
+        },
+        "compactJson": true
+      }
+    }
+  ]
+}

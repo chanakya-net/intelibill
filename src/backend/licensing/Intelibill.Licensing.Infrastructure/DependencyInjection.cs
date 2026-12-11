@@ -58,8 +58,8 @@ public static class DependencyInjection
         services.AddScoped<ICataloguePublicationStore, CataloguePublicationStore>();
         services.AddScoped<ICatalogueHistoryStore, CatalogueHistoryStore>();
         services.AddScoped<BillingChangeStampReader>();
+        services.AddScoped<IBillingChangeStampReader>(provider => provider.GetRequiredService<BillingChangeStampReader>());
         services.AddScoped<IPublishedCatalogueReader, PublishedCatalogueReader>();
-        services.AddScoped<ReadPublishedCatalogueHandler>();
         services.AddOptions<CataloguePublicationOptions>().Bind(configuration.GetSection("CataloguePublication"));
         services.AddScoped<ICataloguePublicationApproval, CataloguePublicationApproval>();
         return services.AddBootstrapPersistence();
@@ -69,8 +69,8 @@ public static class DependencyInjection
     {
         services.AddScoped<IAdminAuditStore, AdminAuditStore>();
         services.AddScoped<IBootstrapStore, BootstrapStore>();
-        // The bootstrap CLI host validates the whole application graph, invitation handlers
-        // included. Without a bound AdminMail section the mailer stays unusable (fail closed).
+        // The CLI and API share invitation persistence and mail services. Without a bound AdminMail section
+        // the mailer stays unusable (fail closed).
         services.AddScoped<IAdminInvitationStore, AdminInvitationStore>();
         services.AddSingleton<IAdminInvitationMailer, SmtpAdminInvitationMailer>();
         services.AddSingleton<IBootstrapSecrets, BootstrapSecrets>();

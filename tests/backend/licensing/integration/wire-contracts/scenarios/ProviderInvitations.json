@@ -1,0 +1,132 @@
+{
+  "accept": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8",
+      "set-cookie": "Intelibill.Admin.BootstrapEnrollment={value}; max-age=900; path=/api/admin; secure; samesite=strict; httponly"
+    },
+    "body": {
+      "state": "enrollmentRequired",
+      "expiresAt": "2026-11-14T12:16:00+00:00"
+    },
+    "compactJson": false
+  },
+  "accept replayed": {
+    "status": 409,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 409,
+      "code": "Invitation.Unavailable",
+      "title": "This invitation has expired or has already been used.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/409"
+    },
+    "compactJson": true
+  },
+  "accept with another email": {
+    "status": 400,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 400,
+      "code": "Invitation.Invalid",
+      "title": "Check the invitation link, your email and the password requirements.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/400"
+    },
+    "compactJson": true
+  },
+  "acceptance context": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8",
+      "set-cookie": "Intelibill.Admin.BootstrapCsrf={value}; path=/api/admin/auth/invitation; secure; samesite=strict; httponly"
+    },
+    "body": {
+      "available": true,
+      "requestToken": "{secret}"
+    },
+    "compactJson": true
+  },
+  "invite": {
+    "status": 201,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "invitationId": "{guid1}",
+      "expiresAt": "2026-11-17T12:01:00+00:00"
+    },
+    "compactJson": false
+  },
+  "invite existing administrator": {
+    "status": 409,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 409,
+      "code": "Invitation.AlreadyAdmin",
+      "title": "This email already belongs to an administrator.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/409"
+    },
+    "compactJson": true
+  },
+  "invite without recent mfa": {
+    "status": 403,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 403,
+      "code": "Admin.RecentMfaRequired",
+      "title": "Verify your authenticator again to manage administrators.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/403"
+    },
+    "compactJson": true
+  },
+  "owner context": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8",
+      "set-cookie": "Intelibill.Admin.BootstrapCsrf={value}; path=/api/admin/invitations; secure; samesite=strict; httponly"
+    },
+    "body": {
+      "requestToken": "{secret}"
+    },
+    "compactJson": true
+  },
+  "owner context without recent mfa": {
+    "status": 403,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 403,
+      "code": "Admin.RecentMfaRequired",
+      "title": "Verify your authenticator again to manage administrators.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/403"
+    },
+    "compactJson": true
+  }
+}

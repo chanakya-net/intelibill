@@ -1,6 +1,3 @@
-using Intelibill.Licensing.Application.Restrictions;
-using Intelibill.Licensing.Application.Billing;
-using Intelibill.Licensing.Application.Entitlements;
 using Intelibill.Licensing.Application.Subscriptions;
 using Intelibill.Licensing.Infrastructure.Subscriptions;
 using Intelibill.Licensing.Application.Status;
@@ -24,21 +21,10 @@ internal static class SubscriptionStatusRegistration
         services.AddScoped<SubscriptionAccessFactsReader>();
         services.AddScoped<ISubscriptionAccessFactsReader>(provider => provider.GetRequiredService<SubscriptionAccessFactsReader>());
         services.AddScoped<IScheduledSubscriptionChangeStore, ScheduledSubscriptionChangeStore>();
-        services.AddScoped(provider => new ScheduleCancellationHandler(
-            provider.GetRequiredService<IBillingDelegationAccess>(), provider.GetRequiredService<IScheduledSubscriptionChangeStore>(),
-            provider.GetRequiredService<IEntitlementPublisher>(), provider.GetRequiredKeyedService<TimeProvider>(ClockKey)));
-        services.AddScoped(provider => new WithdrawCancellationHandler(
-            provider.GetRequiredService<IBillingDelegationAccess>(), provider.GetRequiredService<IScheduledSubscriptionChangeStore>(),
-            provider.GetRequiredService<IEntitlementPublisher>(), provider.GetRequiredKeyedService<TimeProvider>(ClockKey)));
-        services.AddScoped(provider => new ReadSubscriptionStatusHandler(
-            provider.GetRequiredService<IBillingDelegationAccess>(), provider.GetRequiredService<ISubscriptionStatusStore>(),
-            provider.GetRequiredService<ISubscriptionAccessFactsReader>(), provider.GetRequiredKeyedService<TimeProvider>(ClockKey),
-            provider.GetRequiredService<IEntitlementSynchronizationReader>(), provider.GetRequiredService<ISuspensionStore>(),
-            provider.GetRequiredService<IClosureStore>()));
-        services.AddScoped(provider => new ReadProviderStatusHandler(
-            provider.GetRequiredService<ISubscriptionStatusStore>(), provider.GetRequiredService<ISubscriptionAccessFactsReader>(),
-            provider.GetRequiredKeyedService<TimeProvider>(ClockKey), provider.GetRequiredService<TimeProvider>(),
-            provider.GetRequiredService<IEntitlementSynchronizationReader>(), provider.GetRequiredService<ScheduleCancellationHandler>(),
-            provider.GetRequiredService<IClosureStore>()));
+        services.AddScoped(provider => new SubscriptionCancellationDetails(
+            provider.GetRequiredService<IScheduledSubscriptionChangeStore>(), provider.GetRequiredKeyedService<TimeProvider>(ClockKey)));
+        // Wolverine builds dispatched handlers itself from their constructor; this is how they get the right clocks.
+        services.AddScoped(provider => new SubscriptionStatusClocks(
+            provider.GetRequiredKeyedService<TimeProvider>(ClockKey), provider.GetRequiredService<TimeProvider>()));
     }
 }

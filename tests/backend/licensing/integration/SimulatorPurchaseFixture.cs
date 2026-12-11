@@ -85,7 +85,7 @@ internal sealed class SimulatorPurchaseFixture(EntitlementDeliveryFixture delive
     internal static async Task<SimulatorPurchaseFixture> StartAsync(LicensingPostgreSqlFixture database, BillingDelegationClock checkout,
         IReadOnlyDictionary<string, string?>? settings = null, Action<IServiceCollection>? services = null, bool browser = false,
         IReadOnlyDictionary<string, string?>? merchantExtras = null, Action<IServiceCollection>? merchantServices = null,
-        HttpMessageHandler? razorpayHandler = null)
+        HttpMessageHandler? razorpayHandler = null, bool observeDelegation = false)
     {
         var delivery = await EntitlementDeliveryFixture.StartAsync(
             database,
@@ -97,7 +97,8 @@ internal sealed class SimulatorPurchaseFixture(EntitlementDeliveryFixture delive
             merchantExtras: merchantExtras,
             merchantServices: merchantServices,
             checkoutClock: checkout,
-            razorpayHandler: razorpayHandler);
+            razorpayHandler: razorpayHandler,
+            observeDelegation: observeDelegation);
         if (!delivery.Trial.HasPreappliedCheckoutGrants)
             await LicensingPostgreSqlFixture.ExecuteAsync(delivery.Hosts.LicensingOwner, RuntimeGrant);
         return new(delivery, checkout);

@@ -1,5 +1,6 @@
 using ErrorOr;
 using Intelibill.Licensing.Application.AdminIdentities;
+using Intelibill.Licensing.Application.Common.Errors;
 
 namespace Intelibill.Licensing.Infrastructure.AdminIdentities.Mfa;
 
@@ -23,11 +24,11 @@ internal sealed class AdminMfaVerifier(AdminMfaStore store, AdminMfaKeys keys, T
         WithEnrolledAsync(provedAdminId, async (totp, now) =>
         {
             var normalized = AdminRecoveryRules.NormalizeCode(recoveryCode);
-            if (normalized is null) return InvalidRecovery;
+            if (normalized is null) return Errors.Mfa.InvalidRecoveryCode;
             var digest = keys.HashRecovery(totp, normalized);
-            if (digest is null) return AdminMfaEnrollmentService.KeyUnavailable;
+            if (digest is null) return Errors.Mfa.KeyUnavailable;
             var code = await store.ReadRecoveryAsync(provedAdminId, digest, cancellationToken);
-            if (code is null) return InvalidRecovery;
+            if (code is null) return Errors.Mfa.InvalidRecoveryCode;
             code.Consume(now);
             totp.ResetAttempts();
             return new AdminMfaProof(now);
@@ -38,17 +39,14 @@ internal sealed class AdminMfaVerifier(AdminMfaStore store, AdminMfaKeys keys, T
         CancellationToken cancellationToken) =>
         store.WithAdminShareAsync<AdminMfaProof>(adminId, async admin =>
         {
-            if (admin.MfaEnrolledAt is null || admin.DeactivatedAt is not null) return AdminMfaEnrollmentService.Refused;
+            if (admin.MfaEnrolledAt is null || admin.DeactivatedAt is not null) return Errors.Mfa.Unavailable;
             var totp = await store.LockTotpAsync(adminId, cancellationToken);
-            if (totp?.LastAcceptedStep is null) return AdminMfaEnrollmentService.Refused;
+            if (totp?.LastAcceptedStep is null) return Errors.Mfa.Unavailable;
             var now = clock.GetUtcNow();
             if (CheckBudget(totp, now) is { } error) return error;
             return await operation(totp, now);
         }, cancellationToken);
 
     internal static Error? CheckBudget(AdminTotp totp, DateTimeOffset now) =>
-        totp.TakeAttempt(now) is { } retryAt ? AdminMfaEnrollmentService.Throttled(retryAt) : null;
-
-    private static Error InvalidRecovery => Error.Validation("Mfa.InvalidRecoveryCode", "The recovery code could not be verified.");
-
+        totp.TakeAttempt(now) is { } retryAt ? Errors.Mfa.Throttled(retryAt) : null;
 }

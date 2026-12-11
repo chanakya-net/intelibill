@@ -111,6 +111,10 @@ and highlights amounts above this threshold. For a walkthrough, see the
 
 ## Build, run, test
 
+NuGet vulnerability auditing remains enabled. Infrastructure explicitly references the patched cryptography
+package used by IdentityModel; keep its security floor in the root `Directory.Packages.props`. Docker SDK and
+runtime digests move together across all backend images.
+
 Run from the repository root.
 
 ```bash
@@ -124,8 +128,8 @@ scripts/dev/test-integration.sh                                           # Dock
 scripts/dev/test-integration.sh -- --filter-class '*SalesPostingTests'
 ```
 
-The integration script generates the Wolverine handlers ahead of time (cached under `.cache/wolverine-codegen/`)
-and removes them afterwards.
+The integration script generates the Wolverine handlers ahead of time (cached per API under
+`.cache/wolverine-codegen/`) and removes them afterwards.
 
 In the `Production` environment the API loads only pre-generated handlers and refuses to start if one is missing.
 The `Dockerfile` generates them. To publish outside Docker, first run
@@ -139,7 +143,7 @@ To rebuild daily audit Azure Tables from the immutable Blob archive, run `audit-
 A change must pass the unit tests of every layer it touches and the integration tests for its area. A change to
 locking, transactions, dependency registration or persistence must pass the whole integration suite. When you add
 or change a classified entry point, update the enforcement inventory that `LicenceActionClassificationTests`
-checks (`tests/backend/intelibill/integration/Intelibill.Integration.Tests/p04-enforcement-inventory.tsv`).
+checks (`tests/backend/intelibill/integration/Intelibill.Integration.Tests/licence-action-classification-inventory.tsv`).
 
 ## Shop GST lookup
 

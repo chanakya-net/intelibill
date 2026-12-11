@@ -1,7 +1,7 @@
 using System.Security.Cryptography;
 using ErrorOr;
-using Intelibill.Licensing.Application.Billing;
 using Intelibill.Licensing.Application.BillingAccounts;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Licensing.Infrastructure.Data;
 using Intelibill.Shared.Contracts.V1;
 using Microsoft.EntityFrameworkCore;
@@ -25,9 +25,9 @@ internal sealed partial class BillingInvitationStore(LicensingDbContext db, Bill
         var (account, actor, requestId, request, expiry) = command;
         var now = Now();
         if (now >= expiry)
-            return BillingDelegationErrors.Invalid;
+            return Errors.Billing.DelegationInvalid;
         if (await OwnerRevisionAsync(account, actor, ct) != request.OwnerRevision)
-            return BillingInvitationErrors.RevisionConflict;
+            return Errors.Billing.InvitationRevisionConflict;
 
         var hash = Convert.FromHexString(request.RequestSha256);
         var previous = await db.Database.SqlQuery<byte[]>($"""
@@ -36,7 +36,7 @@ internal sealed partial class BillingInvitationStore(LicensingDbContext db, Bill
             """).SingleOrDefaultAsync(ct);
         var acknowledgement = new BillingInvitationAcknowledgementV1(request.OperationKey);
         if (previous is not null)
-            return CryptographicOperations.FixedTimeEquals(previous, hash) ? acknowledgement : BillingAccountErrors.PayloadMismatch;
+            return CryptographicOperations.FixedTimeEquals(previous, hash) ? acknowledgement : Errors.Billing.OperationPayloadMismatch;
 
         await db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.billing_invitation_issue_receipts (account_id, actor_id, operation_key, request_hash)

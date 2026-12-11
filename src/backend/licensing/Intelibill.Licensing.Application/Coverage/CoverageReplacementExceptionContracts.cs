@@ -6,28 +6,6 @@ using Intelibill.Shared.Contracts.V1;
 
 namespace Intelibill.Licensing.Application.Coverage;
 
-public static class CoverageReplacementExceptionErrors
-{
-    public static Error Invalid => Error.Validation("Coverage.ExceptionInvalid",
-        "Check the shops, early start, paid cutover, disposition, reason and acknowledgements.");
-    public static Error NotFound => Error.NotFound("Coverage.ExceptionNotFound",
-        "The early coverage-replacement exception could not be found.");
-    public static Error Changed => Error.Conflict("Coverage.ExceptionChanged",
-        "The coverage, consents, permits or grants changed. Review the latest preview before confirming.");
-    public static Error ConsentsRequired => Error.Conflict("Coverage.ExceptionConsentsRequired",
-        "Current Billing Owner terms and both shop-owner consents are required before approval.");
-    public static Error PayloadMismatch => Error.Conflict("Coverage.ExceptionPayloadMismatch",
-        "This operation key was already used with different review details.");
-    public static Error AccessDenied => Error.Forbidden("Coverage.ExceptionAccessDenied",
-        "Only a Licensing Manager can review or approve early coverage-replacement exceptions.");
-    public static Error RecentMfa => Error.Forbidden("Coverage.ExceptionRecentMfaRequired",
-        "Sign in again with recent MFA before approving or recovering an early replacement exception.");
-    public static Error Busy => Error.Failure("Coverage.ExceptionBusy",
-        "Another coverage operation is in progress for this billing account. Try again.");
-    public static Error Unavailable => Error.Failure("Coverage.ExceptionUnavailable",
-        "Coverage exception storage is temporarily unavailable.");
-}
-
 public sealed record AdminCoverageExceptionSummaryV1(
     Guid ExceptionId, Guid AccountId, Guid TermId, long ProposalRevision,
     Guid OutgoingShopId, string OutgoingShopName, Guid IncomingShopId, string IncomingShopName,

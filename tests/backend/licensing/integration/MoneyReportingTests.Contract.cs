@@ -27,7 +27,7 @@ public sealed partial class MoneyReportingTests
     public void SummaryKeepsTotalsBeyondInt64Exact()
     {
         var max = (decimal)long.MaxValue;
-        var summary = BillingMoneyReportQuery.Summarize([
+        var summary = ReadMoneyReportQueryHandler.Summarize([
             new("Order", "Expired", 1, max), new("Order", "Open", 2, max), new("Receipt", "Verified", 3, max * 2),
             new("Refund", "Confirmed", 1, 5), new("Refund", "Unknown", 1, max)]);
         Assert.Equal("18446744073709551614", summary.VerifiedGross.AmountPaise);
@@ -35,7 +35,7 @@ public sealed partial class MoneyReportingTests
         Assert.Equal("18446744073709551614", summary.UnpaidOrders.AmountPaise);
         Assert.Equal("9223372036854775807", summary.Forecast.AmountPaise);
         Assert.Equal("9223372036854775807", Assert.Single(summary.UncertainRefunds).AmountPaise);
-        Assert.Equal("-5", BillingMoneyReportQuery.Summarize([new("Refund", "Confirmed", 1, 5)]).NetConfirmed.AmountPaise);
+        Assert.Equal("-5", ReadMoneyReportQueryHandler.Summarize([new("Refund", "Confirmed", 1, 5)]).NetConfirmed.AmountPaise);
     }
 
     /// <summary>A real response and the contract sample name the same fields at every level.</summary>

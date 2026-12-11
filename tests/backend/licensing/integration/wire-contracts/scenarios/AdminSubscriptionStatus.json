@@ -1,0 +1,740 @@
+{
+  "billing cancellation": {
+    "status": 404,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 404,
+      "code": "Billing.CancellationNotFound",
+      "title": "Cancellation details are unavailable.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/404"
+    },
+    "compactJson": true
+  },
+  "billing closures": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": [],
+    "compactJson": true
+  },
+  "billing device-permits": {
+    "status": 403,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 403,
+      "code": "Status.AccessDenied",
+      "title": "Only Support, Licensing Manager or Security administrators can read device permission.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/403"
+    },
+    "compactJson": true
+  },
+  "billing shop-status": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "schemaVersion": 1,
+      "shopId": "{guid1}",
+      "evaluatedAt": "2026-11-14T12:03:30+00:00",
+      "state": "Active",
+      "term": {
+        "termId": "{guid2}",
+        "state": "Active",
+        "evidenceState": "Complete",
+        "basis": "Paid",
+        "billingPeriod": "Month",
+        "timeZone": "Asia/Kolkata",
+        "startsAt": "2026-11-04T12:00:30+00:00",
+        "paidThrough": "2026-12-04T12:00:30+00:00",
+        "graceEndsAt": "2026-12-11T12:00:30+00:00",
+        "accessEndsAt": "2026-12-11T12:00:30+00:00",
+        "nextDeadline": "2026-12-04T12:00:30+00:00",
+        "nextPeriodEndsAt": "2027-01-04T12:00:30+00:00",
+        "coverageMode": "Independent",
+        "purchasedCapacity": 1,
+        "memberAllowance": 5,
+        "sourceReference": "local-fixture-access-status",
+        "developmentFixture": true,
+        "commercial": {
+          "pricePaise": 149900,
+          "currency": "INR",
+          "planVersionId": null
+        }
+      },
+      "accountId": "{guid3}",
+      "observeOnly": true,
+      "entitlementSynchronization": "NotAvailable",
+      "paymentVerification": "NotAvailable",
+      "synchronization": null
+    },
+    "compactJson": false
+  },
+  "billing sign-out": {
+    "status": 204,
+    "headers": {
+      "cache-control": "no-store",
+      "set-cookie": [
+        "__Host-InteliBill.Admin.Access=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/; secure; samesite=strict; httponly",
+        "__Host-InteliBill.Admin.Refresh=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/; secure; samesite=strict; httponly"
+      ]
+    },
+    "body": null
+  },
+  "billing status": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "schemaVersion": 1,
+      "accountId": "{guid1}",
+      "evaluatedAt": "2026-11-14T12:03:30+00:00",
+      "items": [
+        {
+          "status": {
+            "termId": "{guid2}",
+            "state": "Active",
+            "evidenceState": "Complete",
+            "basis": "Paid",
+            "billingPeriod": "Month",
+            "timeZone": "Asia/Kolkata",
+            "startsAt": "2026-11-04T12:00:30+00:00",
+            "paidThrough": "2026-12-04T12:00:30+00:00",
+            "graceEndsAt": "2026-12-11T12:00:30+00:00",
+            "accessEndsAt": "2026-12-11T12:00:30+00:00",
+            "nextDeadline": "2026-12-04T12:00:30+00:00",
+            "nextPeriodEndsAt": "2027-01-04T12:00:30+00:00",
+            "coverageMode": "Independent",
+            "purchasedCapacity": 1,
+            "memberAllowance": 5,
+            "sourceReference": "local-fixture-access-status",
+            "developmentFixture": true,
+            "commercial": {
+              "pricePaise": 149900,
+              "currency": "INR",
+              "planVersionId": null
+            }
+          },
+          "coveredShops": [
+            {
+              "shopId": "{guid3}",
+              "shopName": "Status Fixture Shop",
+              "synchronization": null
+            }
+          ],
+          "coveredShopCount": 1
+        }
+      ],
+      "nextCursor": null,
+      "observeOnly": true,
+      "entitlementSynchronization": "NotAvailable",
+      "paymentVerification": "NotAvailable"
+    },
+    "compactJson": false
+  },
+  "expired-access cancellation": {
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store"
+    },
+    "body": null
+  },
+  "expired-access closures": {
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store"
+    },
+    "body": null
+  },
+  "expired-access device-permits": {
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store"
+    },
+    "body": null
+  },
+  "expired-access shop-status": {
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store"
+    },
+    "body": null
+  },
+  "expired-access status": {
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store"
+    },
+    "body": null
+  },
+  "no-session-claims cancellation": {
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 401,
+      "code": "Admin.SessionEnded",
+      "title": "The provider session has ended.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/401"
+    },
+    "compactJson": true
+  },
+  "no-session-claims closures": {
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 401,
+      "code": "Admin.SessionEnded",
+      "title": "The provider session has ended.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/401"
+    },
+    "compactJson": true
+  },
+  "no-session-claims device-permits": {
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 401,
+      "code": "Admin.SessionEnded",
+      "title": "The provider session has ended.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/401"
+    },
+    "compactJson": true
+  },
+  "no-session-claims shop-status": {
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 401,
+      "code": "Admin.SessionEnded",
+      "title": "The provider session has ended.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/401"
+    },
+    "compactJson": true
+  },
+  "no-session-claims status": {
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 401,
+      "code": "Admin.SessionEnded",
+      "title": "The provider session has ended.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/401"
+    },
+    "compactJson": true
+  },
+  "owner-without-status-capability cancellation": {
+    "status": 403,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 403,
+      "code": "Status.AccessDenied",
+      "title": "Only Support, Billing or Licensing Manager administrators can read access status.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/403"
+    },
+    "compactJson": true
+  },
+  "owner-without-status-capability closures": {
+    "status": 403,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 403,
+      "code": "Status.AccessDenied",
+      "title": "Only Support, Billing or Licensing Manager administrators can read access status.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/403"
+    },
+    "compactJson": true
+  },
+  "owner-without-status-capability device-permits": {
+    "status": 403,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 403,
+      "code": "Status.AccessDenied",
+      "title": "Only Support, Licensing Manager or Security administrators can read device permission.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/403"
+    },
+    "compactJson": true
+  },
+  "owner-without-status-capability shop-status": {
+    "status": 403,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 403,
+      "code": "Status.AccessDenied",
+      "title": "Only Support, Billing or Licensing Manager administrators can read access status.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/403"
+    },
+    "compactJson": true
+  },
+  "owner-without-status-capability status": {
+    "status": 403,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 403,
+      "code": "Status.AccessDenied",
+      "title": "Only Support, Billing or Licensing Manager administrators can read access status.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/403"
+    },
+    "compactJson": true
+  },
+  "signed-out cancellation": {
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store"
+    },
+    "body": null
+  },
+  "signed-out closures": {
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store"
+    },
+    "body": null
+  },
+  "signed-out device-permits": {
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store"
+    },
+    "body": null
+  },
+  "signed-out shop-status": {
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store"
+    },
+    "body": null
+  },
+  "signed-out status": {
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store"
+    },
+    "body": null
+  },
+  "stale-capability cancellation": {
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store"
+    },
+    "body": null
+  },
+  "stale-capability closures": {
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store"
+    },
+    "body": null
+  },
+  "stale-capability device-permits": {
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store"
+    },
+    "body": null
+  },
+  "stale-capability shop-status": {
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store"
+    },
+    "body": null
+  },
+  "stale-capability status": {
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store"
+    },
+    "body": null
+  },
+  "storage-unavailable cancellation": {
+    "status": 503,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 503,
+      "code": "Status.Unavailable",
+      "title": "Access status is temporarily unavailable.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/503"
+    },
+    "compactJson": true
+  },
+  "storage-unavailable closures": {
+    "status": 503,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 503,
+      "code": "Status.Unavailable",
+      "title": "Access status is temporarily unavailable.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/503"
+    },
+    "compactJson": true
+  },
+  "storage-unavailable device-permits": {
+    "status": 503,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 503,
+      "code": "Status.Unavailable",
+      "title": "Access status is temporarily unavailable.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/503"
+    },
+    "compactJson": true
+  },
+  "storage-unavailable shop-status": {
+    "status": 503,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 503,
+      "code": "Status.Unavailable",
+      "title": "Access status is temporarily unavailable.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/503"
+    },
+    "compactJson": true
+  },
+  "storage-unavailable status": {
+    "status": 503,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 503,
+      "code": "Status.Unavailable",
+      "title": "Access status is temporarily unavailable.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/503"
+    },
+    "compactJson": true
+  },
+  "support cancellation": {
+    "status": 404,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 404,
+      "code": "Billing.CancellationNotFound",
+      "title": "Cancellation details are unavailable.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/404"
+    },
+    "compactJson": true
+  },
+  "support closures": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": [],
+    "compactJson": true
+  },
+  "support device-permits": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "accountId": "{guid1}",
+      "evaluatedAt": "2026-11-14T12:02:30+00:00",
+      "disconnectedQueues": "Unknown",
+      "observedSince": null,
+      "devices": [],
+      "nextCursor": null
+    },
+    "compactJson": false
+  },
+  "support shop-status": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "schemaVersion": 1,
+      "shopId": "{guid1}",
+      "evaluatedAt": "2026-11-14T12:02:30+00:00",
+      "state": "Active",
+      "term": {
+        "termId": "{guid2}",
+        "state": "Active",
+        "evidenceState": "Complete",
+        "basis": "Paid",
+        "billingPeriod": "Month",
+        "timeZone": "Asia/Kolkata",
+        "startsAt": "2026-11-04T12:00:30+00:00",
+        "paidThrough": "2026-12-04T12:00:30+00:00",
+        "graceEndsAt": "2026-12-11T12:00:30+00:00",
+        "accessEndsAt": "2026-12-11T12:00:30+00:00",
+        "nextDeadline": "2026-12-04T12:00:30+00:00",
+        "nextPeriodEndsAt": "2027-01-04T12:00:30+00:00",
+        "coverageMode": "Independent",
+        "purchasedCapacity": 1,
+        "memberAllowance": 5,
+        "sourceReference": "local-fixture-access-status",
+        "developmentFixture": true,
+        "commercial": null
+      },
+      "accountId": null,
+      "observeOnly": true,
+      "entitlementSynchronization": "NotAvailable",
+      "paymentVerification": "NotAvailable",
+      "synchronization": null
+    },
+    "compactJson": false
+  },
+  "support status": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "schemaVersion": 1,
+      "accountId": "{guid1}",
+      "evaluatedAt": "2026-11-14T12:02:30+00:00",
+      "items": [
+        {
+          "status": {
+            "termId": "{guid2}",
+            "state": "Active",
+            "evidenceState": "Complete",
+            "basis": "Paid",
+            "billingPeriod": "Month",
+            "timeZone": "Asia/Kolkata",
+            "startsAt": "2026-11-04T12:00:30+00:00",
+            "paidThrough": "2026-12-04T12:00:30+00:00",
+            "graceEndsAt": "2026-12-11T12:00:30+00:00",
+            "accessEndsAt": "2026-12-11T12:00:30+00:00",
+            "nextDeadline": "2026-12-04T12:00:30+00:00",
+            "nextPeriodEndsAt": "2027-01-04T12:00:30+00:00",
+            "coverageMode": "Independent",
+            "purchasedCapacity": 1,
+            "memberAllowance": 5,
+            "sourceReference": "local-fixture-access-status",
+            "developmentFixture": true,
+            "commercial": null
+          },
+          "coveredShops": [
+            {
+              "shopId": "{guid3}",
+              "shopName": "Status Fixture Shop",
+              "synchronization": null
+            }
+          ],
+          "coveredShopCount": 1
+        }
+      ],
+      "nextCursor": null,
+      "observeOnly": true,
+      "entitlementSynchronization": "NotAvailable",
+      "paymentVerification": "NotAvailable"
+    },
+    "compactJson": false
+  },
+  "support status after-cursor": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "schemaVersion": 1,
+      "accountId": "{guid1}",
+      "evaluatedAt": "2026-11-14T12:02:30+00:00",
+      "items": [],
+      "nextCursor": null,
+      "observeOnly": true,
+      "entitlementSynchronization": "NotAvailable",
+      "paymentVerification": "NotAvailable"
+    },
+    "compactJson": false
+  },
+  "support unknown-account status": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "schemaVersion": 1,
+      "accountId": "{guid1}",
+      "evaluatedAt": "2026-11-14T12:02:30+00:00",
+      "items": [],
+      "nextCursor": null,
+      "observeOnly": true,
+      "entitlementSynchronization": "NotAvailable",
+      "paymentVerification": "NotAvailable"
+    },
+    "compactJson": false
+  },
+  "unknown-session cancellation": {
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 401,
+      "code": "Admin.SessionEnded",
+      "title": "The provider session has ended.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/401"
+    },
+    "compactJson": true
+  },
+  "unknown-session closures": {
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 401,
+      "code": "Admin.SessionEnded",
+      "title": "The provider session has ended.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/401"
+    },
+    "compactJson": true
+  },
+  "unknown-session device-permits": {
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 401,
+      "code": "Admin.SessionEnded",
+      "title": "The provider session has ended.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/401"
+    },
+    "compactJson": true
+  },
+  "unknown-session shop-status": {
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 401,
+      "code": "Admin.SessionEnded",
+      "title": "The provider session has ended.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/401"
+    },
+    "compactJson": true
+  },
+  "unknown-session status": {
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 401,
+      "code": "Admin.SessionEnded",
+      "title": "The provider session has ended.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/401"
+    },
+    "compactJson": true
+  }
+}

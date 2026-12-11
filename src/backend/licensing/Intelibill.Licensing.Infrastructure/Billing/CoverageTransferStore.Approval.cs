@@ -1,4 +1,5 @@
 using ErrorOr;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Licensing.Application.Coverage;
 using Intelibill.Shared.Contracts.V1;
 using Microsoft.EntityFrameworkCore;
@@ -18,7 +19,7 @@ internal sealed partial class CoverageTransferStore : ICoverageTransferApprovalS
     {
         var now = EntitlementSnapshotsV1.Instant(clock);
         if (await ProposalAsync(transfer, now, ct) is not { } p || p.SourceAccountId != source)
-            return CoverageTransferErrors.NotFound;
+            return Errors.Coverage.TransferNotFound;
         var rows = await ConsentsAsync(transfer, ct);
         var consents = Purposes.Select(purpose => Status(purpose, rows)).ToArray();
         var live = await terms.SourceAsync(source, p.SourceTermId, now, ct);

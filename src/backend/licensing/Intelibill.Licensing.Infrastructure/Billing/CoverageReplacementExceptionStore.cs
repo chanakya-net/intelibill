@@ -1,6 +1,6 @@
 using ErrorOr;
-using Intelibill.Licensing.Application.BillingAccounts;
 using Intelibill.Licensing.Application.Changes;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Licensing.Application.Coverage;
 using Intelibill.Licensing.Application.Subscriptions;
 using Intelibill.Licensing.Infrastructure.Data;
@@ -22,12 +22,12 @@ internal sealed partial class CoverageReplacementExceptionStore(
         Guid account, Guid term, int page, CancellationToken ct)
     {
         const int size = CoverageReplacementExceptionsV1.PageSize;
-        if (page is < 1 or > int.MaxValue / size) return CoverageReplacementExceptionErrors.Invalid;
+        if (page is < 1 or > int.MaxValue / size) return Errors.Coverage.ExceptionInvalid;
         var offset = (page - 1) * size;
         var now = EntitlementSnapshotsV1.Instant(clock);
         var source = await terms.SourceAsync(account, term, now, ct);
         if (source is not { Basis: "Paid", MemberAllowance: { } members })
-            return CoverageReplacementExceptionErrors.NotFound;
+            return Errors.Coverage.ExceptionNotFound;
 
         var covered = source.Shops.OrderBy(s => s.Name, StringComparer.Ordinal).ThenBy(s => s.ShopId)
             .Skip(offset).Take(size).ToArray();
@@ -77,42 +77,42 @@ internal sealed partial class CoverageReplacementExceptionStore(
     {
         var now = EntitlementSnapshotsV1.Instant(clock);
         var reason = CoverageReplacementExceptionsV1.NormalizeReason(command.Reason);
-        if (reason is null) return CoverageReplacementExceptionErrors.Invalid;
+        if (reason is null) return Errors.Coverage.ExceptionInvalid;
 
         var hash = CheckoutOrdersV1.Digest("coverage-replacement-exception-request/1", term, command with { Reason = reason });
         var previous = await LookupCustomerOperationAsync(account, actor, command.OperationKey, ct);
         if (previous is not null)
             return previous.Hash == hash
                 ? await CustomerRows(account, now).SingleAsync(r => r.ExceptionId == previous.Id, ct)
-                : BillingAccountErrors.PayloadMismatch;
+                : Errors.Billing.OperationPayloadMismatch;
 
         var source = await terms.SourceAsync(account, term, now, ct);
         if (source is null || source.Suspended || now >= source.EndsAt ||
             ScheduledChangeValidator.ValidateSource(source, now, command.ObservedCapacity,
                 command.ObservedMemberAllowance, command.ObservedNormalRenewalAt) is not null)
-            return CoverageReplacementExceptionErrors.Changed;
+            return Errors.Coverage.ExceptionChanged;
 
         if (command.RequestedEarlyStartAt < source.StartsAt || command.ProposedPaidCutoverAt <= now
             || command.ProposedPaidCutoverAt >= source.EndsAt)
-            return CoverageReplacementExceptionErrors.Invalid;
+            return Errors.Coverage.ExceptionInvalid;
 
         var outgoing = source.Shops.SingleOrDefault(s => s.ShopId == command.OutgoingShopId);
-        if (outgoing is null) return CoverageReplacementExceptionErrors.Changed;
+        if (outgoing is null) return Errors.Coverage.ExceptionChanged;
 
         var incoming = await db.Database.SqlQuery<IncomingAffiliation>($"""
             SELECT shop_id, shop_name, request_id FROM public.current_shop_affiliations
             WHERE account_id = {account} AND shop_id = {command.IncomingShopId}
             """).SingleOrDefaultAsync(ct);
-        if (incoming is null) return CoverageReplacementExceptionErrors.Changed;
+        if (incoming is null) return Errors.Coverage.ExceptionChanged;
 
         await RetireObsoleteAsync(account, term, command.OutgoingShopId, command.IncomingShopId, now, ct);
 
         var obs = (await ReadObservedPermitsAsync(account, [outgoing.ShopId], now, ct))
             .GetValueOrDefault((outgoing.ShopId, outgoing.RequestId));
         if (obs?.ValidUntil != command.ObservedPermitDeadline)
-            return CoverageReplacementExceptionErrors.Changed;
+            return Errors.Coverage.ExceptionChanged;
         if (obs?.ValidUntil is { } permitEnd && command.ProposedPaidCutoverAt < permitEnd)
-            return CoverageReplacementExceptionErrors.Invalid;
+            return Errors.Coverage.ExceptionInvalid;
 
         var revision = await db.Database.SqlQuery<long>($"""
             SELECT coalesce(max(proposal_revision), 0) + 1 AS "Value"
@@ -123,7 +123,7 @@ internal sealed partial class CoverageReplacementExceptionStore(
         var id = Guid.NewGuid();
         var expires = command.ProposedPaidCutoverAt < now.AddDays(7) ? command.ProposedPaidCutoverAt : now.AddDays(7);
         if (command.ObservedNormalRenewalAt < expires) expires = command.ObservedNormalRenewalAt;
-        if (expires <= now) return CoverageReplacementExceptionErrors.Changed;
+        if (expires <= now) return Errors.Coverage.ExceptionChanged;
 
         var termsDigest = CoverageReplacementExceptionsV1.TermsDigest(account, term, revision,
             outgoing.ShopId, outgoing.RequestId, incoming.ShopId, incoming.RequestId,
@@ -168,7 +168,7 @@ internal sealed partial class CoverageReplacementExceptionStore(
             """, ct);
         return inserted == 1
             ? await CustomerRows(account, now).SingleAsync(r => r.ExceptionId == id, ct)
-            : CoverageReplacementExceptionErrors.Changed;
+            : Errors.Coverage.ExceptionChanged;
     }
 
     public async Task<ErrorOr<CoverageReplacementExceptionV1>> RecoverCustomerAsync(Guid account, Guid term, Guid actor,
@@ -176,7 +176,7 @@ internal sealed partial class CoverageReplacementExceptionStore(
         await LookupCustomerOperationAsync(account, actor, key, ct) is { } prior
         && await CustomerRows(account, EntitlementSnapshotsV1.Instant(clock))
             .SingleOrDefaultAsync(r => r.ExceptionId == prior.Id && r.TermId == term, ct) is { } row
-            ? row : CoverageReplacementExceptionErrors.NotFound;
+            ? row : Errors.Coverage.ExceptionNotFound;
 
     public async Task<ErrorOr<CoverageReplacementExceptionV1>> OwnerReadAsync(Guid account, Guid shop, Guid exceptionId,
         CancellationToken ct)
@@ -188,7 +188,7 @@ internal sealed partial class CoverageReplacementExceptionStore(
         var now = EntitlementSnapshotsV1.Instant(clock);
         var row = await CustomerRows(account, now)
             .SingleOrDefaultAsync(r => r.ExceptionId == exceptionId && (r.OutgoingShopId == shop || r.IncomingShopId == shop), ct);
-        return row is not null ? row : CoverageReplacementExceptionErrors.NotFound;
+        return row is not null ? row : Errors.Coverage.ExceptionNotFound;
     }
 
     private async Task RetireObsoleteAsync(Guid account, Guid term, Guid outgoing, Guid incoming, DateTimeOffset now,

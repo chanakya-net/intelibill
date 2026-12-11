@@ -1,6 +1,8 @@
 using Intelibill.Licensing.Application.Bootstrap;
 using Intelibill.Licensing.Infrastructure.Data;
 using Intelibill.Tests.Integration;
+using JasperFx;
+using JasperFx.CodeGeneration;
 using System.Globalization;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Hosting;
@@ -47,6 +49,16 @@ internal sealed class LicensingApiFactory(
                 services.AddDataProtection().UseEphemeralDataProtectionProvider();
             }
             TestHostResources.Configure(services);
+            if (!PregeneratedHandlers.Enabled)
+            {
+                // Testing runs Wolverine's Production profile, which loads the classes `codegen write` compiled into
+                // the API. Only the integration script generates them, so a plain `dotnet test` compiles at run time.
+                services.CritterStackDefaults(options =>
+                {
+                    options.Production.GeneratedCodeMode = TypeLoadMode.Dynamic;
+                    options.Production.AssertAllPreGeneratedTypesExist = false;
+                });
+            }
             configure?.Invoke(services);
         });
         builder.ConfigureAppConfiguration((_, configuration) =>

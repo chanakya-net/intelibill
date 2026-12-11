@@ -1,8 +1,8 @@
 using System.Security.Cryptography;
 using System.Text.Json;
 using ErrorOr;
-using Intelibill.Licensing.Application.Billing;
 using Intelibill.Licensing.Application.BillingAccounts;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Licensing.Domain.Entities;
 using Intelibill.Licensing.Infrastructure.Data;
 using Intelibill.Shared.Contracts.V1;
@@ -16,7 +16,7 @@ internal sealed class BillingMemberRemovalStore(LicensingDbContext db, TimeProvi
     {
         var target = await LockTargetAsync(command, ct);
         if (clock.GetUtcNow() >= command.ExpiresAt)
-            return BillingDelegationErrors.Invalid;
+            return Errors.Billing.DelegationInvalid;
 
         var hash = SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(new
         {
@@ -25,16 +25,16 @@ internal sealed class BillingMemberRemovalStore(LicensingDbContext db, TimeProvi
         var previous = await FindReceiptAsync(command, ct);
         var now = BillingAccountRules.StorageInstant(clock.GetUtcNow());
         if (clock.GetUtcNow() >= command.ExpiresAt)
-            return BillingDelegationErrors.Invalid;
+            return Errors.Billing.DelegationInvalid;
         if (previous is not null)
             return CryptographicOperations.FixedTimeEquals(previous.RequestHash, hash)
-                ? Answer(command, previous.AfterRevision, previous.RemovedAt) : BillingAccountErrors.PayloadMismatch;
+                ? Answer(command, previous.AfterRevision, previous.RemovedAt) : Errors.Billing.OperationPayloadMismatch;
         if (target is null)
-            return BillingMemberRemovalErrors.Unavailable;
+            return Errors.Billing.MemberUnavailable;
         if (target.Role == (int)BillingAccountRole.Owner)
-            return BillingMemberRemovalErrors.OwnerForbidden;
+            return Errors.Billing.OwnerRemovalForbidden;
         if (target.Status != (int)BillingAccountMemberStatus.Active || target.Revision != command.ExpectedVersion)
-            return BillingMemberRemovalErrors.VersionConflict;
+            return Errors.Billing.MemberVersionConflict;
 
         return await ApplyAsync(command, hash, now, ct);
     }
@@ -59,12 +59,12 @@ internal sealed class BillingMemberRemovalStore(LicensingDbContext db, TimeProvi
                 {command.OperationKey}, {command.RequestId}, {hash}, {command.Reason}, {now}) AS "Value"
             """).SingleAsync(ct);
         if (!applied)
-            return BillingMemberRemovalErrors.VersionConflict;
+            return Errors.Billing.MemberVersionConflict;
         var removedActor = await db.Database.SqlQuery<Guid?>($"""
             SELECT public.billing_removed_member_actor({command.OperationKey}) AS "Value"
             """).SingleAsync(ct);
         if (removedActor is not { } actor)
-            return BillingDelegationErrors.StorageUnavailable;
+            return Errors.Billing.DelegationUnavailable;
         await BillingChangeVersions.AccountAsync(db, command.AccountId, ct);
         await BillingChangeVersions.ActorAsync(db, actor, ct);
         return Answer(command, command.ExpectedVersion + 1, now);

@@ -35,12 +35,21 @@ internal static class ProjectBoundaryAssertions
         foreach (var project in licensingProjects.Values)
             VerifyProjectClosure(project, licensing, shared, pins, closure);
 
+        var unitTests = UnitTestProjects();
+        Assert.All(unitTests, project => VerifyCentralPackages(project, pins));
         VerifyCentralPackages(tests, pins);
         var testReferences = ProjectReferences(tests);
         Assert.Contains(licensingProjects["Api"], testReferences);
         Assert.Contains(Path.Combine(ProjectPaths.Root, "src/backend/intelibill/Intelibill.Api/Intelibill.Api.csproj"), testReferences);
-        VerifySolutions(licensing, tests, closure);
+        VerifySolutions(licensing, unitTests.Append(tests).ToArray(), closure);
     }
+
+    private static string[] UnitTestProjects() =>
+        Layers.Where(layer => layer != "Infrastructure")
+            .Select(layer => Path.Combine(
+                ProjectPaths.Root,
+                $"tests/backend/licensing/unit/Intelibill.Licensing.{layer}.Unit.Tests/Intelibill.Licensing.{layer}.Unit.Tests.csproj"))
+            .ToArray();
 
     private static void AssertLayerReferences(Dictionary<string, string> projects, string shared)
     {
@@ -105,13 +114,13 @@ internal static class ProjectBoundaryAssertions
         }
     }
 
-    private static void VerifySolutions(string licensing, string tests, HashSet<string> production)
+    private static void VerifySolutions(string licensing, string[] tests, HashSet<string> production)
     {
         var merchant = SolutionProjects(Path.Combine(ProjectPaths.Root, "src/backend/intelibill/Intelibill.slnx"));
         var licensingSolution = SolutionProjects(Path.Combine(licensing, "Intelibill.Licensing.slnx"));
         var aggregate = SolutionProjects(Path.Combine(ProjectPaths.Root, "Intelibill.slnx"));
 
-        Assert.Equal(production.Append(tests).Order(StringComparer.Ordinal), licensingSolution.Order(StringComparer.Ordinal));
+        Assert.Equal(production.Concat(tests).Order(StringComparer.Ordinal), licensingSolution.Order(StringComparer.Ordinal));
         // Cross-consumer regression projects under tests/backend/shared belong to neither sub-solution.
         var sharedTests = Path.Combine(ProjectPaths.Root, "tests/backend/shared");
         var crossConsumerTests = aggregate.Where(path => IsUnder(path, sharedTests)).ToArray();

@@ -1,4 +1,5 @@
 using ErrorOr;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Licensing.Application.Entitlements;
 using Intelibill.Licensing.Application.Payments;
 using Intelibill.Licensing.Infrastructure.Billing;
@@ -42,13 +43,13 @@ internal sealed partial class PaymentStore(LicensingDbContext db, IEntitlementPu
         catch (Exception error) when (SqlState(error) is PostgresErrorCodes.LockNotAvailable or PostgresErrorCodes.DeadlockDetected
             or PostgresErrorCodes.UniqueViolation)
         {
-            return CheckoutPaymentErrors.Busy;
+            return Errors.Billing.PaymentStorageBusy;
         }
         catch (Exception error) when (error is NpgsqlException or TimeoutException or DbUpdateException { InnerException: NpgsqlException })
         {
             ct.ThrowIfCancellationRequested();
             LogUnavailable(logger, SqlState(error) ?? error.GetType().Name);
-            return CheckoutPaymentErrors.Unavailable;
+            return Errors.Billing.PaymentUnavailable;
         }
     }
 

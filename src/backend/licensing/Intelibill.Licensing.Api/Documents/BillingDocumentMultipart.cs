@@ -2,6 +2,7 @@ using System.Buffers;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using ErrorOr;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Licensing.Application.Documents;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.WebUtilities;
@@ -38,13 +39,13 @@ internal static class BillingDocumentMultipart
         where TCommand : class
     {
         var requestLimit = ContentLimit + commandLimit + OverheadLimit;
-        if (context.Request.ContentLength > requestLimit) return BillingDocumentErrors.TooLarge;
+        if (context.Request.ContentLength > requestLimit) return Errors.BillingDocument.TooLarge;
         if (!MediaTypeHeaderValue.TryParse(context.Request.ContentType, out var media)
             || !media.MediaType.Equals("multipart/form-data", StringComparison.OrdinalIgnoreCase))
-            return BillingDocumentErrors.MediaType;
+            return Errors.BillingDocument.MediaTypeUnsupported;
         var boundary = HeaderUtilities.RemoveQuotes(media.Boundary);
         if (boundary.Length is < 1 or > 70 || boundary.Value!.Any(c => c < ' ' || c > '~'))
-            return BillingDocumentErrors.Invalid;
+            return Errors.BillingDocument.Invalid;
         if (context.Features.Get<IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } limit)
             limit.MaxRequestBodySize = requestLimit;
 
@@ -55,12 +56,12 @@ internal static class BillingDocumentMultipart
         }
         catch (BadHttpRequestException error) when (error.StatusCode == 413)
         {
-            return BillingDocumentErrors.TooLarge;
+            return Errors.BillingDocument.TooLarge;
         }
         catch (Exception error) when (error is IOException or InvalidDataException or JsonException)
         {
             context.RequestAborted.ThrowIfCancellationRequested();
-            return BillingDocumentErrors.Invalid;
+            return Errors.BillingDocument.Invalid;
         }
     }
 
@@ -69,19 +70,19 @@ internal static class BillingDocumentMultipart
     {
         var metadata = await reader.ReadNextSectionAsync(ct);
         if (Disposition(metadata, "command") is null || !HasMediaType(metadata!, "application/json"))
-            return BillingDocumentErrors.Invalid;
+            return Errors.BillingDocument.Invalid;
         var json = await ReadBoundedAsync(metadata!.Body, commandLimit, ct);
         var command = json is null ? null : JsonSerializer.Deserialize<TCommand>(json, Strict);
-        if (command is null) return BillingDocumentErrors.Invalid;
+        if (command is null) return Errors.BillingDocument.Invalid;
 
         var file = await reader.ReadNextSectionAsync(ct);
         var disposition = Disposition(file, "content");
-        if (disposition is null) return BillingDocumentErrors.Invalid;
-        if (!HasMediaType(file!, BillingDocumentMetadataValidator.PdfMediaType)) return BillingDocumentErrors.MediaType;
+        if (disposition is null) return Errors.BillingDocument.Invalid;
+        if (!HasMediaType(file!, BillingDocumentMetadataValidator.PdfMediaType)) return Errors.BillingDocument.MediaTypeUnsupported;
 
         var bytes = await ReadBoundedAsync(file!.Body, ContentLimit, ct);
-        if (bytes is null) return BillingDocumentErrors.TooLarge;
-        if (await reader.ReadNextSectionAsync(ct) is not null) return BillingDocumentErrors.Invalid;
+        if (bytes is null) return Errors.BillingDocument.TooLarge;
+        if (await reader.ReadNextSectionAsync(ct) is not null) return Errors.BillingDocument.Invalid;
         var name = disposition.FileNameStar.HasValue ? disposition.FileNameStar : disposition.FileName;
         return new UploadParts<TCommand>(command, HeaderUtilities.RemoveQuotes(name).Value, bytes);
     }

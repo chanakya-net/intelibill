@@ -128,11 +128,14 @@ public sealed partial class CoverageTransferConsentTests(LicensingPostgreSqlFixt
         acknowledgedHistoricalBillsStay = true,
     };
 
-    /// <summary>Source account with a paid three-shop term (North trading with one real permit) and an unrelated destination account.</summary>
+    /// <summary>
+    /// Source account with a paid three-shop term (North trading with one real permit) and an unrelated destination account.
+    /// </summary>
     internal static async Task<Scenario> StartAsync(LicensingPostgreSqlFixture db, RSA key, bool browser = false,
-        bool sameOwner = false, IReadOnlyDictionary<string, string?>? licensingSettings = null)
+        bool sameOwner = false, IReadOnlyDictionary<string, string?>? licensingSettings = null, bool observeDelegation = false)
     {
-        var f = await CoverageExceptionTests.StartPermitFixtureAsync(db, key, January31, browser, licensingSettings);
+        var f = await CoverageExceptionTests.StartPermitFixtureAsync(db, key, January31, browser, licensingSettings,
+            observeDelegation);
         var (p, term) = await CoverageExceptionTests.PrepareWithTradingNorthAsync(f);
         var payer = sameOwner ? p.Payer : await AccessStatusFixture.SignInAsync(f.Hosts, ShopRole.Owner);
         var account = await AccessStatusFixture.CreateAccountAsync(payer.Client, "Destination Company");

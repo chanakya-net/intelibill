@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using ErrorOr;
 using Intelibill.Licensing.Application.AdminIdentities;
+using Intelibill.Licensing.Application.Common.Errors;
 
 namespace Intelibill.Licensing.Application.Reporting;
 
@@ -80,7 +81,7 @@ public sealed record AccessAttentionCursor(
             && cursor.ItemId == selection.ItemId
             && cursor.EndingWithinMinutes == selection.EndingWithinMinutes
             && cursor.AckAgeMinutes == selection.AckAgeMinutes;
-        return valid ? cursor : ReportingErrors.InvalidPage;
+        return valid ? cursor : Errors.Reporting.InvalidPage;
     }
 }
 
@@ -112,7 +113,7 @@ public sealed record AccessAttentionSelection(
         var itemId = ParseOptionalGuid(request.ItemId);
         if (itemId.IsError || (itemId.Value is not null && kind.Value is null))
         {
-            return AccessAttentionErrors.InvalidFilter;
+            return Errors.Reporting.InvalidAccessAttentionFilter;
         }
 
         var endingWithin = ParseOptionalMinutes(request.EndingWithinMinutes);
@@ -132,7 +133,7 @@ public sealed record AccessAttentionSelection(
             && (!int.TryParse(size, NumberStyles.None, CultureInfo.InvariantCulture, out limit)
                 || limit is < 1 or > ReportingPartitions.MaxPageSize))
         {
-            return ReportingErrors.InvalidPage;
+            return Errors.Reporting.InvalidPage;
         }
 
         return new AccessAttentionSelection(
@@ -153,7 +154,7 @@ public sealed record AccessAttentionSelection(
 
         if (!Guid.TryParseExact(raw, "D", out var parsed) || parsed == Guid.Empty)
         {
-            return AccessAttentionErrors.InvalidFilter;
+            return Errors.Reporting.InvalidAccessAttentionFilter;
         }
 
         return parsed;
@@ -168,7 +169,7 @@ public sealed record AccessAttentionSelection(
 
         if (!AccessAttentionKinds.All.Contains(raw, StringComparer.Ordinal))
         {
-            return AccessAttentionErrors.InvalidFilter;
+            return Errors.Reporting.InvalidAccessAttentionFilter;
         }
 
         return raw;
@@ -184,7 +185,7 @@ public sealed record AccessAttentionSelection(
         if (!int.TryParse(raw, NumberStyles.None, CultureInfo.InvariantCulture, out var minutes)
             || minutes is < 0 or > MaxWindowMinutes)
         {
-            return AccessAttentionErrors.InvalidFilter;
+            return Errors.Reporting.InvalidAccessAttentionFilter;
         }
 
         return minutes;

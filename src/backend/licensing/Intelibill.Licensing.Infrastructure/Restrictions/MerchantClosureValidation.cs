@@ -4,6 +4,7 @@ using System.Text.Json;
 using Azure;
 using Azure.Identity;
 using ErrorOr;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Licensing.Application.Restrictions;
 using Intelibill.Licensing.Infrastructure.Entitlements;
 using Intelibill.Shared.Contracts.V1;
@@ -27,7 +28,7 @@ internal sealed class MerchantClosureValidation(LicensingEntitlementTransport tr
             System.Security.Cryptography.CryptographicException)
         {
             ct.ThrowIfCancellationRequested();
-            return Unavailable;
+            return Errors.Closure.MerchantValidationUnavailable;
         }
     }
 
@@ -36,7 +37,7 @@ internal sealed class MerchantClosureValidation(LicensingEntitlementTransport tr
         var path = ShopClosuresV1.ValidationPath;
         var body = JsonSerializer.SerializeToUtf8Bytes(validation, EntitlementSnapshotsV1.Json);
         if (transport.Origin is not { } origin || await transport.SignAsync(body, ct, path) is not { } signature)
-            return Unavailable;
+            return Errors.Closure.MerchantValidationUnavailable;
 
         using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(origin, path)) { Content = new ByteArrayContent(body) };
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", signature);
@@ -44,17 +45,17 @@ internal sealed class MerchantClosureValidation(LicensingEntitlementTransport tr
         using var client = clients.CreateClient(LeasedHttpDeliveryPump.ClientName);
         using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
         if (response.StatusCode == HttpStatusCode.Conflict && await IsStaleReviewAsync(response, ct))
-            return Error.Conflict(ShopClosuresV1.ReviewChangedCode, "Each affected shop owner must confirm a current review.");
+            return Errors.Closure.OwnerReviewChanged;
         if (response.StatusCode != HttpStatusCode.OK || response.Content.Headers.ContentType?.MediaType != "application/json" ||
             !response.Headers.TryGetValues(ShopClosuresV1.ProofHeader, out var signatures) || signatures.ToArray() is not [var proof])
-            return Unavailable;
+            return Errors.Closure.MerchantValidationUnavailable;
 
         await response.Content.LoadIntoBufferAsync(ShopClosuresV1.BodyLimit, ct);
         var bytes = await response.Content.ReadAsByteArrayAsync(ct);
         if (transport.Verify(path, proof, bytes) is null ||
             JsonSerializer.Deserialize<ClosureValidatedV1>(bytes, EntitlementSnapshotsV1.Json) is not { } saved ||
             !Matches(validation, saved))
-            return Unavailable;
+            return Errors.Closure.MerchantValidationUnavailable;
         return saved;
     }
 
@@ -75,6 +76,4 @@ internal sealed class MerchantClosureValidation(LicensingEntitlementTransport tr
         actual.Targets is not null && actual.Targets.Select(row => row.ShopId).Order()
             .SequenceEqual(expected.Targets.Select(row => row.ShopId).Order()) &&
         actual.Targets.All(row => row.ConsentId != Guid.Empty && ShopClosuresV1.IsDigest(row.WorkDigest));
-
-    private static Error Unavailable => Error.Failure("Closure.MerchantUnavailable", "Closure validation is temporarily unavailable.");
 }

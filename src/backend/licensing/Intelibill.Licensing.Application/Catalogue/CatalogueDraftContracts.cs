@@ -92,19 +92,3 @@ public interface ICatalogueDraftStore
     Task<int> NextTrialVersionNumberAsync(CancellationToken token);
     void Add(object entity);
 }
-
-public static class CatalogueErrors
-{
-    public static Error AccessDenied => Error.Forbidden("Catalogue.AccessDenied", "Only a Licensing Manager can draft plans.");
-    public static Error DraftInvalid => Error.Validation("Catalogue.DraftInvalid", "The draft could not be read. Check every field.");
-    public static Error NameInvalid => Error.Validation("Catalogue.NameInvalid", "Enter a plan name of 1 to 80 characters.");
-    public static Error AmountInvalid => Error.Validation("Catalogue.AmountInvalid", "Prices are whole paise from 0 to 1,000,000,000,000.");
-    public static Error CapacityInvalid => Error.Validation("Catalogue.CapacityInvalid", "Capacities are whole numbers from 1 to 100,000; unlimited is not allowed.");
-    public static Error ExtraShopTermsInvalid => Error.Validation("Catalogue.ExtraShopTermsInvalid", "Extra-shop prices need an extra-shop offer on a multi-shop plan.");
-    public static Error PolicyVersionInvalid => Error.Validation("Catalogue.PolicyVersionInvalid", "Policy versions use letters, digits, dot, dash or underscore.");
-    public static Error CustomReasonRequired => Error.Validation("Catalogue.CustomReasonRequired", "Negotiated Custom terms need a reason of 1 to 500 characters.");
-    public static Error DraftNotFound => Error.NotFound("Catalogue.DraftNotFound", "The draft was not found. Reload the catalogue.");
-    public static Error VersionConflict => Error.Conflict("Catalogue.DraftVersionConflict", "The draft changed. Reload before editing.");
-    public static Error KindFixed => Error.Conflict("Catalogue.PlanKindFixed", "A plan's kind cannot change.");
-    public static Error Busy => Error.Failure("Catalogue.Busy", "The catalogue is busy. Try again.");
-}

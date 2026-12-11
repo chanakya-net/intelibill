@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using ErrorOr;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Licensing.Application.Status;
 using Intelibill.Licensing.Domain.Policies;
 using Intelibill.Shared.Contracts.V1;
@@ -21,17 +22,17 @@ internal sealed record ComplimentaryGrantSource(long Revision, IReadOnlyList<Gra
         CancellationToken ct)
     {
         var shops = await store.ReadShopsAsync(account, facts.ShopIds, ct);
-        if (shops.Count != facts.ShopIds.Length) return ComplimentaryGrantErrors.ShopNotAffiliated;
-        if (facts.EndsAt <= at) return ComplimentaryGrantErrors.AlreadyEnded;
+        if (shops.Count != facts.ShopIds.Length) return Errors.Grant.ShopNotAffiliated;
+        if (facts.EndsAt <= at) return Errors.Grant.AlreadyEnded;
         var windows = await store.ReadWindowsAsync(account, facts.ShopIds, ct);
         if (windows.Any(window => ComplimentaryAccessPolicy.Overlaps(facts.StartsAt, facts.EndsAt, window.StartsAt, window.EndsAt)))
-            return ComplimentaryGrantErrors.Overlap;
+            return Errors.Grant.Overlap;
 
         Guid? paidTerm = null;
         if (facts.PaymentOrderId is { } order)
         {
             paidTerm = await store.ReadPaidTermAsync(account, order, facts.ShopIds, ct);
-            if (paidTerm is null) return ComplimentaryGrantErrors.InvalidPaymentOrder;
+            if (paidTerm is null) return Errors.Grant.InvalidPaymentOrder;
         }
 
         var revision = await store.ReadRevisionAsync(account, ct);

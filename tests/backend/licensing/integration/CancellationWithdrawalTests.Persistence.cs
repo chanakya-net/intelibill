@@ -114,7 +114,7 @@ public sealed partial class CancellationWithdrawalTests
     }
 
     // The change table's own constraints refuse these forgeries; the withdrawal chain and receipt rules are the
-    // withdraw handler's (WithdrawCancellationHandler, SubscriptionCancellationEvidence).
+    // withdraw handler's (WithdrawSubscriptionCancellationCommandHandler, SubscriptionCancellationEvidence).
     private static async Task AssertForgedWithdrawalsRejectedAsync(EntitlementDeliveryFixture fixture, Guid withdrawnTerm, Guid scheduledTerm)
     {
         var forgeries = new (string Sql, string State)[]

@@ -1,0 +1,231 @@
+{
+  "account notices": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "schemaVersion": 1,
+      "accountId": "{guid1}",
+      "evaluatedAt": "{instant}",
+      "notices": [],
+      "nextDueAt": null,
+      "nextCursor": null
+    },
+    "compactJson": false
+  },
+  "account notices after": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "schemaVersion": 1,
+      "accountId": "{guid1}",
+      "evaluatedAt": "{instant}",
+      "notices": [],
+      "nextDueAt": null,
+      "nextCursor": null
+    },
+    "compactJson": false
+  },
+  "contact approved": {
+    "status": 201,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "contactId": "{guid1}",
+      "accountId": "{guid2}",
+      "merchantUserId": "{guid3}",
+      "destinationHint": "b***@example.test",
+      "locale": "hi-IN",
+      "approvedAt": "{instant}",
+      "verifiedAt": null,
+      "optedInAt": null,
+      "revokedAt": null,
+      "revision": 1,
+      "eligible": false
+    },
+    "compactJson": false
+  },
+  "contact consent": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "contactId": "{guid1}",
+      "accountId": "{guid2}",
+      "merchantUserId": "{guid3}",
+      "destinationHint": "b***@example.test",
+      "locale": "hi-IN",
+      "approvedAt": "{instant}",
+      "verifiedAt": "{instant}",
+      "optedInAt": "{instant}",
+      "revokedAt": null,
+      "revision": 2,
+      "eligible": true
+    },
+    "compactJson": false
+  },
+  "contact revoked by holder": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "contactId": "{guid1}",
+      "accountId": "{guid2}",
+      "merchantUserId": "{guid3}",
+      "destinationHint": "b***@example.test",
+      "locale": "hi-IN",
+      "approvedAt": "{instant}",
+      "verifiedAt": "{instant}",
+      "optedInAt": "{instant}",
+      "revokedAt": "{instant}",
+      "revision": 3,
+      "eligible": false
+    },
+    "compactJson": false
+  },
+  "contact revoked by owner": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "contactId": "{guid1}",
+      "accountId": "{guid2}",
+      "merchantUserId": null,
+      "destinationHint": "b***@example.test",
+      "locale": "ta-IN",
+      "approvedAt": "{instant}",
+      "verifiedAt": null,
+      "optedInAt": null,
+      "revokedAt": "{instant}",
+      "revision": 2,
+      "eligible": false
+    },
+    "compactJson": false
+  },
+  "contacts listed": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "schemaVersion": 1,
+      "accountId": "{guid1}",
+      "totalCount": 1,
+      "items": [
+        {
+          "contactId": "{guid2}",
+          "accountId": "{guid1}",
+          "merchantUserId": "{guid3}",
+          "destinationHint": "b***@example.test",
+          "locale": "hi-IN",
+          "approvedAt": "{instant}",
+          "verifiedAt": null,
+          "optedInAt": null,
+          "revokedAt": null,
+          "revision": 1,
+          "eligible": false
+        }
+      ],
+      "nextCursor": null
+    },
+    "compactJson": false
+  },
+  "contacts listed after": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "schemaVersion": 1,
+      "accountId": "{guid1}",
+      "totalCount": 1,
+      "items": [],
+      "nextCursor": null
+    },
+    "compactJson": true
+  },
+  "provider preview": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "schemaVersion": 1,
+      "accountId": "{guid1}",
+      "evaluatedAt": "{instant}",
+      "commercialIncluded": false,
+      "items": [],
+      "nextCursor": null
+    },
+    "compactJson": false
+  },
+  "provider preview after": {
+    "status": 400,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 400,
+      "code": "Notifications.InvalidCursor",
+      "title": "The requested notification cursor does not belong to this account.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/400"
+    },
+    "compactJson": true
+  },
+  "second contact approved": {
+    "status": 201,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "contactId": "{guid1}",
+      "accountId": "{guid2}",
+      "merchantUserId": null,
+      "destinationHint": "b***@example.test",
+      "locale": "ta-IN",
+      "approvedAt": "{instant}",
+      "verifiedAt": null,
+      "optedInAt": null,
+      "revokedAt": null,
+      "revision": 1,
+      "eligible": false
+    },
+    "compactJson": false
+  },
+  "shop notices": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "schemaVersion": 1,
+      "shopId": "{guid1}",
+      "evaluatedAt": "{instant}",
+      "notices": [],
+      "nextDueAt": null,
+      "nextCursor": null
+    },
+    "compactJson": false
+  }
+}

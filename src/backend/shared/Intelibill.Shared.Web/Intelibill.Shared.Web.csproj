@@ -12,6 +12,10 @@
     <PackageReference Include="OpenTelemetry.Extensions.Hosting" />
     <PackageReference Include="Serilog" />
     <PackageReference Include="Serilog.Sinks.Async" />
+    <PackageReference Include="WolverineFx.FluentValidation" />
+    <!-- Compile-time only: the Roslyn compiler it brings stays out of every project that references this
+         library. Each API host references it itself, next to the Roslyn version pins it needs. -->
+    <PackageReference Include="WolverineFx.RuntimeCompilation" PrivateAssets="all" />
   </ItemGroup>
 
   <!-- The implicit usings the moved code had under the Web SDK. -->

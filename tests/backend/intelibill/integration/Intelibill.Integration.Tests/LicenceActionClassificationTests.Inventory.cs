@@ -1,6 +1,7 @@
 using System.Reflection;
 using Intelibill.Application.Common.Licensing;
 using Intelibill.Domain.Enums;
+using Intelibill.Tests.Integration;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
@@ -34,7 +35,14 @@ public sealed partial class LicenceActionClassificationTests
         Assert.NotNull(root);
         var path = Path.Combine(
             root.FullName,
-            "tests/backend/intelibill/integration/Intelibill.Integration.Tests/p04-enforcement-inventory.tsv");
+            "tests/backend/intelibill/integration/Intelibill.Integration.Tests/" +
+            "licence-action-classification-inventory.tsv");
+        if (RouteInventoryRows.Updating)
+        {
+            var header = (await File.ReadAllLinesAsync(path)).Where(line => line.StartsWith('#'));
+            await File.WriteAllLinesAsync(path, [.. header, .. actual]);
+        }
+
         var expected = (await File.ReadAllLinesAsync(path)).Where(line => !line.StartsWith('#')).ToArray();
         AssertInventory(expected, actual);
     }
@@ -58,6 +66,8 @@ public sealed partial class LicenceActionClassificationTests
             $"Removed or changed:\n{string.Join('\n', missing)}\nAdded or changed:\n{string.Join('\n', newEntries)}");
     }
 
+    // Keyed by the canonical path a caller addresses, so a route keeps its row whether it is a Minimal API
+    // mapping or an MVC action. Each route must carry exactly one classification attribute.
     private static IEnumerable<string> DescribeRoute(RouteEndpoint route)
     {
         var action = Assert.Single(route.Metadata.OfType<LicenceActionAttribute>()).Action;
@@ -65,7 +75,8 @@ public sealed partial class LicenceActionClassificationTests
             ? atSource.CheckRecovery ? "recover-then-source" : "source" : "request";
         var auth = route.Metadata.GetMetadata<IAllowAnonymous>() is null ? "protected" : "anonymous";
         var methods = route.Metadata.GetMetadata<HttpMethodMetadata>()?.HttpMethods ?? ["*"];
-        return methods.Select(method => Entry("route", $"{method} {route.RoutePattern.RawText}", action, $"{auth}/{source}"));
+        var path = RouteInventoryRows.CanonicalPath(route.RoutePattern);
+        return methods.Select(method => Entry("route", $"{method} {path}", action, $"{auth}/{source}"));
     }
 
     private static string DescribeMember(string kind, MemberInfo member)
@@ -76,26 +87,28 @@ public sealed partial class LicenceActionClassificationTests
     }
 
     private static string Entry(string kind, string name, LicenceAction action, string boundary) =>
-        $"{kind}\t{name}\t{action}\t{MatrixRow(name, action)}\t{boundary}";
+        $"{kind}\t{name}\t{action}\t{ActionGroup(name, action)}\t{boundary}";
 
-    private static string MatrixRow(string name, LicenceAction action) => action switch
+    private static string ActionGroup(string name, LicenceAction action) => action switch
     {
-        LicenceAction.Authentication => "M01",
-        LicenceAction.BasicShopSetup => "M02",
-        LicenceAction.NewTrading => "M03",
-        LicenceAction.OperationalCapacity => "M04",
-        LicenceAction.History => "M05",
-        LicenceAction.TillCompletion => "M06",
-        LicenceAction.DueSettlement => "M07",
-        LicenceAction.ExistingPayment => "M08",
-        LicenceAction.SourceCorrection => "M09",
-        LicenceAction.GeneralStock => "M10",
-        LicenceAction.SafetyDisposition => "M11",
-        LicenceAction.Recovery => "M12",
+        LicenceAction.Authentication => "authentication",
+        LicenceAction.BasicShopSetup => "basic-shop-setup",
+        LicenceAction.NewTrading => "new-trading",
+        LicenceAction.OperationalCapacity => "operational-capacity",
+        LicenceAction.History => "history",
+        LicenceAction.TillCompletion => "till-completion",
+        LicenceAction.DueSettlement => "due-settlement",
+        LicenceAction.ExistingPayment => "existing-payment",
+        LicenceAction.SourceCorrection => "source-correction",
+        LicenceAction.GeneralStock => "general-stock",
+        LicenceAction.SafetyDisposition => "safety-disposition",
+        LicenceAction.Recovery => "recovery",
         LicenceAction.Billing => name.Contains("renew", StringComparison.OrdinalIgnoreCase) ||
             name.Contains("invoice", StringComparison.OrdinalIgnoreCase) ||
-            name.Contains("refund", StringComparison.OrdinalIgnoreCase) ? "M13" : "M01/M13",
-        LicenceAction.MemberRemoval => "M13",
+            name.Contains("refund", StringComparison.OrdinalIgnoreCase)
+                ? "billing-and-member-removal"
+                : "authentication-or-billing",
+        LicenceAction.MemberRemoval => "billing-and-member-removal",
         LicenceAction.Health => "health",
         LicenceAction.InternalService => "internal",
         _ => throw new ArgumentOutOfRangeException(nameof(action), action, null),

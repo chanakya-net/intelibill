@@ -1,5 +1,7 @@
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Shared.Web.Persistence;
 using ErrorOr;
+using Intelibill.Licensing.Application.Entitlements;
 using Intelibill.Licensing.Infrastructure.Billing;
 using Intelibill.Licensing.Infrastructure.Data;
 using Intelibill.Shared.Contracts.V1;
@@ -8,7 +10,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Intelibill.Licensing.Infrastructure.Entitlements;
 
-public sealed class EntitlementMerchantEvents
+public sealed class EntitlementMerchantEvents : IEntitlementMerchantEvents
 {
     private readonly LicensingDbContext db;
     private readonly TimeProvider clock;
@@ -21,10 +23,17 @@ public sealed class EntitlementMerchantEvents
     private readonly CoverageTransferAcknowledgements applications;
     private readonly CoverageTransferStore transfers;
 
-    internal EntitlementMerchantEvents(LicensingDbContext db, TimeProvider clock, EntitlementPublisher publisher,
-        CapacityReservationAcknowledgements increases, ReductionReservationAcknowledgements reductions, CoverageSlotConsentAcknowledgements slots,
-        ReplacementConsentAcknowledgements replacements, CoverageExceptionAcknowledgements coverageExceptions,
-        CoverageTransferStore transfers, CoverageTransferAcknowledgements applications)
+    internal EntitlementMerchantEvents(
+        LicensingDbContext db,
+        TimeProvider clock,
+        EntitlementPublisher publisher,
+        CapacityReservationAcknowledgements increases,
+        ReductionReservationAcknowledgements reductions,
+        CoverageSlotConsentAcknowledgements slots,
+        ReplacementConsentAcknowledgements replacements,
+        CoverageExceptionAcknowledgements coverageExceptions,
+        CoverageTransferStore transfers,
+        CoverageTransferAcknowledgements applications)
     {
         this.applications = applications;
         this.transfers = transfers;
@@ -38,9 +47,10 @@ public sealed class EntitlementMerchantEvents
         this.publisher = publisher;
     }
 
-    public Task<ErrorOr<Success>> TransferReceiptAsync(TransferReceiptV1 r, byte[] body, VerifiedServiceAssertion proof, CancellationToken ct) =>
+    public Task<ErrorOr<Success>> TransferReceiptAsync(TransferReceiptV1 r, byte[] body, VerifiedServiceAssertion proof,
+        CancellationToken ct) =>
         !r.IsValid()
-            ? Task.FromResult<ErrorOr<Success>>(Error.Validation("Coverage.TransferReceiptInvalid"))
+            ? Task.FromResult<ErrorOr<Success>>(Errors.Coverage.TransferReceiptInvalid)
             : InEventAsync(r.SourceAccountId,r.EventId,CoverageTransferApprovalsV1.Receipt,body,proof,
                 token => applications.ReceiveAsync(r,token),ct,r.DestinationAccountId);
 
@@ -48,41 +58,45 @@ public sealed class EntitlementMerchantEvents
     public Task<ErrorOr<Success>> CoverageTransferConsentAsync(CoverageTransferShopConsentV1 c, byte[] body,
         VerifiedServiceAssertion proof, CancellationToken ct) =>
         !c.IsValid()
-            ? Task.FromResult<ErrorOr<Success>>(Error.Validation("Coverage.TransferInvalid"))
+            ? Task.FromResult<ErrorOr<Success>>(Errors.Coverage.TransferEventInvalid)
             : InEventAsync(c.AccountId, c.EventId, CoverageTransfersV1.ConsentKind, body, proof,
                 token => transfers.ApplyShopConsentAsync(c, token), ct);
 
     public Task<ErrorOr<Success>> CoverageExceptionConsentAsync(CoverageReplacementExceptionConsentV1 c, byte[] body,
         VerifiedServiceAssertion proof, CancellationToken ct) =>
         !c.IsValid()
-            ? Task.FromResult<ErrorOr<Success>>(Error.Validation("Coverage.ExceptionInvalid"))
+            ? Task.FromResult<ErrorOr<Success>>(Errors.Coverage.ExceptionEventInvalid)
             : InEventAsync(c.AccountId, c.EventId, CoverageReplacementExceptionsV1.ConsentKind, body, proof,
                 token => coverageExceptions.ApplyConsentAsync(c, token), ct);
 
     public Task<ErrorOr<Success>> CoverageExceptionReceiptAsync(CoverageExceptionReceiptV1 ack, byte[] body,
         VerifiedServiceAssertion proof, CancellationToken ct) =>
         !ack.IsValid()
-            ? Task.FromResult<ErrorOr<Success>>(Error.Validation("Coverage.ExceptionInvalidReceipt"))
+            ? Task.FromResult<ErrorOr<Success>>(Errors.Coverage.ExceptionInvalidReceipt)
             : InEventAsync(ack.AccountId, ack.EventId, CoverageReplacementExceptionsV1.ReceiptKind, body, proof,
                 token => coverageExceptions.ApplyReceiptAsync(ack, token), ct);
 
-    public Task<ErrorOr<Success>> ReplacementConsentAsync(ReplacementConsentV1 c, byte[] body, VerifiedServiceAssertion proof, CancellationToken ct)
+    public Task<ErrorOr<Success>> ReplacementConsentAsync(ReplacementConsentV1 c, byte[] body, VerifiedServiceAssertion proof,
+        CancellationToken ct)
     {
-        if (c.Kind is not ("Accepted" or "Revoked") || c.SchemaVersion != 1 || c.EventId == Guid.Empty || c.ReplacementId == Guid.Empty || c.AccountId == Guid.Empty ||
+        if (c.Kind is not ("Accepted" or "Revoked") || c.SchemaVersion != 1 || c.EventId == Guid.Empty ||
+            c.ReplacementId == Guid.Empty || c.AccountId == Guid.Empty ||
             c.TermId == Guid.Empty || c.ShopId == Guid.Empty || c.AffiliationRequestId == Guid.Empty || c.ActorId == Guid.Empty ||
             c.MembershipId == Guid.Empty || c.AuthorityVersion < 0 || c.ActiveMembers < 1 || c.MemberAllowance < 1 ||
             !EntitlementSnapshotsV1.IsDigest(c.SeatHash) || !EntitlementSnapshotsV1.IsInstant(c.RecordedAt))
-            return Task.FromResult<ErrorOr<Success>>(Error.Validation("Coverage.ReplacementInvalid"));
-        return InEventAsync(c.AccountId, c.EventId, CoverageReplacementsV1.Kind, body, proof, token => replacements.ApplyAsync(c, token), ct);
+            return Task.FromResult<ErrorOr<Success>>(Errors.Coverage.ReplacementInvalid);
+        return InEventAsync(c.AccountId, c.EventId, CoverageReplacementsV1.Kind, body, proof,
+            token => replacements.ApplyAsync(c, token), ct);
     }
 
-    public Task<ErrorOr<Success>> SlotConsentAsync(CoverageSlotConsentV1 c, byte[] body, VerifiedServiceAssertion proof, CancellationToken ct)
+    public Task<ErrorOr<Success>> SlotConsentAsync(CoverageSlotConsentV1 c, byte[] body, VerifiedServiceAssertion proof,
+        CancellationToken ct)
     {
         if (c.SchemaVersion != 1 || c.EventId == Guid.Empty || c.AssignmentId == Guid.Empty || c.AccountId == Guid.Empty ||
             c.TermId == Guid.Empty || c.ShopId == Guid.Empty || c.AffiliationRequestId == Guid.Empty || c.ActorId == Guid.Empty ||
             c.MembershipId == Guid.Empty || c.AuthorityVersion < 0 || c.ActiveMembers < 1 || c.MemberAllowance < 1 ||
             !EntitlementSnapshotsV1.IsDigest(c.SeatHash) || !EntitlementSnapshotsV1.IsInstant(c.AcceptedAt))
-            return Task.FromResult<ErrorOr<Success>>(Error.Validation("Coverage.SlotInvalid"));
+            return Task.FromResult<ErrorOr<Success>>(Errors.Coverage.SlotInvalid);
         return InEventAsync(c.AccountId, c.EventId, CoverageSlotsV1.Kind, body, proof, token => slots.ApplyAsync(c, token), ct);
     }
 
@@ -94,7 +108,8 @@ public sealed class EntitlementMerchantEvents
             "Reserved" => ack.Phase == ReductionTransportV1.ReserveKind && ack.Reason is null,
             "Applied" => ack.Phase == ReductionTransportV1.ConsumeKind && ack.Reason is null,
             "NeedsResolution" => ack.Phase is ReductionTransportV1.ReserveKind or ReductionTransportV1.ConsumeKind &&
-                ack.Reason is "MemberCapacityExceeded" or "ReservationExpired" or "ReservationChanged" or "ReservationBusy" or "SourceChanged",
+                ack.Reason is "MemberCapacityExceeded" or "ReservationExpired" or "ReservationChanged"
+                    or "ReservationBusy" or "SourceChanged",
             "NeedsReview" => ack.Phase is ReductionTransportV1.ReserveKind or ReductionTransportV1.ConsumeKind &&
                 ack.Reason is "SourceChanged" or "ReservationChanged" or "ReservationExpired" or "ReservationBusy",
             _ => false,
@@ -102,7 +117,7 @@ public sealed class EntitlementMerchantEvents
         if (!valid || ack.SchemaVersion != 1 || ack.EventId == Guid.Empty || ack.ScheduleId == Guid.Empty ||
             ack.AccountId == Guid.Empty || ack.TermId == Guid.Empty || ack.OrderId == Guid.Empty ||
             ack.Generation <= 0 || !EntitlementSnapshotsV1.IsDigest(ack.CommandDigest))
-            return Task.FromResult<ErrorOr<Success>>(Error.Validation("Reduction.InvalidReceipt"));
+            return Task.FromResult<ErrorOr<Success>>(Errors.Reduction.InvalidReceipt);
         return InEventAsync(ack.AccountId, ack.EventId, ReductionTransportV1.ReceiptKind, body, proof,
             token => reductions.ApplyAsync(ack, token), ct);
     }
@@ -120,7 +135,7 @@ public sealed class EntitlementMerchantEvents
         };
         if (!valid || ack.SchemaVersion != 1 || ack.EventId == Guid.Empty || ack.AccountId == Guid.Empty ||
             ack.TermId == Guid.Empty || ack.OrderId == Guid.Empty || !EntitlementSnapshotsV1.IsDigest(ack.CommandDigest))
-            return Task.FromResult<ErrorOr<Success>>(Error.Validation("Capacity.InvalidReceipt"));
+            return Task.FromResult<ErrorOr<Success>>(Errors.Capacity.InvalidReceipt);
         return InEventAsync(ack.AccountId, ack.EventId, CapacityReservationV1.Receipt, body, proof,
             token => increases.ApplyAsync(ack, token), ct);
     }
@@ -129,7 +144,7 @@ public sealed class EntitlementMerchantEvents
         CancellationToken ct)
     {
         if (!ValidAck(ack))
-            return Task.FromResult<ErrorOr<Success>>(Error.Validation("Entitlement.InvalidMerchantEvent"));
+            return Task.FromResult<ErrorOr<Success>>(Errors.Entitlement.InvalidMerchantEvent);
         return InEventAsync(ack.AccountId, ack.EventId, "Acknowledgement", body, proof,
             token => SaveAcknowledgementAsync(ack, token), ct);
     }
@@ -140,7 +155,7 @@ public sealed class EntitlementMerchantEvents
         if (request.SchemaVersion != 1 || request.EventId == Guid.Empty || request.AccountId == Guid.Empty ||
             request.ShopId == Guid.Empty || request.AffiliationRequestId == Guid.Empty ||
             request.AccountRevision is <= 0 || request.ShopRevision is <= 0)
-            return Task.FromResult<ErrorOr<Success>>(Error.Validation("Entitlement.InvalidMerchantEvent"));
+            return Task.FromResult<ErrorOr<Success>>(Errors.Entitlement.InvalidMerchantEvent);
         return InEventAsync(request.AccountId, request.EventId, "Reconciliation", body, proof,
             token => SaveReconciliationAsync(request, token), ct);
     }
@@ -153,7 +168,7 @@ public sealed class EntitlementMerchantEvents
         CancellationToken ct)
     {
         if (!seen.IsValid())
-            return Task.FromResult<ErrorOr<Success>>(Error.Validation("Entitlement.InvalidMerchantEvent"));
+            return Task.FromResult<ErrorOr<Success>>(Errors.Entitlement.InvalidMerchantEvent);
         return InEventAsync(seen.AccountId, seen.EventId, OfflineDeviceObservationsV1.Kind, body, proof,
             token => SaveObservationAsync(seen, token), ct);
     }
@@ -186,7 +201,7 @@ public sealed class EntitlementMerchantEvents
         if (counterparty is { } other) await CoverageTransferAcknowledgements.EnterPairAsync(db,account,other,ct);
         else await EnterAccountAsync(db, account, ct);
         if (!await ConsumeAsync(proof, ct))
-            return Error.Unauthorized("Entitlement.Replayed");
+            return Errors.Entitlement.Replayed;
 
         var prior = await db.Database.SqlQuery<string>($"""
             SELECT digest AS "Value" FROM public.entitlement_merchant_inbox WHERE event_id = {id} AND kind = {kind}
@@ -195,10 +210,10 @@ public sealed class EntitlementMerchantEvents
             ? prior == proof.Digest
             : await SaveInboxAsync(id, kind, account, body, proof, ct) && await apply(ct);
         if (clock.GetUtcNow() >= proof.ExpiresAt)
-            return Error.Unauthorized("Entitlement.Replayed");
+            return Errors.Entitlement.Replayed;
         if (matched || prior is not null)
             await tx.CommitAsync(ct);
-        return matched ? Result.Success : Error.Conflict("Entitlement.EventMismatch");
+        return matched ? Result.Success : Errors.Entitlement.EventMismatch;
     }
 
     private async Task<bool> SaveAcknowledgementAsync(EntitlementAcknowledgementV1 ack, CancellationToken ct)

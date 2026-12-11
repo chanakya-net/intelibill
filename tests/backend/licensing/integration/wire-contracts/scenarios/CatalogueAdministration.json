@@ -1,0 +1,669 @@
+{
+  "history": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "items": [
+        {
+          "planId": "{guid1}",
+          "versionId": "{guid2}",
+          "version": 3,
+          "status": "published",
+          "snapshot": {
+            "plan": {
+              "planId": "{guid1}",
+              "versionId": "{guid2}",
+              "versionNumber": 1,
+              "kind": "multi-shop",
+              "name": "Local growth",
+              "monthlyPricePaise": 0,
+              "annualPricePaise": 120000,
+              "includedShops": 3,
+              "membersPerShop": 5,
+              "extraShopsOffered": true,
+              "extraShopMonthlyPricePaise": 15000,
+              "extraShopAnnualPricePaise": 150000,
+              "customerTermsVersion": "customer-local-1",
+              "refundPolicyVersion": "refund-local-1",
+              "trialPolicy": {
+                "versionId": "{guid3}",
+                "versionNumber": 1,
+                "durationDays": 14,
+                "activeMemberCap": 5,
+                "maxConcurrentTrialShops": 2,
+                "trialTermsVersion": "trial-local-1",
+                "developmentFixture": true
+              },
+              "developmentFixture": true,
+              "schemaVersion": 1,
+              "currency": "INR",
+              "priceBasis": "TaxInclusiveFinal",
+              "termCalendar": "CalendarMonthOrYear",
+              "billingTimeZone": "Asia/Kolkata",
+              "eligiblePaidGraceDays": 7,
+              "graceExclusions": [
+                "Trial",
+                "Complimentary",
+                "Temporary",
+                "ScheduledCancellation",
+                "Suspension"
+              ],
+              "paymentConfirmationIsTaxInvoice": false
+            },
+            "negotiationReason": null,
+            "accountingTreatmentReference": "fixture-accounting",
+            "sourceVersionId": null,
+            "sourceExpectedVersion": null
+          },
+          "publishedAt": "{instant}",
+          "snapshotHash": "{digest}",
+          "retirement": null
+        },
+        {
+          "planId": null,
+          "versionId": "{guid3}",
+          "version": 3,
+          "status": "published",
+          "snapshot": {
+            "versionId": "{guid3}",
+            "versionNumber": 1,
+            "durationDays": 14,
+            "activeMemberCap": 5,
+            "maxConcurrentTrialShops": 2,
+            "trialTermsVersion": "trial-local-1",
+            "developmentFixture": true
+          },
+          "publishedAt": "{instant}",
+          "snapshotHash": "{digest}",
+          "retirement": null
+        }
+      ],
+      "nextCursor": null,
+      "currentTrialVersionId": "{guid3}"
+    },
+    "compactJson": false
+  },
+  "plan publish": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "operationKey": "{guid1}",
+      "planId": "{guid2}",
+      "versionId": "{guid3}",
+      "expectedVersion": 2,
+      "snapshotHash": "{digest}",
+      "snapshot": {
+        "plan": {
+          "planId": "{guid2}",
+          "versionId": "{guid3}",
+          "versionNumber": 1,
+          "kind": "multi-shop",
+          "name": "Local growth",
+          "monthlyPricePaise": 0,
+          "annualPricePaise": 120000,
+          "includedShops": 3,
+          "membersPerShop": 5,
+          "extraShopsOffered": true,
+          "extraShopMonthlyPricePaise": 15000,
+          "extraShopAnnualPricePaise": 150000,
+          "customerTermsVersion": "customer-local-1",
+          "refundPolicyVersion": "refund-local-1",
+          "trialPolicy": {
+            "versionId": "{guid4}",
+            "versionNumber": 1,
+            "durationDays": 14,
+            "activeMemberCap": 5,
+            "maxConcurrentTrialShops": 2,
+            "trialTermsVersion": "trial-local-1",
+            "developmentFixture": true
+          },
+          "developmentFixture": true,
+          "schemaVersion": 1,
+          "currency": "INR",
+          "priceBasis": "TaxInclusiveFinal",
+          "termCalendar": "CalendarMonthOrYear",
+          "billingTimeZone": "Asia/Kolkata",
+          "eligiblePaidGraceDays": 7,
+          "graceExclusions": [
+            "Trial",
+            "Complimentary",
+            "Temporary",
+            "ScheduledCancellation",
+            "Suspension"
+          ],
+          "paymentConfirmationIsTaxInvoice": false
+        },
+        "negotiationReason": null,
+        "accountingTreatmentReference": "fixture-accounting",
+        "sourceVersionId": null,
+        "sourceExpectedVersion": null
+      },
+      "reason": "Local verification",
+      "publishedAt": "{instant}"
+    },
+    "compactJson": false
+  },
+  "plan publish missing-otp": {
+    "status": 400,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 400,
+      "code": "Mfa.InvalidProof",
+      "title": "Enter a current authenticator code.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/400"
+    },
+    "compactJson": true
+  },
+  "plan publish-preview": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "operationKey": "{guid1}",
+      "planId": "{guid2}",
+      "versionId": "{guid3}",
+      "expectedVersion": 2,
+      "snapshotHash": "{digest}",
+      "snapshot": {
+        "plan": {
+          "planId": "{guid2}",
+          "versionId": "{guid3}",
+          "versionNumber": 1,
+          "kind": "multi-shop",
+          "name": "Local growth",
+          "monthlyPricePaise": 0,
+          "annualPricePaise": 120000,
+          "includedShops": 3,
+          "membersPerShop": 5,
+          "extraShopsOffered": true,
+          "extraShopMonthlyPricePaise": 15000,
+          "extraShopAnnualPricePaise": 150000,
+          "customerTermsVersion": "customer-local-1",
+          "refundPolicyVersion": "refund-local-1",
+          "trialPolicy": {
+            "versionId": "{guid4}",
+            "versionNumber": 1,
+            "durationDays": 14,
+            "activeMemberCap": 5,
+            "maxConcurrentTrialShops": 2,
+            "trialTermsVersion": "trial-local-1",
+            "developmentFixture": true
+          },
+          "developmentFixture": true,
+          "schemaVersion": 1,
+          "currency": "INR",
+          "priceBasis": "TaxInclusiveFinal",
+          "termCalendar": "CalendarMonthOrYear",
+          "billingTimeZone": "Asia/Kolkata",
+          "eligiblePaidGraceDays": 7,
+          "graceExclusions": [
+            "Trial",
+            "Complimentary",
+            "Temporary",
+            "ScheduledCancellation",
+            "Suspension"
+          ],
+          "paymentConfirmationIsTaxInvoice": false
+        },
+        "negotiationReason": null,
+        "accountingTreatmentReference": "fixture-accounting",
+        "sourceVersionId": null,
+        "sourceExpectedVersion": null
+      },
+      "reason": "Local verification",
+      "publishedAt": null
+    },
+    "compactJson": true
+  },
+  "plan retired": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "operationKey": "{guid1}",
+      "planId": "{guid2}",
+      "versionId": "{guid3}",
+      "expectedVersion": 3,
+      "reason": "Fixture offer withdrawn",
+      "retiredAt": "{instant}"
+    },
+    "compactJson": false
+  },
+  "plan retired replay": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "operationKey": "{guid1}",
+      "planId": "{guid2}",
+      "versionId": "{guid3}",
+      "expectedVersion": 3,
+      "reason": "Fixture offer withdrawn",
+      "retiredAt": "{instant}"
+    },
+    "compactJson": false
+  },
+  "plan-draft created": {
+    "status": 201,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "planId": "{guid1}",
+      "kind": "multi-shop",
+      "draft": {
+        "versionId": "{guid2}",
+        "versionNumber": 1,
+        "status": "draft",
+        "version": 1,
+        "name": "Local growth",
+        "currency": "INR",
+        "monthlyPricePaise": 0,
+        "annualPricePaise": 110000,
+        "includedShops": 3,
+        "membersPerShop": 5,
+        "extraShopsOffered": true,
+        "extraShopMonthlyPricePaise": 15000,
+        "extraShopAnnualPricePaise": 150000,
+        "customerTermsVersion": "customer-local-1",
+        "refundPolicyVersion": "refund-local-1",
+        "negotiationReason": null,
+        "missing": [],
+        "complete": true,
+        "updatedAt": "{instant}"
+      }
+    },
+    "compactJson": false
+  },
+  "plan-draft revised": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "planId": "{guid1}",
+      "kind": "multi-shop",
+      "draft": {
+        "versionId": "{guid2}",
+        "versionNumber": 1,
+        "status": "draft",
+        "version": 2,
+        "name": "Local growth",
+        "currency": "INR",
+        "monthlyPricePaise": 0,
+        "annualPricePaise": 120000,
+        "includedShops": 3,
+        "membersPerShop": 5,
+        "extraShopsOffered": true,
+        "extraShopMonthlyPricePaise": 15000,
+        "extraShopAnnualPricePaise": 150000,
+        "customerTermsVersion": "customer-local-1",
+        "refundPolicyVersion": "refund-local-1",
+        "negotiationReason": null,
+        "missing": [],
+        "complete": true,
+        "updatedAt": "{instant}"
+      }
+    },
+    "compactJson": false
+  },
+  "plan-draft too-large": {
+    "status": 413,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 413,
+      "code": "Admin.RequestTooLarge",
+      "title": "The request is too large.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/413"
+    },
+    "compactJson": true
+  },
+  "plans empty": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "items": [],
+      "nextCursor": null
+    },
+    "compactJson": true
+  },
+  "plans listed": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "items": [
+        {
+          "planId": "{guid1}",
+          "kind": "multi-shop",
+          "draft": {
+            "versionId": "{guid2}",
+            "versionNumber": 1,
+            "status": "draft",
+            "version": 2,
+            "name": "Local growth",
+            "currency": "INR",
+            "monthlyPricePaise": 0,
+            "annualPricePaise": 120000,
+            "includedShops": 3,
+            "membersPerShop": 5,
+            "extraShopsOffered": true,
+            "extraShopMonthlyPricePaise": 15000,
+            "extraShopAnnualPricePaise": 150000,
+            "customerTermsVersion": "customer-local-1",
+            "refundPolicyVersion": "refund-local-1",
+            "negotiationReason": null,
+            "missing": [],
+            "complete": true,
+            "updatedAt": "{instant}"
+          }
+        }
+      ],
+      "nextCursor": null
+    },
+    "compactJson": false
+  },
+  "retirement recovered": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "operationKey": "{guid1}",
+      "planId": "{guid2}",
+      "versionId": "{guid3}",
+      "expectedVersion": 3,
+      "reason": "Fixture offer withdrawn",
+      "retiredAt": "{instant}"
+    },
+    "compactJson": false
+  },
+  "retirement unknown": {
+    "status": 404,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 404,
+      "code": "Catalogue.RetirementNotFound",
+      "title": "The retirement operation was not found.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/404"
+    },
+    "compactJson": true
+  },
+  "trial operation recovered": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "operationKey": "{guid1}",
+      "planId": null,
+      "versionId": "{guid2}",
+      "expectedVersion": 2,
+      "snapshotHash": "{digest}",
+      "snapshot": {
+        "versionId": "{guid2}",
+        "versionNumber": 1,
+        "durationDays": 14,
+        "activeMemberCap": 5,
+        "maxConcurrentTrialShops": 2,
+        "trialTermsVersion": "trial-local-1",
+        "developmentFixture": true
+      },
+      "reason": "Local verification",
+      "publishedAt": "{instant}"
+    },
+    "compactJson": false
+  },
+  "trial operation unknown": {
+    "status": 404,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 404,
+      "code": "Catalogue.OperationNotFound",
+      "title": "The publication operation was not found.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/404"
+    },
+    "compactJson": true
+  },
+  "trial publish": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "operationKey": "{guid1}",
+      "planId": null,
+      "versionId": "{guid2}",
+      "expectedVersion": 2,
+      "snapshotHash": "{digest}",
+      "snapshot": {
+        "versionId": "{guid2}",
+        "versionNumber": 1,
+        "durationDays": 14,
+        "activeMemberCap": 5,
+        "maxConcurrentTrialShops": 2,
+        "trialTermsVersion": "trial-local-1",
+        "developmentFixture": true
+      },
+      "reason": "Local verification",
+      "publishedAt": "{instant}"
+    },
+    "compactJson": false
+  },
+  "trial publish replay": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "operationKey": "{guid1}",
+      "planId": null,
+      "versionId": "{guid2}",
+      "expectedVersion": 2,
+      "snapshotHash": "{digest}",
+      "snapshot": {
+        "versionId": "{guid2}",
+        "versionNumber": 1,
+        "durationDays": 14,
+        "activeMemberCap": 5,
+        "maxConcurrentTrialShops": 2,
+        "trialTermsVersion": "trial-local-1",
+        "developmentFixture": true
+      },
+      "reason": "Local verification",
+      "publishedAt": "{instant}"
+    },
+    "compactJson": false
+  },
+  "trial publish-preview": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "operationKey": "{guid1}",
+      "planId": null,
+      "versionId": "{guid2}",
+      "expectedVersion": 2,
+      "snapshotHash": "{digest}",
+      "snapshot": {
+        "versionId": "{guid2}",
+        "versionNumber": 1,
+        "durationDays": 14,
+        "activeMemberCap": 5,
+        "maxConcurrentTrialShops": 2,
+        "trialTermsVersion": "trial-local-1",
+        "developmentFixture": true
+      },
+      "reason": "Local verification",
+      "publishedAt": null
+    },
+    "compactJson": true
+  },
+  "trial publish-preview replay": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "operationKey": "{guid1}",
+      "planId": null,
+      "versionId": "{guid2}",
+      "expectedVersion": 2,
+      "snapshotHash": "{digest}",
+      "snapshot": {
+        "versionId": "{guid2}",
+        "versionNumber": 1,
+        "durationDays": 14,
+        "activeMemberCap": 5,
+        "maxConcurrentTrialShops": 2,
+        "trialTermsVersion": "trial-local-1",
+        "developmentFixture": true
+      },
+      "reason": "Local verification",
+      "publishedAt": null
+    },
+    "compactJson": true
+  },
+  "trial-draft created": {
+    "status": 201,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "draft": {
+        "versionId": "{guid1}",
+        "versionNumber": 1,
+        "status": "draft",
+        "version": 1,
+        "durationDays": 14,
+        "activeMemberCap": 4,
+        "maxConcurrentTrialShops": 2,
+        "trialTermsVersion": "trial-local-1",
+        "missing": [],
+        "complete": true,
+        "updatedAt": "{instant}"
+      }
+    },
+    "compactJson": false
+  },
+  "trial-draft empty": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "draft": null
+    },
+    "compactJson": true
+  },
+  "trial-draft read": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "draft": {
+        "versionId": "{guid1}",
+        "versionNumber": 1,
+        "status": "draft",
+        "version": 2,
+        "durationDays": 14,
+        "activeMemberCap": 5,
+        "maxConcurrentTrialShops": 2,
+        "trialTermsVersion": "trial-local-1",
+        "missing": [],
+        "complete": true,
+        "updatedAt": "{instant}"
+      }
+    },
+    "compactJson": false
+  },
+  "trial-draft revised": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "draft": {
+        "versionId": "{guid1}",
+        "versionNumber": 1,
+        "status": "draft",
+        "version": 2,
+        "durationDays": 14,
+        "activeMemberCap": 5,
+        "maxConcurrentTrialShops": 2,
+        "trialTermsVersion": "trial-local-1",
+        "missing": [],
+        "complete": true,
+        "updatedAt": "{instant}"
+      }
+    },
+    "compactJson": false
+  },
+  "trial-draft version-conflict": {
+    "status": 409,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 409,
+      "code": "Catalogue.DraftVersionConflict",
+      "title": "The draft changed. Reload before editing.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/409"
+    },
+    "compactJson": true
+  }
+}

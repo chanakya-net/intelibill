@@ -1,6 +1,7 @@
 using ErrorOr;
 using Intelibill.Licensing.Application.Billing;
 using Intelibill.Licensing.Application.BillingAccounts;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Licensing.Infrastructure.Data;
 using Intelibill.Shared.Contracts.V1;
 using Microsoft.EntityFrameworkCore;
@@ -17,7 +18,7 @@ internal sealed partial class PostgresBillingDelegationAccess(
         VerifiedBillingDelegation delegation, CancellationToken cancellationToken)
     {
         if (delegation.AccountId is not { } account || delegation.Action != MerchantBillingDelegationV1.ReadAccount)
-            return Task.FromResult<ErrorOr<BillingAccountAccessV1>>(BillingDelegationErrors.Invalid);
+            return Task.FromResult<ErrorOr<BillingAccountAccessV1>>(Errors.Billing.DelegationInvalid);
 
         return ExecuteAsync(delegation, (_, _) => Task.FromResult<ErrorOr<BillingAccountAccessV1>>(
             new BillingAccountAccessV1(account, [delegation.Action])), cancellationToken);
@@ -46,7 +47,7 @@ internal sealed partial class PostgresBillingDelegationAccess(
             cancellationToken.ThrowIfCancellationRequested();
             var cause = exception is DbUpdateException ? exception.InnerException! : exception;
             LogStorageUnavailable(logger, cause.GetType().Name);
-            return BillingDelegationErrors.StorageUnavailable;
+            return Errors.Billing.DelegationUnavailable;
         }
     }
 
@@ -54,7 +55,7 @@ internal sealed partial class PostgresBillingDelegationAccess(
         Func<CancellationToken, Task<Guid?>>? counterparty,
         Func<IBillingDelegationScope, CancellationToken, Task<ErrorOr<T>>> operation, CancellationToken cancellationToken)
     {
-        if (BillingChangeStampsV1.IsObservation(delegation.Action)) return BillingDelegationErrors.Invalid;
+        if (BillingChangeStampsV1.IsObservation(delegation.Action)) return Errors.Billing.DelegationInvalid;
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         // Transaction-local: commit or rollback clears the scope before the pooled connection is reused.
         await db.Database.ExecuteSqlAsync($"""
@@ -68,20 +69,20 @@ internal sealed partial class PostgresBillingDelegationAccess(
         var grant = await AuthorizeScopeAsync(delegation, cancellationToken);
         if (grant.IsError)
         {
-            if (grant.FirstError == BillingDelegationErrors.MembershipUnavailable)
+            if (grant.FirstError == Errors.Billing.MembershipUnavailable)
                 LogMembershipUnavailable(logger);
             return grant.Errors;
         }
         var consumedAt = clock.GetUtcNow();
         if (consumedAt < delegation.IssuedAt || consumedAt >= delegation.ExpiresAt)
-            return BillingDelegationErrors.Invalid;
+            return Errors.Billing.DelegationInvalid;
 
         var inserted = await ConsumeAsync(delegation, consumedAt, cancellationToken);
         // A competing use may have held the unique index entry until after expiry.
         if (clock.GetUtcNow() >= delegation.ExpiresAt)
-            return BillingDelegationErrors.Invalid;
+            return Errors.Billing.DelegationInvalid;
         if (inserted != 1)
-            return BillingDelegationErrors.Replayed;
+            return Errors.Billing.DelegationReplayed;
 
         var result = await operation(new Scope(db, delegation), cancellationToken);
         if (result.IsError)
@@ -106,10 +107,10 @@ internal sealed partial class PostgresBillingDelegationAccess(
         var actorScoped = MerchantBillingDelegationV1.IsActorScoped(delegation.Action);
         if (delegation.AccountId is { } account)
             return actorScoped
-                ? Task.FromResult<ErrorOr<Success>>(BillingDelegationErrors.Invalid)
+                ? Task.FromResult<ErrorOr<Success>>(Errors.Billing.DelegationInvalid)
                 : authority.AuthorizeAsync(account, delegation.ActorId, delegation.Action, cancellationToken);
 
-        return Task.FromResult<ErrorOr<Success>>(actorScoped ? Result.Success : BillingDelegationErrors.Invalid);
+        return Task.FromResult<ErrorOr<Success>>(actorScoped ? Result.Success : Errors.Billing.DelegationInvalid);
     }
 
     private Task<int> ConsumeAsync(VerifiedBillingDelegation proof, DateTimeOffset consumedAt, CancellationToken cancellationToken) =>

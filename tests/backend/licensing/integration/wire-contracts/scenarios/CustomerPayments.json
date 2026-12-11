@@ -1,0 +1,872 @@
+{
+  "confirmation document": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-disposition": "attachment; filename=payment-confirmation-RCT-{reference}.txt; filename*=UTF-8''payment-confirmation-RCT-{reference}.txt",
+      "content-type": "text/plain; charset=utf-8",
+      "x-confirmation-id": "{guid1}",
+      "x-content-type-options": "nosniff"
+    },
+    "body": {
+      "text": "PAYMENT CONFIRMATION\nThis is not a tax invoice, not a GST document and not a merchant sale receipt.\nVerified receipt only; this document does not prove applied access.\nConfirmation: RCT-{reference}\nBilling account: ACC-{reference}\nOrder: ORD-{reference}\nSource: Online\nReceipt reference: PAY-{reference}\nGross amount: 120.00 INR\nGross amount (paise): 12000 INR\nVerified receipt: 2027-03-10T18:29:59.000000Z / 2027-03-10 23:59:59.000000 Asia/Kolkata\nEffective receipt: 2027-03-10T18:29:59.000000Z / 2027-03-10 23:59:59.000000 Asia/Kolkata\nEffective time basis: ProviderCapture\nIssued: 2027-03-10T18:29:59.000000Z / 2027-03-10 23:59:59.000000 Asia/Kolkata\nIssuance basis: Verification\nParty details below were recorded at confirmation issuance.\nBilling account name at issuance: Status Fixture Payer\nAccepted by merchant user ID: {guid2}\nLegal party name, address and tax identity: not recorded by this confirmation.\nProvider: development-simulator / local-simulator / Development\nProvider configuration: development-simulator/1\nProvider order reference: dev_order_{reference}\nProvider payment reference: dev_pay_{reference}\nFulfilment at issuance (historical): Fulfilled\nPurchased plan: Local growth / version 1 / {guid3}\nPurchased period: Month; start rule: Fulfilment\nCapacity: 3; named shops: 1; members per shop: 5\nAccepted: 2027-03-10T18:29:59.000000Z / 2027-03-10 23:59:59.000000 Asia/Kolkata; quote revision: 1\nAccepted snapshot: {digest}\nPolicies: terms customer-local-1; refund refund-local-1; calendar calendar-month-year/1; renewal renewal/1\nBilling time zone: Asia/Kolkata\nCovered shop: {guid4} / Status Fixture Shop\n"
+    },
+    "request": "GET /internal/licensing/v1/customer/accounts/{id}/orders/{id}/payment/confirmations/{id}/document"
+  },
+  "confirmations": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": [
+      {
+        "confirmationId": "{guid1}",
+        "accountId": "{guid2}",
+        "orderId": "{guid3}",
+        "source": "Online",
+        "amountPaise": 12000,
+        "currency": "INR",
+        "verifiedAt": "{instant}",
+        "issuedAt": "{instant}",
+        "issuanceBasis": "Verification",
+        "reference": "RCT-{reference}",
+        "paymentReference": "PAY-{reference}",
+        "accountReference": "ACC-{reference}",
+        "orderReference": "ORD-{reference}",
+        "refundableAmountPaise": 12000
+      }
+    ],
+    "compactJson": false,
+    "request": "GET /internal/licensing/v1/customer/accounts/{id}/orders/{id}/payment/confirmations"
+  },
+  "confirmations after": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": [],
+    "compactJson": true,
+    "request": "GET /internal/licensing/v1/customer/accounts/{id}/orders/{id}/payment/confirmations/after/{id}"
+  },
+  "document content": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-disposition": "attachment; filename=accounting-invoice-{guid1}.pdf; filename*=UTF-8''accounting-invoice-{guid1}.pdf",
+      "content-type": "application/pdf",
+      "x-content-type-options": "nosniff",
+      "x-document-sha256": "{digest}"
+    },
+    "body": {
+      "bytes": 590,
+      "sha256": "{digest}"
+    },
+    "request": "GET /internal/licensing/v1/customer/accounts/{id}/orders/{id}/billing-documents/{id}/content"
+  },
+  "document content unknown": {
+    "status": 404,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": {
+      "status": 404,
+      "code": "Billing.DocumentNotFound",
+      "title": "The billing document was not found.",
+      "traceId": "{traceId}",
+      "errors": null,
+      "type": "https://httpstatuses.com/404"
+    },
+    "compactJson": true,
+    "request": "GET /internal/licensing/v1/customer/accounts/{id}/orders/{id}/billing-documents/{id}/content"
+  },
+  "documents": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "accountId": "{guid1}",
+      "orderId": "{guid2}",
+      "documents": [
+        {
+          "accountId": "{guid1}",
+          "orderId": "{guid2}",
+          "documentId": "{guid3}",
+          "versionId": "{guid4}",
+          "version": 1,
+          "supersedesVersionId": null,
+          "kind": "AccountingInvoice",
+          "mediaType": "application/pdf",
+          "byteLength": 590,
+          "sha256": "{digest}",
+          "issuerName": "Fixture Accounting",
+          "issuerReference": "FIXTURE-INV-114",
+          "issuedOn": "2027-03-10",
+          "uploadedAt": "{instant}"
+        }
+      ],
+      "schemaVersion": 1
+    },
+    "compactJson": false,
+    "request": "GET /internal/licensing/v1/customer/accounts/{id}/orders/{id}/billing-documents"
+  },
+  "documents after correction": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "accountId": "{guid1}",
+      "orderId": "{guid2}",
+      "documents": [
+        {
+          "accountId": "{guid1}",
+          "orderId": "{guid2}",
+          "documentId": "{guid3}",
+          "versionId": "{guid4}",
+          "version": 2,
+          "supersedesVersionId": "{guid5}",
+          "kind": "AccountingInvoice",
+          "mediaType": "application/pdf",
+          "byteLength": 595,
+          "sha256": "{digest}",
+          "issuerName": "Fixture Accounting LLP",
+          "issuerReference": "FIXTURE-INV-114-CORR-1",
+          "issuedOn": "2027-03-10",
+          "uploadedAt": "{instant}"
+        },
+        {
+          "accountId": "{guid1}",
+          "orderId": "{guid2}",
+          "documentId": "{guid3}",
+          "versionId": "{guid5}",
+          "version": 1,
+          "supersedesVersionId": null,
+          "kind": "AccountingInvoice",
+          "mediaType": "application/pdf",
+          "byteLength": 590,
+          "sha256": "{digest}",
+          "issuerName": "Fixture Accounting",
+          "issuerReference": "FIXTURE-INV-114",
+          "issuedOn": "2027-03-10",
+          "uploadedAt": "{instant}"
+        }
+      ],
+      "schemaVersion": 1
+    },
+    "compactJson": false,
+    "request": "GET /internal/licensing/v1/customer/accounts/{id}/orders/{id}/billing-documents"
+  },
+  "documents before version 2": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "accountId": "{guid1}",
+      "orderId": "{guid2}",
+      "documents": [
+        {
+          "accountId": "{guid1}",
+          "orderId": "{guid2}",
+          "documentId": "{guid3}",
+          "versionId": "{guid4}",
+          "version": 1,
+          "supersedesVersionId": null,
+          "kind": "AccountingInvoice",
+          "mediaType": "application/pdf",
+          "byteLength": 590,
+          "sha256": "{digest}",
+          "issuerName": "Fixture Accounting",
+          "issuerReference": "FIXTURE-INV-114",
+          "issuedOn": "2027-03-10",
+          "uploadedAt": "{instant}"
+        }
+      ],
+      "schemaVersion": 1
+    },
+    "compactJson": false,
+    "request": "GET /internal/licensing/v1/customer/accounts/{id}/orders/{id}/billing-documents/before/2"
+  },
+  "eligible shops": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "accountId": "{guid1}",
+      "orderId": null,
+      "items": [
+        {
+          "shopId": "{guid2}",
+          "name": "Status Fixture Shop",
+          "termId": null,
+          "city": null,
+          "shopReference": null,
+          "termReference": null,
+          "termStartsAt": null,
+          "termEndsAt": null
+        }
+      ],
+      "nextCursor": null
+    },
+    "compactJson": true,
+    "request": "GET /internal/licensing/v1/customer/accounts/{id}/orders/eligible-shops"
+  },
+  "eligible shops after": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "accountId": "{guid1}",
+      "orderId": null,
+      "items": [],
+      "nextCursor": null
+    },
+    "compactJson": true,
+    "request": "GET /internal/licensing/v1/customer/accounts/{id}/orders/eligible-shops/after/{id}"
+  },
+  "order shops": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "accountId": "{guid1}",
+      "orderId": "{guid2}",
+      "items": [
+        {
+          "shopId": "{guid3}",
+          "name": "Status Fixture Shop",
+          "termId": null,
+          "city": null,
+          "shopReference": null,
+          "termReference": null,
+          "termStartsAt": null,
+          "termEndsAt": null
+        }
+      ],
+      "nextCursor": null
+    },
+    "compactJson": true,
+    "request": "GET /internal/licensing/v1/customer/accounts/{id}/orders/{id}/shops"
+  },
+  "order shops after": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "accountId": "{guid1}",
+      "orderId": "{guid2}",
+      "items": [],
+      "nextCursor": null
+    },
+    "compactJson": true,
+    "request": "GET /internal/licensing/v1/customer/accounts/{id}/orders/{id}/shops/after/{id}"
+  },
+  "payment after verification": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "accountId": "{guid1}",
+      "orderId": "{guid2}",
+      "attemptId": "{guid3}",
+      "payment": "Verified",
+      "fulfilment": "Fulfilled",
+      "access": "Applying",
+      "amountPaise": 12000,
+      "currency": "INR",
+      "startedAt": "{instant}",
+      "verifiedAt": "{instant}",
+      "termId": "{guid4}",
+      "termStartsAt": "{instant}",
+      "termEndsAt": "{instant}",
+      "shopsTotal": 1,
+      "shopsApplied": 0,
+      "canStart": false,
+      "launch": null,
+      "schemaVersion": 1
+    },
+    "compactJson": false,
+    "request": "GET /internal/licensing/v1/customer/accounts/{id}/orders/{id}/payment"
+  },
+  "payment before start": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "accountId": "{guid1}",
+      "orderId": "{guid2}",
+      "attemptId": null,
+      "payment": "NotStarted",
+      "fulfilment": "NotFulfilled",
+      "access": "NotApplicable",
+      "amountPaise": 12000,
+      "currency": "INR",
+      "startedAt": null,
+      "verifiedAt": null,
+      "termId": null,
+      "termStartsAt": null,
+      "termEndsAt": null,
+      "shopsTotal": 1,
+      "shopsApplied": 0,
+      "canStart": true,
+      "launch": null,
+      "schemaVersion": 1
+    },
+    "compactJson": true,
+    "request": "GET /internal/licensing/v1/customer/accounts/{id}/orders/{id}/payment"
+  },
+  "payment captured": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "accountId": "{guid1}",
+      "orderId": "{guid2}",
+      "attemptId": "{guid3}",
+      "payment": "AwaitingPayment",
+      "fulfilment": "NotFulfilled",
+      "access": "NotApplicable",
+      "amountPaise": 12000,
+      "currency": "INR",
+      "startedAt": "{instant}",
+      "verifiedAt": null,
+      "termId": null,
+      "termStartsAt": null,
+      "termEndsAt": null,
+      "shopsTotal": 1,
+      "shopsApplied": 0,
+      "canStart": false,
+      "launch": {
+        "flow": "development-simulator",
+        "parameters": {}
+      },
+      "schemaVersion": 1
+    },
+    "compactJson": false,
+    "request": "POST /internal/licensing/v1/customer/accounts/{id}/orders/{id}/payment/attempts/{id}/simulator/capture"
+  },
+  "payment start replay": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "accountId": "{guid1}",
+      "orderId": "{guid2}",
+      "attemptId": "{guid3}",
+      "payment": "AwaitingPayment",
+      "fulfilment": "NotFulfilled",
+      "access": "NotApplicable",
+      "amountPaise": 12000,
+      "currency": "INR",
+      "startedAt": "{instant}",
+      "verifiedAt": null,
+      "termId": null,
+      "termStartsAt": null,
+      "termEndsAt": null,
+      "shopsTotal": 1,
+      "shopsApplied": 0,
+      "canStart": false,
+      "launch": {
+        "flow": "development-simulator",
+        "parameters": {}
+      },
+      "schemaVersion": 1
+    },
+    "compactJson": false,
+    "request": "POST /internal/licensing/v1/customer/accounts/{id}/orders/{id}/payment/attempts"
+  },
+  "payment started": {
+    "status": 201,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "accountId": "{guid1}",
+      "orderId": "{guid2}",
+      "attemptId": "{guid3}",
+      "payment": "AwaitingPayment",
+      "fulfilment": "NotFulfilled",
+      "access": "NotApplicable",
+      "amountPaise": 12000,
+      "currency": "INR",
+      "startedAt": "{instant}",
+      "verifiedAt": null,
+      "termId": null,
+      "termStartsAt": null,
+      "termEndsAt": null,
+      "shopsTotal": 1,
+      "shopsApplied": 0,
+      "canStart": false,
+      "launch": {
+        "flow": "development-simulator",
+        "parameters": {}
+      },
+      "schemaVersion": 1
+    },
+    "compactJson": false,
+    "request": "POST /internal/licensing/v1/customer/accounts/{id}/orders/{id}/payment/attempts"
+  },
+  "payment verified": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "accountId": "{guid1}",
+      "orderId": "{guid2}",
+      "attemptId": "{guid3}",
+      "payment": "Verified",
+      "fulfilment": "Fulfilled",
+      "access": "Applying",
+      "amountPaise": 12000,
+      "currency": "INR",
+      "startedAt": "{instant}",
+      "verifiedAt": "{instant}",
+      "termId": "{guid4}",
+      "termStartsAt": "{instant}",
+      "termEndsAt": "{instant}",
+      "shopsTotal": 1,
+      "shopsApplied": 0,
+      "canStart": false,
+      "launch": null,
+      "schemaVersion": 1
+    },
+    "compactJson": false,
+    "request": "POST /internal/licensing/v1/customer/accounts/{id}/orders/{id}/payment/attempts/{id}/verify"
+  },
+  "quote accept recovered": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "accountId": "{guid1}",
+      "orderId": "{guid2}",
+      "revision": 1,
+      "planId": "{guid3}",
+      "planVersionId": "{guid4}",
+      "planVersion": 1,
+      "planName": "Local growth",
+      "period": "Month",
+      "termId": null,
+      "capacity": 3,
+      "membersPerShop": 5,
+      "shopCount": 1,
+      "shopHash": "{digest}",
+      "sourceHash": "{digest}",
+      "amountPaise": 12000,
+      "currency": "INR",
+      "priceBasis": "TaxInclusiveFinal",
+      "customerTermsVersion": "customer-local-1",
+      "refundPolicyVersion": "refund-local-1",
+      "billingTimeZone": "Asia/Kolkata",
+      "calendarVersion": "calendar-month-year/1",
+      "renewalPolicyVersion": "renewal/1",
+      "startRule": "Fulfilment",
+      "previewStartsAt": "{instant}",
+      "previewEndsAt": "{instant}",
+      "graceDaysIncluded": 0,
+      "anchorLocal": "2027-03-10T23:59:59",
+      "ordinal": 0,
+      "createdAt": "{instant}",
+      "expiresAt": "{instant}",
+      "developmentFixture": true,
+      "snapshotHash": "{digest}",
+      "acceptance": {
+        "operationKey": "{guid5}",
+        "quoteRevision": 1,
+        "snapshotHash": "{digest}",
+        "acceptedAt": "{instant}"
+      },
+      "freshStart": {
+        "policy": "paid-fresh-start/1",
+        "trialShopCount": 0,
+        "trialSourceHash": "{digest}"
+      },
+      "schemaVersion": 1,
+      "reference": "ORD-{reference}"
+    },
+    "compactJson": false,
+    "request": "GET /internal/licensing/v1/customer/accounts/{id}/orders/operations/accept/{id}"
+  },
+  "quote accepted": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "accountId": "{guid1}",
+      "orderId": "{guid2}",
+      "revision": 1,
+      "planId": "{guid3}",
+      "planVersionId": "{guid4}",
+      "planVersion": 1,
+      "planName": "Local growth",
+      "period": "Month",
+      "termId": null,
+      "capacity": 3,
+      "membersPerShop": 5,
+      "shopCount": 1,
+      "shopHash": "{digest}",
+      "sourceHash": "{digest}",
+      "amountPaise": 12000,
+      "currency": "INR",
+      "priceBasis": "TaxInclusiveFinal",
+      "customerTermsVersion": "customer-local-1",
+      "refundPolicyVersion": "refund-local-1",
+      "billingTimeZone": "Asia/Kolkata",
+      "calendarVersion": "calendar-month-year/1",
+      "renewalPolicyVersion": "renewal/1",
+      "startRule": "Fulfilment",
+      "previewStartsAt": "{instant}",
+      "previewEndsAt": "{instant}",
+      "graceDaysIncluded": 0,
+      "anchorLocal": "2027-03-10T23:59:59",
+      "ordinal": 0,
+      "createdAt": "{instant}",
+      "expiresAt": "{instant}",
+      "developmentFixture": true,
+      "snapshotHash": "{digest}",
+      "acceptance": {
+        "operationKey": "{guid5}",
+        "quoteRevision": 1,
+        "snapshotHash": "{digest}",
+        "acceptedAt": "{instant}"
+      },
+      "freshStart": {
+        "policy": "paid-fresh-start/1",
+        "trialShopCount": 0,
+        "trialSourceHash": "{digest}"
+      },
+      "schemaVersion": 1,
+      "reference": "ORD-{reference}"
+    },
+    "compactJson": false,
+    "request": "POST /internal/licensing/v1/customer/accounts/{id}/orders/{id}/accept"
+  },
+  "quote create recovered": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "accountId": "{guid1}",
+      "orderId": "{guid2}",
+      "revision": 1,
+      "planId": "{guid3}",
+      "planVersionId": "{guid4}",
+      "planVersion": 1,
+      "planName": "Local growth",
+      "period": "Month",
+      "termId": null,
+      "capacity": 3,
+      "membersPerShop": 5,
+      "shopCount": 1,
+      "shopHash": "{digest}",
+      "sourceHash": "{digest}",
+      "amountPaise": 12000,
+      "currency": "INR",
+      "priceBasis": "TaxInclusiveFinal",
+      "customerTermsVersion": "customer-local-1",
+      "refundPolicyVersion": "refund-local-1",
+      "billingTimeZone": "Asia/Kolkata",
+      "calendarVersion": "calendar-month-year/1",
+      "renewalPolicyVersion": "renewal/1",
+      "startRule": "Fulfilment",
+      "previewStartsAt": "{instant}",
+      "previewEndsAt": "{instant}",
+      "graceDaysIncluded": 0,
+      "anchorLocal": "2027-03-10T23:59:59",
+      "ordinal": 0,
+      "createdAt": "{instant}",
+      "expiresAt": "{instant}",
+      "developmentFixture": true,
+      "snapshotHash": "{digest}",
+      "acceptance": null,
+      "freshStart": {
+        "policy": "paid-fresh-start/1",
+        "trialShopCount": 0,
+        "trialSourceHash": "{digest}"
+      },
+      "schemaVersion": 1,
+      "reference": "ORD-{reference}"
+    },
+    "compactJson": false,
+    "request": "GET /internal/licensing/v1/customer/accounts/{id}/orders/operations/create/{id}"
+  },
+  "quote create replay": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "accountId": "{guid1}",
+      "orderId": "{guid2}",
+      "revision": 1,
+      "planId": "{guid3}",
+      "planVersionId": "{guid4}",
+      "planVersion": 1,
+      "planName": "Local growth",
+      "period": "Month",
+      "termId": null,
+      "capacity": 3,
+      "membersPerShop": 5,
+      "shopCount": 1,
+      "shopHash": "{digest}",
+      "sourceHash": "{digest}",
+      "amountPaise": 12000,
+      "currency": "INR",
+      "priceBasis": "TaxInclusiveFinal",
+      "customerTermsVersion": "customer-local-1",
+      "refundPolicyVersion": "refund-local-1",
+      "billingTimeZone": "Asia/Kolkata",
+      "calendarVersion": "calendar-month-year/1",
+      "renewalPolicyVersion": "renewal/1",
+      "startRule": "Fulfilment",
+      "previewStartsAt": "{instant}",
+      "previewEndsAt": "{instant}",
+      "graceDaysIncluded": 0,
+      "anchorLocal": "2027-03-10T23:59:59",
+      "ordinal": 0,
+      "createdAt": "{instant}",
+      "expiresAt": "{instant}",
+      "developmentFixture": true,
+      "snapshotHash": "{digest}",
+      "acceptance": null,
+      "freshStart": {
+        "policy": "paid-fresh-start/1",
+        "trialShopCount": 0,
+        "trialSourceHash": "{digest}"
+      },
+      "schemaVersion": 1,
+      "reference": "ORD-{reference}"
+    },
+    "compactJson": false,
+    "request": "POST /internal/licensing/v1/customer/accounts/{id}/orders"
+  },
+  "quote created": {
+    "status": 201,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "accountId": "{guid1}",
+      "orderId": "{guid2}",
+      "revision": 1,
+      "planId": "{guid3}",
+      "planVersionId": "{guid4}",
+      "planVersion": 1,
+      "planName": "Local growth",
+      "period": "Month",
+      "termId": null,
+      "capacity": 3,
+      "membersPerShop": 5,
+      "shopCount": 1,
+      "shopHash": "{digest}",
+      "sourceHash": "{digest}",
+      "amountPaise": 12000,
+      "currency": "INR",
+      "priceBasis": "TaxInclusiveFinal",
+      "customerTermsVersion": "customer-local-1",
+      "refundPolicyVersion": "refund-local-1",
+      "billingTimeZone": "Asia/Kolkata",
+      "calendarVersion": "calendar-month-year/1",
+      "renewalPolicyVersion": "renewal/1",
+      "startRule": "Fulfilment",
+      "previewStartsAt": "{instant}",
+      "previewEndsAt": "{instant}",
+      "graceDaysIncluded": 0,
+      "anchorLocal": "2027-03-10T23:59:59",
+      "ordinal": 0,
+      "createdAt": "{instant}",
+      "expiresAt": "{instant}",
+      "developmentFixture": true,
+      "snapshotHash": "{digest}",
+      "acceptance": null,
+      "freshStart": {
+        "policy": "paid-fresh-start/1",
+        "trialShopCount": 0,
+        "trialSourceHash": "{digest}"
+      },
+      "schemaVersion": 1,
+      "reference": "ORD-{reference}"
+    },
+    "compactJson": false,
+    "request": "POST /internal/licensing/v1/customer/accounts/{id}/orders"
+  },
+  "quote detail": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "accountId": "{guid1}",
+      "orderId": "{guid2}",
+      "revision": 1,
+      "planId": "{guid3}",
+      "planVersionId": "{guid4}",
+      "planVersion": 1,
+      "planName": "Local growth",
+      "period": "Month",
+      "termId": null,
+      "capacity": 3,
+      "membersPerShop": 5,
+      "shopCount": 1,
+      "shopHash": "{digest}",
+      "sourceHash": "{digest}",
+      "amountPaise": 12000,
+      "currency": "INR",
+      "priceBasis": "TaxInclusiveFinal",
+      "customerTermsVersion": "customer-local-1",
+      "refundPolicyVersion": "refund-local-1",
+      "billingTimeZone": "Asia/Kolkata",
+      "calendarVersion": "calendar-month-year/1",
+      "renewalPolicyVersion": "renewal/1",
+      "startRule": "Fulfilment",
+      "previewStartsAt": "{instant}",
+      "previewEndsAt": "{instant}",
+      "graceDaysIncluded": 0,
+      "anchorLocal": "2027-03-10T23:59:59",
+      "ordinal": 0,
+      "createdAt": "{instant}",
+      "expiresAt": "{instant}",
+      "developmentFixture": true,
+      "snapshotHash": "{digest}",
+      "acceptance": null,
+      "freshStart": {
+        "policy": "paid-fresh-start/1",
+        "trialShopCount": 0,
+        "trialSourceHash": "{digest}"
+      },
+      "schemaVersion": 1,
+      "reference": "ORD-{reference}"
+    },
+    "compactJson": false,
+    "request": "GET /internal/licensing/v1/customer/accounts/{id}/orders/{id}"
+  },
+  "refund request replay": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "refundRequestId": "{guid1}",
+      "accountId": "{guid2}",
+      "orderId": "{guid3}",
+      "confirmationId": "{guid4}",
+      "status": "Requested",
+      "amountPaise": 4500,
+      "paymentAmountPaise": 12000,
+      "currency": "INR",
+      "reason": "Duplicate shop setup before go-live",
+      "requestedAt": "{instant}",
+      "schemaVersion": 1,
+      "reference": "REF-{reference}",
+      "confirmationReference": "RCT-{reference}"
+    },
+    "compactJson": false,
+    "request": "POST /internal/licensing/v1/customer/accounts/{id}/refund-requests"
+  },
+  "refund requested": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "refundRequestId": "{guid1}",
+      "accountId": "{guid2}",
+      "orderId": "{guid3}",
+      "confirmationId": "{guid4}",
+      "status": "Requested",
+      "amountPaise": 4500,
+      "paymentAmountPaise": 12000,
+      "currency": "INR",
+      "reason": "Duplicate shop setup before go-live",
+      "requestedAt": "{instant}",
+      "schemaVersion": 1,
+      "reference": "REF-{reference}",
+      "confirmationReference": "RCT-{reference}"
+    },
+    "compactJson": false,
+    "request": "POST /internal/licensing/v1/customer/accounts/{id}/refund-requests"
+  },
+  "refund requests": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "accountId": "{guid1}",
+      "items": [
+        {
+          "refundRequestId": "{guid2}",
+          "accountId": "{guid1}",
+          "orderId": "{guid3}",
+          "confirmationId": "{guid4}",
+          "status": "Requested",
+          "amountPaise": 4500,
+          "paymentAmountPaise": 12000,
+          "currency": "INR",
+          "reason": "Duplicate shop setup before go-live",
+          "requestedAt": "{instant}",
+          "schemaVersion": 1,
+          "reference": "REF-{reference}",
+          "confirmationReference": "RCT-{reference}"
+        }
+      ],
+      "nextCursor": null,
+      "schemaVersion": 1
+    },
+    "compactJson": false,
+    "request": "GET /internal/licensing/v1/customer/accounts/{id}/refund-requests"
+  },
+  "refund requests after": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "accountId": "{guid1}",
+      "items": [],
+      "nextCursor": null,
+      "schemaVersion": 1
+    },
+    "compactJson": true,
+    "request": "GET /internal/licensing/v1/customer/accounts/{id}/refund-requests/after/{id}"
+  }
+}

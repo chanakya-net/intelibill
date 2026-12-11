@@ -156,10 +156,3 @@ public interface IFinanceAttentionReader
         int take,
         CancellationToken ct);
 }
-
-public static class FinanceAttentionErrors
-{
-    public static Error InvalidFilter => Error.Validation(
-        "Reporting.InvalidAttentionFilter",
-        "Choose a supported finance attention category and a valid account.");
-}

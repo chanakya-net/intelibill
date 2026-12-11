@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using ErrorOr;
 using Intelibill.Licensing.Application.AdminIdentities;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Licensing.Domain.Entities;
 
 namespace Intelibill.Licensing.Application.Catalogue;
@@ -29,7 +30,7 @@ public sealed class CataloguePublicationOperation(
             || request.OperationKey == Guid.Empty || reason.Trim().Length is < 1 or > 500 || reason.Any(char.IsControl)
             || !ValidTrialBinding(planId, request.TrialPolicyVersionId))
         {
-            return CatalogueErrors.DraftInvalid;
+            return Errors.Catalogue.DraftInvalid;
         }
 
         await store.LockOperationAsync(caller.AdminId, request.OperationKey, ct);
@@ -69,7 +70,7 @@ public sealed class CataloguePublicationOperation(
         if (request is not { Confirmed: true, ExpectedVersion: > 0, SnapshotHash.Length: 64 }
             || request.OperationKey == Guid.Empty)
         {
-            return CatalogueErrors.DraftInvalid;
+            return Errors.Catalogue.DraftInvalid;
         }
 
         // Verify authority, preparation match, and idempotent replay before consuming an OTP.
@@ -123,23 +124,6 @@ public sealed class CataloguePublicationOperation(
         return CheckExistingPublication(caller, prepared!, request, existing);
     }
 
-    public Task<ErrorOr<CataloguePublicationView>> RecoverAsync(AdminSessionCaller caller, Guid key, CancellationToken token) =>
-        drafts.InTransactionAsync<CataloguePublicationView>(async ct =>
-        {
-            if (await AuthorizeAsync(caller, ct) is { } denied)
-            {
-                return denied;
-            }
-
-            var prepared = await store.ReadPreparationAsync(caller.AdminId, key, ct);
-            if (prepared is null)
-            {
-                return CataloguePublicationErrors.Missing;
-            }
-
-            return await ReadViewAsync(prepared, ct);
-        }, token);
-
     internal Task<Error?> AuthorizeAsync(AdminSessionCaller caller, CancellationToken token) =>
         CatalogueAuthority.EnterAsync(drafts, caller, clock, token, recentMfa: false);
 
@@ -151,7 +135,7 @@ public sealed class CataloguePublicationOperation(
     {
         if (prepared is null)
         {
-            return CataloguePublicationErrors.Missing;
+            return Errors.Catalogue.OperationNotFound;
         }
 
         if (prepared.PlanId != planId
@@ -159,7 +143,7 @@ public sealed class CataloguePublicationOperation(
             || prepared.ExpectedVersion != request.ExpectedVersion
             || prepared.SnapshotHash != request.SnapshotHash)
         {
-            return CataloguePublicationErrors.Conflict;
+            return Errors.Catalogue.PublicationConflict;
         }
 
         return null;
@@ -180,7 +164,7 @@ public sealed class CataloguePublicationOperation(
 
         if (existing is not null || approval.Revision != prepared.ConfigurationRevision)
         {
-            return CataloguePublicationErrors.Conflict;
+            return Errors.Catalogue.PublicationConflict;
         }
 
         return (CataloguePublicationView?)null;
@@ -201,11 +185,12 @@ public sealed class CataloguePublicationOperation(
         if (await AuthorizeAsync(caller, token) is { } denied) return denied;
         if (existing.PlanId != candidate.PlanId || existing.VersionId != candidate.VersionId
             || existing.ExpectedVersion != candidate.ExpectedVersion || existing.TrialPolicyVersionId != candidate.TrialPolicyVersionId
-            || existing.Reason != candidate.Reason) return CataloguePublicationErrors.Conflict;
-        return await ReadViewAsync(existing, token);
+            || existing.Reason != candidate.Reason) return Errors.Catalogue.PublicationConflict;
+        return await ReadViewAsync(store, existing, token);
     }
 
-    private async Task<CataloguePublicationView> ReadViewAsync(CataloguePreparation prepared, CancellationToken token)
+    internal static async Task<CataloguePublicationView> ReadViewAsync(ICataloguePublicationStore store,
+        CataloguePreparation prepared, CancellationToken token)
     {
         var publication = await store.ReadPublicationAsync(prepared.VersionId, token);
         return View(prepared, publication?.AdminId == prepared.AdminId && publication.OperationKey == prepared.OperationKey

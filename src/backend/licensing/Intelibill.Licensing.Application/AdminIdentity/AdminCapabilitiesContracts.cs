@@ -23,17 +23,8 @@ public interface IAdminCapabilitiesStore
     void Add(ProviderAuditEvent auditEvent);
 }
 
-public static class AdminCapabilityErrors
+internal static class AdminCapabilityReasons
 {
-    public static Error RecentMfa => Error.Forbidden("Admin.RecentMfaRequired", "Sign in again with your authenticator to edit administrator access.");
-    public static Error AccessDenied => Error.Forbidden("Admin.AccessDenied", "You cannot manage administrator access.");
-    public static Error Invalid => Error.Validation("Admin.CapabilityUpdateInvalid", "Select valid grants and a reason, then confirm the change.");
-    public static Error TargetUnavailable => Error.NotFound("Admin.CapabilityTargetUnavailable", "The active administrator was not found.");
-    public static Error VersionConflict => Error.Conflict("Admin.CapabilityVersionConflict", "Administrator access changed. Reload before editing.");
-    public static Error OwnerNeedsMfa => Error.Conflict("Admin.OwnerRequiresMfa", "A platform owner must be active and enrolled in MFA.");
-    public static Error LastOwner => Error.Conflict("Admin.LastRecoverableOwner", "This change would leave no recoverable platform owner.");
-    public static Error Busy => Error.Failure("Admin.CapabilitiesBusy", "Administrator access is busy. Reload before editing.");
-
     internal static AuditReason? ParseReason(string? reason) => reason switch
     {
         "responsibilities-changed" => AuditReason.AdminResponsibilitiesChanged,

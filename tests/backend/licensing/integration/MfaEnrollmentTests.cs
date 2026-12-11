@@ -57,7 +57,7 @@ public sealed partial class MfaEnrollmentTests(LicensingPostgreSqlFixture databa
     private static async Task<string> BootstrapAsync(HttpClient client, LicensingApiFactory api, string? password = null)
     {
         await using var scope = api.Services.CreateAsyncScope();
-        var proof = await scope.ServiceProvider.GetRequiredService<PrepareBootstrapAdminHandler>()
+        var proof = await scope.ServiceProvider.GetRequiredService<PrepareBootstrapAdminOperation>()
             .PrepareAsync(Email, "MfaEnrollment-fixture", Origin, false, CancellationToken.None);
         Assert.False(proof.IsError);
         using var context = await client.GetFromJsonAsync<JsonDocument>(Path(Bootstrap + "/context"));

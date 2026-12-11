@@ -1,3 +1,4 @@
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Shared.Web.Persistence;
 using System.Data;
 using ErrorOr;
@@ -31,12 +32,12 @@ internal sealed class CatalogueDraftStore(LicensingDbContext context) : ICatalog
         }
         catch (Exception exception) when (SqlState(exception) == PostgresErrorCodes.LockNotAvailable)
         {
-            return CatalogueErrors.Busy;
+            return Errors.Catalogue.Busy;
         }
         catch (Exception exception) when (SqlState(exception) == PostgresErrorCodes.UniqueViolation)
         {
             // A concurrent save created the same plan or the open trial draft first.
-            return CatalogueErrors.VersionConflict;
+            return Errors.Catalogue.DraftVersionConflict;
         }
     }
 

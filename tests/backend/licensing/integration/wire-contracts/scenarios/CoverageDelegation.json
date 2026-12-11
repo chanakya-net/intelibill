@@ -1,0 +1,929 @@
+{
+  "exception read by the outgoing shop owner": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "exceptionId": "{guid1}",
+      "accountId": "{guid2}",
+      "termId": "{guid3}",
+      "proposalRevision": 1,
+      "termsDigest": "{digest}",
+      "outgoingShopId": "{guid4}",
+      "outgoingShopName": "North",
+      "outgoingAffiliationId": "{guid5}",
+      "incomingShopId": "{guid6}",
+      "incomingShopName": "South",
+      "incomingAffiliationId": "{guid7}",
+      "capacity": 3,
+      "memberAllowance": 5,
+      "normalRenewalAt": "{instant}",
+      "requestedEarlyStartAt": "{instant}",
+      "paidCutoverAt": "{instant}",
+      "overlapDisposition": "CourtesyBridge",
+      "observedPermitDeadline": null,
+      "observedAt": "{instant}",
+      "lastContactAt": null,
+      "lastSynchronizedAt": null,
+      "observedPermitCount": 0,
+      "disconnectedQueuesUnknown": true,
+      "requestReason": "Branch relocating mid-term before lease handback",
+      "createdAt": "{instant}",
+      "expiresAt": "{instant}",
+      "state": "AwaitingConsents",
+      "reason": null,
+      "outgoingConsentState": "AwaitingConsent",
+      "incomingConsentState": "AwaitingConsent",
+      "courtesyGrantId": null,
+      "courtesyStartsAt": null,
+      "courtesyEndsAt": null,
+      "outgoingActivation": "Pending",
+      "incomingActivation": "Pending",
+      "courtesyActivation": "Pending",
+      "approvedAt": null,
+      "appliedAt": null
+    },
+    "compactJson": false,
+    "request": "GET /internal/licensing/v1/customer/accounts/{id}/coverage-replacement-exceptions/{id}/{id}/owner"
+  },
+  "exception recovered": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "exceptionId": "{guid1}",
+      "accountId": "{guid2}",
+      "termId": "{guid3}",
+      "proposalRevision": 1,
+      "termsDigest": "{digest}",
+      "outgoingShopId": "{guid4}",
+      "outgoingShopName": "North",
+      "outgoingAffiliationId": "{guid5}",
+      "incomingShopId": "{guid6}",
+      "incomingShopName": "South",
+      "incomingAffiliationId": "{guid7}",
+      "capacity": 3,
+      "memberAllowance": 5,
+      "normalRenewalAt": "{instant}",
+      "requestedEarlyStartAt": "{instant}",
+      "paidCutoverAt": "{instant}",
+      "overlapDisposition": "CourtesyBridge",
+      "observedPermitDeadline": null,
+      "observedAt": "{instant}",
+      "lastContactAt": null,
+      "lastSynchronizedAt": null,
+      "observedPermitCount": 0,
+      "disconnectedQueuesUnknown": true,
+      "requestReason": "Branch relocating mid-term before lease handback",
+      "createdAt": "{instant}",
+      "expiresAt": "{instant}",
+      "state": "AwaitingConsents",
+      "reason": null,
+      "outgoingConsentState": "AwaitingConsent",
+      "incomingConsentState": "AwaitingConsent",
+      "courtesyGrantId": null,
+      "courtesyStartsAt": null,
+      "courtesyEndsAt": null,
+      "outgoingActivation": "Pending",
+      "incomingActivation": "Pending",
+      "courtesyActivation": "Pending",
+      "approvedAt": null,
+      "appliedAt": null
+    },
+    "compactJson": false,
+    "request": "GET /internal/licensing/v1/customer/accounts/{id}/subscriptions/{id}/coverage-replacement-exceptions/operations/{id}"
+  },
+  "exception requested": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "exceptionId": "{guid1}",
+      "accountId": "{guid2}",
+      "termId": "{guid3}",
+      "proposalRevision": 1,
+      "termsDigest": "{digest}",
+      "outgoingShopId": "{guid4}",
+      "outgoingShopName": "North",
+      "outgoingAffiliationId": "{guid5}",
+      "incomingShopId": "{guid6}",
+      "incomingShopName": "South",
+      "incomingAffiliationId": "{guid7}",
+      "capacity": 3,
+      "memberAllowance": 5,
+      "normalRenewalAt": "{instant}",
+      "requestedEarlyStartAt": "{instant}",
+      "paidCutoverAt": "{instant}",
+      "overlapDisposition": "CourtesyBridge",
+      "observedPermitDeadline": null,
+      "observedAt": "{instant}",
+      "lastContactAt": null,
+      "lastSynchronizedAt": null,
+      "observedPermitCount": 0,
+      "disconnectedQueuesUnknown": true,
+      "requestReason": "Branch relocating mid-term before lease handback",
+      "createdAt": "{instant}",
+      "expiresAt": "{instant}",
+      "state": "AwaitingConsents",
+      "reason": null,
+      "outgoingConsentState": "AwaitingConsent",
+      "incomingConsentState": "AwaitingConsent",
+      "courtesyGrantId": null,
+      "courtesyStartsAt": null,
+      "courtesyEndsAt": null,
+      "outgoingActivation": "Pending",
+      "incomingActivation": "Pending",
+      "courtesyActivation": "Pending",
+      "approvedAt": null,
+      "appliedAt": null
+    },
+    "compactJson": false,
+    "request": "POST /internal/licensing/v1/customer/accounts/{id}/subscriptions/{id}/coverage-replacement-exceptions"
+  },
+  "exceptions read": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "termId": "{guid1}",
+      "capacity": 3,
+      "memberAllowance": 5,
+      "normalRenewalAt": "{instant}",
+      "observedAt": "{instant}",
+      "canRequest": true,
+      "disconnectedQueuesNotice": "Disconnected device queues are unknown. Observed permissions reflect only uploads and permits already reported to the server; existing permits cannot be remotely revoked.",
+      "coveredShops": [
+        {
+          "shopId": "{guid2}",
+          "shopName": "Central",
+          "observedPermitDeadline": null,
+          "lastContactAt": null,
+          "lastSynchronizedAt": null,
+          "outstandingPermitCount": 0,
+          "shopReference": null,
+          "city": null
+        },
+        {
+          "shopId": "{guid3}",
+          "shopName": "East",
+          "observedPermitDeadline": null,
+          "lastContactAt": null,
+          "lastSynchronizedAt": null,
+          "outstandingPermitCount": 0,
+          "shopReference": null,
+          "city": null
+        },
+        {
+          "shopId": "{guid4}",
+          "shopName": "North",
+          "observedPermitDeadline": null,
+          "lastContactAt": null,
+          "lastSynchronizedAt": null,
+          "outstandingPermitCount": 0,
+          "shopReference": null,
+          "city": null
+        }
+      ],
+      "eligibleShops": [
+        {
+          "shopId": "{guid5}",
+          "shopName": "South"
+        }
+      ],
+      "exceptions": [],
+      "hasMore": false
+    },
+    "compactJson": false,
+    "request": "GET /internal/licensing/v1/customer/accounts/{id}/subscriptions/{id}/coverage-replacement-exceptions"
+  },
+  "exceptions read page 2": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "termId": "{guid1}",
+      "capacity": 3,
+      "memberAllowance": 5,
+      "normalRenewalAt": "{instant}",
+      "observedAt": "{instant}",
+      "canRequest": true,
+      "disconnectedQueuesNotice": "Disconnected device queues are unknown. Observed permissions reflect only uploads and permits already reported to the server; existing permits cannot be remotely revoked.",
+      "coveredShops": [],
+      "eligibleShops": [],
+      "exceptions": [],
+      "hasMore": false
+    },
+    "compactJson": false,
+    "request": "GET /internal/licensing/v1/customer/accounts/{id}/subscriptions/{id}/coverage-replacement-exceptions/pages/2"
+  },
+  "replacement read by the incoming shop owner": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "replacementId": "{guid1}",
+      "accountId": "{guid2}",
+      "termId": "{guid3}",
+      "outgoingShopId": "{guid4}",
+      "outgoingShopName": "North",
+      "incomingShopId": "{guid5}",
+      "incomingShopName": "South",
+      "incomingAffiliationId": "{guid6}",
+      "capacity": 3,
+      "memberAllowance": 5,
+      "effectiveAt": "{instant}",
+      "permitDeadline": null,
+      "createdAt": "{instant}",
+      "expiresAt": "{instant}",
+      "state": "AwaitingConsent",
+      "reason": null,
+      "activation": "Pending"
+    },
+    "compactJson": false,
+    "request": "GET /internal/licensing/v1/customer/accounts/{id}/coverage-replacements/{id}/{id}/owner"
+  },
+  "replacement recovered": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "replacementId": "{guid1}",
+      "accountId": "{guid2}",
+      "termId": "{guid3}",
+      "outgoingShopId": "{guid4}",
+      "outgoingShopName": "North",
+      "incomingShopId": "{guid5}",
+      "incomingShopName": "South",
+      "incomingAffiliationId": "{guid6}",
+      "capacity": 3,
+      "memberAllowance": 5,
+      "effectiveAt": "{instant}",
+      "permitDeadline": null,
+      "createdAt": "{instant}",
+      "expiresAt": "{instant}",
+      "state": "AwaitingConsent",
+      "reason": null,
+      "activation": "Pending"
+    },
+    "compactJson": false,
+    "request": "GET /internal/licensing/v1/customer/accounts/{id}/subscriptions/{id}/coverage-replacements/operations/{id}"
+  },
+  "replacement scheduled": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "replacementId": "{guid1}",
+      "accountId": "{guid2}",
+      "termId": "{guid3}",
+      "outgoingShopId": "{guid4}",
+      "outgoingShopName": "North",
+      "incomingShopId": "{guid5}",
+      "incomingShopName": "South",
+      "incomingAffiliationId": "{guid6}",
+      "capacity": 3,
+      "memberAllowance": 5,
+      "effectiveAt": "{instant}",
+      "permitDeadline": null,
+      "createdAt": "{instant}",
+      "expiresAt": "{instant}",
+      "state": "AwaitingConsent",
+      "reason": null,
+      "activation": "Pending"
+    },
+    "compactJson": false,
+    "request": "POST /internal/licensing/v1/customer/accounts/{id}/subscriptions/{id}/coverage-replacements"
+  },
+  "replacements read": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "termId": "{guid1}",
+      "capacity": 3,
+      "memberAllowance": 5,
+      "effectiveAt": "{instant}",
+      "canSchedule": true,
+      "coveredShops": [
+        {
+          "shopId": "{guid2}",
+          "shopName": "Central",
+          "permitDeadline": null
+        },
+        {
+          "shopId": "{guid3}",
+          "shopName": "East",
+          "permitDeadline": null
+        },
+        {
+          "shopId": "{guid4}",
+          "shopName": "North",
+          "permitDeadline": null
+        }
+      ],
+      "eligibleShops": [
+        {
+          "shopId": "{guid5}",
+          "shopName": "South"
+        }
+      ],
+      "replacements": [],
+      "hasMore": false
+    },
+    "compactJson": false,
+    "request": "GET /internal/licensing/v1/customer/accounts/{id}/subscriptions/{id}/coverage-replacements"
+  },
+  "replacements read page 2": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "termId": "{guid1}",
+      "capacity": 3,
+      "memberAllowance": 5,
+      "effectiveAt": "{instant}",
+      "canSchedule": true,
+      "coveredShops": [],
+      "eligibleShops": [],
+      "replacements": [],
+      "hasMore": false
+    },
+    "compactJson": false,
+    "request": "GET /internal/licensing/v1/customer/accounts/{id}/subscriptions/{id}/coverage-replacements/pages/2"
+  },
+  "slot read by the shop owner": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "assignmentId": "{guid1}",
+      "accountId": "{guid2}",
+      "termId": "{guid3}",
+      "shopId": "{guid4}",
+      "affiliationRequestId": "{guid5}",
+      "shopName": "North",
+      "capacity": 3,
+      "memberAllowance": 5,
+      "coverageEndsAt": "{instant}",
+      "createdAt": "{instant}",
+      "expiresAt": "{instant}",
+      "appliedAt": null,
+      "state": "AwaitingConsent",
+      "reason": null,
+      "activation": "NotApplicable",
+      "merchantReceipt": "None"
+    },
+    "compactJson": false,
+    "request": "GET /internal/licensing/v1/customer/accounts/{id}/slot-assignments/{id}/{id}/owner"
+  },
+  "slot request recovered": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "assignmentId": "{guid1}",
+      "accountId": "{guid2}",
+      "termId": "{guid3}",
+      "shopId": "{guid4}",
+      "affiliationRequestId": "{guid5}",
+      "shopName": "North",
+      "capacity": 3,
+      "memberAllowance": 5,
+      "coverageEndsAt": "{instant}",
+      "createdAt": "{instant}",
+      "expiresAt": "{instant}",
+      "appliedAt": null,
+      "state": "AwaitingConsent",
+      "reason": null,
+      "activation": "NotApplicable",
+      "merchantReceipt": "None"
+    },
+    "compactJson": false,
+    "request": "GET /internal/licensing/v1/customer/accounts/{id}/subscriptions/{id}/slot-assignments/operations/{id}"
+  },
+  "slot requested": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "assignmentId": "{guid1}",
+      "accountId": "{guid2}",
+      "termId": "{guid3}",
+      "shopId": "{guid4}",
+      "affiliationRequestId": "{guid5}",
+      "shopName": "North",
+      "capacity": 3,
+      "memberAllowance": 5,
+      "coverageEndsAt": "{instant}",
+      "createdAt": "{instant}",
+      "expiresAt": "{instant}",
+      "appliedAt": null,
+      "state": "AwaitingConsent",
+      "reason": null,
+      "activation": "NotApplicable",
+      "merchantReceipt": "None"
+    },
+    "compactJson": false,
+    "request": "POST /internal/licensing/v1/customer/accounts/{id}/subscriptions/{id}/slot-assignments"
+  },
+  "slots read": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "termId": "{guid1}",
+      "capacity": 3,
+      "unusedSlots": 1,
+      "paidThrough": "{instant}",
+      "eligibleShops": [
+        {
+          "shopId": "{guid2}",
+          "shopName": "North"
+        },
+        {
+          "shopId": "{guid3}",
+          "shopName": "South"
+        }
+      ],
+      "assignments": [],
+      "hasMore": false
+    },
+    "compactJson": false,
+    "request": "GET /internal/licensing/v1/customer/accounts/{id}/subscriptions/{id}/slot-assignments"
+  },
+  "slots read page 2": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "termId": "{guid1}",
+      "capacity": 3,
+      "unusedSlots": 1,
+      "paidThrough": "{instant}",
+      "eligibleShops": [],
+      "assignments": [],
+      "hasMore": false
+    },
+    "compactJson": false,
+    "request": "GET /internal/licensing/v1/customer/accounts/{id}/subscriptions/{id}/slot-assignments/pages/2"
+  },
+  "transfer consent accepted": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "transferId": "{guid1}",
+      "proposalRevision": 1,
+      "termsDigest": "{digest}",
+      "sourceAccountId": "{guid2}",
+      "sourceAccountName": "Renewal Fixture",
+      "destinationAccountId": "{guid3}",
+      "destinationAccountName": null,
+      "shopId": "{guid4}",
+      "shopName": "North",
+      "treatment": "RetainUntilPaidThrough",
+      "cutoverAt": null,
+      "sourcePaidThroughAt": "{instant}",
+      "observedPermitCount": 1,
+      "observedPermitDeadline": "{instant}",
+      "disconnectedQueuesUnknown": true,
+      "createdAt": "{instant}",
+      "expiresAt": "{instant}",
+      "state": "AwaitingConsents",
+      "stateReason": null,
+      "consents": [
+        {
+          "purpose": "SourceBillingOwner",
+          "status": "Accepted",
+          "generation": 1,
+          "recordedAt": "{instant}"
+        },
+        {
+          "purpose": "DestinationBillingOwner",
+          "status": "AwaitingConsent",
+          "generation": 0,
+          "recordedAt": null
+        },
+        {
+          "purpose": "ShopOwner",
+          "status": "AwaitingConsent",
+          "generation": 0,
+          "recordedAt": null
+        }
+      ],
+      "consentsCollected": false,
+      "awaitingProviderReview": false,
+      "viewerPurposes": [
+        "SourceBillingOwner"
+      ],
+      "viewerAuthorityRevision": 1
+    },
+    "compactJson": false,
+    "request": "POST /internal/licensing/v1/customer/accounts/{id}/coverage-transfers/{id}/consents/source-billing-owner/accept"
+  },
+  "transfer consent recovered": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "transferId": "{guid1}",
+      "proposalRevision": 1,
+      "termsDigest": "{digest}",
+      "sourceAccountId": "{guid2}",
+      "sourceAccountName": "Renewal Fixture",
+      "destinationAccountId": "{guid3}",
+      "destinationAccountName": null,
+      "shopId": "{guid4}",
+      "shopName": "North",
+      "treatment": "RetainUntilPaidThrough",
+      "cutoverAt": null,
+      "sourcePaidThroughAt": "{instant}",
+      "observedPermitCount": 1,
+      "observedPermitDeadline": "{instant}",
+      "disconnectedQueuesUnknown": true,
+      "createdAt": "{instant}",
+      "expiresAt": "{instant}",
+      "state": "AwaitingConsents",
+      "stateReason": null,
+      "consents": [
+        {
+          "purpose": "SourceBillingOwner",
+          "status": "Accepted",
+          "generation": 1,
+          "recordedAt": "{instant}"
+        },
+        {
+          "purpose": "DestinationBillingOwner",
+          "status": "AwaitingConsent",
+          "generation": 0,
+          "recordedAt": null
+        },
+        {
+          "purpose": "ShopOwner",
+          "status": "AwaitingConsent",
+          "generation": 0,
+          "recordedAt": null
+        }
+      ],
+      "consentsCollected": false,
+      "awaitingProviderReview": false,
+      "viewerPurposes": [
+        "SourceBillingOwner"
+      ],
+      "viewerAuthorityRevision": 1
+    },
+    "compactJson": false,
+    "request": "GET /internal/licensing/v1/customer/accounts/{id}/coverage-transfers/{id}/consents/source-billing-owner/operations/{id}"
+  },
+  "transfer previewed": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "sourceAccountId": "{guid1}",
+      "destinationAccountId": "{guid2}",
+      "termId": "{guid3}",
+      "shopId": "{guid4}",
+      "shopName": "North",
+      "sourceAffiliationId": "{guid5}",
+      "sourcePaidThroughAt": "{instant}",
+      "sourceOwnerRevision": 1,
+      "evidenceDigest": "{digest}",
+      "treatment": "RetainUntilPaidThrough",
+      "cutoverAt": null,
+      "observedPermitCount": 1,
+      "observedPermitDeadline": "{instant}",
+      "lastContactAt": "{instant}",
+      "observedAt": "{instant}",
+      "disconnectedQueuesUnknown": true,
+      "disconnectedQueuesNotice": "Disconnected device queues are unknown. Observed permissions reflect only permits and uploads already reported to the server; existing permits cannot be remotely revoked.",
+      "proposedExpiresAt": "{instant}"
+    },
+    "compactJson": false,
+    "request": "POST /internal/licensing/v1/customer/accounts/{id}/subscriptions/{id}/coverage-transfers/preview"
+  },
+  "transfer read": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "transferId": "{guid1}",
+      "proposalRevision": 1,
+      "termsDigest": "{digest}",
+      "sourceAccountId": "{guid2}",
+      "sourceAccountName": "Renewal Fixture",
+      "destinationAccountId": "{guid3}",
+      "destinationAccountName": null,
+      "shopId": "{guid4}",
+      "shopName": "North",
+      "treatment": "RetainUntilPaidThrough",
+      "cutoverAt": null,
+      "sourcePaidThroughAt": "{instant}",
+      "observedPermitCount": 1,
+      "observedPermitDeadline": "{instant}",
+      "disconnectedQueuesUnknown": true,
+      "createdAt": "{instant}",
+      "expiresAt": "{instant}",
+      "state": "AwaitingConsents",
+      "stateReason": null,
+      "consents": [
+        {
+          "purpose": "SourceBillingOwner",
+          "status": "AwaitingConsent",
+          "generation": 0,
+          "recordedAt": null
+        },
+        {
+          "purpose": "DestinationBillingOwner",
+          "status": "AwaitingConsent",
+          "generation": 0,
+          "recordedAt": null
+        },
+        {
+          "purpose": "ShopOwner",
+          "status": "AwaitingConsent",
+          "generation": 0,
+          "recordedAt": null
+        }
+      ],
+      "consentsCollected": false,
+      "awaitingProviderReview": false,
+      "viewerPurposes": [
+        "SourceBillingOwner"
+      ],
+      "viewerAuthorityRevision": 1
+    },
+    "compactJson": false,
+    "request": "GET /internal/licensing/v1/customer/accounts/{id}/coverage-transfers/{id}"
+  },
+  "transfer read by the shop owner": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "transfer": {
+        "transferId": "{guid1}",
+        "proposalRevision": 1,
+        "termsDigest": "{digest}",
+        "sourceAccountId": "{guid2}",
+        "sourceAccountName": "Renewal Fixture",
+        "destinationAccountId": "{guid3}",
+        "destinationAccountName": null,
+        "shopId": "{guid4}",
+        "shopName": "North",
+        "treatment": "RetainUntilPaidThrough",
+        "cutoverAt": null,
+        "sourcePaidThroughAt": "{instant}",
+        "observedPermitCount": 1,
+        "observedPermitDeadline": "{instant}",
+        "disconnectedQueuesUnknown": true,
+        "createdAt": "{instant}",
+        "expiresAt": "{instant}",
+        "state": "AwaitingConsents",
+        "stateReason": null,
+        "consents": [
+          {
+            "purpose": "SourceBillingOwner",
+            "status": "Accepted",
+            "generation": 1,
+            "recordedAt": "{instant}"
+          },
+          {
+            "purpose": "DestinationBillingOwner",
+            "status": "AwaitingConsent",
+            "generation": 0,
+            "recordedAt": null
+          },
+          {
+            "purpose": "ShopOwner",
+            "status": "AwaitingConsent",
+            "generation": 0,
+            "recordedAt": null
+          }
+        ],
+        "consentsCollected": false,
+        "awaitingProviderReview": false,
+        "viewerPurposes": [],
+        "viewerAuthorityRevision": null
+      },
+      "sourceAffiliationId": "{guid5}"
+    },
+    "compactJson": false,
+    "request": "GET /internal/licensing/v1/customer/accounts/{id}/coverage-transfer-shops/{id}/{id}/owner"
+  },
+  "transfer request recovered": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "transferId": "{guid1}",
+      "proposalRevision": 1,
+      "termsDigest": "{digest}",
+      "sourceAccountId": "{guid2}",
+      "sourceAccountName": "Renewal Fixture",
+      "destinationAccountId": "{guid3}",
+      "destinationAccountName": null,
+      "shopId": "{guid4}",
+      "shopName": "North",
+      "treatment": "RetainUntilPaidThrough",
+      "cutoverAt": null,
+      "sourcePaidThroughAt": "{instant}",
+      "observedPermitCount": 1,
+      "observedPermitDeadline": "{instant}",
+      "disconnectedQueuesUnknown": true,
+      "createdAt": "{instant}",
+      "expiresAt": "{instant}",
+      "state": "AwaitingConsents",
+      "stateReason": null,
+      "consents": [
+        {
+          "purpose": "SourceBillingOwner",
+          "status": "AwaitingConsent",
+          "generation": 0,
+          "recordedAt": null
+        },
+        {
+          "purpose": "DestinationBillingOwner",
+          "status": "AwaitingConsent",
+          "generation": 0,
+          "recordedAt": null
+        },
+        {
+          "purpose": "ShopOwner",
+          "status": "AwaitingConsent",
+          "generation": 0,
+          "recordedAt": null
+        }
+      ],
+      "consentsCollected": false,
+      "awaitingProviderReview": false,
+      "viewerPurposes": [
+        "SourceBillingOwner"
+      ],
+      "viewerAuthorityRevision": 1
+    },
+    "compactJson": false,
+    "request": "GET /internal/licensing/v1/customer/accounts/{id}/subscriptions/{id}/coverage-transfers/operations/{id}"
+  },
+  "transfer requested": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "transferId": "{guid1}",
+      "proposalRevision": 1,
+      "termsDigest": "{digest}",
+      "sourceAccountId": "{guid2}",
+      "sourceAccountName": "Renewal Fixture",
+      "destinationAccountId": "{guid3}",
+      "destinationAccountName": null,
+      "shopId": "{guid4}",
+      "shopName": "North",
+      "treatment": "RetainUntilPaidThrough",
+      "cutoverAt": null,
+      "sourcePaidThroughAt": "{instant}",
+      "observedPermitCount": 1,
+      "observedPermitDeadline": "{instant}",
+      "disconnectedQueuesUnknown": true,
+      "createdAt": "{instant}",
+      "expiresAt": "{instant}",
+      "state": "AwaitingConsents",
+      "stateReason": null,
+      "consents": [
+        {
+          "purpose": "SourceBillingOwner",
+          "status": "AwaitingConsent",
+          "generation": 0,
+          "recordedAt": null
+        },
+        {
+          "purpose": "DestinationBillingOwner",
+          "status": "AwaitingConsent",
+          "generation": 0,
+          "recordedAt": null
+        },
+        {
+          "purpose": "ShopOwner",
+          "status": "AwaitingConsent",
+          "generation": 0,
+          "recordedAt": null
+        }
+      ],
+      "consentsCollected": false,
+      "awaitingProviderReview": false,
+      "viewerPurposes": [
+        "SourceBillingOwner"
+      ],
+      "viewerAuthorityRevision": 1
+    },
+    "compactJson": false,
+    "request": "POST /internal/licensing/v1/customer/accounts/{id}/subscriptions/{id}/coverage-transfers"
+  },
+  "transfers listed": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": {
+      "accountId": "{guid1}",
+      "evaluatedAt": "{instant}",
+      "items": [
+        {
+          "transferId": "{guid2}",
+          "proposalRevision": 1,
+          "termsDigest": "{digest}",
+          "sourceAccountId": "{guid1}",
+          "sourceAccountName": "Renewal Fixture",
+          "destinationAccountId": "{guid3}",
+          "destinationAccountName": null,
+          "shopId": "{guid4}",
+          "shopName": "North",
+          "treatment": "RetainUntilPaidThrough",
+          "cutoverAt": null,
+          "sourcePaidThroughAt": "{instant}",
+          "observedPermitCount": 1,
+          "observedPermitDeadline": "{instant}",
+          "disconnectedQueuesUnknown": true,
+          "createdAt": "{instant}",
+          "expiresAt": "{instant}",
+          "state": "AwaitingConsents",
+          "stateReason": null,
+          "consents": [
+            {
+              "purpose": "SourceBillingOwner",
+              "status": "AwaitingConsent",
+              "generation": 0,
+              "recordedAt": null
+            },
+            {
+              "purpose": "DestinationBillingOwner",
+              "status": "AwaitingConsent",
+              "generation": 0,
+              "recordedAt": null
+            },
+            {
+              "purpose": "ShopOwner",
+              "status": "AwaitingConsent",
+              "generation": 0,
+              "recordedAt": null
+            }
+          ],
+          "consentsCollected": false,
+          "awaitingProviderReview": false,
+          "viewerPurposes": [
+            "SourceBillingOwner"
+          ],
+          "viewerAuthorityRevision": 1
+        }
+      ],
+      "hasMore": false
+    },
+    "compactJson": false,
+    "request": "GET /internal/licensing/v1/customer/accounts/{id}/coverage-transfers"
+  }
+}

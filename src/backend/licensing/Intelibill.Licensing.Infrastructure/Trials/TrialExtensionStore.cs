@@ -1,3 +1,4 @@
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Shared.Web.Persistence;
 using Intelibill.Licensing.Application.Entitlements;
 using System.Data;
@@ -15,7 +16,10 @@ using Npgsql;
 
 namespace Intelibill.Licensing.Infrastructure.Trials;
 
-internal sealed partial class TrialExtensionStore(LicensingDbContext db, ILogger<TrialExtensionStore> logger, IEntitlementPublisher publisher)
+internal sealed partial class TrialExtensionStore(
+    LicensingDbContext db,
+    ILogger<TrialExtensionStore> logger,
+    IEntitlementPublisher publisher)
     : ITrialExtensionStore
 {
     public async Task<ErrorOr<T>> InTransactionAsync<T>(Func<CancellationToken, Task<ErrorOr<T>>> operation, CancellationToken ct)
@@ -30,17 +34,18 @@ internal sealed partial class TrialExtensionStore(LicensingDbContext db, ILogger
         }
         catch (Exception error) when (SqlState(error) is PostgresErrorCodes.LockNotAvailable or PostgresErrorCodes.DeadlockDetected)
         {
-            return TrialExtensionErrors.Busy;
+            return Errors.TrialExtension.Busy;
         }
         catch (Exception error) when (SqlState(error) is PostgresErrorCodes.UniqueViolation)
         {
-            return TrialExtensionErrors.VersionConflict;
+            return Errors.TrialExtension.VersionConflict;
         }
-        catch (Exception error) when (error is NpgsqlException or TimeoutException or InvalidOperationException { InnerException: NpgsqlException })
+        catch (Exception error) when (error is NpgsqlException or TimeoutException
+            or InvalidOperationException { InnerException: NpgsqlException })
         {
             ct.ThrowIfCancellationRequested();
             LogUnavailable(logger, SqlState(error) ?? error.GetType().Name);
-            return TrialExtensionErrors.Unavailable;
+            return Errors.TrialExtension.Unavailable;
         }
     }
 

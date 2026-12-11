@@ -303,6 +303,52 @@ assert(
   "a backend suite must test only its own test roots",
 )
 
+# Production loads only pre-generated Wolverine handlers, and the integration tests load them the same way. Both
+# API hosts are generated before the one solution build, so it compiles them in, and both images generate their own
+# before publishing.
+backend_steps = Array(backend_job["steps"]).select { |step| step.is_a?(Hash) }
+build_step_index = backend_steps.index { |step| step["name"] == "Build backends" }
+generate_step_index = backend_steps.index { |step| step["name"] == "Generate Wolverine handlers" }
+assert(
+  !generate_step_index.nil? && !build_step_index.nil? && generate_step_index < build_step_index,
+  "the backend job must generate Wolverine handlers before it builds the solution",
+)
+generate_command = backend_steps[generate_step_index].fetch("run").gsub(/\\\n\s*/, " ")
+{
+  "src/backend/intelibill/Intelibill.Api" => "src/backend/intelibill/Dockerfile",
+  "src/backend/licensing/Intelibill.Licensing.Api" => "src/backend/licensing/Dockerfile",
+}.each do |api_project, dockerfile|
+  assert(
+    generate_command.match?(%r{dotnet run --project #{Regexp.escape(api_project)} .*-- codegen write}),
+    "the backend job must generate the Wolverine handlers of #{api_project}",
+  )
+  image = File.read(File.join(root, dockerfile))
+  codegen = image.index("-- codegen write")
+  publish = image.index("dotnet publish")
+  assert(
+    !codegen.nil? && !publish.nil? && codegen < publish,
+    "#{dockerfile} must generate its Wolverine handlers before it publishes",
+  )
+end
+
+# The licensing unit-test projects sit under the licensing suite's root, so change detection already selects them
+# and the backend job already runs them; the solutions must list them so "Build backends" compiles them.
+%w[Domain Application Api].each do |layer|
+  project = "Intelibill.Licensing.#{layer}.Unit.Tests"
+  relative = "tests/backend/licensing/unit/#{project}/#{project}.csproj"
+  assert(File.exist?(File.join(root, relative)), "#{project} must exist under the licensing test root")
+  assert(File.read(File.join(root, "Intelibill.slnx")).include?(relative), "#{project} must be in the root solution")
+  assert(
+    File.read(File.join(root, "src/backend/licensing/Intelibill.Licensing.slnx")).include?("../../../#{relative}"),
+    "#{project} must be in the licensing solution",
+  )
+end
+
+assert(
+  detect_script.include?('"roots\\":\\"tests/backend/licensing${shared_roots}'),
+  "the licensing suite roots must cover tests/backend/licensing, which holds the unit projects",
+)
+
 # LicensingStack: both consumers of shared code are validated together. A change to
 # src/backend/shared (or the root workspace) must build and test the merchant
 # and licensing backends, and a shared web change both web apps, each exactly
@@ -547,6 +593,39 @@ assert(prepare.dig("outputs", "review_name") == "${{ steps.review.outputs.name }
 dev_commands = commands(deploy_jobs.fetch("dev"))
 assert(dev_commands.include?("needs.prepare_dev.outputs.images"), "Deploy the verified immutable digests")
 assert(dev_commands.include?("deploy-dev-release.sh"), "Use the tested Dev deploy helper")
+
+startup = YAML.load_file(File.join(root, ".github/workflows/build.yml")).fetch("jobs").fetch("backend").fetch("steps").find do |step|
+  step["run"].to_s.include?("test-licensing-startup-without-handlers.sh")
+end
+assert(startup && startup.fetch("if").include?("matrix.suite.name == 'licensing'"),
+       "Run the isolated missing-handler process check in the licensing backend job")
+
+# Tests, fixtures and scripts are named for the behaviour they check, never for a phase or slice code such as P04.
+phase_path = /(?<![A-Za-z0-9])[Pp]0\d{1,3}(?![A-Za-z0-9])/
+phase_identifier = /(?<![A-Za-z0-9])[Pp]0\d{1,3}(?![A-Za-z0-9])|(?<=[a-z0-9])P0\d{1,3}(?=[A-Z_]|\z)/
+declaration = /
+  ^\s*(?:\[[^\]]*\]\s*)*(?:public|internal|private|protected)\b[^=;{]*?\b
+  (?:(?:class|record|struct|interface|enum)\s+(\w+)|(\w+)\s*(?:<[^>(]*>)?\s*\()
+/x
+assert(!"Latency_p95 P256".match?(phase_path), "Performance and curve names are not phase codes")
+assert("Tests.P04.cs".match?(phase_path), "The naming guard must still refuse zero-padded phase codes")
+tracked = Dir.chdir(root) { `git ls-files -z -- tests scripts .github/scripts`.split("\0") }
+assert(!tracked.empty?, "Naming check found no tracked test or script files")
+coded_paths = tracked.select { |path| path.match?(phase_path) }
+assert(coded_paths.empty?, "Name these for what they check, not a phase code: #{coded_paths.join(', ')}")
+test_sources = tracked.select do |path|
+  path.start_with?("tests/") && path.end_with?(".cs") && File.file?(File.join(root, path))
+end
+coded_identifiers = []
+test_sources.each do |path|
+  File.foreach(File.join(root, path), encoding: "UTF-8").with_index(1) do |line, number|
+    line = line.scrub
+    name = line[declaration, 1] || line[declaration, 2]
+    coded_identifiers << "#{path}:#{number} #{name}" if name && name.match?(phase_identifier)
+  end
+end
+assert(coded_identifiers.empty?,
+       "Name tests for the behaviour they check, not a phase code: #{coded_identifiers.join(', ')}")
 
 puts "Workflow contracts passed."
 RUBY

@@ -1,5 +1,6 @@
 using ErrorOr;
 using Intelibill.Licensing.Application.BillingAccounts;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Licensing.Application.Coverage;
 using Intelibill.Licensing.Infrastructure.Data;
 using Intelibill.Licensing.Infrastructure.Restrictions;
@@ -13,8 +14,6 @@ internal sealed class CoverageSlotAssignmentStore(LicensingDbContext db,
     [FromKeyedServices(CheckoutOrdersV1.Policy)] TimeProvider clock) : ICoverageSlotAssignmentStore
 {
     private DateTimeOffset Now => BillingAccountRules.StorageInstant(clock.GetUtcNow());
-    private static Error Missing => Error.NotFound("Coverage.SlotNotFound");
-    private static Error Busy => Error.Conflict("Coverage.SlotShopBusy");
 
     public async Task<ErrorOr<CoverageSlotAssignmentV1>> RequestAsync(Guid account, Guid term, Guid actor,
         AssignUnusedCoverageSlotV1 command, CancellationToken ct)
@@ -22,20 +21,20 @@ internal sealed class CoverageSlotAssignmentStore(LicensingDbContext db,
         var prior = await ByKeyAsync(account, actor, command.OperationKey, ct);
         if (prior is not null)
             return prior.TermId == term && prior.ShopId == command.ShopId && prior.Capacity == command.ObservedCapacity
-                && prior.CoverageEndsAt == command.ObservedPaidThrough ? prior : BillingAccountErrors.PayloadMismatch;
+                && prior.CoverageEndsAt == command.ObservedPaidThrough ? prior : Errors.Billing.OperationPayloadMismatch;
         var now = Now;
         var source = await SourceAsync(account, term, now, ct);
-        if (source is null) return Error.Conflict("Coverage.SlotTermUnsupported");
+        if (source is null) return Errors.Coverage.SlotTermUnsupported;
         if (source.Capacity != command.ObservedCapacity || source.EndsAt != command.ObservedPaidThrough)
-            return Error.Conflict("Coverage.SlotSourceChanged");
-        if (!source.Available || await ClosureStore.AccountClosedAsync(db, account, ct)) return Error.Conflict("Coverage.SlotUnavailable");
+            return Errors.Coverage.SlotSourceChanged;
+        if (!source.Available || await ClosureStore.AccountClosedAsync(db, account, ct)) return Errors.Coverage.SlotUnavailable;
         await db.Database.ExecuteSqlAsync($"""
             SELECT pg_advisory_xact_lock(hashtextextended('g'||{command.ShopId}::text,0))
             """, ct);
         var eligible = await db.Database.SqlQuery<bool>($"""
             SELECT public.slot_shop_eligible({account},{command.ShopId},{now},{source.AccessEndsAt}) AS "Value"
             """).SingleAsync(ct);
-        if (!eligible) return Error.Conflict("Coverage.SlotShopIneligible");
+        if (!eligible) return Errors.Coverage.SlotShopIneligible;
         var id = Guid.NewGuid();
         await ExpireStalePendingAsync(account, command.ShopId, now, ct);
         var inserted = await db.Database.ExecuteSqlAsync($"""
@@ -49,17 +48,17 @@ internal sealed class CoverageSlotAssignmentStore(LicensingDbContext db,
             WHERE a.account_id={account} AND a.shop_id={command.ShopId} AND m.merchant_user_id={actor} AND m.status=1
             ON CONFLICT DO NOTHING
             """, ct);
-        return inserted == 1 ? await Rows(account, now).SingleAsync(r => r.AssignmentId == id, ct) : Busy;
+        return inserted == 1 ? await Rows(account, now).SingleAsync(r => r.AssignmentId == id, ct) : Errors.Coverage.SlotShopBusy;
     }
 
     public async Task<ErrorOr<CoverageSlotTermV1>> ReadAsync(Guid account, Guid term, int page, CancellationToken ct)
     {
         const int size = CoverageSlotsV1.PageSize;
-        if (page is < 1 or > int.MaxValue / size) return Error.Validation("Coverage.SlotInvalid");
+        if (page is < 1 or > int.MaxValue / size) return Errors.Coverage.SlotInvalid;
         var offset = (page - 1) * size;
         var now = Now;
         var source = await SourceAsync(account, term, now, ct);
-        if (source is null) return Missing;
+        if (source is null) return Errors.Coverage.SlotNotFound;
         var shops = await db.Database.SqlQuery<SlotShopV1>($"""
             SELECT shop_id,shop_name FROM public.current_shop_affiliations a WHERE account_id={account}
                 AND public.slot_shop_eligible({account},shop_id,{now},{source.AccessEndsAt})
@@ -74,8 +73,13 @@ internal sealed class CoverageSlotAssignmentStore(LicensingDbContext db,
             source.EndsAt, [.. shops.Take(size)], [.. assignments.Take(size)], shops.Length > size || assignments.Length > size);
     }
 
-    public async Task<ErrorOr<CoverageSlotAssignmentV1>> RecoverAsync(Guid account, Guid term, Guid actor, Guid key, CancellationToken ct) =>
-        await ByKeyAsync(account, actor, key, ct) is { } row && row.TermId == term ? row : Missing;
+    public async Task<ErrorOr<CoverageSlotAssignmentV1>> RecoverAsync(
+        Guid account,
+        Guid term,
+        Guid actor,
+        Guid key,
+        CancellationToken ct) =>
+        await ByKeyAsync(account, actor, key, ct) is { } row && row.TermId == term ? row : Errors.Coverage.SlotNotFound;
 
     public async Task<ErrorOr<CoverageSlotAssignmentV1>> OwnerAsync(Guid account, Guid shop, Guid assignment, CancellationToken ct)
     {
@@ -84,7 +88,7 @@ internal sealed class CoverageSlotAssignmentStore(LicensingDbContext db,
                 set_config('app.slot_assignment_id',{assignment.ToString("D")},true)
             """, ct);
         return await Rows(account, Now).SingleOrDefaultAsync(r => r.ShopId == shop && r.AssignmentId == assignment, ct)
-            is { } row ? row : Missing;
+            is { } row ? row : Errors.Coverage.SlotNotFound;
     }
 
     private Task<int> ExpireStalePendingAsync(Guid account, Guid shop, DateTimeOffset now, CancellationToken ct) =>

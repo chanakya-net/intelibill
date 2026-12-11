@@ -23,6 +23,7 @@ internal static class ProviderSessions
     internal const string StatusPolicy = "ProviderSubscriptionStatus";
     internal const string GrantPolicy = "ProviderComplimentaryGrants";
     internal const string PaymentPolicy = "ProviderManualPayments";
+    internal const string ShopRegistrationReadPolicy = "ProviderShopRegistrationRead";
     internal const string CapabilityClaim = "provider_capability";
     internal const string MfaVerifiedAtClaim = "provider_mfa_at";
 
@@ -40,18 +41,14 @@ internal static class ProviderSessions
                 "The provider session signing key must decode to 32 bytes.").ValidateOnStart();
         services.AddSingleton<AdminAccessTokens>();
         services.AddScoped<AdminSignInHttp>();
-        services.AddScoped<AdminSignInHandler>();
-        services.AddScoped<AdminRecoveryHandler>();
-        services.AddScoped<UpdateAdminCapabilitiesHandler>();
-        services.AddScoped<SavePlanDraftHandler>();
-        services.AddScoped<SaveTrialPolicyDraftHandler>();
-        services.AddScoped<PublishTrialPolicyVersionHandler>();
-        services.AddScoped<PublishPlanVersionHandler>();
-        services.AddScoped<RetirePlanHandler>();
-        services.AddScoped<CataloguePublicationOperation>();
-        services.AddScoped<ReadCatalogueHistoryHandler>();
-        services.AddScoped<AdminDeviceSessions>();
-        services.AddScoped<AdminSignOutHandler>();
+        // Registered by a factory so a dispatched handler locates it from the message's scope instead of Wolverine
+        // constructing it itself.
+        services.AddScoped(provider => new CataloguePublicationOperation(
+            provider.GetRequiredService<ICatalogueDraftStore>(),
+            provider.GetRequiredService<ICataloguePublicationStore>(),
+            provider.GetRequiredService<ICataloguePublicationApproval>(),
+            provider.GetRequiredService<IAdminMfaVerifier>(),
+            provider.GetRequiredService<TimeProvider>()));
         services.AddAuthentication()
             .AddScheme<AuthenticationSchemeOptions, AdminAccessSessionHandler>(Scheme, _ => { })
             .AddScheme<AuthenticationSchemeOptions, AdminFixtureSessionHandler>(FixtureScheme, _ => { });
@@ -95,6 +92,9 @@ internal static class ProviderSessions
                 .RequireAuthenticatedUser()
                 .RequireClaim(BusinessClaim, "true")
                 .RequireClaim(CapabilityClaim, ProviderActor.RecoveryReviewCapability))
+            // Only the capability claim: the registered shop search and the registered shop hub combine it with StatusPolicy.
+            .AddPolicy(ShopRegistrationReadPolicy, policy => policy
+                .RequireClaim(CapabilityClaim, ProviderActor.ShopRegistrationsReadCapability))
             .AddPolicy(InvitationPolicy, policy => policy
             .AddAuthenticationSchemes(Scheme, FixtureScheme)
             .RequireAuthenticatedUser()

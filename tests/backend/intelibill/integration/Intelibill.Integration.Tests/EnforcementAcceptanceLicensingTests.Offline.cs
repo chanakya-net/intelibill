@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Intelibill.Integration.Tests;
 
-/// <summary>M12: existing lease recovery remains available after online trading ends.</summary>
+/// <summary>existing lease recovery remains available after online trading ends.</summary>
 public sealed partial class EnforcementAcceptanceLicensingTests
 {
     [Fact]

@@ -20,7 +20,7 @@ internal sealed class SubscriptionRenewalFixture(SimulatorPurchaseFixture checko
 
     internal static async Task<SubscriptionRenewalFixture> StartAsync(LicensingPostgreSqlFixture database, DateTimeOffset at,
         IReadOnlyDictionary<string, string?>? settings = null, bool browser = false, Action<IServiceCollection>? services = null,
-        HttpMessageHandler? razorpayHandler = null)
+        HttpMessageHandler? razorpayHandler = null, bool observeDelegation = false)
     {
         var checkout = await SimulatorPurchaseFixture.StartAsync(
             database,
@@ -28,7 +28,8 @@ internal sealed class SubscriptionRenewalFixture(SimulatorPurchaseFixture checko
             settings,
             services,
             browser,
-            razorpayHandler: razorpayHandler);
+            razorpayHandler: razorpayHandler,
+            observeDelegation: observeDelegation);
         var fixture = new SubscriptionRenewalFixture(checkout);
         fixture.At(at);
         return fixture;

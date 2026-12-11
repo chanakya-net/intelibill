@@ -7,7 +7,8 @@ using Microsoft.IdentityModel.Tokens;
 
 namespace Intelibill.Licensing.Api.AdminIdentities;
 
-internal sealed class AdminSessionOptions
+/// <summary>The provider session signing key. Public only because <see cref="AdminAccessTokens"/> is.</summary>
+public sealed class AdminSessionOptions
 {
     public string? SigningKey { get; init; }
 
@@ -37,7 +38,11 @@ internal sealed class AdminSessionOptions
     }
 }
 
-internal sealed class AdminAccessTokens(IOptions<AdminSessionOptions> options, TimeProvider clock)
+/// <summary>
+/// Signs and reads provider access tokens. Public only so a controller can take it in its constructor; every member
+/// stays internal.
+/// </summary>
+public sealed class AdminAccessTokens(IOptions<AdminSessionOptions> options, TimeProvider clock)
 {
     private const string Issuer = "InteliBill.Licensing.Admin";
     private const string Audience = "InteliBill.ProviderConsole";

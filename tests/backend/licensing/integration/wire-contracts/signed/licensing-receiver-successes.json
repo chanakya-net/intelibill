@@ -1,0 +1,253 @@
+{
+  "/internal/licensing/v1/customer/affiliation-decisions same request again": {
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/problem+json"
+    },
+    "body": "{\"status\":401,\"code\":\"Billing.DelegationReplayed\",\"title\":\"The billing delegation has already been used.\",\"traceId\":\"{traceId}\",\"errors\":null,\"type\":\"https://httpstatuses.com/401\"}"
+  },
+  "/internal/licensing/v1/customer/affiliation-decisions success": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": "{\"eventId\":\"{guid1}\",\"status\":\"Applied\"}",
+    "request": {
+      "method": "POST",
+      "path": "/internal/licensing/v1/customer/affiliation-decisions",
+      "contentType": "application/json"
+    }
+  },
+  "/internal/licensing/v1/merchant-events/acknowledgement same request again": {
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store"
+    },
+    "body": ""
+  },
+  "/internal/licensing/v1/merchant-events/acknowledgement success": {
+    "status": 204,
+    "headers": {
+      "cache-control": "no-store"
+    },
+    "body": "",
+    "request": {
+      "method": "POST",
+      "path": "/internal/licensing/v1/merchant-events/acknowledgement",
+      "contentType": "application/json"
+    }
+  },
+  "/internal/licensing/v1/merchant-events/capacity-reduction same request again": {
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store"
+    },
+    "body": ""
+  },
+  "/internal/licensing/v1/merchant-events/capacity-reduction success": {
+    "status": 204,
+    "headers": {
+      "cache-control": "no-store"
+    },
+    "body": "",
+    "request": {
+      "method": "POST",
+      "path": "/internal/licensing/v1/merchant-events/capacity-reduction",
+      "contentType": "application/json"
+    }
+  },
+  "/internal/licensing/v1/merchant-events/capacity-reservation same request again": {
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store"
+    },
+    "body": ""
+  },
+  "/internal/licensing/v1/merchant-events/capacity-reservation success": {
+    "status": 204,
+    "headers": {
+      "cache-control": "no-store"
+    },
+    "body": "",
+    "request": {
+      "method": "POST",
+      "path": "/internal/licensing/v1/merchant-events/capacity-reservation",
+      "contentType": "application/json"
+    }
+  },
+  "/internal/licensing/v1/merchant-events/coverage-replacement-consent same request again": {
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store"
+    },
+    "body": ""
+  },
+  "/internal/licensing/v1/merchant-events/coverage-replacement-consent success": {
+    "status": 204,
+    "headers": {
+      "cache-control": "no-store"
+    },
+    "body": "",
+    "request": {
+      "method": "POST",
+      "path": "/internal/licensing/v1/merchant-events/coverage-replacement-consent",
+      "contentType": "application/json"
+    }
+  },
+  "/internal/licensing/v1/merchant-events/coverage-replacement-exception-consent same request again": {
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store"
+    },
+    "body": ""
+  },
+  "/internal/licensing/v1/merchant-events/coverage-replacement-exception-consent success": {
+    "status": 204,
+    "headers": {
+      "cache-control": "no-store"
+    },
+    "body": "",
+    "request": {
+      "method": "POST",
+      "path": "/internal/licensing/v1/merchant-events/coverage-replacement-exception-consent",
+      "contentType": "application/json"
+    }
+  },
+  "/internal/licensing/v1/merchant-events/coverage-replacement-exception-receipt same request again": {
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store"
+    },
+    "body": ""
+  },
+  "/internal/licensing/v1/merchant-events/coverage-replacement-exception-receipt success": {
+    "status": 204,
+    "headers": {
+      "cache-control": "no-store"
+    },
+    "body": "",
+    "request": {
+      "method": "POST",
+      "path": "/internal/licensing/v1/merchant-events/coverage-replacement-exception-receipt",
+      "contentType": "application/json"
+    }
+  },
+  "/internal/licensing/v1/merchant-events/coverage-slot-consent same request again": {
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store"
+    },
+    "body": ""
+  },
+  "/internal/licensing/v1/merchant-events/coverage-slot-consent success": {
+    "status": 204,
+    "headers": {
+      "cache-control": "no-store"
+    },
+    "body": "",
+    "request": {
+      "method": "POST",
+      "path": "/internal/licensing/v1/merchant-events/coverage-slot-consent",
+      "contentType": "application/json"
+    }
+  },
+  "/internal/licensing/v1/merchant-events/coverage-transfer-consent same request again": {
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store"
+    },
+    "body": ""
+  },
+  "/internal/licensing/v1/merchant-events/coverage-transfer-consent success": {
+    "status": 204,
+    "headers": {
+      "cache-control": "no-store"
+    },
+    "body": "",
+    "request": {
+      "method": "POST",
+      "path": "/internal/licensing/v1/merchant-events/coverage-transfer-consent",
+      "contentType": "application/json"
+    }
+  },
+  "/internal/licensing/v1/merchant-events/coverage-transfer-receipt same request again": {
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store"
+    },
+    "body": ""
+  },
+  "/internal/licensing/v1/merchant-events/coverage-transfer-receipt success": {
+    "status": 204,
+    "headers": {
+      "cache-control": "no-store"
+    },
+    "body": "",
+    "request": {
+      "method": "POST",
+      "path": "/internal/licensing/v1/merchant-events/coverage-transfer-receipt",
+      "contentType": "application/json"
+    }
+  },
+  "/internal/licensing/v1/merchant-events/device-observation same request again": {
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store"
+    },
+    "body": ""
+  },
+  "/internal/licensing/v1/merchant-events/device-observation success": {
+    "status": 204,
+    "headers": {
+      "cache-control": "no-store"
+    },
+    "body": "",
+    "request": {
+      "method": "POST",
+      "path": "/internal/licensing/v1/merchant-events/device-observation",
+      "contentType": "application/json"
+    }
+  },
+  "/internal/licensing/v1/merchant-events/reconciliation same request again": {
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store"
+    },
+    "body": ""
+  },
+  "/internal/licensing/v1/merchant-events/reconciliation success": {
+    "status": 204,
+    "headers": {
+      "cache-control": "no-store"
+    },
+    "body": "",
+    "request": {
+      "method": "POST",
+      "path": "/internal/licensing/v1/merchant-events/reconciliation",
+      "contentType": "application/json"
+    }
+  },
+  "/internal/licensing/v1/shop-registrations same request again": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": "{\"eventId\":\"{guid1}\",\"shopId\":\"{guid2}\",\"revision\":1,\"digest\":\"{sha256:request}\"}"
+  },
+  "/internal/licensing/v1/shop-registrations success": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "body": "{\"eventId\":\"{guid1}\",\"shopId\":\"{guid2}\",\"revision\":1,\"digest\":\"{sha256:request}\"}",
+    "request": {
+      "method": "POST",
+      "path": "/internal/licensing/v1/shop-registrations",
+      "contentType": "application/json"
+    }
+  }
+}

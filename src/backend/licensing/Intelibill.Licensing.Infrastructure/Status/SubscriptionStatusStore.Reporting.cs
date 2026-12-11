@@ -1,6 +1,6 @@
 using System.Data;
 using ErrorOr;
-using Intelibill.Licensing.Application.Status;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Shared.Web.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
@@ -36,7 +36,7 @@ internal sealed partial class SubscriptionStatusStore
             {
                 ct.ThrowIfCancellationRequested();
                 LogUnavailable(logger, exception.GetType().Name);
-                return SubscriptionStatusErrors.Unavailable;
+                return Errors.Status.Unavailable;
             }
         }
     }

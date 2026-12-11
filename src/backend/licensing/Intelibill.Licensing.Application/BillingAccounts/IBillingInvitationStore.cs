@@ -21,9 +21,3 @@ public interface IBillingInvitationStore
     Task<BillingMemberV1?> FindManagerAsync(Guid recipientActorId, CancellationToken cancellationToken);
     Task<BillingRosterV1> RosterAsync(Guid accountId, Guid actorId, Guid? after, CancellationToken cancellationToken);
 }
-
-public static class BillingInvitationErrors
-{
-    public static Error RevisionConflict => Error.Conflict("Billing.InvitationRevisionConflict", "Billing membership changed. Reload and try again.");
-    public static Error Unavailable => Error.NotFound("Billing.InvitationUnavailable", "This billing invitation is unavailable.");
-}

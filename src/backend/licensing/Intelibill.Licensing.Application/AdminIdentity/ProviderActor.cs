@@ -10,6 +10,7 @@ public sealed record ProviderActor(Guid AdminId, DateTimeOffset MfaVerifiedAt, A
     public const string InvitationCapability = "admin.invitations.manage";
     public const string AuditIdentityReadCapability = "admin.audit.identity.read";
     public const string RecoveryReviewCapability = "admin.recovery.review";
+    public const string ShopRegistrationsReadCapability = "shop-registrations.read";
     public static readonly TimeSpan RecentMfaWindow = TimeSpan.FromMinutes(5);
 
     public bool HasRecentMfa(DateTimeOffset now) =>

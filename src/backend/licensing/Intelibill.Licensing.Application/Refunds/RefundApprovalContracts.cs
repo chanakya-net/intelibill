@@ -1,5 +1,4 @@
 using System.Text.Json.Serialization;
-using ErrorOr;
 using Intelibill.Licensing.Application.Status;
 using Intelibill.Shared.Contracts.V1;
 
@@ -22,24 +21,6 @@ public static class RefundApprovalRules
     public static string PayloadHash(Guid request, ApproveRefund command, string reason) =>
         CheckoutOrdersV1.Digest(Policy, "approve", request, command.AmountPaise, reason, command.Treatment,
             command.EffectiveAt is { } at ? CheckoutOrdersV1.Instant(at) : null, command.ExpectedVersion, command.ImpactDigest);
-}
-
-public static class RefundApprovalErrors
-{
-    public static Error Invalid => Error.Validation("Refund.ApprovalInvalid",
-        "Enter a positive whole-paise amount, a reason, one access treatment and confirm the reviewed preview.");
-    public static Error RequestMissing => Error.NotFound("Refund.RequestNotFound", "This refund request is unavailable.");
-    public static Error OperationMissing => Error.NotFound("Refund.OperationNotFound", "This approval is unavailable.");
-    public static Error PayloadMismatch => Error.Conflict("Refund.ApprovalPayloadMismatch", "This approval key was already used.");
-    public static Error PreviewStale => Error.Conflict("Refund.PreviewStale",
-        "The payment or its access changed after this preview. Review the current preview.");
-    public static Error AlreadyDecided => Error.Conflict("Refund.AlreadyDecided", "This refund request already has a decision.");
-    public static Error AmountExceeds(long remaining) => Error.Conflict("Refund.AmountExceedsRemaining",
-        "The amount exceeds the request or what remains refundable on the verified payment.", new() { ["remainingAmountPaise"] = remaining });
-    public static Error TreatmentUnavailable => Error.Conflict("Refund.AccessTreatmentUnavailable",
-        "This access treatment cannot apply to the payment's current term at that instant.");
-    public static Error PaymentUnverified => Error.Conflict("Refund.VerifiedPaymentMissing",
-        "The original verified online payment for this refund cannot be read.");
 }
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]

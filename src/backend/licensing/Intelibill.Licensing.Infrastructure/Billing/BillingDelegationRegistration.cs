@@ -26,36 +26,24 @@ internal static class BillingDelegationRegistration
         services.AddScoped<IBillingDelegationAccess, PostgresBillingDelegationAccess>();
         services.AddScoped<IBillingAccountStore, BillingAccountStore>();
         services.AddScoped<IShopAffiliationStore, ShopAffiliationStore>();
-        services.AddScoped<ShopAffiliationHandlers>();
         services.AddScoped<ICoverageSlotAssignmentStore, CoverageSlotAssignmentStore>();
-        services.AddScoped<AssignUnusedCoverageSlotHandler>();
         services.AddScoped<ICoverageReplacementStore, CoverageReplacementStore>();
-        services.AddScoped<ScheduleCoverageReplacementHandler>();
         services.AddScoped<ICoverageReplacementExceptionStore, CoverageReplacementExceptionStore>();
-        services.AddScoped<RequestCoverageReplacementExceptionHandler>();
-        services.AddScoped(provider => new ApproveCoverageReplacementHandler(
-            provider.GetRequiredService<ICoverageReplacementExceptionStore>(),
-            provider.GetRequiredKeyedService<TimeProvider>(SubscriptionStatusRegistration.ClockKey),
-            provider.GetRequiredService<TimeProvider>()));
         services.AddScoped<CoverageTransferStore>();
         services.AddScoped<ICoverageTransferApprovalStore>(provider => provider.GetRequiredService<CoverageTransferStore>());
-        services.AddScoped<ApproveCoverageTransferHandler>();
         services.AddScoped<ICoverageTransferStore>(provider => provider.GetRequiredService<CoverageTransferStore>());
         services.AddScoped<ICoverageTransferReviewStore>(provider => provider.GetRequiredService<CoverageTransferStore>());
         services.AddScoped<IMerchantCoverageTransferAuthority, MerchantCoverageTransferAuthorityClient>();
-        services.AddScoped<RequestCoverageTransferHandler>();
-        services.AddScoped<CoverageTransferConsentHandler>();
-        services.AddScoped<CoverageTransferAuthority>();
+        // Registered by a factory so a dispatched handler locates it from the message's scope instead of Wolverine
+        // constructing it itself.
+        services.AddScoped(provider => new CoverageTransferAuthority(
+            provider.GetRequiredService<ICoverageTransferReviewStore>(),
+            provider.GetRequiredService<IMerchantCoverageTransferAuthority>(),
+            provider.GetRequiredService<TimeProvider>()));
         services.AddScoped<IBillingInvitationStore, BillingInvitationStore>();
         services.AddScoped<BillingInvitationSecrets>();
-        services.AddScoped<BillingInvitationHandlers>();
         services.AddScoped<IBillingOwnershipTransferStore, BillingOwnershipTransferStore>();
-        services.AddScoped<TransferBillingOwnershipHandler>();
         services.AddScoped<IBillingMemberRemovalStore, BillingMemberRemovalStore>();
-        services.AddScoped<RemoveBillingManagerHandler>();
-        // Registered with their ports: the bootstrap CLI host validates its graph without billing.
-        services.AddScoped<CreateBillingAccountHandler>();
-        services.AddScoped<ListBillingAccountsHandler>();
         services.TryAddScoped<IBillingAccountDelegationAuthority, BillingAccountMembershipAuthority>();
         services.AddSubscriptionStatus();
         services.AddAccessReporting();

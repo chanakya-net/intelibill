@@ -39,7 +39,7 @@ internal sealed partial class GatewayInboxWorker(IServiceScopeFactory scopes, IO
             var store = services.GetRequiredService<IGatewayInboxStore>();
             if (await store.ClaimAsync(clock.GetUtcNow(), ct) is not { } lease)
                 return;
-            var result = await services.GetRequiredService<ProcessGatewayInboxHandler>().HandleAsync(lease, ct);
+            var result = await services.GetRequiredService<ProcessGatewayInboxOperation>().RunAsync(lease, ct);
             if (result?.Failure is { } failure && (result.DeadLetter || lease.Attempts == 12))
                 DeadLettered(logger, lease.InboxId, failure);
         }

@@ -17,7 +17,6 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
-using Microsoft.Extensions.Logging;
 using Testcontainers.PostgreSql;
 
 namespace Intelibill.Integration.Tests;
@@ -239,11 +238,6 @@ public sealed class ApiWebApplicationFactory(
         Action<IServiceCollection>? configureTestServices)
     {
         builder.UseEnvironment("Development");
-        builder.ConfigureLogging(logging =>
-        {
-            logging.AddFilter("Wolverine.Http.HttpGraph", LogLevel.Error);
-        });
-
         builder.ConfigureAppConfiguration((_, configBuilder) =>
         {
             ConfigureAppSettings(

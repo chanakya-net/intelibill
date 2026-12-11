@@ -1,0 +1,17 @@
+using Intelibill.Licensing.Api.AdminIdentities;
+using Microsoft.AspNetCore.Http.Connections;
+
+namespace Intelibill.Licensing.Api.Realtime;
+
+internal static class ShopRegistrationEndpoints
+{
+    internal static void MapShopRegistrations(this WebApplication app)
+    {
+        app.MapHub<RegisteredShopHub>("/api/admin/live/registered-shops", options =>
+        {
+            options.Transports = HttpTransportType.WebSockets;
+            options.CloseOnAuthenticationExpiration = true;
+        }).RequireAuthorization(ProviderSessions.StatusPolicy)
+            .RequireAuthorization(ProviderSessions.ShopRegistrationReadPolicy);
+    }
+}

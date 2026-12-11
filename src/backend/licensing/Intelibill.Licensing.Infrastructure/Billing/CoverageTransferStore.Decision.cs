@@ -1,6 +1,7 @@
 using System.Text.Json;
 using ErrorOr;
 using Intelibill.Licensing.Application.AdminIdentities;
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Licensing.Application.Coverage;
 using Intelibill.Shared.Contracts.V1;
 using Intelibill.Shared.Security;
@@ -32,17 +33,18 @@ internal sealed partial class CoverageTransferStore
     {
         var locked = await EvaluateInTransactionAsync(p.TransferId, p.ProposalRevision, p.TermsDigest, observation.MerchantProof, ct);
         if (await LookupAsync(p.SourceAccountId, request.OperationKey, ct) is { } prior)
-            return ApproveCoverageTransferHandler.Replay(prior, caller, p.TransferId, hash);
+            return CoverageTransferApprovals.Replay(prior, caller, p.TransferId, hash);
         if (locked.Observation is not { } current || !current.Consents.SequenceEqual(observation.Consents))
-            return CoverageTransferErrors.Changed;
+            return Errors.Coverage.TransferChanged;
         var fresh = await ReviewAsync(p.SourceAccountId, p.TransferId, ct);
         if (fresh.IsError || fresh.Value.Blocker is not null || fresh.Value.ReviewDigest != request.ExpectedReviewDigest ||
-            fresh.Value.MemberAllowance is not > 0) return CoverageTransferErrors.Changed;
+            fresh.Value.MemberAllowance is not > 0) return Errors.Coverage.TransferChanged;
         var owner = current.Consents.Single(c => c.Purpose == CoverageTransfersV1.ShopOwner);
         var command = new TransferCommandV1(1, Guid.NewGuid(), CoverageTransferApprovalsV1.Prepare, p.TransferId,
             p.SourceAccountId, p.DestinationAccountId, p.ShopId, p.SourceAffiliationId, p.SourceTermId, p.ProposalRevision,
             p.TermsDigest, owner.EventId, owner.ActorId, owner.MemberId, owner.AuthorityRevision, p.Treatment, p.CutoverAt,
-            p.SourcePaidThroughAt, fresh.Value.MemberAllowance.Value, observation.MerchantPermitDigest!, observation.MerchantProof!.EvaluatedAt);
+            p.SourcePaidThroughAt, fresh.Value.MemberAllowance.Value, observation.MerchantPermitDigest!,
+            observation.MerchantProof!.EvaluatedAt);
         var bytes = JsonSerializer.SerializeToUtf8Bytes(command, EntitlementSnapshotsV1.Json);
         var bindings = current.Consents.Select(c => c.EventId).ToArray();
         var count = await db.Database.ExecuteSqlAsync($"""
@@ -54,7 +56,7 @@ internal sealed partial class CoverageTransferStore
                 {request.ExpectedReviewDigest},{bindings},{p.CutoverAt},{p.SourcePaidThroughAt},{command.EventId},{current.ObservedAt})
             ON CONFLICT DO NOTHING
             """, ct);
-        if (count != 1) return CoverageTransferErrors.Conflict;
+        if (count != 1) return Errors.Coverage.TransferConflict;
         await new LeasedHttpOutbox(db).AppendAsync(command.EventId, p.SourceAccountId, p.ShopId,
             command.Phase, bytes, SignedServiceAssertion.Digest(bytes), EntitlementSnapshotsV1.Instant(deliveryClock), ct);
         return new StoredTransferApproval(caller.AdminId, hash, new(p.TransferId, request.OperationKey, "Preparing", null,

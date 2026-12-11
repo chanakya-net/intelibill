@@ -7,7 +7,10 @@ namespace Intelibill.Licensing.Application.AdminIdentities;
 /// A live session plus the one refresh credential the browser now holds for it. The raw credential
 /// exists only here and in the response cookie; storage keeps its digest.
 /// </summary>
-public sealed record AdminSessionGrant(AdminSession Session, string RefreshCredential, DateTimeOffset AccessIssuedAt);
+public sealed record AdminSessionGrant(AdminSession Session, string RefreshCredential, DateTimeOffset AccessIssuedAt)
+{
+    public override string ToString() => nameof(AdminSessionGrant);
+}
 
 public interface IAdminRefreshCredentials
 {
@@ -19,9 +22,4 @@ public interface IAdminRefreshCredentials
 
     /// <summary>Ends the presented family and reports whether the credential identified one.</summary>
     Task<bool> EndAsync(string? presented, CancellationToken cancellationToken);
-}
-
-public static class AdminRefreshErrors
-{
-    public static Error SessionEnded => Error.Unauthorized("Admin.SessionEnded", "The provider session has ended.");
 }

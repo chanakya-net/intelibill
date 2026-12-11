@@ -1,3 +1,4 @@
+using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Shared.Web.Persistence;
 using System.Security.Cryptography;
 using ErrorOr;
@@ -44,18 +45,18 @@ internal sealed partial class PaymentStore
         }
         catch (PostgresException error) when (error.ConstraintName == "manual_receiving_reference")
         {
-            return ManualPaymentErrors.ReferenceConflict;
+            return Errors.ManualPayment.ReferenceConflict;
         }
         catch (Exception error) when (SqlState(error) is PostgresErrorCodes.LockNotAvailable or PostgresErrorCodes.DeadlockDetected)
         {
-            return CheckoutPaymentErrors.Busy;
+            return Errors.Billing.PaymentStorageBusy;
         }
         catch (Exception error) when (error is NpgsqlException or TimeoutException or CryptographicException
             or DbUpdateException { InnerException: NpgsqlException })
         {
             ct.ThrowIfCancellationRequested();
             LogUnavailable(logger, SqlState(error) ?? error.GetType().Name);
-            return ManualPaymentErrors.Unavailable;
+            return Errors.ManualPayment.Unavailable;
         }
     }
 
@@ -64,10 +65,10 @@ internal sealed partial class PaymentStore
         var now = sessionClock.GetUtcNow();
         if (session is null || now >= caller.AccessExpiresAt || !session.IsLiveAt(now)
             || actor is not { DeactivatedAt: null, MfaEnrolledAt: not null })
-            return AdminRefreshErrors.SessionEnded;
-        if (!actor.Capabilities.HasFlag(AdminCapability.Billing)) return ManualPaymentErrors.Denied;
+            return Errors.Admin.SessionEnded;
+        if (!actor.Capabilities.HasFlag(AdminCapability.Billing)) return Errors.ManualPayment.AccessDenied;
         if (recentMfa && !new ProviderActor(caller.AdminId, session.MfaVerifiedAt).HasRecentMfa(now))
-            return ManualPaymentErrors.RecentMfa;
+            return Errors.ManualPayment.RecentMfaRequired;
         return null;
     }
 

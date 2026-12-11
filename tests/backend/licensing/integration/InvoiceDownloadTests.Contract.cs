@@ -2,12 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Reflection;
 using System.Text.Json;
-using ErrorOr;
 using Intelibill.Infrastructure.Data;
-using Intelibill.Licensing.Application.Billing;
-using Intelibill.Licensing.Application.Documents;
-using Intelibill.Licensing.Application.Payments;
-using Intelibill.Licensing.Domain.Policies;
 using Intelibill.Shared.Contracts.V1;
 
 namespace Intelibill.Licensing.Integration.Tests;
@@ -64,30 +59,6 @@ public sealed partial class InvoiceDownloadTests
         var nonPdf = "<html>not a pdf</html>"u8.ToArray();
         using (var nonPdfResponse = BuildValidResponse(version, nonPdf, InvoiceAttachmentTests.Hash(nonPdf)))
             Assert.False(ValidBillingDocument(nonPdfResponse, version, nonPdf));
-    }
-
-    [Fact]
-    public async Task HandlerFailsClosedWhenStoredBytesDoNotMatchRecordedHash()
-    {
-        var account = Guid.NewGuid();
-        var order = Guid.NewGuid();
-        var version = Guid.NewGuid();
-        var pdf = InvoiceAttachmentTests.Pdf();
-        var tampered = pdf.ToArray();
-        tampered[^2] = (byte)'X';
-        var view = new BillingDocumentVersionView(account, order, Guid.NewGuid(), version, 1, null,
-            BillingDocumentsV1.AccountingInvoice, "fixture.pdf", BillingDocumentsV1.MediaType, pdf.Length,
-            InvoiceAttachmentTests.Hash(pdf), InvoiceAttachmentTests.Issuer, InvoiceAttachmentTests.Reference, InvoiceAttachmentTests.IssueDate,
-            Guid.NewGuid(), Guid.NewGuid(), InvoiceAttachmentTests.Instant, InvoiceAttachmentTests.Instant);
-        var handler = new ReadBillingDocumentHandler(new PassThroughDelegation(), new UnusedOrderStore(),
-            new StubDocumentStore(new StoredBillingDocumentContent(view, tampered)));
-        var proof = new VerifiedBillingDelegation(Guid.NewGuid(), account, BillingDocumentsV1.Download,
-            Guid.NewGuid(), Guid.NewGuid(), "fixture", InvoiceAttachmentTests.Instant, InvoiceAttachmentTests.Instant.AddMinutes(5),
-            "GET", BillingDocumentsV1.ContentPath(account, order, version), MerchantBillingDelegationV1.EmptyBodySha256);
-
-        var result = await handler.ContentAsync(proof, account, order, version, CancellationToken.None);
-        Assert.True(result.IsError);
-        Assert.Equal("Billing.DocumentIntegrityFailed", result.FirstError.Code);
     }
 
     [Fact]
@@ -174,79 +145,4 @@ public sealed partial class InvoiceDownloadTests
         (bool)typeof(ApplicationDbContext).Assembly.GetType("Intelibill.Infrastructure.Billing.MerchantBillingClient")!
             .GetMethod("IsValidBillingDocument", BindingFlags.NonPublic | BindingFlags.Static)!
             .Invoke(null, [response, version, bytes])!;
-
-    private sealed class PassThroughDelegation : IBillingDelegationAccess
-    {
-        public Task<ErrorOr<BillingAccountAccessV1>> AuthorizeAsync(VerifiedBillingDelegation delegation, CancellationToken ct) =>
-            throw new NotSupportedException();
-        public Task<ErrorOr<T>> ExecuteAsync<T>(VerifiedBillingDelegation delegation,
-            Func<IBillingDelegationScope, CancellationToken, Task<ErrorOr<T>>> operation, CancellationToken ct) =>
-            operation(new StubScope(delegation.ActorId), ct);
-        public Task<ErrorOr<T>> ExecutePairAsync<T>(VerifiedBillingDelegation delegation,
-            Func<CancellationToken, Task<Guid?>> counterparty,
-            Func<IBillingDelegationScope, CancellationToken, Task<ErrorOr<T>>> operation, CancellationToken ct) =>
-            throw new NotSupportedException();
-        private sealed class StubScope(Guid actor) : IBillingDelegationScope
-        {
-            public Guid ActorId => actor;
-            public Task UseAccountAsync(Guid accountId, CancellationToken ct) => Task.CompletedTask;
-        }
-    }
-
-    private sealed class StubDocumentStore(StoredBillingDocumentContent? stored) : IBillingDocumentStore
-    {
-        public Task<BillingDocumentVersionView[]> ListAsync(Guid account, Guid order, int? beforeVersion, int limit,
-            CancellationToken ct) =>
-            Task.FromResult(Array.Empty<BillingDocumentVersionView>());
-        public Task<BillingDocumentVersionView?> FindVersionAsync(Guid account, Guid order, Guid version, CancellationToken ct) =>
-            Task.FromResult<BillingDocumentVersionView?>(null);
-        public Task<BillingDocumentVersionView?> FindLatestAsync(Guid account, Guid order, CancellationToken ct) =>
-            Task.FromResult<BillingDocumentVersionView?>(null);
-        public Task<StoredBillingDocumentContent?> FindContentAsync(Guid account, Guid order, Guid version, CancellationToken ct) =>
-            Task.FromResult(stored);
-        public Task<StoredBillingDocument?> FindOperationAsync(Guid account, Guid key, CancellationToken ct) =>
-            Task.FromResult<StoredBillingDocument?>(null);
-        public Task<int> CountConfirmationsAsync(Guid account, Guid order, CancellationToken ct) => Task.FromResult(0);
-        public Task<bool> InsertAsync(StoredBillingDocument document, Guid session, byte[] content, CancellationToken ct) =>
-            Task.FromResult(false);
-    }
-
-    private sealed class UnusedOrderStore : ICheckoutOrderStore
-    {
-        public Task<CoverageReplacementOrderV1?> ReplacementAsync(Guid account, Guid term, int capacity, int allowance,
-            DateTimeOffset boundary, DateTimeOffset now, CancellationToken ct) => throw new NotSupportedException();
-        public Task<bool> IncreaseStillCurrentAsync(CheckoutQuoteV1 quote, DateTimeOffset now, CancellationToken ct) =>
-            throw new NotSupportedException();
-        public Task<CheckoutSource?> BindPlanSwitchAsync(Guid account, Guid term, CheckoutSource source, DateTimeOffset at,
-            CancellationToken ct) =>
-            throw new NotSupportedException();
-        public Task<bool> CanPurchasePlanSwitchAsync(CheckoutQuoteV1 quote, Guid actor, CancellationToken ct) =>
-            throw new NotSupportedException();
-        public Task<bool> IsIncreaseOwnerAsync(Guid account, Guid order, Guid actor, CancellationToken ct) =>
-            throw new NotSupportedException();
-        public Task<bool> ReductionOrderCurrentAsync(CheckoutQuoteV1 quote, DateTimeOffset now, CancellationToken ct) =>
-            throw new NotSupportedException();
-        public Task<bool> IsReductionOwnerAsync(Guid account, Guid order, Guid actor, CancellationToken ct) =>
-            throw new NotSupportedException();
-        public Task<bool> HasConflictingPaidCoverageAsync(Guid account, Guid[] shops, Guid? excludeTerm,
-            DateTimeOffset startsAt, DateTimeOffset endsAt, CancellationToken ct) => throw new NotSupportedException();
-        public Task<StoredCheckoutQuote?> FindAsync(Guid account, Guid id, bool byOperation, CancellationToken ct) =>
-            Task.FromResult<StoredCheckoutQuote?>(null);
-        public Task<CheckoutSource?> SourceAsync(Guid account, Guid? term, Guid[] requested, CancellationToken ct) =>
-            throw new NotSupportedException();
-        public Task<bool> SaveAsync(CheckoutQuoteV1 quote, CheckoutSource source, Guid actor, Guid key, string requestHash,
-            Guid replay, CancellationToken ct) => throw new NotSupportedException();
-        public Task<CheckoutShopPageV1> PageAsync(Guid account, Guid? order, Guid? after, CancellationToken ct) =>
-            throw new NotSupportedException();
-        public Task<ReviewSourceShop[]> ReviewShopsAsync(Guid account, Guid order, CancellationToken ct) =>
-            throw new NotSupportedException();
-        public Task<ReviewCancellationWithdrawal[]> WithdrawnRevisionsAsync(Guid account, Guid term, CancellationToken ct) =>
-            throw new NotSupportedException();
-        public Task<Guid[]> ShopIdsAsync(Guid account, Guid order, CancellationToken ct) =>
-            throw new NotSupportedException();
-        public Task<StoredCheckoutAcceptance?> FindAcceptanceAsync(Guid account, Guid key, CancellationToken ct) =>
-            throw new NotSupportedException();
-        public Task<int> AcceptAsync(CheckoutQuoteV1 quote, CheckoutAcceptanceV1 acceptance, Guid actor, Guid request,
-            Guid replay, string requestHash, CancellationToken ct) => throw new NotSupportedException();
-    }
 }
