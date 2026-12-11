@@ -1,7 +1,8 @@
 import { execFile, spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
-import { access, cp, mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { createInterface } from 'node:readline';
 import { promisify } from 'node:util';
 import { test as base } from '@playwright/test';
@@ -10,7 +11,6 @@ const run = promisify(execFile);
 const repo = resolve(process.cwd(), '../../..');
 const fixtureProject = resolve(repo, 'tests/release/Intelibill.Onboarding.Fixture');
 const fixtureBin = resolve(fixtureProject, 'bin/Debug/net11.0');
-const frontendDist = resolve(process.cwd(), 'dist/INVENTORY');
 
 interface Snapshot {
   readonly sales: number;
@@ -26,6 +26,7 @@ interface OnboardingFixture {
   readonly origin: string;
   mailbox(email: string): Promise<{ challengeId: string; token: string }>;
   snapshot(shopId: string): Promise<Snapshot>;
+  enableOfflineAuthority(shopId: string): Promise<void>;
 }
 
 function launch(executable: string, args: string[], env = process.env, cwd = repo) {
@@ -81,9 +82,6 @@ async function stop(child: ChildProcessWithoutNullStreams, message?: string): Pr
 }
 
 async function withOnboardingFixture(use: (fixture: OnboardingFixture) => Promise<void>): Promise<void> {
-  await access(resolve(frontendDist, 'server/server.mjs')).catch(() => {
-    throw new Error('The production bundle is missing. Run bun run build before audit:ui:onboarding.');
-  });
   await run('docker', ['info', '--format', '{{.ServerVersion}}']).catch(() => {
     throw new Error('audit:ui:onboarding requires a running Docker engine for its isolated PostgreSQL database.');
   });
@@ -100,9 +98,22 @@ async function withOnboardingFixture(use: (fixture: OnboardingFixture) => Promis
   };
 
   try {
-    const { origin: apiOrigin } = await reply<{ origin: string }>();
-    await cp(frontendDist, webRoot, { recursive: true });
-    web = launch(process.execPath, [resolve(webRoot, 'server/server.mjs')], {
+    const { origin: apiOrigin, keyId, publicKey } = await reply<{ origin: string; keyId: string; publicKey: string }>();
+    const pins = JSON.stringify({ [keyId]: publicKey });
+    await run('bun', ['x', 'ng', 'build', '--output-path', webRoot, '--define', `IB_OFFLINE_PERMIT_PUBLIC_KEYS=${pins}`], {
+      cwd: process.cwd(), timeout: 120_000,
+    });
+    const workerScript = pathToFileURL(resolve(process.cwd(), 'scripts/finalize-service-worker.mjs')).href;
+    await run(process.execPath, [
+      '--input-type=module', '-e',
+      `import { finalizeServiceWorker, writeOfflinePackManifests } from ${JSON.stringify(workerScript)};
+` +
+        'finalizeServiceWorker(process.argv[1]); writeOfflinePackManifests(process.argv[1]);',
+      resolve(webRoot, 'browser'),
+    ]);
+    const server = resolve(webRoot, 'server/server.mjs');
+    await run('bun', ['build', 'src/server.ts', '--target=node', `--outfile=${server}`], { cwd: process.cwd() });
+    web = launch(process.execPath, [server], {
       ...process.env, API_ORIGIN: apiOrigin, PORT: '0', WEB_BIND_HOST: '127.0.0.1',
     });
     const port = await web.next(/^Web server listening on http:\/\/localhost:(\d+)$/, 10_000);
@@ -110,6 +121,7 @@ async function withOnboardingFixture(use: (fixture: OnboardingFixture) => Promis
       origin: `http://127.0.0.1:${port}`,
       mailbox: (email) => reply({ command: 'mailbox', email }),
       snapshot: (shopId) => reply({ command: 'snapshot', shopId }),
+      enableOfflineAuthority: async (shopId) => { await reply({ command: 'enable-offline-authority', shopId }); },
     });
   } finally {
     if (web) await stop(web.child);
@@ -119,7 +131,7 @@ async function withOnboardingFixture(use: (fixture: OnboardingFixture) => Promis
 }
 
 export const test = base.extend<{}, { onboarding: OnboardingFixture }>({
-  onboarding: [async ({}, use) => withOnboardingFixture(use), { scope: 'worker', timeout: 180_000 }],
+  onboarding: [async ({}, use) => withOnboardingFixture(use), { scope: 'worker', timeout: 240_000 }],
 });
 
 export { expect, type Page } from '@playwright/test';

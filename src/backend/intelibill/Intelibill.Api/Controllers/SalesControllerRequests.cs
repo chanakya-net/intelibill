@@ -65,7 +65,8 @@ public sealed record OfflineSaleSyncRequest(
     IReadOnlyList<TenderLine>? TenderLines = null,
     DateOnly? TillBusinessDate = null,
     Guid? TillCashierId = null,
-    FrozenLicenceEvidence? LicenceEvidence = null);
+    FrozenLicenceEvidence? LicenceEvidence = null,
+    FrozenOfflineReceipt? FrozenReceipt = null);
 
 public sealed record OfflineSaleSyncLineRequest(
     string Barcode,
@@ -89,7 +90,9 @@ public sealed record OfflineSaleSyncLineRequest(
     InstantDiscountType ItemDiscountOverrideType,
     decimal ItemDiscountOverrideValue,
     string? HsnCode,
-    OfflineExpiryLineEvidenceRequest? ExpiryEvidence = null);
+    OfflineExpiryLineEvidenceRequest? ExpiryEvidence = null,
+    string? LineType = null,
+    Guid? ServiceId = null);
 
 /// <summary>Incomplete client proof is retained for review instead of rejected by implicit MVC required validation.</summary>
 public sealed record OfflineExpiryLineEvidenceRequest(Guid EvidenceId, long CatalogVersion, long PolicyVersion,

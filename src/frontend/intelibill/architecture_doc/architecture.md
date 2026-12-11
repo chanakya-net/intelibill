@@ -271,5 +271,13 @@ keep the entry unavailable; a failed capability read can be retried. The API mus
 
 Checkout uses the resolved `salesGstMode` from active-shop details to hide GST controls only in
 online `NoGst` mode. A pending, failed or stale shop read cannot enable that mode. The cart keeps
-stored line inputs for checkout and offline pricing. A4 and thermal views use the receipt type and
+stored line inputs for checkout. A4 and thermal views use the receipt type and
 seller regime in the document snapshot so reprints keep the original treatment after a profile change.
+
+### Offline checkout GST mode
+
+Offline preview checks the signed permit against the active owner, lease and usable snapshot. Finalization makes
+the decision again under the device issuance lock and uses the selected quantities, discounts and captured
+catalogue prices. The unregistered rule sets the line tax rate and tax-included flag to zero and false before
+money calculations, and omits HSN/SAC. Finalization validates the document before claiming the number. A retry
+with the same checkout ID reads the durable queued receipt. Printing and sync read its frozen document and prices.

@@ -1,5 +1,7 @@
 import { ShopContextService } from '../../../core/context/shop-context.service';
 import 'fake-indexeddb/auto';
+import { OfflineIssuanceLock } from '../../../core/storage/offline-issuance-lock';
+import { OfflineIssuanceAuthorityService, type OfflineIssuanceGrant } from './offline-issuance-authority.service';
 import { signal } from '@angular/core';
 import { NewSalePageOfflineFlowService } from '../pages/new-sale-page.offline-flow.service';
 import { expiryStatusKey } from '../../expiry/services/expiry-policy-evaluator';
@@ -24,7 +26,6 @@ import { OfflineSalesSnapshotIndexedDbService } from '../../../core/storage/offl
 import { OfflineSaleFinalizationService } from './offline-sale-finalization.service';
 import { OfflineSalesQueueSyncService } from './offline-sales-queue-sync.service';
 import {
-  OfflineSubmitRequest,
   OfflineSaleSubmitResult,
   OfflineSaleStateService,
 } from './offline-sale-state.service';
@@ -81,8 +82,9 @@ describe('OfflineSaleStateService', () => {
     };
   }
 
-  function buildSubmitPayload(customerId: string | null): OfflineSubmitRequest {
+  function buildSubmitPayload(customerId: string | null) {
     return {
+      clientSaleId: crypto.randomUUID(),
       paymentMethod: 1,
       paidAmount: 100,
       dueAmount: 0,
@@ -91,7 +93,7 @@ describe('OfflineSaleStateService', () => {
       customerName: 'Alice',
       customerPhone: '9999999999',
       selectedCustomerId: customerId,
-      saleDiscountType: 0,
+      saleDiscountType: 0 as const,
       saleDiscountValue: 0,
       lines: [
         {
@@ -107,12 +109,22 @@ describe('OfflineSaleStateService', () => {
           costPrice: 80,
           taxRatePercent: 0,
           taxIncluded: false,
-          itemDiscount: { type: 0, value: 0 },
+          itemDiscount: { type: 0 as const, value: 0 },
           hsnCode: null,
         },
       ],
     };
   }
+
+  const previewPermission = {
+    ok: true,
+    lease: { nextNumber: 1, rangeEnd: 5, sellerProfile: { seller: { taxRegime: 'Regular' } } },
+  } as OfflineIssuanceGrant;
+  const authority = {
+    capture: vi.fn(),
+    authorize: vi.fn<OfflineIssuanceAuthorityService['authorize']>(),
+    refusalNow: vi.fn<OfflineIssuanceAuthorityService['refusalNow']>(),
+  };
 
   const leaseDb = { loadLease: vi.fn<InvoiceLeaseIndexedDbService['loadLease']>() };
 
@@ -121,6 +133,11 @@ describe('OfflineSaleStateService', () => {
       providers: [
         ...disabledTillProviders(),
         OfflineSaleStateService,
+        { provide: OfflineIssuanceAuthorityService, useValue: authority },
+        {
+          provide: OfflineIssuanceLock,
+          useValue: { runExclusive: async (_shop: string, work: () => Promise<unknown>) => ({ acquired: true, value: await work() }) },
+        },
         { provide: AuthService, useValue: authService },
         { provide: OfflineSalesDeviceSettingsStorage, useValue: settingsStorage },
         { provide: OfflineSalesSnapshotIndexedDbService, useValue: snapshotDb },
@@ -162,6 +179,11 @@ describe('OfflineSaleStateService', () => {
       totalVisible: 1,
     });
     vi.clearAllMocks();
+    authority.capture.mockReturnValue({ shopId: 'shop-1' });
+    authority.authorize.mockResolvedValue(previewPermission);
+    authority.refusalNow.mockReturnValue(null);
+    snapshotDb.getUsableServices.mockResolvedValue([]);
+    snapshotDb.getUsableDiscountRules.mockResolvedValue([]);
     leaseDb.loadLease.mockResolvedValue({ sellerProfile: { seriesCode: 'A' } } as never);
   });
 
@@ -171,6 +193,7 @@ describe('OfflineSaleStateService', () => {
       isSearchingBatches: signal(false),
       batchSearchError: signal(''),
       availableBatches: signal<readonly AvailableBatchDto[]>([]),
+      availableSellables: signal([]),
       showBatchPicker: signal(false),
     };
     const search = (term: string) =>
@@ -365,6 +388,8 @@ describe('OfflineSaleStateService', () => {
   });
 
   it('offers midpoint-safe item ceilings consistent with issuance', async () => {
+    const [batch] = await snapshotDb.getUsableBatches('shop-1');
+    snapshotDb.getUsableBatches.mockResolvedValue([{ ...batch, salesPrice: 4, mrp: 4, costPrice: 2.01 }]);
     snapshotDb.getUsableDiscountRules.mockResolvedValue([]);
     const service = setup();
     const preview = await service.buildOfflinePreview(
@@ -405,7 +430,9 @@ describe('OfflineSaleStateService', () => {
     expect(preview!.lines[0].maxAllowedItemDiscountPercent).toBe(49.5);
   });
 
-  it('builds an offline preview from cart state', async () => {
+  it('builds the offline preview from the captured price and discounts', async () => {
+    const [batch] = await snapshotDb.getUsableBatches('shop-1');
+    snapshotDb.getUsableBatches.mockResolvedValue([{ ...batch, salesPrice: 100, mrp: 110, costPrice: 80 }]);
     snapshotDb.getUsableDiscountRules.mockResolvedValue([
       {
         ruleId: 'rule-1',

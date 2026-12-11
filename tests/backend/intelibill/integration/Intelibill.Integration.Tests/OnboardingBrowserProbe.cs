@@ -17,7 +17,8 @@ public static class OnboardingBrowserProbe
         const string sql = """
             SELECT jsonb_build_object(
               'sales', (SELECT count(*) FROM sales WHERE shop_id = @shop),
-              'saleDocuments', (SELECT jsonb_agg(jsonb_build_object('number', invoice_number, 'document', invoice_document) ORDER BY id)
+              'saleDocuments', (SELECT jsonb_agg(jsonb_build_object('number', invoice_number, 'document', invoice_document,
+                  'source', source, 'paidAmount', paid_amount, 'totalAmount', total_amount, 'totalTaxAmount', total_tax_amount) ORDER BY id)
                   FROM sales WHERE shop_id = @shop),
               'saleItems', (SELECT count(*) FROM sale_items WHERE shop_id = @shop),
               'sequences', (SELECT jsonb_agg(to_jsonb(t) ORDER BY t.id) FROM invoice_sequences t WHERE shop_id = @shop),

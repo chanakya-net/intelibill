@@ -6,14 +6,15 @@ using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
-var factory = new ApiWebApplicationFactory();
+using var offline = new OfflineReceiptBrowserHost();
+var factory = offline.CreateFactory();
 try
 {
     factory.UseKestrel(options => options.Listen(IPAddress.Loopback, 0));
     await factory.InitializeAsync();
     factory.StartServer();
     var origin = factory.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.Single();
-    Reply(new { origin });
+    Reply(new { origin, keyId = offline.KeyId, publicKey = offline.PublicKey });
 
     while (await Console.In.ReadLineAsync() is { } line)
     {
@@ -26,6 +27,10 @@ try
                 break;
             case "snapshot":
                 Reply(await OnboardingBrowserProbe.ReadSnapshotAsync(factory.MigratorConnectionString, request.GetProperty("shopId").GetGuid()));
+                break;
+            case "enable-offline-authority":
+                await offline.EnableOfflineAuthorityAsync(request.GetProperty("shopId").GetGuid());
+                Reply(new { enabled = true });
                 break;
             case "stop":
                 return;

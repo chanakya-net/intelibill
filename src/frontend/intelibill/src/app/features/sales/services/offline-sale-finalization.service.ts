@@ -1,18 +1,17 @@
-import { evaluateExpiry, shopBusinessDate } from '../../expiry/services/expiry-policy-evaluator';
-import { hasOfflineExpiryAuthority, isValidShopZone } from '../utils/offline-sales-snapshot.schema';
-import type { OfflineExpiryLineEvidence } from '../../expiry/services/expiry.models';
+import { isValidShopZone } from '../utils/offline-sales-snapshot.schema';
 import { Injectable, inject } from '@angular/core';
 
 import { AuthService } from '../../../core/auth/auth.service';
 import { ShopContextService } from '../../../core/context/shop-context.service';
 import {
   InvoiceLeaseIndexedDbService,
-  type InvoiceLeaseSnapshot,
   type InvoiceNumberClaim,
 } from '../../../core/storage/invoice-lease-indexeddb.service';
 import { OfflineIssuanceLock } from '../../../core/storage/offline-issuance-lock';
 import {
   OfflineIssuanceAuthorityService,
+  leasedSalesGstMode,
+  type OfflineIssuanceGrant,
   type OfflineIssuanceInvocation,
   type OfflineIssuanceQuestion,
   type OfflineIssuanceRefusal,
@@ -20,75 +19,29 @@ import {
 import {
   OfflineSalesSnapshotIndexedDbService,
   type OfflineSellableBatchSnapshot,
-  type OfflineSellableServiceSnapshot,
+  type OfflineUsableSnapshotInfo,
 } from '../../../core/storage/offline-sales-snapshot-indexeddb.service';
-import { buildOfflineInvoiceDocument, fiscalYearStartOf } from './offline-invoice-document.builder';
+import { buildOfflineInvoiceDocument, fiscalYearStartOf, type OfflineInvoiceDocumentDraft } from './offline-invoice-document.builder';
 import { evaluateOfflineSaleEconomics } from './offline-sale-economics';
-import { calculateOfflineFrozenSale } from './offline-sale-pricing-calculator';
+import { readOfflineSaleCatalog } from './offline-sale-catalog';
+import { prepareInventory, pricePreparedSale } from './offline-sale-preparation';
+import type { FinalizeFailure, OfflineFinalizeRequest, OfflineFinalizeResult } from './offline-sale-finalization.types';
+export type { OfflineFinalizeRequest, OfflineFinalizeResult } from './offline-sale-finalization.types';
+import { MONEY_SCALE, toScaled } from './offline-money.math';
 import {
   OfflineFrozenSalePricing,
-  OfflineSalePricingInput,
-  OfflineSalePricingLineInput,
   OfflineQueuedSalePayload,
 } from './offline-sale-core.types';
 import { OfflineQueueWriteRefusedError, OfflineSalesQueueIndexedDbService } from './offline-sales-queue-indexeddb.service';
 import { OfflineSalesShadowStockIndexedDbService } from './offline-sales-shadow-stock-indexeddb.service';
-import { fitsQuantityScale, normalizeQuantity } from '../../../shared/quantity/quantity-input';
-import { QUANTITY_SCALE_MAX } from '../../../shared/quantity/quantity-units';
 
-export interface OfflineFinalizeRequest {
-  readonly expectedEpoch?: number;
-  readonly expectedSessionId?: string | null;
-  readonly tillEvidence?: Pick<
-    OfflineQueuedSalePayload,
-    'till' | 'tenderLines' | 'tillBusinessDate' | 'tillCashierId'
-  >;
-  readonly shopId: string;
-  readonly deviceId: string;
-  readonly fiscalYear: string;
-  readonly pricingInput: OfflineSalePricingInput;
-  readonly maxSnapshotAgeMs: number;
+interface OfflinePreparedSale {
+  readonly ok: true;
+  readonly pricing: OfflineFrozenSalePricing;
+  readonly document: OfflineInvoiceDocumentDraft;
+  readonly batches: ReadonlyMap<string, OfflineSellableBatchSnapshot>;
+  readonly requestedByBatch: ReadonlyMap<string, number>;
 }
-
-export type OfflineFinalizeFailureReason =
-  /** Offline permission: forged, missing or out-of-scope permit; outside its signed window; clocks not trustworthy. */
-  | OfflineIssuanceRefusal
-  | 'EXPIRY_REFRESH_REQUIRED'
-  | 'EXPIRY_BLOCKED'
-  | 'EXPIRY_ONLINE_APPROVAL_REQUIRED'
-  | 'TILL_CONTEXT_INVALID'
-  | 'BELOW_RECORDED_COST'
-  | 'SNAPSHOT_STALE'
-  | 'MISSING_CATALOG_ITEM'
-  | 'INSUFFICIENT_SHADOW_STOCK'
-  | 'MISSING_DUE_CUSTOMER'
-  | 'INVOICE_UNAVAILABLE'
-  | 'INVALID_AMOUNT'
-  /** The lease predates offline documents: the device must be enabled again online before it issues. */
-  | 'SELLER_PROFILE_UNAVAILABLE'
-  /** The sale cannot be issued as a GST document (the server's Invoice.* code says why). */
-  | 'DOCUMENT_UNAVAILABLE'
-  /** The selected customer is not in the offline snapshot, so the device cannot print their particulars. */
-  | 'CUSTOMER_UNAVAILABLE'
-  /**
-   * A quantity needs more decimals than the snapshot's unit allows: a batch from a snapshot taken before units sells
-   * whole units only until the snapshot is refreshed online.
-   */
-  | 'QUANTITY_PRECISION_EXCEEDED';
-
-export type OfflineFinalizeResult =
-  | {
-      readonly ok: true;
-      readonly payload: OfflineQueuedSalePayload;
-      readonly remainingInvoiceCount: number;
-    }
-  | {
-      readonly ok: false;
-      readonly reason: OfflineFinalizeFailureReason;
-      readonly errorCode?: string;
-      /** With `OFFLINE_PERMIT_EXPIRED`: the verified, in-scope signed deadline to reconnect by. */
-      readonly reconnectBy?: string;
-    };
 
 @Injectable({ providedIn: 'root' })
 export class OfflineSaleFinalizationService {
@@ -127,21 +80,13 @@ export class OfflineSaleFinalizationService {
     detached: AbortSignal,
   ): Promise<OfflineFinalizeResult> {
     const owner = this.auth.session();
-    const issuedByUserId = owner?.user.id || null;
-    const ownerShopId = owner?.activeShopId ?? null;
     const frozenTill = structuredClone(request.tillEvidence ?? {});
-    const hasTillFields = Object.keys(frozenTill).length > 0;
-    if (
-      hasTillFields &&
-      (!frozenTill.till ||
-        !frozenTill.tenderLines ||
-        !frozenTill.tillBusinessDate ||
-        !issuedByUserId ||
-        frozenTill.tillCashierId !== issuedByUserId ||
-        ownerShopId !== request.shopId)
-    )
+    if (Object.keys(frozenTill).length > 0 &&
+      (!frozenTill.till || !frozenTill.tenderLines || !frozenTill.tillBusinessDate ||
+        !owner?.user.id || frozenTill.tillCashierId !== owner.user.id || owner.activeShopId !== request.shopId)) {
       return { ok: false, reason: 'TILL_CONTEXT_INVALID' };
-    if (!issuedByUserId || ownerShopId !== request.shopId) return { ok: false, reason: 'EXPIRY_REFRESH_REQUIRED' };
+    }
+    if (!owner?.user.id || owner.activeShopId !== request.shopId) return { ok: false, reason: 'EXPIRY_REFRESH_REQUIRED' };
     if (
       !invocation || detached.aborted || !this.authority.isCurrent(invocation) ||
       (request.expectedEpoch !== undefined && request.expectedEpoch !== invocation.epoch) ||
@@ -149,7 +94,23 @@ export class OfflineSaleFinalizationService {
     ) {
       return { ok: false, reason: 'OFFLINE_PERMIT_INVALID' };
     }
-    const snapshot = await this.snapshotDb.getUsableSnapshotInfo(request.shopId);
+
+    const { shopId, deviceId, fiscalYear, clientSaleId } = request;
+    let queued;
+    try {
+      queued = await this.queueDb.getQueuedSale(shopId, deviceId, clientSaleId);
+    } catch {
+      return { ok: false, reason: 'INVOICE_UNAVAILABLE' };
+    }
+    if (detached.aborted || !this.authority.isCurrent(invocation)) return { ok: false, reason: 'OFFLINE_PERMIT_INVALID' };
+    if (queued) {
+      if (queued.payload.issuedByUserId !== invocation.userId) return { ok: false, reason: 'OFFLINE_PERMIT_INVALID' };
+      const lease = await this.leaseDb.loadLease(shopId, deviceId, fiscalYear);
+      if (!this.authority.isCurrent(invocation)) return { ok: false, reason: 'OFFLINE_PERMIT_INVALID' };
+      return { ok: true, payload: queued.payload, remainingInvoiceCount: lease?.remainingCount ?? 0 };
+    }
+
+    const snapshot = await this.snapshotDb.getUsableSnapshotInfo(shopId);
     if (!snapshot?.completedAt) return { ok: false, reason: 'SNAPSHOT_STALE' };
 
     const snapshotAgeMs = Date.now() - Date.parse(snapshot.completedAt);
@@ -173,186 +134,84 @@ export class OfflineSaleFinalizationService {
     const permission = await this.authority.authorize(invocation, question);
     if (!permission.ok) return this.permissionRefusal(permission);
 
-    const businessDate = shopBusinessDate(request.pricingInput.soldAt, snapshot.businessTimeZoneId);
-    const expiryProofs = new Map<string, OfflineExpiryLineEvidence>();
-    const batches = await this.snapshotDb.getUsableBatches(request.shopId);
-    const byBatchId = new Map(batches.map((batch) => [batch.batchId, batch]));
+    const prepared = await this.prepareSale(request, permission, snapshot);
+    if (!prepared.ok) return prepared;
 
-    const services = await this.snapshotDb.getUsableServices(request.shopId);
-    const byServiceId = new Map(services.map((svc) => [svc.serviceId, svc]));
+    return this.commitPreparedSale(request, invocation, permission, question, prepared, frozenTill, detached);
+  }
 
-    const requestedByBatch = new Map<string, number>();
-    for (const line of request.pricingInput.lines) {
-      if (line.lineType === 'service') continue;
-      const batch = byBatchId.get(line.inventoryBatchId);
-      if (!batch) return { ok: false, reason: 'MISSING_CATALOG_ITEM' };
-      if (!hasOfflineExpiryAuthority(batch, snapshot.catalogVersion)) return { ok: false, reason: 'EXPIRY_REFRESH_REQUIRED' };
-      const issueInstant = Date.parse(request.pricingInput.soldAt);
-      if (!Number.isFinite(issueInstant) || issueInstant < Date.parse(batch.expiryCapturedAt!) || issueInstant > Date.parse(batch.expiryEvidenceExpiresAt!))
-        return { ok: false, reason: 'EXPIRY_REFRESH_REQUIRED' };
-      const decision = evaluateExpiry({ batchId: batch.batchId, itemId: batch.itemId, expiryDate: batch.expiryDate,
-        manufacturingDate: batch.manufacturingDate, physicalQuantity: batch.physicalQuantity!, quarantinedQuantity: batch.quarantinedQuantity!,
-        batchVersion: batch.batchVersion!, itemActive: true, isVoided: false }, batch.effectivePolicy!, snapshot.catalogVersion, businessDate);
-      if (!decision.allowed) return { ok: false, reason: 'EXPIRY_BLOCKED', errorCode: decision.reasonCode ?? undefined };
-      if (decision.requiresApproval) return { ok: false, reason: 'EXPIRY_ONLINE_APPROVAL_REQUIRED' };
-      expiryProofs.set(batch.batchId, { evidenceId: batch.expiryEvidenceId!, catalogVersion: snapshot.catalogVersion,
-        policyVersion: batch.effectivePolicy!.version, businessDate, expiryDate: batch.expiryDate ?? null, decisionCode: decision.reasonCode ?? 'Allowed' });
-      // A non-finite quantity is refused as an invalid amount when the sale is priced.
-      if (
-        Number.isFinite(line.quantity) &&
-        !fitsQuantityScale(line.quantity, batch.quantityScale ?? 0)
-      ) {
-        return { ok: false, reason: 'QUANTITY_PRECISION_EXCEEDED' };
-      }
-      // Lines of one batch add up exactly: 0.1 + 0.2 is 0.3, not 0.30000000000000004.
-      requestedByBatch.set(
-        line.inventoryBatchId,
-        normalizeQuantity(
-          (requestedByBatch.get(line.inventoryBatchId) ?? 0) + line.quantity,
-          QUANTITY_SCALE_MAX,
-        ),
-      );
-    }
-
-    for (const [inventoryBatchId, requestedQuantity] of requestedByBatch) {
-      const batch = byBatchId.get(inventoryBatchId);
-      if (!batch) return { ok: false, reason: 'MISSING_CATALOG_ITEM' };
-
-      const captured = batch.availableQuantity!;
-      const available = await this.shadowDb.getQuantity(request.shopId, request.deviceId, inventoryBatchId);
-      if (Math.min(available ?? captured, captured) < requestedQuantity) return { ok: false, reason: 'INSUFFICIENT_SHADOW_STOCK' };
-    }
-
-    for (const line of request.pricingInput.lines) {
-      if (line.lineType === 'service') {
-        if (!line.serviceId || !byServiceId.has(line.serviceId)) {
-          return { ok: false, reason: 'MISSING_CATALOG_ITEM' };
-        }
-      }
-    }
-
-    const pricingInputFromSnapshot: OfflineSalePricingInput = {
-      ...request.pricingInput,
-      lines: request.pricingInput.lines.map((line) => {
-        if (line.lineType === 'service') {
-          return this.buildServicePricingLine(line, byServiceId.get(line.serviceId!)!);
-        }
-        return this.buildSnapshotPricingLine(line, byBatchId.get(line.inventoryBatchId)!);
-      }),
-      rules: await this.snapshotDb.getUsableDiscountRules(request.shopId),
-    };
-
-    let priced: OfflineFrozenSalePricing;
-    try {
-      const withUnits = withDocumentUnits(calculateOfflineFrozenSale(pricingInputFromSnapshot), byBatchId, byServiceId);
-      priced = { ...withUnits, lines: withUnits.lines.map(line => line.lineType === 'service' ? line : { ...line, expiryEvidence: structuredClone(expiryProofs.get(line.inventoryBatchId)!) }) };
-    } catch (error) {
-      // A non-finite quantity, price or discount has no place in the integer contract; nothing is consumed yet.
-      if (error instanceof RangeError) return { ok: false, reason: 'INVALID_AMOUNT' };
-      throw error;
-    }
-
-    if (evaluateOfflineSaleEconomics(priced).belowCostLineIds.length > 0) {
-      return { ok: false, reason: 'BELOW_RECORDED_COST' };
-    }
-
-    const customerId = request.pricingInput.customerId;
-    const customer = customerId
-      ? ((await this.snapshotDb.getUsableCustomers(request.shopId)).find(
-          (c) => c.customerId === customerId,
-        ) ?? null)
-      : null;
-    if (priced.totals.dueAmount > 0 && !customer)
-      return { ok: false, reason: 'MISSING_DUE_CUSTOMER' };
-    // The server issues to the customer's own record on sync; a device that cannot see it would print a different
-    // buyer (perhaps a walk-in without the buyer's GSTIN) on the copy it hands over.
-    if (customerId && !customer) return { ok: false, reason: 'CUSTOMER_UNAVAILABLE' };
-
-    const clientSaleId = crypto.randomUUID();
-    const idempotencyKey = `offline-sale-${clientSaleId}`;
-
+  private async commitPreparedSale(
+    request: OfflineFinalizeRequest,
+    invocation: OfflineIssuanceInvocation,
+    permission: OfflineIssuanceGrant,
+    question: OfflineIssuanceQuestion,
+    prepared: OfflinePreparedSale,
+    frozenTill: NonNullable<OfflineFinalizeRequest['tillEvidence']>,
+    detached: AbortSignal,
+  ): Promise<OfflineFinalizeResult> {
+    const { shopId, deviceId, fiscalYear, clientSaleId } = request;
+    const { pricingInput } = request;
     const refusal = this.authority.refusalNow(invocation, permission, question.soldAt);
+    if (detached.aborted) return { ok: false, reason: 'OFFLINE_PERMIT_INVALID' };
     if (refusal) return this.permissionRefusal(refusal);
 
-    let invoiceNumber: string;
-    let consumedLeaseNextNumber: number;
-    let consumedLease: InvoiceLeaseSnapshot;
-    let remainingInvoiceCount = 0;
+    const claim = { leaseId: permission.lease.leaseId, number: permission.lease.nextNumber, clientSaleId };
+    let consumed: Awaited<ReturnType<InvoiceLeaseIndexedDbService['consumeNextInvoiceNumber']>>;
     try {
-      const consumed = await this.leaseDb.consumeNextInvoiceNumber(request.shopId, request.deviceId, request.fiscalYear, {
-        leaseId: permission.lease.leaseId,
-        nextNumber: permission.lease.nextNumber,
+      consumed = await this.leaseDb.consumeNextInvoiceNumber(shopId, deviceId, fiscalYear, {
+        leaseId: claim.leaseId,
+        nextNumber: claim.number,
         signedPermit: permission.signedPermit,
         clientSaleId,
       });
-      invoiceNumber = consumed.invoiceNumber;
-      consumedLeaseNextNumber = consumed.lease.nextNumber;
-      consumedLease = consumed.lease;
-      remainingInvoiceCount = consumed.remainingCount;
     } catch {
-      // Not found, expired, exhausted, or no longer the lease that was verified: nothing was taken.
       return { ok: false, reason: 'INVOICE_UNAVAILABLE' };
     }
-    const claim: InvoiceNumberClaim = {
-      leaseId: permission.lease.leaseId,
-      number: permission.lease.nextNumber,
-      clientSaleId,
-    };
-
-    // The document is frozen once, here, under the identity the lease froze: the server issues its own copy from the
-    // same profile on sync, and no later shop or customer edit reaches a reprint. A sale that cannot be issued gives
-    // its number back before anything is handed over.
-    const sellerProfile = consumedLease.sellerProfile;
-    const fiscalYearStart = fiscalYearStartOf(consumedLease.fiscalYear ?? request.fiscalYear);
-    if (!sellerProfile || fiscalYearStart === null) {
-      await this.releaseInvoiceNumber(request, consumedLeaseNextNumber, claim);
-      return { ok: false, reason: 'SELLER_PROFILE_UNAVAILABLE' };
-    }
-
-    const built = buildOfflineInvoiceDocument({
-      sellerProfile,
-      fiscalYearStart,
-      soldAt: request.pricingInput.soldAt,
-      customer,
-      customerName: request.pricingInput.customerName,
-      customerPhone: request.pricingInput.customerPhone,
-      pricing: priced,
-    });
-    if (!built.ok) {
-      await this.releaseInvoiceNumber(request, consumedLeaseNextNumber, claim);
-      return { ok: false, reason: 'DOCUMENT_UNAVAILABLE', errorCode: built.errorCode };
-    }
+    const { invoiceNumber, remainingCount } = consumed;
+    const consumedLeaseNextNumber = consumed.lease.nextNumber;
+    const idempotencyKey = `offline-sale-${clientSaleId}`;
 
     const payload: OfflineQueuedSalePayload = {
       ...frozenTill,
       clientSaleId,
       idempotencyKey,
-      shopId: request.shopId,
-      deviceId: request.deviceId,
+      shopId,
+      deviceId,
       invoiceNumber,
-      soldAt: request.pricingInput.soldAt,
-      pricing: priced,
-      paymentMethod: request.pricingInput.paymentMethod,
-      customerId: request.pricingInput.customerId,
-      customerName: request.pricingInput.customerName,
-      customerPhone: request.pricingInput.customerPhone,
-      issuedByUserId,
-      document: { ...built.draft, number: invoiceNumber },
+      soldAt: pricingInput.soldAt,
+      pricing: prepared.pricing,
+      paymentMethod: pricingInput.paymentMethod,
+      customerId: pricingInput.customerId,
+      customerName: pricingInput.customerName,
+      customerPhone: pricingInput.customerPhone,
+      issuedByUserId: invocation.userId,
+      document: { ...prepared.document, number: invoiceNumber },
+      ...(prepared.document.documentType === 'Receipt' ? { syncReceipt: true } : {}),
       licenceEvidence: permission.evidence,
     };
 
-    if (
-      (this.auth.session()?.user.id || null) !== issuedByUserId ||
-      (this.auth.session()?.activeShopId ?? null) !== ownerShopId
-    ) {
-      await this.releaseInvoiceNumber(request, consumedLeaseNextNumber, claim);
-      throw new Error('Offline invoice owner changed before persistence.');
-    }
+    const saved = await this.saveIssuedSale(request, invocation, permission, question, payload, claim, consumedLeaseNextNumber, detached);
+    if (saved) return saved;
 
+    // Once queued, this checkout always replays the row. A shadow write can never cause a second issue.
+    await this.updateShadowStock(request, prepared);
+    return { ok: true, payload, remainingInvoiceCount: remainingCount };
+  }
+
+  private async saveIssuedSale(
+    request: OfflineFinalizeRequest,
+    invocation: OfflineIssuanceInvocation,
+    permission: OfflineIssuanceGrant,
+    question: OfflineIssuanceQuestion,
+    payload: OfflineQueuedSalePayload,
+    claim: InvoiceNumberClaim,
+    consumedLeaseNextNumber: number,
+    detached: AbortSignal,
+  ): Promise<FinalizeFailure | null> {
     // Second guard: everything is read and verified again, against the very lease the number came from.
     const current = await this.snapshotDb.getUsableSnapshotInfo(request.shopId);
     const recheck =
-      current?.snapshotId === snapshot.snapshotId && !detached.aborted
+      current?.snapshotId === question.snapshotId && !detached.aborted
         ? await this.authority.authorize(invocation, {
             ...question,
             expected: {
@@ -373,10 +232,10 @@ export class OfflineSaleFinalizationService {
         {
           shopId: request.shopId,
           deviceId: request.deviceId,
-          clientSaleId,
-          idempotencyKey,
-          invoiceNumber,
-          soldAt: request.pricingInput.soldAt,
+          clientSaleId: payload.clientSaleId,
+          idempotencyKey: payload.idempotencyKey,
+          invoiceNumber: payload.invoiceNumber,
+          soldAt: payload.soldAt,
           payload,
         },
         {
@@ -396,24 +255,71 @@ export class OfflineSaleFinalizationService {
       throw error;
     }
 
-    // The row is durable: the number is issued whatever happens next, so its claim is settled before anything else.
-    // A claim that cannot be cleared now is settled, cursor untouched, before the next number is taken.
-    await this.leaseDb.settleClaim(request.shopId, request.deviceId, request.fiscalYear, clientSaleId).catch(() => undefined);
+    // The number is issued once the row is durable, even if the claim cannot be cleared now.
+    await this.leaseDb.settleClaim(request.shopId, request.deviceId, request.fiscalYear, claim.clientSaleId).catch(() => undefined);
+    return null;
+  }
 
-    for (const batchId of requestedByBatch.keys()) {
-      await this.shadowDb.ensureQuantity(request.shopId, request.deviceId, batchId, byBatchId.get(batchId)!.availableQuantity!);
+  private async updateShadowStock(request: OfflineFinalizeRequest, prepared: OfflinePreparedSale): Promise<void> {
+    for (const batchId of prepared.requestedByBatch.keys()) {
+      const batch = prepared.batches.get(batchId);
+      if (!batch || batch.availableQuantity == null) continue;
+      await this.shadowDb.ensureQuantity(request.shopId, request.deviceId, batchId, batch.availableQuantity);
     }
-    for (const line of request.pricingInput.lines) {
+    for (const line of prepared.pricing.lines) {
       if (line.lineType === 'service') continue;
-      await this.shadowDb.reduceQuantity(
-        request.shopId,
-        request.deviceId,
-        line.inventoryBatchId,
-        line.quantity,
-      );
+      await this.shadowDb.reduceQuantity(request.shopId, request.deviceId, line.inventoryBatchId, line.quantity);
     }
+  }
 
-    return { ok: true, payload, remainingInvoiceCount };
+  private async prepareSale(
+    request: OfflineFinalizeRequest,
+    permission: OfflineIssuanceGrant,
+    snapshot: OfflineUsableSnapshotInfo,
+  ): Promise<OfflinePreparedSale | FinalizeFailure> {
+    const { pricingInput, shopId } = request;
+    const sellerProfile = permission.lease.sellerProfile;
+    const mode = leasedSalesGstMode(permission.lease);
+    const fiscalYearStart = fiscalYearStartOf(permission.lease.fiscalYear);
+    if (!sellerProfile || !mode || fiscalYearStart === null) return { ok: false, reason: 'SELLER_PROFILE_UNAVAILABLE' };
+
+    const catalog = await readOfflineSaleCatalog(this.snapshotDb, shopId);
+    const inventory = await prepareInventory(request, snapshot, catalog, this.shadowDb);
+    if (!inventory.ok) return inventory;
+
+    let pricing: OfflineFrozenSalePricing;
+    try {
+      pricing = pricePreparedSale(pricingInput, catalog, inventory.expiryProofs, mode);
+      if (mode === 'NoGst' && (
+        toScaled(request.quotedTotal, MONEY_SCALE) !== toScaled(pricing.totals.grandTotal, MONEY_SCALE) ||
+        pricing.totals.paidAmount > pricing.totals.grandTotal
+      )) {
+        return { ok: false, reason: 'PAYMENT_TOTAL_CHANGED' };
+      }
+    } catch (error) {
+      if (error instanceof RangeError) return { ok: false, reason: 'INVALID_AMOUNT' };
+      throw error;
+    }
+    if (evaluateOfflineSaleEconomics(pricing).belowCostLineIds.length > 0) return { ok: false, reason: 'BELOW_RECORDED_COST' };
+
+    const customer = pricingInput.customerId
+      ? (await this.snapshotDb.getUsableCustomers(shopId)).find(c => c.customerId === pricingInput.customerId) ?? null
+      : null;
+    if (pricing.totals.dueAmount > 0 && !customer) return { ok: false, reason: 'MISSING_DUE_CUSTOMER' };
+    if (pricingInput.customerId && !customer) return { ok: false, reason: 'CUSTOMER_UNAVAILABLE' };
+
+    const document = buildOfflineInvoiceDocument({
+      sellerProfile,
+      fiscalYearStart,
+      soldAt: pricingInput.soldAt,
+      businessDate: mode === 'NoGst' ? inventory.businessDate : undefined,
+      customer,
+      customerName: pricingInput.customerName,
+      customerPhone: pricingInput.customerPhone,
+      pricing,
+    });
+    if (!document.ok) return { ok: false, reason: 'DOCUMENT_UNAVAILABLE', errorCode: document.errorCode };
+    return { ok: true, pricing, document: document.draft, batches: catalog.batches, requestedByBatch: inventory.requestedByBatch };
   }
 
   /** Gives back exactly the number this sale took: same lease, same cursor, same claim. Anything else stays. */
@@ -451,82 +357,10 @@ export class OfflineSaleFinalizationService {
   private permissionRefusal(decision: {
     readonly reason: OfflineIssuanceRefusal;
     readonly validUntil?: string;
-  }): OfflineFinalizeResult {
+  }): FinalizeFailure {
     return decision.validUntil
       ? { ok: false, reason: decision.reason, reconnectBy: decision.validUntil }
       : { ok: false, reason: decision.reason };
   }
 
-  private buildServicePricingLine(
-    line: OfflineSalePricingLineInput,
-    service: OfflineSellableServiceSnapshot,
-  ): OfflineSalePricingLineInput {
-    return {
-      clientLineId: line.clientLineId,
-      inventoryBatchId: line.serviceId ?? line.inventoryBatchId,
-      itemId: service.serviceId,
-      barcode: service.code ?? service.serviceId,
-      itemName: service.name,
-      batchNumber: '',
-      quantity: line.quantity,
-      salesPrice: service.price,
-      mrp: 0,
-      costPrice: 0,
-      taxRatePercent: service.taxRatePercent,
-      taxIncluded: service.taxIncluded,
-      itemDiscount: line.itemDiscount,
-      hsnCode: service.hsnCode ?? null,
-      lineType: 'service',
-      serviceId: service.serviceId,
-    };
-  }
-
-  private buildSnapshotPricingLine(
-    line: OfflineSalePricingLineInput,
-    batch: OfflineSellableBatchSnapshot,
-  ): OfflineSalePricingLineInput {
-    return {
-      clientLineId: line.clientLineId,
-      inventoryBatchId: line.inventoryBatchId,
-      itemId: batch.itemId,
-      barcode: batch.barcode,
-      itemName: batch.itemName,
-      batchNumber: batch.batchNumber,
-      quantity: line.quantity,
-      salesPrice: batch.salesPrice,
-      mrp: batch.mrp,
-      costPrice: batch.costPrice,
-      taxRatePercent: batch.taxRatePercent,
-      taxIncluded: batch.taxIncluded,
-      itemDiscount: line.itemDiscount,
-      hsnCode: batch.hsnCode ?? null,
-    };
-  }
-}
-
-/**
- * Freezes on each goods line the unit its document prints, from the snapshot like every other catalog value of the
- * line; a batch from a snapshot taken before units prints NOS.
- */
-function withDocumentUnits(
-  pricing: OfflineFrozenSalePricing,
-  byBatchId: ReadonlyMap<string, OfflineSellableBatchSnapshot>,
-  byServiceId: ReadonlyMap<string, OfflineSellableServiceSnapshot>,
-): OfflineFrozenSalePricing {
-  return {
-    ...pricing,
-    lines: pricing.lines.map((line) => {
-      if (line.lineType === 'service') {
-        const service = line.serviceId ? byServiceId.get(line.serviceId) : undefined;
-        return { ...line, supplyClass: service?.supplyClass ?? 'Taxable' };
-      }
-
-      const batch = byBatchId.get(line.inventoryBatchId);
-      return {
-        ...line,
-        documentUnit: batch?.documentUnit ?? 'NOS',
-        supplyClass: batch?.supplyClass ?? 'Taxable',
-      };
-    }),
-  };
 }

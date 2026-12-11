@@ -34,6 +34,7 @@ import {
   OfflineFinalizeRequest,
   OfflineSaleFinalizationService,
 } from './offline-sale-finalization.service';
+import { buildSyncRequestFromQueuedSale } from '../utils/offline-sale-sync.mapper';
 import { mapOfflineQueuedSaleToSaleDto } from './offline-sale-invoice.mapper';
 import type { InvoiceSellerProfile } from './sale.models';
 import { OfflineQueueWriteRefusedError, OfflineSalesQueueIndexedDbService } from './offline-sales-queue-indexeddb.service';
@@ -52,6 +53,11 @@ describe('OfflineSaleFinalizationService', () => {
     },
     eInvoiceStatus: 'BelowThreshold',
     seriesCode: 'A',
+  };
+
+  const receiptSeller: InvoiceSellerProfile = {
+    ...sellerA,
+    seller: { ...sellerA.seller, taxRegime: 'Unregistered', gstin: null },
   };
 
   let signer: PermitSigner;
@@ -181,6 +187,64 @@ describe('OfflineSaleFinalizationService', () => {
     expect(shadowDb.reduceQuantity).toHaveBeenCalledTimes(1);
   });
 
+  it.each([true, false])('issues and replays the same discounted receipt with a historical tax-included flag of %s', async taxIncluded => {
+    const { service, snapshotDb, queueDb, leaseDb, shadowDb } = setup(PERMIT_USER_ID, receiptSeller);
+    snapshotDb.getUsableBatches.mockResolvedValue([{ ...makeBatchSnapshot(), taxRatePercent: 18, taxIncluded, hsnCode: null }]);
+    queueDb.savePendingSale.mockImplementation(async record => {
+      queueDb.getQueuedSale.mockResolvedValue(structuredClone(record));
+    });
+
+    const base = makeRequest();
+    const request: OfflineFinalizeRequest = {
+      ...base,
+      quotedTotal: 90,
+      pricingInput: { ...base.pricingInput, paidAmount: 90, saleDiscount: { type: 2, value: 10 } },
+    };
+    const result = await service.finalizeAndQueue(request);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+
+    snapshotDb.getUsableSnapshotInfo.mockResolvedValue(null);
+    const retry = await service.finalizeAndQueue({
+      ...request,
+      quotedTotal: 100,
+      pricingInput: { ...request.pricingInput, soldAt: new Date(Date.now() + 1_000).toISOString(), paidAmount: 100 },
+    });
+    expect(retry).toEqual(result);
+    expect(leaseDb.consumeNextInvoiceNumber).toHaveBeenCalledTimes(1);
+    expect(queueDb.savePendingSale).toHaveBeenCalledTimes(1);
+    expect(shadowDb.reduceQuantity).toHaveBeenCalledTimes(1);
+    const { payload } = result;
+    expect(payload.document).toMatchObject({
+      seller: receiptSeller.seller,
+      documentType: 'Receipt',
+      number: payload.invoiceNumber,
+      issuedAt: request.pricingInput.soldAt,
+      totals: { invoiceTotal: 90, totalTax: 0 },
+      lines: [{ quantity: 1, hsnOrSac: null, taxComponents: [], lineTotal: 90 }],
+    });
+    expect(buildSyncRequestFromQueuedSale(await queueDb.getQueuedSale(request.shopId, request.deviceId, request.clientSaleId)))
+      .toMatchObject({
+        invoiceNumber: payload.invoiceNumber, soldAt: payload.soldAt, paidAmount: 90, totalAmount: 90, totalTaxAmount: 0,
+        frozenReceipt: { buyer: payload.document?.buyer },
+        items: [{ quantity: 1, taxRatePercent: 0, hsnCode: null }],
+      });
+  });
+
+  it('refuses a tender quoted at the old taxed amount before claiming a receipt number', async () => {
+    const { service, leaseDb, queueDb, snapshotDb } = setup(PERMIT_USER_ID, receiptSeller);
+    snapshotDb.getUsableBatches.mockResolvedValue([{ ...makeBatchSnapshot(), taxRatePercent: 18 }]);
+    const base = makeRequest();
+    const result = await service.finalizeAndQueue({
+      ...base,
+      quotedTotal: 118,
+      pricingInput: { ...base.pricingInput, paidAmount: 118 },
+    });
+    expect(result).toEqual({ ok: false, reason: 'PAYMENT_TOTAL_CHANGED' });
+    expect(leaseDb.consumeNextInvoiceNumber).not.toHaveBeenCalled();
+    expect(queueDb.savePendingSale).not.toHaveBeenCalled();
+  });
+
   it('refuses a forged permit signature before consuming a number, queueing or reducing stock', async () => {
     const { service, leaseDb, queueDb, shadowDb, lease } = setup();
     // The only difference from the control above is the signature bytes of the stored token.
@@ -275,13 +339,12 @@ describe('OfflineSaleFinalizationService', () => {
       },
     ]);
     const base = makeRequest();
+    const staleLine = { ...base.pricingInput.lines[0], costPrice: 1, itemDiscount: { type: 2 as const, value: 10 } };
     const result = await service.finalizeAndQueue({
       ...base,
       pricingInput: {
         ...base.pricingInput,
-        lines: [
-          { ...base.pricingInput.lines[0], costPrice: 1, itemDiscount: { type: 2, value: 10 } },
-        ],
+        lines: [staleLine],
       },
     });
     expect(result).toEqual({ ok: false, reason: 'BELOW_RECORDED_COST' });
@@ -393,27 +456,23 @@ describe('OfflineSaleFinalizationService', () => {
       .mockReturnValueOnce('11111111-1111-4111-8111-111111111111');
     const { service, queueDb } = setup();
     const baseRequest = makeRequest();
+    const staleLine = {
+      ...baseRequest.pricingInput.lines[0],
+      clientLineId: 'client-line-1',
+      itemId: 'caller-item',
+      barcode: 'caller-barcode',
+      itemName: 'Caller item',
+      batchNumber: 'CALLER-BATCH',
+      salesPrice: 1,
+      mrp: 2,
+      costPrice: 3,
+      taxRatePercent: 99,
+      taxIncluded: true,
+      hsnCode: 'caller-hsn',
+    };
     const request: OfflineFinalizeRequest = {
       ...baseRequest,
-      pricingInput: {
-        ...baseRequest.pricingInput,
-        lines: [
-          {
-            ...baseRequest.pricingInput.lines[0],
-            clientLineId: 'client-line-1',
-            itemId: 'caller-item',
-            barcode: 'caller-barcode',
-            itemName: 'Caller item',
-            batchNumber: 'CALLER-BATCH',
-            salesPrice: 1,
-            mrp: 2,
-            costPrice: 3,
-            taxRatePercent: 99,
-            taxIncluded: true,
-            hsnCode: 'caller-hsn',
-          },
-        ],
-      },
+      pricingInput: { ...baseRequest.pricingInput, lines: [staleLine] },
     };
 
     const result = await service.finalizeAndQueue(request);
@@ -503,18 +562,12 @@ describe('OfflineSaleFinalizationService', () => {
     const result = await service.finalizeAndQueue(makeRequest());
 
     expect(result).toEqual({ ok: false, reason: 'SELLER_PROFILE_UNAVAILABLE' });
-    expect(leaseDb.rollbackConsumedInvoiceNumber).toHaveBeenCalledWith(
-      PERMIT_SHOP_ID,
-      'device-1',
-      '2026-27',
-      2,
-      { leaseId: PERMIT_LEASE_ID, number: 1, clientSaleId: expect.any(String) },
-    );
+    expect(leaseDb.consumeNextInvoiceNumber).not.toHaveBeenCalled();
     expect(queueDb.savePendingSale).not.toHaveBeenCalled();
     expect(shadowDb.reduceQuantity).not.toHaveBeenCalled();
   });
 
-  it('refuses_document_errors_and_rolls_back', async () => {
+  it('refuses document errors before claiming a number', async () => {
     const composition: InvoiceSellerProfile = {
       ...sellerA,
       seller: { ...sellerA.seller, taxRegime: 'Composition' },
@@ -529,13 +582,7 @@ describe('OfflineSaleFinalizationService', () => {
       reason: 'DOCUMENT_UNAVAILABLE',
       errorCode: 'Invoice.CompositionCannotCollectTax',
     });
-    expect(leaseDb.rollbackConsumedInvoiceNumber).toHaveBeenCalledWith(
-      PERMIT_SHOP_ID,
-      'device-1',
-      '2026-27',
-      2,
-      { leaseId: PERMIT_LEASE_ID, number: 1, clientSaleId: expect.any(String) },
-    );
+    expect(leaseDb.consumeNextInvoiceNumber).not.toHaveBeenCalled();
     expect(queueDb.savePendingSale).not.toHaveBeenCalled();
   });
 
@@ -1114,6 +1161,8 @@ describe('OfflineSaleFinalizationService', () => {
 
   function makeRequest(): OfflineFinalizeRequest {
     return {
+      clientSaleId: crypto.randomUUID(),
+      quotedTotal: 100,
       shopId: PERMIT_SHOP_ID,
       deviceId: 'device-1',
       fiscalYear: '2026-27',
@@ -1122,28 +1171,11 @@ describe('OfflineSaleFinalizationService', () => {
         soldAt: new Date().toISOString(),
         paymentMethod: 1,
         paidAmount: 100,
-        customerId: 'cust-1' as string | null,
-        customerName: 'A' as string | null,
-        customerPhone: '9999999999' as string | null,
-        saleDiscount: { type: 0 as const, value: 0 },
-        rules: [],
-        lines: [
-          {
-            inventoryBatchId: 'batch-1',
-            itemId: 'item-1',
-            barcode: '111',
-            itemName: 'A',
-            batchNumber: 'B1',
-            quantity: 1,
-            salesPrice: 100,
-            mrp: 100,
-            costPrice: 80,
-            taxRatePercent: 0,
-            taxIncluded: false,
-            itemDiscount: { type: 0 as const, value: 0 },
-            hsnCode: '0401' as string | null,
-          },
-        ],
+        customerId: 'cust-1',
+        customerName: 'A',
+        customerPhone: '9999999999',
+        saleDiscount: { type: 0, value: 0 },
+        lines: [{ inventoryBatchId: 'batch-1', quantity: 1, itemDiscount: { type: 0, value: 0 } }],
       },
     };
   }

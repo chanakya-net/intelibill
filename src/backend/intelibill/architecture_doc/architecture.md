@@ -309,6 +309,10 @@ the fact that an offline invoice has already been handed to a customer:
 - Nothing the device claims (issue time, issuer) is trusted on its own.
 - What cannot post cleanly becomes a review case for an owner or manager instead of being dropped.
 - Online and offline invoice numbers come from the same sequence, so they never overlap.
+- New unregistered receipts sync their original zero-GST arithmetic with the buyer and line particulars from the
+  device's issued copy. The server uses the original lease's seller profile, restores the document under the
+  original number, and replays the same submission on recovery. The optional particulars and service identity enter
+  the request digest only when present. Historical submissions keep their original digest and reconciliation rules.
 
 ## Integrations
 
@@ -520,6 +524,6 @@ access: membership, role and licence checks remain authoritative. Deploy the API
 Scoped shop details expose `salesGstMode` independently of GST Returns eligibility.
 Online preview and posting share one pricing mapping. A saved unregistered seller sets the
 effective sales rate to zero before discounts and rounding. Sale lines omit HSN/SAC and GST
-classification for those receipts. Catalogue data, purchase costs and offline issuance retain
-their own rules. Posting still captures the seller profile and checks issuance eligibility before
+classification for those receipts. Catalogue data and purchase costs keep their own rules. Offline issuance resolves the same final-price treatment
+from its leased seller profile. Posting still captures the seller profile and checks issuance eligibility before
 allocating a document number. Setup uses the same pricing rule to evaluate the sample without writes.

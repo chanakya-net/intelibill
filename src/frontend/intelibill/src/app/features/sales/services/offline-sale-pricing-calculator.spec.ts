@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import documentContract from '../../../../../../../../tests/contracts/offline-invoice-document-v3.json';
 import contract from '../../../../../../../../tests/contracts/offline-invoice-arithmetic-v1.json';
 import corpus from '../../../../../../../../tests/contracts/offline-invoice-arithmetic-v1-corpus.json';
 import type { OfflineSalePricingInput, OfflineSalePricingRuleInput } from './offline-sale-core.types';
@@ -531,5 +532,39 @@ describe('calculateOfflineFrozenSale', () => {
     expect(withSaleDiscount.totals.totalDiscount).toBe(62);
     expect(withSaleDiscount.totals.totalTax).toBe(97.53);
     expect(withSaleDiscount.totals.grandTotal).toBe(895.53);
+  });
+});
+
+describe('offline unregistered final-price receipts', () => {
+  const cases = documentContract.cases.filter(testCase => testCase.cataloguePrice !== undefined);
+
+  it.each(cases)('$name', testCase => {
+    const [line] = testCase.lines;
+    const amount = line.lineTotal;
+    const input = toPricingInput({
+      paidAmount: amount,
+      saleDiscount: { type: 2, value: line.discountAmount },
+      saleRule: null,
+      lines: [{
+        lineType: line.lineType === 'service' ? 'service' : 'goods',
+        quantity: line.quantity,
+        salesPrice: line.unitPrice,
+        taxRatePercent: testCase.cataloguePrice!.taxRatePercent,
+        taxIncluded: testCase.cataloguePrice!.taxIncluded,
+        itemDiscount: { type: 0, value: 0 },
+        batchRulePercentage: null,
+      }],
+    });
+
+    const priced = calculateOfflineFrozenSale(input, 'NoGst');
+    expect(priced.totals).toMatchObject({
+      totalBeforeDiscount: 100,
+      totalDiscount: line.discountAmount,
+      totalTax: 0,
+      grandTotal: amount,
+      paidAmount: amount,
+      dueAmount: 0,
+    });
+    expect(priced.lines[0]).toMatchObject({ hsnCode: null, taxIncluded: false, taxRatePercent: 0, taxAmount: 0, lineTotal: amount });
   });
 });

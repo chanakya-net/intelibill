@@ -20,6 +20,8 @@ import {
   toScaled,
 } from './offline-money.math';
 
+export type OfflineSalesGstMode = 'NoGst' | 'CatalogueGst';
+
 const money = (cents: bigint): number => fromScaled(cents, MONEY_SCALE);
 
 function applyDiscount(basis: bigint, type: number, value: number): bigint {
@@ -98,13 +100,17 @@ function calculateEffectiveSaleDiscount(type: number, value: number, eligibleSub
 // Prices a cart under calculation version 1. Inputs are normalised to the contract scales and frozen as normalised,
 // so the queued invoice carries exactly the numbers the server replays. A tax-inclusive line never totals more than
 // its shelf price.
-export function calculateOfflineFrozenSale(input: OfflineSalePricingInput): OfflineFrozenSalePricing {
+export function calculateOfflineFrozenSale(
+  input: OfflineSalePricingInput,
+  mode: OfflineSalesGstMode = 'CatalogueGst',
+): OfflineFrozenSalePricing {
+  const noGst = mode === 'NoGst';
   const eligibleRules = input.rules.filter((rule) => isRuleActive(rule, input.soldAt));
   const drafts = input.lines.map((line, index) => {
     const isService = line.lineType === 'service';
     const quantity = toScaled(Math.max(0, line.quantity), QUANTITY_SCALE);
     const salesPrice = toScaled(line.salesPrice, MONEY_SCALE);
-    const taxRate = toScaled(line.taxRatePercent, PERCENT_SCALE);
+    const taxRate = noGst ? 0n : toScaled(line.taxRatePercent, PERCENT_SCALE);
     const taxInclusive = line.taxIncluded && taxRate > 0n;
     const exactGross = salesPrice * quantity;
     const gross = roundDiv(exactGross, 1_000n);
@@ -190,8 +196,8 @@ export function calculateOfflineFrozenSale(input: OfflineSalePricingInput): Offl
       mrp: isService ? 0 : line.mrp,
       costPrice: isService ? 0 : line.costPrice,
       taxRatePercent: fromScaled(draft.taxRate, PERCENT_SCALE),
-      taxIncluded: line.taxIncluded,
-      hsnCode: line.hsnCode,
+      taxIncluded: !noGst && line.taxIncluded,
+      hsnCode: noGst ? null : line.hsnCode,
       preTaxAmount: money(draft.preTax),
       itemDiscountAmount: money(draft.itemDiscount),
       saleDiscountAmount: money(saleDiscount),

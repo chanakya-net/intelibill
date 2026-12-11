@@ -9,10 +9,12 @@ import type {
 } from '../services/sale.models';
 import { CartItem } from '../services/sale-cart-state.service';
 import { goodsSellableToBatch } from '../utils/sellable-goods.mapper';
+import { SalesCartIndexedDbService } from '../../../core/storage/sales-cart-indexeddb.service';
 import type { CheckoutIntent } from '../../../core/storage/checkout-intent-indexeddb.service';
 
 export abstract class NewSalePageCartSubmitService extends NewSalePageCartSelectionService {
   private isPreparingCheckout = false;
+  protected readonly salesCartStorage = inject(SalesCartIndexedDbService);
   private readonly tillContext = inject(TillContextService);
 
   /**
@@ -101,7 +103,7 @@ export abstract class NewSalePageCartSubmitService extends NewSalePageCartSelect
   }
 
   getLineSubtotal(item: CartItem): number {
-    return this.noGstOnline() ? this.getLineTotal(item) : this.cartState.getLineSubtotal(item);
+    return this.noGstSale() ? this.getLineTotal(item) : this.cartState.getLineSubtotal(item);
   }
 
   getLineTaxAmount(item: CartItem): number {
@@ -109,7 +111,7 @@ export abstract class NewSalePageCartSubmitService extends NewSalePageCartSelect
   }
 
   getLineTotal(item: CartItem): number {
-    return this.noGstOnline()
+    return this.noGstSale()
       ? (this.getPreviewLine(item.clientLineKey)?.preTaxAmountBeforeDiscount ?? item.salesPrice * item.quantity)
       : this.cartState.getLineTotal(item);
   }
@@ -123,9 +125,45 @@ export abstract class NewSalePageCartSubmitService extends NewSalePageCartSelect
   }
 
   getUnitFinalPrice(item: CartItem): number {
-    return this.noGstOnline()
+    return this.noGstSale()
       ? (this.getPreviewLine(item.clientLineKey)?.salesPrice ?? item.salesPrice)
       : this.cartState.getUnitFinalPrice(item);
+  }
+
+  protected checkoutCartLineIds(): string[] {
+    return [...this.cart(), ...this.serviceCart()].map(line => line.clientLineKey);
+  }
+
+  protected showIssuedOfflineCheckout(confirmation: NonNullable<ReturnType<typeof this.offlineConfirmation>>): void {
+    this.offlineConfirmation.set(confirmation);
+    this.blockedOfflinePrintUrl.set(null);
+    this.showOfflineConfirmation.set(true);
+    this.resetTransientState();
+  }
+
+  private async restoreIssuedOfflineCheckout(): Promise<boolean> {
+    this.isPreparingCheckout = true;
+    const scope = this.partyContext.scope();
+    const epoch = this.partyContext.epoch();
+    const owner = this.checkoutScope();
+    try {
+      const lineIds = this.checkoutCartLineIds();
+      const savedId = await this.salesCartStorage.loadOfflineCheckoutId(owner, this.cartRetentionMs, lineIds);
+      // A tab that still holds a cleared draft uses the same first-line identity that originally reserved it.
+      const clientSaleId = savedId ?? lineIds[0];
+      const confirmation = clientSaleId ? await this.offlineSaleState.findIssuedCheckout(clientSaleId) : null;
+      if (this.partyContext.scope() !== scope || this.partyContext.epoch() !== epoch) {
+        return true;
+      }
+      if (!confirmation) return false;
+      this.showIssuedOfflineCheckout(confirmation);
+      return true;
+    } catch {
+      this.paymentSplitError.set('sales.newSale.offline.blockInvoiceUnavailable');
+      return true;
+    } finally {
+      this.isPreparingCheckout = false;
+    }
   }
 
   async onSubmit(): Promise<void> {
@@ -141,6 +179,9 @@ export abstract class NewSalePageCartSubmitService extends NewSalePageCartSelect
       this.paymentSplitError.set('sales.newSale.pendingCheckout.blocksSubmit');
       return;
     }
+    if (this.deviceSettings()?.deviceId && await this.restoreIssuedOfflineCheckout()) {
+      return;
+    }
     if (this.customerForm.invalid || this.paymentForm.invalid) {
       this.customerForm.markAllAsTouched();
       this.paymentForm.markAllAsTouched();
@@ -152,7 +193,7 @@ export abstract class NewSalePageCartSubmitService extends NewSalePageCartSelect
     // OFFLINE BRANCH
     if (this.isOfflineMode()) {
       if (this.isOfflineEligible()) {
-        if (this.serviceCart().length > 0) {
+        if (this.serviceCart().length > 0 && !this.noGstSale()) {
           this.paymentSplitError.set('sales.newSale.offline.servicesNotSupported');
           return;
         }

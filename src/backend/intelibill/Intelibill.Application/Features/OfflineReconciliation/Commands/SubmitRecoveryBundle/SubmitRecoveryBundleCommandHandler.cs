@@ -432,7 +432,7 @@ public sealed class SubmitRecoveryBundleCommandHandler(
 
     private static OfflineSaleSyncCommand AsSyncEndpointReadsIt(OfflineSaleSyncCommand invoice)
     {
-        if (invoice.Items is null) return invoice;
+        if (invoice.Items is null || invoice.FrozenReceipt is not null) return invoice;
         return invoice with
         {
             Items = [.. invoice.Items.Select(line => line with { LineType = nameof(SaleLineType.Goods), ServiceId = null })],

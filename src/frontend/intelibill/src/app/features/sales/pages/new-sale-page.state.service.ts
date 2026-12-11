@@ -343,13 +343,13 @@ export abstract class NewSalePageStateService {
     }
     const goodsSubtotal = this.cart().reduce((sum, item) => sum + this.getLineSubtotal(item), 0);
     const serviceSubtotal = this.serviceCart().reduce(
-      (sum, svc) => sum + (this.noGstOnline() ? svc.unitPrice * svc.quantity : this.cartState.getServiceLineSubtotal(svc)),
+      (sum, svc) => sum + (this.noGstSale() ? svc.unitPrice * svc.quantity : this.cartState.getServiceLineSubtotal(svc)),
       0,
     );
     return goodsSubtotal + serviceSubtotal;
   });
   readonly totalTaxAmount = computed(() => {
-    if (this.noGstOnline()) return 0;
+    if (this.noGstSale()) return 0;
     const preview = this.checkoutPreview();
     if (preview !== null) {
       return preview.totalTaxAmount;
@@ -453,7 +453,7 @@ export abstract class NewSalePageStateService {
   readonly getUnitTaxAmountFn = (item: CartItem): number => this.getUnitTaxAmount(item);
   readonly getUnitFinalPriceFn = (item: CartItem): number => this.getUnitFinalPrice(item);
   readonly getServiceLineTotalFn = (item: ServiceCartLine): number =>
-    this.noGstOnline()
+    this.noGstSale()
       ? (this.getPreviewLine(item.clientLineKey)?.lineTotalAmount ?? item.unitPrice * item.quantity)
       : this.cartState.getServiceLineTotal(item);
   readonly getPreviewLineFn = (itemId: string) => this.getPreviewLine(itemId);
@@ -462,7 +462,9 @@ export abstract class NewSalePageStateService {
   readonly getCartItemDiscountErrorFn = (itemId: string) => this.getCartItemDiscountError(itemId);
 
   readonly isOfflineMode = computed(() => !this.networkStatus.canReachApi());
-  readonly noGstOnline = computed(() => !this.isOfflineMode() && this.gstContext.salesGstMode() === 'NoGst');
+  readonly noGstSale = computed(() => this.isOfflineMode()
+    ? this.checkoutPreview()?.offlineGstMode === 'NoGst'
+    : this.gstContext.salesGstMode() === 'NoGst');
   readonly saleLicenceMessage = computed(() => this.isOfflineMode() ? null : this.saleLicence.blockingMessage());
 
   readonly isOfflineEligible = computed(() => {

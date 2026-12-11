@@ -72,12 +72,15 @@ internal static class OfflineSaleSyncIdempotencyHasher
                 item.ConfiguredBatchRulePercentage,
                 (int)item.ItemDiscountOverrideType,
                 item.ItemDiscountOverrideValue,
-                Normalize(item.HsnCode), item.ExpiryEvidence)).ToList(),
+                Normalize(item.HsnCode),
+                item.ExpiryEvidence,
+                sale.FrozenReceipt is null ? null : item.LineType,
+                sale.FrozenReceipt is null ? null : item.ServiceId)).ToList(),
             sale.CalculationVersion,
             sale.IssuedByUserId,
             sale.Till is null ? null : sale.Till with { OverrideReason = Normalize(sale.Till.OverrideReason) },
             sale.TenderLines?.Select(line => line is null ? null! : line with { ExternalReference = Normalize(line.ExternalReference) }).ToArray(),
-            sale.TillBusinessDate, sale.TillCashierId, sale.LicenceEvidence);
+            sale.TillBusinessDate, sale.TillCashierId, sale.LicenceEvidence, sale.FrozenReceipt);
 
         var json = JsonSerializer.Serialize(payload, SerializerOptions);
         var hash = SHA256.HashData(Encoding.UTF8.GetBytes(json));
@@ -118,7 +121,8 @@ internal sealed record OfflineSaleSyncIdempotencyPayload(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<TenderLine>? TenderLines = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateOnly? TillBusinessDate = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? TillCashierId = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] FrozenLicenceEvidence? LicenceEvidence = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] FrozenLicenceEvidence? LicenceEvidence = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] FrozenOfflineReceipt? FrozenReceipt = null);
 
 internal sealed record OfflineSaleSyncLineIdempotencyPayload(
     string? Barcode,
@@ -142,4 +146,6 @@ internal sealed record OfflineSaleSyncLineIdempotencyPayload(
     int ItemDiscountOverrideType,
     decimal ItemDiscountOverrideValue,
     string? HsnCode,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] OfflineExpiryLineEvidence? ExpiryEvidence = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] OfflineExpiryLineEvidence? ExpiryEvidence = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? LineType = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? ServiceId = null);

@@ -226,11 +226,15 @@ internal sealed class OfflineSalePoster(
         CancellationToken cancellationToken)
     {
         var warnCountBefore = warnings.Count;
-        var validation = await saleLineValidator.ValidateLinesAsync(request.ShopId, lineCmds, warnings, cancellationToken, true);
+        var mode = request.Sale.FrozenReceipt is not null && request.Lease?.SellerProfile is { } frozen
+            ? SalesGstPolicy.From(frozen.Seller.TaxRegime)
+            : SalesGstMode.Undeclared;
+        var validation = await saleLineValidator.ValidateLinesAsync(request.ShopId, lineCmds, warnings, cancellationToken, true, mode);
         if (validation.IsError) return validation;
 
         AddLineVarianceIssues(request, validation.Value.Lines, lineByKey, warnCountBefore, warnings, pendingIssues);
-        SaleLineHsn.AddOfflineMismatchWarnings(validation.Value.Lines, warnings);
+        if (mode != SalesGstMode.NoGst)
+            SaleLineHsn.AddOfflineMismatchWarnings(validation.Value.Lines, warnings);
         return validation;
     }
 
@@ -449,8 +453,9 @@ internal sealed class OfflineSalePoster(
         }
 
         var fiscalYear = lease is null ? FiscalYear.ForBusinessDate(saleEntity.BusinessDate) : new FiscalYear(lease.FiscalYearStart);
-        var document = profile.Then(p => InvoiceDocumentBuilder.Build(
-            new InvoiceIssueContext(
+        var document = profile.Then(p => request.Sale.FrozenReceipt is { } receipt
+            ? receipt.BuildDocument(p, lease, fiscalYear, saleEntity)
+            : InvoiceDocumentBuilder.Build(new InvoiceIssueContext(
                 p,
                 customer,
                 PlaceOfSupplyStateCode: null,
@@ -458,8 +463,7 @@ internal sealed class OfflineSalePoster(
                 fiscalYear,
                 ValidatedSaleLines.DocumentUnitsOf(validatedLines),
                 saleEntity.BusinessDate,
-                ValidatedSaleLines.SupplyClassesOf(validatedLines)),
-            saleEntity));
+                ValidatedSaleLines.SupplyClassesOf(validatedLines)), saleEntity));
 
         if (!document.IsError)
         {

@@ -254,16 +254,16 @@ export abstract class NewSalePageLifecycleService extends NewSalePageStateServic
       effect(() => {
         const cart = this.cart();
         const serviceCart = this.serviceCart();
-        this.isOfflineMode();
+        const offline = this.isOfflineMode();
         this.isOfflineEligible();
         this.snapshotCompletedAt();
-        this.noGstOnline();
+        if (!offline) this.noGstSale();
         this.saleDiscountType();
         this.saleDiscountValue();
         if (!this.cartBootstrapped()) {
           return;
         }
-        const hasOverrideErrors = this.revalidateLineOverrides(cart);
+        const hasOverrideErrors = !offline && this.revalidateLineOverrides(cart);
         if (cart.length === 0 && serviceCart.length === 0) {
           this.salePreview.clearPreviewState();
           return;
@@ -273,7 +273,7 @@ export abstract class NewSalePageLifecycleService extends NewSalePageStateServic
           return;
         }
         this.salePreview.clearPreviewError();
-        if (this.isOfflineMode()) {
+        if (offline) {
           if (this.isOfflineEligible()) {
             void this.refreshOfflinePreview(cart);
           } else {

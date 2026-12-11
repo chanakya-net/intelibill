@@ -20,6 +20,7 @@ import {
   verifyOfflinePermitSignature,
 } from '../utils/offline-permit-signature';
 export { storedMatchesSigned } from '../utils/offline-permit-signature';
+import type { OfflineSalesGstMode } from './offline-sale-pricing-calculator';
 import type { OfflineSaleLicenceEvidence } from './offline-sale-core.types';
 
 export type OfflineIssuanceRefusal =
@@ -71,6 +72,15 @@ export type OfflineIssuanceDecision =
       /** Set only for a verified, in-scope permit: the signed instant the device must reconnect by. */
       readonly validUntil?: string;
     };
+
+export function leasedSalesGstMode(lease: InvoiceLeaseSnapshot): OfflineSalesGstMode | null {
+  switch (lease.sellerProfile?.seller?.taxRegime) {
+    case 'Unregistered': return 'NoGst';
+    case 'Regular':
+    case 'Composition': return 'CatalogueGst';
+    default: return null;
+  }
+}
 
 const NANOS_PER_MS = 1_000_000n;
 const INVALID = { ok: false, reason: 'OFFLINE_PERMIT_INVALID' } as const;

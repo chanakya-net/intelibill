@@ -258,3 +258,9 @@ access: membership, role and licence checks remain authoritative. Deploy the API
 A shop with a saved **Unregistered** seller profile uses its final selling price for online sales.
 Checkout ignores legacy GST defaults on sale lines and issues a numbered receipt with the
 unregistered declaration. The setup sample uses the same pricing and does not allocate a number.
+
+### Offline receipts for unregistered sellers
+
+Deploy the online and offline final-price changes together. Deploy the merchant API before serving the new web
+bundle so it can read frozen receipt particulars during sync and support recovery. A new unregistered offline
+receipt uses the seller on the signed permit's lease and retains its issue date, amount and number when posted.

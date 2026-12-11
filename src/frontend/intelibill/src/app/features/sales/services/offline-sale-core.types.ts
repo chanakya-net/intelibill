@@ -145,6 +145,8 @@ export interface OfflineQueuedSalePayload {
    * and reprint renders it. Absent on payloads queued before devices issued documents (legacy).
    */
   readonly document?: InvoiceDocument | null;
+  /** Only receipts issued with lease-based final-price pricing send frozen receipt particulars. */
+  readonly syncReceipt?: true;
   /** Absent on payloads queued before offline issuance required a signed permit (legacy); never backfilled. */
   readonly licenceEvidence?: OfflineSaleLicenceEvidence;
 }

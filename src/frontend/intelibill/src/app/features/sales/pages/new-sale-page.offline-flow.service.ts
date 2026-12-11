@@ -1,5 +1,8 @@
 import { NewSalePagePaymentFlowService } from './new-sale-page.payment-flow.service';
 import { LocaleFormattingService } from '../../../core/i18n/locale-formatting.service';
+import { OfflineSalePreviewError } from '../services/offline-sale-state.service';
+import { offlineSaleSelections } from '../services/offline-sale-catalog';
+import { batchToGoodsSellable } from '../utils/sellable-goods.mapper';
 import { CartItem } from '../services/sale-cart-state.service';
 import { openDetachedPrintWindow, openPrintWindow } from '../utils/print-window';
 
@@ -8,6 +11,7 @@ export abstract class NewSalePageOfflineFlowService extends NewSalePagePaymentFl
     this.isSearchingBatches.set(true);
     this.batchSearchError.set('');
     this.availableBatches.set([]);
+    this.availableSellables.set([]);
     this.showBatchPicker.set(false);
 
     try {
@@ -17,7 +21,18 @@ export abstract class NewSalePageOfflineFlowService extends NewSalePagePaymentFl
         return;
       }
 
-      this.availableBatches.set(batches);
+      this.availableBatches.set(batches.filter(batch => batch.lineType !== 'service'));
+      this.availableSellables.set(batches.map(batch => batch.lineType === 'service' && batch.serviceId ? {
+        kind: 'Service',
+        serviceId: batch.serviceId,
+        code: batch.barcode,
+        name: batch.itemName,
+        description: null,
+        price: batch.salesPrice,
+        hsnCode: batch.hsnCode ?? null,
+        taxRatePercent: batch.taxRatePercent,
+        taxIncluded: batch.taxIncluded,
+      } : batchToGoodsSellable(batch)));
       this.showBatchPicker.set(true);
     } catch (error) {
       this.batchSearchError.set(
@@ -37,6 +52,7 @@ export abstract class NewSalePageOfflineFlowService extends NewSalePagePaymentFl
       return;
     }
 
+    if (!this.checkoutPreview()?.offlineGstMode) this.salePreview.clearPreviewState();
     const requestId = this.salePreview.beginPreviewRequest();
 
     try {
@@ -48,9 +64,10 @@ export abstract class NewSalePageOfflineFlowService extends NewSalePagePaymentFl
         customerPhone: this.customerForm.controls.customerPhone.value.trim() || null,
         saleDiscountType: this.saleDiscountType(),
         saleDiscountValue: this.saleDiscountValue(),
-      });
+      }, this.serviceCart());
       this.salePreview.finishPreviewRequest(requestId, preview, {
         onPreviewApplied: (nextPreview, oldPreview) => {
+          this.revalidateLineOverrides(this.cart());
           this.detectAndHighlightChangedRows(oldPreview, nextPreview);
           this.revalidateDiscountsAgainstPreview();
         },
@@ -58,10 +75,7 @@ export abstract class NewSalePageOfflineFlowService extends NewSalePagePaymentFl
     } catch (error) {
       this.salePreview.finishPreviewRequest(requestId, null, {
         failed: true,
-        errorMessage:
-          error instanceof Error && error.message === 'expiry.offline.refresh'
-            ? error.message
-            : 'sales.newSale.previewError',
+        errorMessage: error instanceof OfflineSalePreviewError ? error.message : 'sales.newSale.previewError',
       });
     }
   }
@@ -81,7 +95,19 @@ export abstract class NewSalePageOfflineFlowService extends NewSalePagePaymentFl
     this.offlinePermitEndedAt.set('');
 
     try {
+      if (!await this.cartState.persistCart()) {
+        if (isCurrent()) this.paymentSplitError.set('sales.newSale.draftSaveFailed');
+        return;
+      }
+      if (!isCurrent()) return;
+      const clientSaleId = await this.salesCartStorage.reserveOfflineCheckoutId(scope, this.checkoutCartLineIds());
+      if (!isCurrent()) return;
+      if (!clientSaleId) {
+        this.paymentSplitError.set('sales.newSale.draftSaveFailed');
+        return;
+      }
       const result = await this.offlineSaleState.submitOfflineSale({
+        clientSaleId,
         paymentMethod: this.paymentForm.controls.paymentMethod.value,
         paidAmount: this.toFiniteAmount(this.paymentForm.controls.paidAmount.value),
         dueAmount: this.toFiniteAmount(this.paymentForm.controls.dueAmount.value),
@@ -92,34 +118,13 @@ export abstract class NewSalePageOfflineFlowService extends NewSalePagePaymentFl
         selectedCustomerId: this.selectedCustomerId(),
         saleDiscountType: this.saleDiscountType(),
         saleDiscountValue: this.saleDiscountValue(),
-        lines: this.cart().map((item) => ({
-          clientLineId: item.clientLineKey,
-          inventoryBatchId: item.inventoryBatchId,
-          itemId: item.inventoryBatchId,
-          barcode: item.barcode,
-          itemName: item.itemName,
-          batchNumber: item.batchNumber,
-          quantity: item.quantity,
-          salesPrice: item.salesPrice,
-          mrp: item.mrp,
-          costPrice: item.costPrice,
-          taxRatePercent: item.taxRatePercent,
-          taxIncluded: item.taxIncluded,
-          itemDiscount: { type: item.itemDiscountType as 0 | 1 | 2, value: item.itemDiscountValue },
-          hsnCode: item.hsnCode ?? null,
-        })),
+        lines: offlineSaleSelections(this.cart(), this.serviceCart()),
       });
 
       if (!isCurrent()) return;
       if (result.ok) {
-        this.offlineConfirmation.set({
-          invoiceNumber: result.confirmation.invoiceNumber,
-          grandTotal: result.confirmation.grandTotal,
-          clientSaleId: result.confirmation.clientSaleId,
-        });
-        this.blockedOfflinePrintUrl.set(null);
-        this.showOfflineConfirmation.set(true);
-        this.resetTransientState();
+        this.showIssuedOfflineCheckout(result.confirmation);
+        await this.cartState.persistCart();
         await this.offlineSaleState.refreshSnapshot();
       } else {
         this.paymentSplitError.set(result.errorKey);
@@ -127,6 +132,8 @@ export abstract class NewSalePageOfflineFlowService extends NewSalePagePaymentFl
           result.reconnectBy ? this.injector.get(LocaleFormattingService).formatExactInstant(result.reconnectBy) : '',
         );
       }
+    } catch {
+      if (isCurrent()) this.paymentSplitError.set('sales.newSale.offline.blockInvoiceUnavailable');
     } finally {
       if (this.offlineSubmission() === isCurrent) this.offlineSubmission.set(null);
     }

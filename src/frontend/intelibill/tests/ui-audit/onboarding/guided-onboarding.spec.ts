@@ -1,4 +1,7 @@
 import { randomUUID } from 'node:crypto';
+import { writeFile } from 'node:fs/promises';
+import type { InvoiceDocument } from '../../../src/app/features/sales/services/sale.models';
+import { readAll, readQueueRows, type LeaseRow } from '../release/offline-permit-finalization-fixture';
 import { test, expect, type Page } from './onboarding-fixture';
 
 const password = 'Fixture-merchant-42!';
@@ -84,7 +87,7 @@ async function receiveOpeningStock(page: Page): Promise<void> {
   await openSetup(page);
 }
 
-test('verified owner previews a nonfiscal receipt and issues the first real cash receipt', async ({ page, onboarding }) => {
+test('verified owner previews a nonfiscal receipt and issues the first real cash receipt', async ({ page, context, onboarding }, testInfo) => {
   const email = `onboarding-${randomUUID()}@example.test`;
   await test.step('Verify enrollment through the real account flow', async () => {
     await page.goto(`${onboarding.origin}/register`);
@@ -221,8 +224,93 @@ test('verified owner previews a nonfiscal receipt and issues the first real cash
     expect(after.stockTransactions).toBe(before.stockTransactions + 1);
   });
 
-  await test.step('Create a second shop and resume its service-only setup without leaking the first', async () => {
+  await test.step('Issue the same receipt disconnected and post it once on reconnect', async () => {
+    const onlineState = await onboarding.snapshot(shop);
     await page.getByRole('dialog').getByRole('button', { name: /Done$/ }).click();
+    await onboarding.enableOfflineAuthority(shop);
+    await page.goto(`${onboarding.origin}/sales/new`);
+
+    const toggle = page.locator('.offline-sales-toggle');
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-pressed', 'true', { timeout: 60_000 });
+    await expect.poll(async () => {
+      const leases = await readAll<LeaseRow>(page, 'intelibill-invoice-leases', 'invoice-leases');
+      return leases.some(row => typeof row.lease?.offlinePermit?.['signedPermit'] === 'string');
+    }).toBe(true);
+
+    await context.setOffline(true);
+    await page.reload();
+    const search = page.getByRole('combobox', { name: 'Search products' });
+    await search.fill(product);
+    await page.locator('app-batch-search-bar').getByRole('button', { name: /Search$/ }).click();
+    const picker = page.getByRole('dialog', { name: /Select a Batch/i });
+    const cart = page.getByRole('heading', { name: 'Cart (1)' });
+    await expect(picker.or(cart).first()).toBeVisible();
+    if (await picker.isVisible()) {
+      await picker.locator('.batch-option').first().click();
+      await picker.getByRole('button', { name: /Add to Cart$/i }).click();
+    }
+    await expect(page.getByRole('heading', { name: 'Cart (1)' })).toBeVisible();
+    const summary = page.locator('app-cart-checkout-summary').filter({ visible: true });
+    await expect(summary).toContainText('100.00');
+    await expect(summary).not.toContainText('Total Tax');
+    await page.getByRole('spinbutton', { name: 'Paid Amount' }).fill('100');
+    await summary.getByRole('button').last().click();
+    const confirmation = page.getByRole('dialog', { name: 'Sale Queued' });
+    await expect(confirmation).toBeVisible();
+    const rows = await readQueueRows(page);
+    expect(rows).toHaveLength(1);
+    const row = rows[0];
+    const issued = row.payload['document'] as InvoiceDocument;
+    expect(row).toMatchObject({ shopId: shop, status: 'Pending' });
+    expect(row.payload['pricing'].totals).toMatchObject({ grandTotal: 100, totalTax: 0, paidAmount: 100 });
+    expect(issued).toMatchObject({
+      documentType: 'Receipt', number: row.invoiceNumber,
+      lines: [{ quantity: 1, hsnOrSac: null, lineTotal: 100 }],
+      totals: { invoiceTotal: 100, totalTax: 0 },
+    });
+    await expect(confirmation).toContainText(row.invoiceNumber);
+    expect((await onboarding.snapshot(shop)).sales).toBe(onlineState.sales);
+
+    const print = await context.newPage();
+    await print.goto(`${onboarding.origin}/sales/${row.payload['clientSaleId']}/print?template=thermal&offline=1`);
+    const thermal = print.locator('app-sale-invoice-thermal').getByRole('article');
+    await expect(thermal).toContainText(row.invoiceNumber);
+    await expect(thermal).toContainText('not registered under GST');
+    await expect(thermal).not.toContainText('Total Tax');
+    await print.close();
+
+    const sync = page.waitForResponse(response => new URL(response.url()).pathname === '/api/sales/offline-sync');
+    await context.setOffline(false);
+    const synced = await sync;
+    expect(synced.ok()).toBeTruthy();
+    expect((await synced.json()).results[0]).toMatchObject({ status: 'created', invoiceNumber: row.invoiceNumber });
+    const after = await onboarding.snapshot(shop);
+    const posted = after.saleDocuments?.find(sale => sale.number === row.invoiceNumber);
+    expect(posted).toMatchObject({ paidAmount: 100, totalAmount: 100, totalTaxAmount: 0 });
+    const postedDocument = posted?.document as InvoiceDocument | undefined;
+    expect(postedDocument).toMatchObject({ ...issued, issuedAt: expect.any(String) });
+    expect(Date.parse(postedDocument!.issuedAt)).toBe(Date.parse(issued.issuedAt));
+    expect(after.sales).toBe(onlineState.sales + 1);
+    expect(after.saleItems).toBe(onlineState.saleItems + 1);
+    expect(after.stockTransactions).toBe(onlineState.stockTransactions + 1);
+    expect(after.batches?.[0][1]).toBe(0.5);
+    expect(after.aggregate?.[0][1]).toBe(0.5);
+    const evidence = testInfo.outputPath('online-offline-receipt-parity.json');
+    await writeFile(evidence, JSON.stringify({
+      online: onlineState.saleDocuments?.[0],
+      issued,
+      synced: posted,
+      stockMovements: {
+        online: onlineState.stockTransactions - before.stockTransactions,
+        offline: after.stockTransactions - onlineState.stockTransactions,
+      },
+    }, null, 2));
+    await testInfo.attach('online-offline-receipt-parity', { contentType: 'application/json', path: evidence });
+  });
+
+  await test.step('Create a second shop and resume its service-only setup without leaking the first', async () => {
+    await page.getByRole('dialog', { name: 'Sale Queued' }).getByRole('button', { name: /Done$/ }).click();
     await page.getByRole('button', { name: 'Open profile menu' }).click();
     await page.getByText('Add Shop', { exact: true }).click();
     const second = await createShop(page, 'Onboarding Services');
