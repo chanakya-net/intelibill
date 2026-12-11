@@ -4,6 +4,8 @@ using Intelibill.Domain.Common;
 using Intelibill.Domain.Entities;
 using Intelibill.Infrastructure.Data.Audit;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Intelibill.Shared.Web.Persistence;
 using System.Reflection;
 using Wolverine;
 
@@ -117,6 +119,13 @@ public class ApplicationDbContext(
     public DbSet<TillClose> TillCloses => Set<TillClose>();
     public DbSet<TillCloseReview> TillCloseReviews => Set<TillCloseReview>();
     public DbSet<TillLatePosting> TillLatePostings => Set<TillLatePosting>();
+
+    protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
+    {
+        var interceptors = optionsBuilder.Options.FindExtension<CoreOptionsExtension>()?.Interceptors;
+        if (interceptors?.OfType<RowLockCommandInterceptor>().Any() != true)
+            optionsBuilder.AddInterceptors(new RowLockCommandInterceptor());
+    }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

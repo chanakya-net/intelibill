@@ -17,16 +17,12 @@ internal sealed class IdentityAuditOutboxRepository(ApplicationDbContext db)
     public Task<List<PendingIdentityAuditUser>> ReadPendingUserPageAsync(
         Guid afterUserId,
         CancellationToken cancellationToken) =>
-        db.Database
-            .SqlQuery<PendingIdentityAuditUser>(
-                $"""
-                SELECT user_id, min(occurred_at) AS oldest_occurred_at
-                FROM public.identity_audit_outbox
-                WHERE user_id > {afterUserId}
-                GROUP BY user_id
-                ORDER BY user_id
-                LIMIT {UserPageSize}
-                """)
+        db.IdentityAuditOutboxEntries.AsNoTracking()
+            .Where(entry => entry.UserId.CompareTo(afterUserId) > 0)
+            .GroupBy(entry => entry.UserId)
+            .OrderBy(group => group.Key)
+            .Take(UserPageSize)
+            .Select(group => new PendingIdentityAuditUser(group.Key, group.Min(entry => entry.OccurredAt)))
             .ToListAsync(cancellationToken);
 
     public Task<List<IdentityAuditOutboxItem>> ReadBatchAsync(

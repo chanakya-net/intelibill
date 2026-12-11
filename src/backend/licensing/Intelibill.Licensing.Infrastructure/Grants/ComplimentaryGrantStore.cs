@@ -57,17 +57,15 @@ internal sealed partial class ComplimentaryGrantStore(
 
     public async Task<(AdminIdentity? Actor, AdminSession? Session)> LockProviderAsync(AdminSessionCaller caller, CancellationToken ct)
     {
-        var actors = await db.Set<AdminIdentity>().FromSql($"""
-            SELECT *, xmin FROM public.admin_identities WHERE id = {caller.AdminId} FOR SHARE
-            """).AsNoTracking().ToListAsync(ct);
+        var actors = await db.Set<AdminIdentity>().Where(row => row.Id == caller.AdminId).ForShare().AsNoTracking().ToListAsync(ct);
         var session = await AdminAuthorityLocks.LockSessionAsync(db, caller, ct);
         return (actors.SingleOrDefault(), session);
     }
 
-    public Task EnterAsync(Guid adminId, Guid account, CancellationToken ct) => db.Database.ExecuteSqlAsync($"""
-        SELECT set_config('app.grant_admin_id', {adminId.ToString("D")}, true),
-            set_config('app.billing_account_id', {account.ToString("D")}, true)
-        """, ct);
+    public Task EnterAsync(Guid adminId, Guid account, CancellationToken ct) => db.SetLocalConfigsAsync(
+            [("app.grant_admin_id", adminId.ToString("D")),
+                ("app.billing_account_id", account.ToString("D"))],
+            ct);
 
     public Task LockAccountAsync(Guid account, CancellationToken ct) => BillingAccountLock.TakeAsync(db, account, ct);
 

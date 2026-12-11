@@ -1,3 +1,4 @@
+using Intelibill.Shared.Web.Persistence;
 using Intelibill.Shared.Contracts.V1;
 using Intelibill.Licensing.Application.Restrictions;
 using Intelibill.Licensing.Infrastructure.Billing;
@@ -25,9 +26,7 @@ internal sealed partial class SuspensionStore(LicensingDbContext db, Entitlement
 
     public async Task<string?> ReadAccountNameAsync(Guid account, CancellationToken ct)
     {
-        await db.Database.ExecuteSqlAsync($"""
-            SELECT set_config('app.restriction_account_id', {account.ToString("D")}, true)
-            """, ct);
+        await db.SetLocalConfigAsync("app.restriction_account_id", account.ToString("D"), ct);
         return await db.Database.SqlQuery<string>($"SELECT name AS \"Value\" FROM public.billing_accounts WHERE id = {account}")
             .SingleOrDefaultAsync(ct);
     }

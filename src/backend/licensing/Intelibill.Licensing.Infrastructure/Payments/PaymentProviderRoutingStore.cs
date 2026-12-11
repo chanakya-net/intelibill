@@ -23,15 +23,19 @@ internal sealed partial class PaymentProviderRoutingStore(LicensingDbContext db,
         {
             await using var transaction = await db.Database.BeginTransactionAsync(ct);
             await db.SetLockTimeoutAsync(LockWait.Brief, ct);
-            var actor = (await db.Set<AdminIdentity>().FromSql($"""
-                SELECT *, xmin FROM public.admin_identities WHERE id = {caller.AdminId} FOR SHARE
-                """).AsNoTracking().ToListAsync(ct)).SingleOrDefault();
+            var actor = (await db
+                .Set<AdminIdentity>()
+                .Where(row => row.Id == caller.AdminId)
+                .ForShare()
+                .AsNoTracking()
+                .ToListAsync(ct))
+                .SingleOrDefault();
             var session = await AdminAuthorityLocks.LockSessionAsync(db, caller, ct);
             if (Authority(caller, actor, session, selection) is { } denied) return denied;
-            await db.Database.ExecuteSqlAsync($"""
-                SELECT set_config('app.provider_admin_id', {caller.AdminId.ToString("D")}, true),
-                    set_config('app.provider_session_id', {caller.SessionId.ToString("D")}, true)
-                """, ct);
+            await db.SetLocalConfigsAsync(
+            [("app.provider_admin_id", caller.AdminId.ToString("D")),
+                ("app.provider_session_id", caller.SessionId.ToString("D"))],
+            ct);
             var result = await operation(session!.MfaVerifiedAt, ct);
             if (result.IsError) return result;
             if (Authority(caller, actor, session, selection) is { } expired) return expired;

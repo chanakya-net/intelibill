@@ -62,7 +62,7 @@ self-checks.
 | `Middleware/` | `ExceptionHandlingMiddleware` catches unhandled exceptions and answers with the problem envelope. |
 | `Observability/` | `SafeSpanProcessor` strips SQL text and exception details from spans before export. |
 | `Http/` | `PrivateIntegrationRequest` strictly reads internal service-to-service POSTs. |
-| `Persistence/` | PostgreSQL `lock_timeout` budgets (`DatabaseLockTimeouts`); classification of EF write failures (`PersistenceFailures`). |
+| `Persistence/` | PostgreSQL row-lock query tags/interceptor, transaction-local settings, advisory locks and `lock_timeout` budgets; EF write-failure classification. |
 | `Delivery/` | `LeasedHttpOutbox` and its worker deliver entitlement messages between the services. |
 | `Messaging/` | `AddInteliBillWolverine` registers Wolverine the same way in both API hosts. |
 
@@ -94,6 +94,37 @@ The consumer supplies a `LeasedHttpOutbox` over its own `DbContext` and an `ILea
 `LeasedHttpDeliveryPump.Register` adds the background worker and the named `HttpClient`. No database
 transaction spans the HTTP call: a message is claimed with a lease, sent, then finished. The outbox
 tables and SQL functions are owned by each consumer's migrations.
+
+### PostgreSQL persistence
+
+The provider-neutral relational dependency supplies PostgreSQL-only helpers without an Npgsql dependency:
+
+- `RowLockQueryableExtensions` uses fixed `TagWith` markers. A consumer must explicitly register the stateless
+  `RowLockCommandInterceptor`; it appends the corresponding fixed lock clause to the final SELECT after EF's
+  projection and LIMIT, retaining mapped `xmin` concurrency columns. Both synchronous and asynchronous command
+  paths refuse tagged commands without an explicit transaction, conflicting modes and non-SELECT commands.
+  Re-interception does not append a second clause. Untagged commands are unchanged.
+- Use base-table entity or key queries only, not includes/split queries, aggregates, DISTINCT, grouping or set
+  operations. PostgreSQL locks all selected tables, so joining unrelated tables would obscure lock order.
+  Keep lock acquisitions in operation methods and preserve their order. The library owns no transaction or save.
+- `LockSingleOrDefaultAsync` and `LockListAsync` materialise the tagged query with tracking in the supplied owning
+  context, then reload only instances tracked before the lock. This deliberately replaces stale unsaved values
+  and their concurrency tokens; newly tracked instances need no second read.
+- `EnterLockBudgetAsync` reads the exact previous timeout and returns an idempotent async-disposable scope.
+  Nested budgets restore their caller's value. Disposal is uncancelled and never writes into a replacement
+  transaction. SQLSTATE `25P02` during restoration is suppressed because only the caller's rollback can recover
+  an aborted transaction; other restoration failures are not hidden. Savepoint creation/recovery stays with callers.
+- `PostgresSessionSettings` requires an explicit transaction and sends parameterized names and values to
+  `set_config(..., true)`. Batches unnest two parameter arrays in one round trip; settings must be independent
+  of assignment order. No session-persistent configuration is left on pooled connections.
+- `PostgresAdvisoryLocks` requires an explicit transaction and parameterizes either a bigint key or a text key
+  hashed by PostgreSQL `hashtextextended(key, 0)`. Transaction completion releases the locks.
+
+Each SQL primitive carries a `// Raw SQL reason:` comment because EF cannot express these PostgreSQL operations.
+The existing `SetLockTimeoutAsync` remains available for callers that manage their own save/restore boundaries.
+Both consuming contexts register the row-lock interceptor. Merchant registration runs it before the tenant
+context command interceptor, so an autocommit lock query cannot hide behind the context-setting prefix.
+`ForNoKeyUpdate()` preserves the weaker lock used when foreign-key-only inserts must not queue.
 
 ### Messaging
 
@@ -164,7 +195,9 @@ Credentials and locks:
 
 - The opaque-token hash format and the BCrypt format must stay compatible with values already stored
   by either service.
-- `SetLockTimeoutAsync` sets `lock_timeout` for the current transaction only.
+- `SetLockTimeoutAsync` sets `lock_timeout` for the current transaction only. New scoped budgets, local-session
+  configuration and advisory-lock helpers require an explicit transaction; row-lock tags require the interceptor
+  and an explicit transaction at execution.
 
 ## Testing
 
@@ -177,7 +210,9 @@ real merchant and licensing hosts:
 
 - `SafeDiagnosticsConsumerRegressionTests` (`Shared.Web`): identical safe problem documents from both
   APIs, no exception text or secrets in sinks or spans, PII and credential masking, `LogEventRedactor`
-  name classification unit tests, and the `Shared.Web` reference rule.
+  name classification unit tests, and the `Shared.Web` reference rule. Persistence tests use isolated PostgreSQL
+  Testcontainers to cover row locks, mapped `xmin`, stale tracker refresh, transaction-local settings, advisory
+  locks, nested timeout scopes and restoration after failed transactions.
 - `SharedSecurityConsumerRegressionTests` (`Shared.Security`, `Contracts`): password and token
   compatibility, the `OpaqueTokenV1` wire shape, authority isolation between the two services, and
   `BuildBoundaryTests`, which asserts the dependency rules above and that the merchant Dockerfiles copy

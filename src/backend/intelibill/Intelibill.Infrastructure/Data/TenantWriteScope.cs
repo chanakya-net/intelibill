@@ -1,3 +1,4 @@
+using Intelibill.Shared.Web.Persistence;
 using Intelibill.Application.Common.Interfaces;
 using Microsoft.EntityFrameworkCore;
 
@@ -18,8 +19,6 @@ internal sealed class TenantWriteScope(ApplicationDbContext context) : ITenantWr
 
         // The third argument is is_local: the setting reverts when the transaction
         // ends, whether it commits or rolls back.
-        await context.Database.ExecuteSqlAsync(
-            $"select set_config('app.active_shop_id', {shopId.ToString()}, true)",
-            cancellationToken);
+        await context.SetLocalConfigAsync("app.active_shop_id", shopId.ToString(), cancellationToken);
     }
 }

@@ -69,7 +69,7 @@ internal sealed partial class MerchantClosureConsentStore
         var lease = await fence.EnterProjectionAsync(request.AccountId, target.ShopId, ct);
         if (lease.IsError) return lease.Errors;
         await SetShopAsync(target.ShopId, ct);
-        await db.Database.ExecuteSqlAsync($"SELECT set_config('app.current_user_id', {actor.ToString("D")}, true)", ct);
+        await db.SetLocalConfigAsync("app.current_user_id", actor.ToString("D"), ct);
         await memberships.LockUsersAsync([actor], ct);
         if (!await memberships.LockShopAsync(target.ShopId, ct)) return Stale;
         var owner = await memberships.LockMembershipAsync(target.ShopId, actor, ct);
@@ -116,9 +116,7 @@ internal sealed partial class MerchantClosureConsentStore
         {
             var (target, consent) = entry;
             await SetShopAsync(target.ShopId, ct);
-            await db.Database.ExecuteSqlAsync($"""
-                SELECT set_config('app.current_user_id', {consent.ActorId.ToString("D")}, true)
-                """, ct);
+            await db.SetLocalConfigAsync("app.current_user_id", consent.ActorId.ToString("D"), ct);
             var lease = await fence.EnterAsync(target.ShopId, LicenceAction.History, ct);
             if (lease.IsError) return lease.Errors;
             if (!await memberships.LockShopAsync(target.ShopId, ct)) return Stale;
@@ -149,13 +147,11 @@ internal sealed partial class MerchantClosureConsentStore
     }
 
     private Task<int> SetShopAsync(Guid shop, CancellationToken ct) =>
-        db.Database.ExecuteSqlAsync($"SELECT set_config('app.active_shop_id', {shop.ToString("D")}, true)", ct);
+        db.SetLocalConfigAsync("app.active_shop_id", shop.ToString("D"), ct);
 
     private async Task<bool> ConsumeValidationAsync(VerifiedServiceAssertion proof, CancellationToken ct)
     {
-        await db.Database.ExecuteSqlAsync($"""
-            SELECT set_config('app.entitlement_replay_id', {proof.ReplayId.ToString("D")}, true)
-            """, ct);
+        await db.SetLocalConfigAsync("app.entitlement_replay_id", proof.ReplayId.ToString("D"), ct);
         return await db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.entitlement_request_uses (replay_id, expires_at) VALUES ({proof.ReplayId}, {proof.ExpiresAt})
             ON CONFLICT DO NOTHING

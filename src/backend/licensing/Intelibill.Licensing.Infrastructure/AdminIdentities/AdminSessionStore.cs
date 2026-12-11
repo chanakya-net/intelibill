@@ -19,9 +19,7 @@ internal sealed partial class AdminSessionStore(LicensingDbContext context, Admi
     {
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
         await context.SetLockTimeoutAsync(LockWait.Brief, cancellationToken);
-        var rows = await context.Set<AdminIdentity>().FromSql($"""
-            SELECT *, xmin FROM public.admin_identities WHERE email = {normalizedEmail} FOR UPDATE
-            """).ToListAsync(cancellationToken);
+        var rows = await context.Set<AdminIdentity>().Where(row => row.Email == normalizedEmail).ForUpdate().ToListAsync(cancellationToken);
         var admin = rows.SingleOrDefault();
         var matches = passwordMatches(admin?.PasswordHash);
         var now = clock.GetUtcNow();

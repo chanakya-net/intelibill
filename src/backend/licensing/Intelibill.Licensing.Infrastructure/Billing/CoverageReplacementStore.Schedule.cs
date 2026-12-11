@@ -1,3 +1,4 @@
+using Intelibill.Shared.Web.Persistence;
 using ErrorOr;
 using Intelibill.Licensing.Application.Changes;
 using Intelibill.Licensing.Application.Common.Errors;
@@ -83,10 +84,10 @@ internal sealed partial class CoverageReplacementStore
 
     public async Task<ErrorOr<CoverageReplacementV1>> OwnerAsync(Guid account, Guid shop, Guid replacement, CancellationToken ct)
     {
-        await db.Database.ExecuteSqlAsync($"""
-            SELECT set_config('app.affiliation_shop_id',{shop.ToString("D")},true),
-                set_config('app.replacement_id',{replacement.ToString("D")},true)
-            """, ct);
+        await db.SetLocalConfigsAsync(
+            [("app.affiliation_shop_id", shop.ToString("D")),
+                ("app.replacement_id", replacement.ToString("D"))],
+            ct);
         return await Rows(account, EntitlementSnapshotsV1.Instant(clock))
             .SingleOrDefaultAsync(r => r.IncomingShopId == shop && r.ReplacementId == replacement, ct) is { } row
             ? row : Errors.Coverage.ReplacementNotFound;

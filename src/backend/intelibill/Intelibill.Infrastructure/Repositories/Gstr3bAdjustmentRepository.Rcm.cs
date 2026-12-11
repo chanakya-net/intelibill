@@ -37,7 +37,7 @@ internal sealed partial class Gstr3bAdjustmentRepository
             return RowLockOutcome.TimedOut;
         }
 
-        await context.Database.ExecuteSqlAsync($"SELECT set_config('lock_timeout', {previous}, true)", ct);
+        await context.SetLocalConfigAsync("lock_timeout", previous, ct);
         return RowLockOutcome.Acquired;
     }
 

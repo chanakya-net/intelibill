@@ -56,7 +56,7 @@ internal sealed class SupplierGstDocumentGuard(ApplicationDbContext db) : ISuppl
         var previous = await db.Database.SqlQuery<string>($"SELECT current_setting('lock_timeout') AS \"Value\"").SingleAsync(ct);
         await db.SetLockTimeoutAsync(LockWait.Standard, ct);
         await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(hashtextextended({key}, {SupplierGstDocumentLockSeed}))", ct);
-        await db.Database.ExecuteSqlAsync($"SELECT set_config('lock_timeout', {previous}, true)", ct);
+        await db.SetLocalConfigAsync("lock_timeout", previous, ct);
     }
 
     private Task<bool> HasInvoiceBillAsync(Guid shopId, string gstin, DateOnly fiscalYearStart, string numberKey, CancellationToken ct) =>

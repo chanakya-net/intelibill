@@ -1,3 +1,4 @@
+using Intelibill.Shared.Web.Persistence;
 using Intelibill.Licensing.Application.Registrations;
 using Intelibill.Licensing.Infrastructure.Data;
 using Intelibill.Shared.Contracts.V1;
@@ -11,7 +12,7 @@ public sealed class ShopRegistrationInbox(LicensingDbContext db) : IShopRegistra
     public async Task<ShopRegistrationReceiptV1?> ReceiveAsync(ShopRegistrationV1 shop, string digest, CancellationToken ct)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
-        await db.Database.ExecuteSqlRawAsync("SELECT set_config('app.registration_receiver','on',true)", ct);
+        await db.SetLocalConfigAsync("app.registration_receiver", "on", ct);
         await LockAsync(shop, ct);
         var prior = await db.Database.SqlQuery<ShopRegistrationReceiptV1>($"""
             SELECT event_id, shop_id, revision, digest FROM public.shop_registration_inbox
@@ -53,7 +54,7 @@ public sealed class ShopRegistrationInbox(LicensingDbContext db) : IShopRegistra
     {
         // Every contender locks event, shop and reference in the same order, including cross-shop event collisions.
         foreach (var key in new[] { $"reg-event:{shop.EventId:D}", $"reg-shop:{shop.ShopId:D}", $"reg-code:{shop.ShopReference}" })
-            await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(hashtextextended({key}, 0))", ct);
+            await db.AcquireHashedAdvisoryXactLockAsync(key, ct);
     }
 
     private sealed record Current(Guid ShopId, string ShopReference, long Revision);

@@ -1,3 +1,4 @@
+using Intelibill.Shared.Web.Persistence;
 using Intelibill.Application.Common.Gst;
 using Intelibill.Application.Features.Items.Queries.GetItems;
 using Intelibill.Domain.Common;
@@ -16,8 +17,7 @@ internal sealed class ItemRepository(ApplicationDbContext context)
     private readonly ApplicationDbContext _context = context;
 
     public Task<Item?> LockForEditAsync(Guid shopId, Guid itemId, CancellationToken cancellationToken) =>
-        _context.LockTrackedAsync(DbSet.FromSql(
-            $"SELECT * FROM items WHERE shop_id = {shopId} AND id = {itemId} FOR UPDATE"), itemId, cancellationToken);
+        _context.LockTrackedAsync(DbSet.Where(row => row.ShopId == shopId && row.Id == itemId).ForUpdate(), itemId, cancellationToken);
 
     public async Task<Item?> GetByBarcodeAsync(Guid shopId, string barcode, CancellationToken cancellationToken = default) =>
         await DbSet.FirstOrDefaultAsync(i => i.ShopId == shopId && i.Barcode == barcode, cancellationToken);

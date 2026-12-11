@@ -34,8 +34,7 @@ internal sealed partial class NotificationPlanStore
         var validContacts = await LockEligibleContactsAsync(accountId, writes, ct);
         var sourceIds = writes.Select(write => write.SourceId).Distinct().ToArray();
         // Serialize alias resolution across replicas after shared authority locks, including the first channel addition.
-        await db.Database.ExecuteSqlAsync(
-            $"SELECT pg_advisory_xact_lock(hashtextextended({"notice:" + accountId.ToString("D")}, 0))", ct);
+        await db.AcquireHashedAdvisoryXactLockAsync("notice:" + accountId.ToString("D"), ct);
         var decisionAt = SubscriptionStatusProjection.EvaluationInstant(decisionClock);
         var liveFacts = await LoadLiveCommitPreconditionsAsync(accountId, sourceIds, decisionAt, plannedAt, ct);
         var existing = await LoadExistingKeysAsync(accountId, sourceIds, ct);

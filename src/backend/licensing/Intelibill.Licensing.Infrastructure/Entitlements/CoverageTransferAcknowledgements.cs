@@ -87,8 +87,8 @@ internal sealed class CoverageTransferAcknowledgements(LicensingDbContext db, En
     internal static async Task EnterPairAsync(LicensingDbContext db, Guid source, Guid destination, CancellationToken ct)
     {
         await db.SetLockTimeoutAsync(LockWait.Brief, ct);
-        foreach (var account in new[] {source, destination}.Order()) await BillingAccountLock.TakeAsync(db, account, ct);
-        await db.Database.ExecuteSqlAsync($"SELECT set_config('app.billing_account_id',{source.ToString("D")},true)", ct);
+        foreach (var account in new[] { source, destination }.Order()) await BillingAccountLock.TakeAsync(db, account, ct);
+        await db.SetLocalConfigAsync("app.billing_account_id", source.ToString("D"), ct);
     }
 
     private Task<string?> StateAsync(Guid transfer,CancellationToken ct) => db.Database.SqlQuery<string?>($"""
@@ -118,7 +118,7 @@ internal sealed class CoverageTransferAcknowledgements(LicensingDbContext db, En
             UPDATE public.coverage_transfer_proposals SET state='Retired', retired_reason='AllocationCommitted', retired_at={publisher.Now}
             WHERE transfer_id={c.TransferId} AND state='Open'
             """, ct);
-        await db.Database.ExecuteSqlAsync($"SELECT set_config('app.billing_account_id',{c.DestinationAccountId.ToString("D")},true)", ct);
+        await db.SetLocalConfigAsync("app.billing_account_id", c.DestinationAccountId.ToString("D"), ct);
         await db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.shop_affiliation_requests(request_id,account_id,account_name,shop_id,requester_id,requester_revision,
                 operation_key,created_at,expires_at)

@@ -1,3 +1,4 @@
+using Intelibill.Shared.Web.Persistence;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -18,9 +19,7 @@ internal sealed class TrialPolicyReader(LicensingDbContext db, ICataloguePublica
     {
         if (previewReplayId is { } replay)
         {
-            await db.Database.ExecuteSqlAsync($"""
-                SELECT set_config('app.trial_preview_replay', {replay.ToString("D")}, true)
-                """, ct);
+            await db.SetLocalConfigAsync("app.trial_preview_replay", replay.ToString("D"), ct);
         }
         else
         {
@@ -34,8 +33,11 @@ internal sealed class TrialPolicyReader(LicensingDbContext db, ICataloguePublica
             SELECT id, revision, version_number, duration_days, active_member_cap, max_concurrent_trial_shops,
                 trial_terms_version, source FROM public.trial_policy_versions WHERE status = 2
             """).SingleOrDefaultAsync(ct);
-        if (row is not { DurationDays: ShopTrialsV1.DurationDays, ActiveMemberCap: > 0,
-            MaxConcurrentTrialShops: > 0, TrialTermsVersion.Length: > 0, Revision: > 0 } ||
+        if (row is not
+            {
+                DurationDays: ShopTrialsV1.DurationDays, ActiveMemberCap: > 0,
+                MaxConcurrentTrialShops: > 0, TrialTermsVersion.Length: > 0, Revision: > 0
+            } ||
             !approval.Allows((CatalogueSource)row.Source))
             return null;
 

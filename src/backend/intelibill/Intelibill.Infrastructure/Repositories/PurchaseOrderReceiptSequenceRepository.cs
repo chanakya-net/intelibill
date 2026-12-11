@@ -1,3 +1,4 @@
+using Intelibill.Shared.Web.Persistence;
 using Intelibill.Domain.Entities;
 using Intelibill.Domain.Interfaces.Repositories;
 using Intelibill.Infrastructure.Data;
@@ -31,15 +32,7 @@ internal sealed class PurchaseOrderReceiptSequenceRepository : RepositoryBase<Pu
             1,
             DateTimeOffset.UtcNow);
 
-        return await _context.PurchaseOrderReceiptSequences
-            .FromSqlRaw(
-                """
-                SELECT * FROM purchase_order_receipt_sequences
-                WHERE shop_id = {0} AND year = {1}
-                FOR UPDATE
-                """,
-                shopId,
-                year)
+        return await _context.PurchaseOrderReceiptSequences.Where(row => row.ShopId == shopId && row.Year == year).ForUpdate()
             .SingleAsync(cancellationToken);
     }
 }

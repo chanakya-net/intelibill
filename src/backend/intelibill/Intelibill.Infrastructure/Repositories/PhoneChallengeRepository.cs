@@ -1,3 +1,4 @@
+using Intelibill.Shared.Web.Persistence;
 using Intelibill.Domain.Entities;
 using Intelibill.Domain.Interfaces;
 using Intelibill.Domain.Interfaces.Repositories;
@@ -15,13 +16,13 @@ internal sealed class PhoneChallengeRepository(ApplicationDbContext db, IUnitOfW
         var transaction = await db.Database.BeginTransactionAsync(ct);
         // The same identity lock the email ownership flow takes. One account's phone and email
         // transitions must serialize against each other, not only against their own kind.
-        await db.Database.ExecuteSqlRawAsync("SELECT pg_advisory_xact_lock(7463218941)", ct);
+        await db.AcquireAdvisoryXactLockAsync(7463218941L, ct);
         return transaction;
     }
 
     public Task<PhoneChallenge?> FindForUpdateAsync(Guid id, CancellationToken ct) =>
         db.LockTrackedAsync(
-            db.Set<PhoneChallenge>().FromSql($"SELECT * FROM phone_challenges WHERE id = {id} FOR UPDATE"),
+            db.Set<PhoneChallenge>().Where(row => row.Id == id).ForUpdate(),
             id,
             ct);
 
@@ -50,8 +51,7 @@ internal sealed class PhoneChallengeRepository(ApplicationDbContext db, IUnitOfW
     public async Task<PhoneOccupant?> LockOccupantAsync(string destination, CancellationToken ct)
     {
         // At most one row: phone_number carries a unique index filtered on NOT NULL.
-        var holder = await db.Users
-            .FromSql($"SELECT * FROM users WHERE phone_number = {destination} FOR UPDATE")
+        var holder = await db.Users.Where(row => row.PhoneNumber == destination).ForUpdate()
             .AsNoTracking()
             .SingleOrDefaultAsync(ct);
 
@@ -76,8 +76,7 @@ internal sealed class PhoneChallengeRepository(ApplicationDbContext db, IUnitOfW
     {
         // Held until the transition commits, so a password change or a concurrent phone change
         // serializes on this row rather than overtaking the decision made from it.
-        var current = await db.Users
-            .FromSql($"SELECT * FROM users WHERE id = {userId} FOR UPDATE")
+        var current = await db.Users.Where(row => row.Id == userId).ForUpdate()
             .AsNoTracking()
             .SingleOrDefaultAsync(ct);
 
@@ -90,8 +89,7 @@ internal sealed class PhoneChallengeRepository(ApplicationDbContext db, IUnitOfW
     {
         // Serialized with the durable membership-insert marker, and read past the change tracker so
         // an earlier lookup cannot hide a concurrently committed one.
-        var user = await db.Users
-            .FromSql($"SELECT * FROM users WHERE id = {userId} FOR UPDATE")
+        var user = await db.Users.Where(row => row.Id == userId).ForUpdate()
             .AsNoTracking()
             .SingleAsync(ct);
 
@@ -104,7 +102,12 @@ internal sealed class PhoneChallengeRepository(ApplicationDbContext db, IUnitOfW
         // users -> auth_sessions -> refresh_tokens, the order every other security transition
         // takes. Acquiring them the other way round here would deadlock against a renewal holding
         // the account row while it touches the session.
-        _ = await db.Database.SqlQuery<Guid>($"SELECT id AS \"Value\" FROM users WHERE id = {userId} FOR UPDATE").ToListAsync(ct);
+        _ = await db
+            .Set<Intelibill.Domain.Entities.User>()
+            .Where(row => row.Id == userId)
+            .ForUpdate()
+            .Select(row => row.Id)
+            .ToListAsync(ct);
         await db.AuthSessions
             .Where(x => x.UserId == userId && x.RevokedAt == null)
             .ExecuteUpdateAsync(s => s

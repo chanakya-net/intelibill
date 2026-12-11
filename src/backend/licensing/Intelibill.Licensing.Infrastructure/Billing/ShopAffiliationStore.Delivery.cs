@@ -1,3 +1,4 @@
+using Intelibill.Shared.Web.Persistence;
 using ErrorOr;
 using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Licensing.Infrastructure.Restrictions;
@@ -28,9 +29,7 @@ internal sealed partial class ShopAffiliationStore
         string digest, Guid replayId, DateTimeOffset expiresAt, CancellationToken ct)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
-        await db.Database.ExecuteSqlAsync($"""
-            SELECT set_config('app.billing_account_id', {decision.AccountId.ToString("D")}, true)
-            """, ct);
+        await db.SetLocalConfigAsync("app.billing_account_id", decision.AccountId.ToString("D"), ct);
         var request = await ReadDecisionRequestAsync(decision, ct);
         if (request is null || request.TermId != decision.TermId ||
             decision.AcceptedAt < request.CreatedAt || decision.AcceptedAt >= request.ExpiresAt || decision.AcceptedAt > Now)
@@ -104,9 +103,7 @@ internal sealed partial class ShopAffiliationStore
 
     private async Task<bool> LockRequesterAsync(Guid account, DecisionRequest request, CancellationToken ct)
     {
-        await db.Database.ExecuteSqlAsync($"""
-            SELECT set_config('app.billing_actor_id', {request.RequesterId.ToString("D")}, true)
-            """, ct);
+        await db.SetLocalConfigAsync("app.billing_actor_id", request.RequesterId.ToString("D"), ct);
         return (await db.Database.SqlQuery<int>($"""
             SELECT revision AS "Value" FROM public.billing_account_members
             WHERE account_id = {account} AND merchant_user_id = {request.RequesterId}

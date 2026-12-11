@@ -1,3 +1,4 @@
+using Intelibill.Shared.Web.Persistence;
 using Intelibill.Licensing.Application.Notifications;
 using Intelibill.Licensing.Application.Status;
 using Intelibill.Licensing.Domain.Entities;
@@ -142,9 +143,7 @@ internal sealed partial class NotificationPlanStore
         var active = new Dictionary<Guid, int>();
         foreach (var userId in userIds)
         {
-            await db.Database.ExecuteSqlAsync(
-                $"SELECT set_config('app.billing_actor_id', {userId.ToString("D")}, true)",
-                ct);
+            await db.SetLocalConfigAsync("app.billing_actor_id", userId.ToString("D"), ct);
             var rows = await db.Database.SqlQuery<MemberLockRow>($"""
                 SELECT merchant_user_id, revision
                 FROM public.billing_account_members
@@ -160,9 +159,7 @@ internal sealed partial class NotificationPlanStore
 
         if (userIds.Length > 0)
         {
-            await db.Database.ExecuteSqlAsync(
-                $"SELECT set_config('app.billing_actor_id', {string.Empty}, true)",
-                ct);
+            await db.SetLocalConfigAsync("app.billing_actor_id", string.Empty, ct);
         }
 
         return active;

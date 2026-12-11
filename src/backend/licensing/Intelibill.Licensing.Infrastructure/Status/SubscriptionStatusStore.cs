@@ -20,11 +20,11 @@ namespace Intelibill.Licensing.Infrastructure.Status;
 internal sealed partial class SubscriptionStatusStore(LicensingDbContext db, ILogger<SubscriptionStatusStore> logger)
     : ISubscriptionStatusStore
 {
-    public Task UseShopAsync(Guid shop, CancellationToken ct) => db.Database.ExecuteSqlAsync(
-        $"SELECT set_config('app.status_shop_id', {shop.ToString("D")}, true)", ct);
+    public Task UseShopAsync(Guid shop, CancellationToken ct) => db.SetLocalConfigAsync("app.status_shop_id", shop.ToString("D"), ct);
 
-    public Task UseAccountAsync(Guid account, CancellationToken ct) => db.Database.ExecuteSqlAsync(
-        $"SELECT set_config('app.billing_account_id', {account.ToString("D")}, true)", ct);
+    public Task UseAccountAsync(Guid account, CancellationToken ct) => db
+        .SetLocalConfigAsync("app.billing_account_id", account
+        .ToString("D"), ct);
 
     public async Task<bool> HoldsCommercialRoleAsync(Guid account, Guid actor, CancellationToken ct)
     {
@@ -69,18 +69,19 @@ internal sealed partial class SubscriptionStatusStore(LicensingDbContext db, ILo
         CancellationToken ct)
     {
         var actor = await LockProviderIdentityAsync(caller.AdminId, ct);
-        var sessions = await db.Set<AdminSession>().FromSql($"""
-            SELECT *, xmin FROM public.admin_sessions WHERE id = {caller.SessionId} AND admin_id = {caller.AdminId}
-            FOR SHARE
-            """).AsNoTracking().ToListAsync(ct);
+        var sessions = await db
+            .Set<AdminSession>()
+            .Where(row => row.Id == caller.SessionId
+            && row.AdminId == caller.AdminId)
+            .ForShare()
+            .AsNoTracking()
+            .ToListAsync(ct);
         return (actor, sessions.SingleOrDefault());
     }
 
     private async Task<AdminIdentity?> LockProviderIdentityAsync(Guid adminId, CancellationToken ct)
     {
-        var actors = await db.Set<AdminIdentity>().FromSql($"""
-            SELECT *, xmin FROM public.admin_identities WHERE id = {adminId} FOR SHARE
-            """).AsNoTracking().ToListAsync(ct);
+        var actors = await db.Set<AdminIdentity>().Where(row => row.Id == adminId).ForShare().AsNoTracking().ToListAsync(ct);
         return actors.SingleOrDefault();
     }
 

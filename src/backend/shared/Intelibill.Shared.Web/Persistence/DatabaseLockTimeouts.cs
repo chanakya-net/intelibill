@@ -1,5 +1,7 @@
+using System.Data.Common;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
@@ -60,7 +62,44 @@ public static class DatabaseLockTimeouts
     public static Task SetLockTimeoutAsync(this DbContext db, LockWait wait, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(db);
+        // Raw SQL reason: PostgreSQL lock_timeout is a transaction-local setting with no equivalent EF LINQ operator.
         return db.Database.ExecuteSqlAsync($"SELECT set_config('lock_timeout', {Value(db, wait)}, true)", cancellationToken);
+    }
+
+    /// <summary>Temporarily overrides the caller's timeout without owning a transaction or savepoint.</summary>
+    public static async Task<IAsyncDisposable> EnterLockBudgetAsync(
+        this DbContext db,
+        LockWait wait,
+        CancellationToken cancellationToken)
+    {
+        var transaction = PostgresTransactions.RequireTransaction(db);
+        // Raw SQL reason: Read PostgreSQL's exact current timeout so nested budgets restore the caller's value, not a default.
+        var previous = await db.Database.SqlQuery<string>($"SELECT current_setting('lock_timeout') AS \"Value\"")
+            .SingleAsync(cancellationToken);
+        await db.SetLockTimeoutAsync(wait, cancellationToken);
+        return new LockBudget(db, transaction, previous);
+    }
+
+    private sealed class LockBudget(DbContext db, IDbContextTransaction transaction, string previous) : IAsyncDisposable
+    {
+        private bool _disposed;
+
+        public async ValueTask DisposeAsync()
+        {
+            if (_disposed || db.Database.CurrentTransaction != transaction)
+                return;
+            _disposed = true;
+            try
+            {
+                // Cancellation must not leak the temporary budget into the caller's still-open transaction.
+                // Raw SQL reason: Restore the exact previous PostgreSQL transaction-local timeout when leaving the budget scope.
+                await db.Database.ExecuteSqlAsync($"SELECT set_config('lock_timeout', {previous}, true)", CancellationToken.None);
+            }
+            catch (DbException error) when (error.SqlState == "25P02")
+            {
+                // PostgreSQL refuses all statements in an aborted transaction; rollback (owned by the caller) restores settings.
+            }
+        }
     }
 
     private static DatabaseLockOptions Resolve(DbContext db)

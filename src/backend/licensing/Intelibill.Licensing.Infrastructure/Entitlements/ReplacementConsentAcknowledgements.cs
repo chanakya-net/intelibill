@@ -1,3 +1,4 @@
+using Intelibill.Shared.Web.Persistence;
 using Intelibill.Licensing.Application.Subscriptions;
 using Intelibill.Licensing.Infrastructure.Data;
 using Intelibill.Shared.Contracts.V1;
@@ -44,7 +45,7 @@ internal sealed class ReplacementConsentAcknowledgements(LicensingDbContext db, 
 
     private async Task<bool> CurrentAsync(Request row, ReplacementConsentV1 c, DateTimeOffset now, CancellationToken ct)
     {
-        await db.Database.ExecuteSqlAsync($"SELECT set_config('app.billing_actor_id',{row.RequesterId.ToString("D")},true)", ct);
+        await db.SetLocalConfigAsync("app.billing_actor_id", row.RequesterId.ToString("D"), ct);
         return await db.Database.SqlQuery<bool>($"""
             SELECT public.replacement_term_available({c.AccountId},{c.TermId})
                 AND public.slot_shop_eligible({c.AccountId},{c.ShopId},{now},'infinity')

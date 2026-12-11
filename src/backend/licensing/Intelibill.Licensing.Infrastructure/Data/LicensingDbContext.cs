@@ -43,7 +43,7 @@ public sealed class LicensingDbContext(DbContextOptions<LicensingDbContext> opti
     }
 
     protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder) =>
-        optionsBuilder.AddInterceptors(BillingChangeVersions.Instance);
+        optionsBuilder.AddInterceptors(BillingChangeVersions.Instance, new Intelibill.Shared.Web.Persistence.RowLockCommandInterceptor());
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

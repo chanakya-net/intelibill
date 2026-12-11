@@ -1,3 +1,4 @@
+using Intelibill.Shared.Web.Persistence;
 using Intelibill.Application.Common.Errors;
 using Intelibill.Application.Common.Interfaces;
 using Intelibill.Domain.Entities;
@@ -76,9 +77,12 @@ internal sealed partial class ExportJobClaimer(
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         await tenantScope.EnterAsync(shopId, cancellationToken);
 
-        var lockedId = await db.Database
-            .SqlQuery<Guid>(
-                $"SELECT id AS \"Value\" FROM public.export_jobs WHERE shop_id = {shopId} AND id = {jobId} FOR UPDATE SKIP LOCKED")
+        var lockedId = await db
+            .Set<Intelibill.Domain.Entities.ExportJob>()
+            .Where(row => row.ShopId == shopId
+            && row.Id == jobId)
+            .ForUpdateSkipLocked()
+            .Select(row => row.Id)
             .SingleOrDefaultAsync(cancellationToken);
 
         if (lockedId == Guid.Empty)
@@ -106,16 +110,17 @@ internal sealed partial class ExportJobClaimer(
 
         var queued = (int)ExportJobState.Queued;
         var running = (int)ExportJobState.Running;
-        var lockedId = await db.Database
-            .SqlQuery<Guid>(
-                $"""
-                 SELECT id AS "Value" FROM public.export_jobs
-                 WHERE shop_id = {shopId}
-                   AND (state = {queued} OR (state = {running} AND lease_expires_at <= {now}))
-                 ORDER BY created_at ASC, id ASC
-                 LIMIT 1
-                 FOR UPDATE SKIP LOCKED
-                 """)
+        var lockedId = await db
+            .Set<Intelibill.Domain.Entities.ExportJob>()
+            .Where(row => row.ShopId == shopId
+            && ((int)row.State == queued
+            || ((int)row.State == running
+            && row.LeaseExpiresAt <= now)))
+            .OrderBy(row => row.CreatedAt)
+            .ThenBy(row => row.Id)
+            .Take(1)
+            .ForUpdateSkipLocked()
+            .Select(row => row.Id)
             .SingleOrDefaultAsync(cancellationToken);
 
         if (lockedId == Guid.Empty)

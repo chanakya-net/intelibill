@@ -1,3 +1,4 @@
+using Intelibill.Shared.Web.Persistence;
 using ErrorOr;
 using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Shared.Contracts.V1;
@@ -36,8 +37,7 @@ internal sealed partial class CoverageTransferStore
 
     public async Task<ErrorOr<CoverageTransferOwnerTermsV1>> OwnerReadAsync(Guid source, Guid shop, Guid transfer, CancellationToken ct)
     {
-        await db.Database.ExecuteSqlAsync(
-            $"SELECT set_config('app.coverage_transfer_id', {transfer.ToString("D")}, true)", ct);
+        await db.SetLocalConfigAsync("app.coverage_transfer_id", transfer.ToString("D"), ct);
         var now = EntitlementSnapshotsV1.Instant(clock);
         if (await ProposalAsync(transfer, now, ct) is not { } p || p.SourceAccountId != source || p.ShopId != shop)
             return Errors.Coverage.TransferNotFound;

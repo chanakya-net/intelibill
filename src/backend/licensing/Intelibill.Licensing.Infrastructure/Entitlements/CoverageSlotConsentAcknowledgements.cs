@@ -1,3 +1,4 @@
+using Intelibill.Shared.Web.Persistence;
 using Intelibill.Licensing.Infrastructure.Billing;
 using Intelibill.Licensing.Infrastructure.Data;
 using Intelibill.Licensing.Infrastructure.Restrictions;
@@ -45,7 +46,7 @@ internal sealed class CoverageSlotConsentAcknowledgements(LicensingDbContext db,
         if (now >= row.ExpiresAt) return "RequestExpired";
         if (c.ActiveMembers > c.MemberAllowance) return "MemberCapacityExceeded";
         if (await ClosureStore.AccountClosedAsync(db, c.AccountId, ct)) return "AccountClosed";
-        await db.Database.ExecuteSqlAsync($"SELECT set_config('app.billing_actor_id',{row.RequesterId.ToString("D")},true)", ct);
+        await db.SetLocalConfigAsync("app.billing_actor_id", row.RequesterId.ToString("D"), ct);
         var authorized = await db.Database.SqlQuery<int>($"""
             SELECT revision AS "Value" FROM public.billing_account_members WHERE account_id={c.AccountId}
                 AND merchant_user_id={row.RequesterId} AND status=1 AND role IN (1,2) FOR SHARE

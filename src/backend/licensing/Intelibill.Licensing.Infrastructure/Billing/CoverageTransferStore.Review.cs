@@ -1,3 +1,4 @@
+using Intelibill.Shared.Web.Persistence;
 using Intelibill.Licensing.Application.Coverage;
 using Intelibill.Shared.Contracts.V1;
 using Microsoft.EntityFrameworkCore;
@@ -30,8 +31,7 @@ internal sealed partial class CoverageTransferStore
     {
         if (db.Database.CurrentTransaction is null)
             throw new InvalidOperationException("Coverage transfer review requires an open licensing transaction.");
-        await db.Database.ExecuteSqlAsync(
-            $"SELECT set_config('app.coverage_transfer_id', {transferId.ToString("D")}, true)", ct);
+        await db.SetLocalConfigAsync("app.coverage_transfer_id", transferId.ToString("D"), ct);
         var parties = await db.Database.SqlQuery<Parties>($"""
             SELECT source_account_id, destination_account_id FROM public.coverage_transfer_proposals
             WHERE transfer_id = {transferId}

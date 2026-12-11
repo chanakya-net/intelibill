@@ -213,3 +213,11 @@ dotnet ef database update \
 
 Deployed environments run migrations from the `Dockerfile.migrate` bundle: see the
 [Dev release procedure](../../../.tofu/README.md#publish-and-deploy-the-applications).
+
+## PostgreSQL persistence
+
+Mapped-table row locks use the shared PostgreSQL query tags and command interceptor. Lock acquisitions remain
+at repository call sites, including `FOR NO KEY UPDATE` where foreign-key-only inserts must not queue.
+Transaction-local session values and advisory locks use `Intelibill.Shared.Web.Persistence`; no setting is
+session-persistent. Payment allocation locks still write unchanged values where advancing `xmin` is required
+to reject a previously read, stale supplier-bill or receipt-lot mutation.

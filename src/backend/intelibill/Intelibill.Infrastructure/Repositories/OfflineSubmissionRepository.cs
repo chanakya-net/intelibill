@@ -32,15 +32,9 @@ internal sealed class OfflineSubmissionRepository(ApplicationDbContext context, 
             var previousTimeout = await Context.Database
                 .SqlQuery<string>($"SELECT current_setting('lock_timeout') AS \"Value\"")
                 .SingleAsync(cancellationToken);
-            await Context.Database.ExecuteSqlAsync(
-                $"SELECT set_config('lock_timeout', {DatabaseLockTimeouts.Value(Context, LockWait.Standard)}, true)",
-                cancellationToken);
-            await Context.Database.ExecuteSqlAsync(
-                $"SELECT pg_advisory_xact_lock({lockKey})",
-                cancellationToken);
-            await Context.Database.ExecuteSqlAsync(
-                $"SELECT set_config('lock_timeout', {previousTimeout}, true)",
-                cancellationToken);
+            await Context.SetLocalConfigAsync("lock_timeout", DatabaseLockTimeouts.Value(Context, LockWait.Standard), cancellationToken);
+            await Context.AcquireAdvisoryXactLockAsync(lockKey, cancellationToken);
+            await Context.SetLocalConfigAsync("lock_timeout", previousTimeout, cancellationToken);
             await transaction.ReleaseSavepointAsync(IntakeLockSavepoint, CancellationToken.None);
             return RowLockOutcome.Acquired;
         }

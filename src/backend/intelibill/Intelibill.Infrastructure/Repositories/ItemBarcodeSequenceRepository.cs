@@ -1,3 +1,4 @@
+using Intelibill.Shared.Web.Persistence;
 using Intelibill.Domain.Entities;
 using Intelibill.Domain.Interfaces.Repositories;
 using Intelibill.Infrastructure.Data;
@@ -18,8 +19,7 @@ internal sealed class ItemBarcodeSequenceRepository(ApplicationDbContext context
             ON CONFLICT (shop_id) DO NOTHING;
             """, cancellationToken);
 
-        var sequence = await context.ItemBarcodeSequences
-            .FromSql($"SELECT * FROM item_barcode_sequences WHERE shop_id = {shopId} FOR UPDATE")
+        var sequence = await context.ItemBarcodeSequences.Where(row => row.ShopId == shopId).ForUpdate()
             .SingleAsync(cancellationToken);
         var code = sequence.NextCode();
         await context.SaveChangesAsync(cancellationToken);

@@ -1,3 +1,4 @@
+using Intelibill.Shared.Web.Persistence;
 using ErrorOr;
 using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Shared.Contracts.V1;
@@ -62,8 +63,7 @@ internal sealed partial class CoverageTransferStore
     /// </summary>
     internal async Task<bool> ApplyShopConsentAsync(CoverageTransferShopConsentV1 c, CancellationToken ct)
     {
-        await db.Database.ExecuteSqlAsync(
-            $"SELECT set_config('app.coverage_transfer_id', {c.TransferId.ToString("D")}, true)", ct);
+        await db.SetLocalConfigAsync("app.coverage_transfer_id", c.TransferId.ToString("D"), ct);
         return await db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.coverage_transfer_consents (event_id, transfer_id, source_account_id, destination_account_id,
                 purpose, generation, kind, account_id, actor_id, member_id, authority_revision, proposal_revision,

@@ -376,9 +376,7 @@ internal sealed partial class PostingPeriodPolicy(
             .ToListAsync(cancellationToken)).Single();
 
     private Task<int> RestoreLockTimeoutAsync(string previousTimeout, CancellationToken cancellationToken) =>
-        context.Database.ExecuteSqlAsync(
-            $"SELECT set_config('lock_timeout', {previousTimeout}, true)",
-            cancellationToken);
+        context.SetLocalConfigAsync("lock_timeout", previousTimeout, cancellationToken);
 
     private static bool IsLockTimeout(Exception ex) =>
         (ex as PostgresException ?? ex.InnerException as PostgresException)?.SqlState

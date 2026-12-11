@@ -199,7 +199,7 @@ public sealed class ShopLicenceFence(
         db.Database.ExecuteSqlAsync($"SELECT public.take_merchant_licence_fence({accountId}::uuid, {shopId}, {shared})", ct);
 
     private Task<int> SetTimeoutAsync(string timeout, CancellationToken ct) =>
-        db.Database.ExecuteSqlAsync($"SELECT set_config('lock_timeout', {timeout}, true)", ct);
+        db.SetLocalConfigAsync("lock_timeout", timeout, ct);
 
     private static async Task UndoAsync(IDbContextTransaction transaction)
     {

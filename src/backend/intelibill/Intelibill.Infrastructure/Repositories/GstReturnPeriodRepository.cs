@@ -66,14 +66,11 @@ internal sealed class GstReturnPeriodRepository(ApplicationDbContext context) : 
         {
             await InsertIfMissingAsync(key, cancellationToken);
             rows = await context.GstReturnPeriods
-                .FromSql($"""
-                    SELECT *, xmin FROM gst_return_periods
-                    WHERE shop_id = {key.ShopId}
-                        AND gstin = {key.Gstin}
-                        AND return_type = {(int)key.ReturnType}
-                        AND period_start = {key.PeriodStart}
-                    FOR UPDATE
-                    """)
+                .Where(row => row.ShopId == key.ShopId
+                && row.Gstin == key.Gstin
+                && row.ReturnType == key.ReturnType
+                && row.PeriodStart == key.PeriodStart)
+                .ForUpdate()
                 .ToListAsync(cancellationToken);
         }
         catch (Exception ex) when (IsLockTimeout(ex))
@@ -176,16 +173,14 @@ internal sealed class GstReturnPeriodRepository(ApplicationDbContext context) : 
         try
         {
             locked = await context.GstReturnPeriods
-                .FromSql($"""
-                    SELECT *, xmin FROM gst_return_periods
-                    WHERE shop_id = {shopId}
-                        AND gstin = {gstin}
-                        AND status = {(int)GstReturnStatus.Filed}
-                        AND period_start <= {monthStart}
-                        AND period_end >= {monthEnd}
-                    ORDER BY return_type, period_start
-                    FOR SHARE
-                    """)
+                .Where(row => row.ShopId == shopId
+                && row.Gstin == gstin
+                && row.Status == GstReturnStatus.Filed
+                && row.PeriodStart <= monthStart
+                && row.PeriodEnd >= monthEnd)
+                .OrderBy(row => row.ReturnType)
+                .ThenBy(row => row.PeriodStart)
+                .ForShare()
                 .ToListAsync(cancellationToken);
         }
         catch (Exception ex) when (IsLockTimeout(ex))
@@ -293,9 +288,7 @@ internal sealed class GstReturnPeriodRepository(ApplicationDbContext context) : 
             .ToListAsync(cancellationToken)).Single();
 
     private Task<int> RestoreLockTimeoutAsync(string previousTimeout, CancellationToken cancellationToken) =>
-        context.Database.ExecuteSqlAsync(
-            $"SELECT set_config('lock_timeout', {previousTimeout}, true)",
-            cancellationToken);
+        context.SetLocalConfigAsync("lock_timeout", previousTimeout, cancellationToken);
 
     private static bool MatchesKey(GstReturnPeriod period, GstReturnPeriodKey key) =>
         period.ShopId == key.ShopId

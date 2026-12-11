@@ -1,3 +1,4 @@
+using Intelibill.Shared.Web.Persistence;
 using ErrorOr;
 using Intelibill.Licensing.Application.Changes;
 using Intelibill.Licensing.Application.Common.Errors;
@@ -181,10 +182,10 @@ internal sealed partial class CoverageReplacementExceptionStore(
     public async Task<ErrorOr<CoverageReplacementExceptionV1>> OwnerReadAsync(Guid account, Guid shop, Guid exceptionId,
         CancellationToken ct)
     {
-        await db.Database.ExecuteSqlAsync($"""
-            SELECT set_config('app.affiliation_shop_id', {shop.ToString("D")}, true),
-                set_config('app.coverage_exception_id', {exceptionId.ToString("D")}, true)
-            """, ct);
+        await db.SetLocalConfigsAsync(
+            [("app.affiliation_shop_id", shop.ToString("D")),
+                ("app.coverage_exception_id", exceptionId.ToString("D"))],
+            ct);
         var now = EntitlementSnapshotsV1.Instant(clock);
         var row = await CustomerRows(account, now)
             .SingleOrDefaultAsync(r => r.ExceptionId == exceptionId && (r.OutgoingShopId == shop || r.IncomingShopId == shop), ct);

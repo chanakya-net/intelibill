@@ -137,24 +137,30 @@ internal sealed class NotificationEmailAuthorization(
     {
         if (job.RecipientUserId is not { } user)
             return false;
-        await db.Database.ExecuteSqlAsync($"SELECT set_config('app.billing_actor_id',{user.ToString("D")},true)", ct);
+        await db.SetLocalConfigAsync("app.billing_actor_id", user.ToString("D"), ct);
         var rows = await db.Database.SqlQuery<Guid>($"""
             SELECT merchant_user_id AS "Value" FROM public.billing_account_members
             WHERE account_id = {job.AccountId} AND merchant_user_id = {user} AND role IN (1,2) AND status = 1 FOR SHARE
             """).ToListAsync(ct);
-        await db.Database.ExecuteSqlRawAsync("SELECT set_config('app.billing_actor_id','',true)", ct);
+        await db.SetLocalConfigAsync("app.billing_actor_id", "", ct);
         return rows.Count == 1;
     }
 
     private async Task<bool> LockContactAsync(ReminderEmail job, RecipientObservation observation, CancellationToken ct)
     {
-        var rows = await db.Database.SqlQuery<Guid>($"""
-            SELECT id AS "Value" FROM public.billing_notice_contacts
-            WHERE account_id = {job.AccountId} AND destination_hash = {job.DestinationHash}
-                AND verified_at IS NOT NULL AND opted_in_at IS NOT NULL AND revoked_at IS NULL
-                AND (merchant_user_id IS NULL OR (merchant_user_id = {job.RecipientUserId} AND {observation.SameMailbox}))
-            FOR SHARE
-            """).ToListAsync(ct);
+        var rows = await db
+            .Set<Intelibill.Licensing.Domain.Entities.BillingNoticeContact>()
+            .Where(row => row.AccountId == job.AccountId
+            && row.DestinationHash == job.DestinationHash
+            && row.VerifiedAt != null
+            && row.OptedInAt != null
+            && row.RevokedAt == null
+            && (row.MerchantUserId == null
+            || (row.MerchantUserId == job.RecipientUserId
+            && observation.SameMailbox)))
+            .ForShare()
+            .Select(row => row.Id)
+            .ToListAsync(ct);
         return rows.Count == 1;
     }
 

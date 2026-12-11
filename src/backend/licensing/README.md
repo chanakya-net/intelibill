@@ -121,3 +121,11 @@ Then open `/auth/bootstrap` on the admin origin and enter the proof.
 For a quick unit run without the explicit timeout probes, pass `--filter-not-trait Category=Timing` to the licensing
 Api unit test runner. CI and final verification run those probes too. Bad-input builders discover MVC actions through
 their action descriptor, and scenario fixtures fail if any checked-in answer was not replayed by their class.
+
+## PostgreSQL persistence
+
+`LicensingDbContext` registers the shared row-lock command interceptor. Mapped identity and catalogue lock
+queries use explicit LINQ lock tags; transaction-local session values and supported advisory acquisitions
+use `Intelibill.Shared.Web.Persistence`. Account SMTP pins retain their physical-session lock across the
+Sending commit: a transaction-scoped lock cannot replace that boundary. Privileged report functions remain
+`SECURITY DEFINER` entry points, not direct table reads.

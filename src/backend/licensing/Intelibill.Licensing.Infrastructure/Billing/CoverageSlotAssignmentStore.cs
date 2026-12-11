@@ -1,3 +1,4 @@
+using Intelibill.Shared.Web.Persistence;
 using ErrorOr;
 using Intelibill.Licensing.Application.BillingAccounts;
 using Intelibill.Licensing.Application.Common.Errors;
@@ -83,10 +84,10 @@ internal sealed class CoverageSlotAssignmentStore(LicensingDbContext db,
 
     public async Task<ErrorOr<CoverageSlotAssignmentV1>> OwnerAsync(Guid account, Guid shop, Guid assignment, CancellationToken ct)
     {
-        await db.Database.ExecuteSqlAsync($"""
-            SELECT set_config('app.affiliation_shop_id',{shop.ToString("D")},true),
-                set_config('app.slot_assignment_id',{assignment.ToString("D")},true)
-            """, ct);
+        await db.SetLocalConfigsAsync(
+            [("app.affiliation_shop_id", shop.ToString("D")),
+                ("app.slot_assignment_id", assignment.ToString("D"))],
+            ct);
         return await Rows(account, Now).SingleOrDefaultAsync(r => r.ShopId == shop && r.AssignmentId == assignment, ct)
             is { } row ? row : Errors.Coverage.SlotNotFound;
     }

@@ -1,3 +1,4 @@
+using Intelibill.Shared.Web.Persistence;
 using System.Text.Json;
 using Intelibill.Licensing.Application.Changes;
 using Intelibill.Licensing.Domain.Policies;
@@ -42,7 +43,7 @@ internal sealed partial class ScheduledCapacityReductionStore
 
     internal async Task<bool> QueueDueAttemptAsync(Guid account, Guid scheduleId, DateTimeOffset now, CancellationToken ct)
     {
-        await db.Database.ExecuteSqlRawAsync("SELECT set_config('app.reduction_due_scan', '1', true)", ct);
+        await db.SetLocalConfigAsync("app.reduction_due_scan", "1", ct);
         var stored = ToStored(await Schedules(account).Where(r => r.ScheduleId == scheduleId).SingleOrDefaultAsync(ct));
         if (stored is null || stored.Schedule.State != "Funded" || stored.Schedule.EffectiveAt > now || stored.Schedule.OrderId is null)
             return false;

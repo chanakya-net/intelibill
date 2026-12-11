@@ -96,17 +96,19 @@ internal sealed class CustomerRepository(ApplicationDbContext context)
         if (Context.Database.CurrentTransaction is null)
             throw new InvalidOperationException("The customer credit lock must be taken inside a transaction.");
 
-        await Context.Database.ExecuteSqlAsync(
-            $"SELECT set_config('lock_timeout', {DatabaseLockTimeouts.Value(Context, LockWait.Standard)}, true)",
-            cancellationToken);
+        await Context.SetLocalConfigAsync("lock_timeout", DatabaseLockTimeouts.Value(Context, LockWait.Standard), cancellationToken);
 
         List<Guid> locked;
         try
         {
             // NO KEY UPDATE, as payments and returns take it: credit decisions, payments and returns
             // on one account exclude one another, and a customer edit (an UPDATE) waits for them.
-            locked = await Context.Database
-                .SqlQuery<Guid>($"SELECT id AS \"Value\" FROM customers WHERE id = {customerId} AND shop_id = {shopId} FOR NO KEY UPDATE")
+            locked = await Context
+                .Set<Intelibill.Domain.Entities.Customer>()
+                .Where(row => row.Id == customerId
+                && row.ShopId == shopId)
+                .ForNoKeyUpdate()
+                .Select(row => row.Id)
                 .ToListAsync(cancellationToken);
         }
         // Npgsql counts a lock timeout as transient, so the execution strategy hands it back wrapped.

@@ -1,3 +1,4 @@
+using Intelibill.Shared.Web.Persistence;
 using Intelibill.Licensing.Application.Notifications;
 using Intelibill.Licensing.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
@@ -67,7 +68,7 @@ internal sealed class NotificationPlanningSchedule(LicensingDbContext db) : INot
     }
 
     private Task<int> EnterPlannerAsync(CancellationToken ct) =>
-        db.Database.ExecuteSqlRawAsync("SELECT set_config('app.notification_planner', 'on', true)", ct);
+        db.SetLocalConfigAsync("app.notification_planner", "on", ct);
 
     private sealed record DueRow(Guid AccountId, long Revision);
 }

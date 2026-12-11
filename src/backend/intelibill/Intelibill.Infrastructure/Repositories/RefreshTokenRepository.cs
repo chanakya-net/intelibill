@@ -1,3 +1,4 @@
+using Intelibill.Shared.Web.Persistence;
 using Intelibill.Domain.Entities;
 using Intelibill.Domain.Interfaces.Repositories;
 using Intelibill.Domain.ValueObjects;
@@ -18,7 +19,7 @@ internal sealed class RefreshTokenRepository(ApplicationDbContext context)
 
     public Task<RefreshToken?> LockAsync(Guid tokenId, CancellationToken ct) =>
         Context.LockTrackedAsync(
-            DbSet.FromSql($"SELECT * FROM refresh_tokens WHERE id = {tokenId} FOR UPDATE"),
+            DbSet.Where(row => row.Id == tokenId).ForUpdate(),
             tokenId,
             ct);
 }

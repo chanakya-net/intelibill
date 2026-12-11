@@ -1,3 +1,4 @@
+using Intelibill.Shared.Web.Persistence;
 using System.Data;
 using Intelibill.Domain.Entities;
 using Intelibill.Domain.Interfaces.Repositories;
@@ -61,8 +62,7 @@ internal sealed class ServiceRepository(ApplicationDbContext context)
             ON CONFLICT (shop_id) DO NOTHING;
             """, cancellationToken);
 
-        var sequence = await _context.ServiceCodeSequences
-            .FromSqlRaw("SELECT * FROM service_code_sequences WHERE shop_id = {0} FOR UPDATE", shopId)
+        var sequence = await _context.ServiceCodeSequences.Where(row => row.ShopId == shopId).ForUpdate()
             .SingleAsync(cancellationToken);
 
         return sequence.NextCode();

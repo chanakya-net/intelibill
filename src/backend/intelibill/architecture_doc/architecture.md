@@ -460,3 +460,12 @@ documents before reading the outstanding balance. An allocation prevents the sou
 Inventory cost has its own owner-selected effective date. For a regular shop, an eligible invoice can reduce
 the recorded unit cost of a tax-inclusive lot by recoverable ITC per unit. The cost revision and inward facts
 commit with the bill. Sale items freeze the cost at sale, so subsequent billing or voiding leaves previous margins intact.
+
+### PostgreSQL persistence primitives
+
+Mapped-table locking queries use shared LINQ tags with the context's `RowLockCommandInterceptor`, preserving
+`FOR UPDATE`, `FOR SHARE`, `FOR NO KEY UPDATE` and `SKIP LOCKED` modes. The interceptor precedes the tenant
+command interceptor, so it refuses autocommit locks before tenant SQL can prefix a command. Existing reloads,
+transaction boundaries and ID ordering remain at repository call sites. Session-setting helpers use
+transaction-local `set_config` only. No-op payment allocation updates still advance `xmin`; a SELECT lock is
+not a substitute for that stale-writer fence. Queries that lock only a raw subquery retain that boundary.

@@ -1,3 +1,4 @@
+using Intelibill.Shared.Web.Persistence;
 using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using System.Text.Json;
@@ -67,9 +68,7 @@ internal sealed partial class TrialActivationDelivery(ApplicationDbContext db, I
             if (await SendAsync(client, origin, key, consent, ct) is not { } result)
                 return;
             await using var tx = await db.Database.BeginTransactionAsync(ct);
-            await db.Database.ExecuteSqlAsync($"""
-                SELECT set_config('app.active_shop_id', {consent.ShopId.ToString("D")}, true)
-                """, ct);
+            await db.SetLocalConfigAsync("app.active_shop_id", consent.ShopId.ToString("D"), ct);
             await db.Database.ExecuteSqlAsync($"""
                 INSERT INTO public.shop_trial_receipts (event_id, shop_id, status, reason)
                 VALUES ({result.EventId}, {consent.ShopId}, {result.Status}, {result.Reason})

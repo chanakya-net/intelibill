@@ -260,6 +260,10 @@ If verification arrives after the quote expires or the predecessor ends, verifie
 
 - **Mappings**: the EF model covers identity, audit, billing account and catalogue tables. Most other stores
   use interpolated SQL against tables and functions defined in migration SQL.
+- **PostgreSQL primitives**: mapped identity and catalogue lock queries use the shared row-lock tags and the
+  context's registered `RowLockCommandInterceptor`. Locks retain their original modes, acquisition order and
+  tracked-row reloads. Transaction-local settings and supported advisory acquisitions use the shared helpers.
+  The SMTP account pin remains a physical-session lock across its Sending commit, not a transaction-local lock.
 - **Migrations**: the `Baseline` migration's `Down` throws; recreate the database instead of reverting.
 - **Row-level security**: stores open the operation's transaction and set the transaction-local settings
   that policies read (`set_config(…, true)`), so commit or rollback clears them before the pooled connection

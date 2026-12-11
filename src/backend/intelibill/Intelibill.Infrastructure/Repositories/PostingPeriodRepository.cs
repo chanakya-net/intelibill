@@ -66,8 +66,7 @@ internal sealed class PostingPeriodRepository(ApplicationDbContext context) : IP
             await InsertIfMissingAsync(shopId, startDate, PostingPeriod.MonthOf(startDate).End, cancellationToken);
 
             // xmin is not part of SELECT *, and the row version is mapped to it.
-            rows = await context.PostingPeriods
-                .FromSql($"SELECT *, xmin FROM posting_periods WHERE shop_id = {shopId} AND start_date = {startDate} FOR UPDATE")
+            rows = await context.PostingPeriods.Where(row => row.ShopId == shopId && row.StartDate == startDate).ForUpdate()
                 .ToListAsync(cancellationToken);
         }
         // Npgsql counts a lock timeout as transient, so the execution strategy hands it back wrapped.
@@ -79,7 +78,7 @@ internal sealed class PostingPeriodRepository(ApplicationDbContext context) : IP
             return new PostingPeriodLock(RowLockOutcome.TimedOut, null);
         }
 
-        await context.Database.ExecuteSqlAsync($"SELECT set_config('lock_timeout', {previousTimeout}, true)", cancellationToken);
+        await context.SetLocalConfigAsync("lock_timeout", previousTimeout, cancellationToken);
         return rows.Count == 0 ? new PostingPeriodLock(RowLockOutcome.NotFound, null) : new PostingPeriodLock(RowLockOutcome.Acquired, rows[0]);
     }
 
@@ -103,12 +102,12 @@ internal sealed class PostingPeriodRepository(ApplicationDbContext context) : IP
         try
         {
             await InsertIfMissingAsync(shopId, startDate, PostingPeriod.MonthOf(startDate).End, cancellationToken);
-            ids = await context.Database
-                .SqlQuery<Guid>($"""
-                    SELECT id AS "Value" FROM posting_periods
-                    WHERE shop_id = {shopId} AND start_date = {startDate}
-                    FOR SHARE
-                    """)
+            ids = await context
+                .Set<Intelibill.Domain.Entities.PostingPeriod>()
+                .Where(row => row.ShopId == shopId
+                && row.StartDate == startDate)
+                .ForShare()
+                .Select(row => row.Id)
                 .ToListAsync(cancellationToken);
         }
         catch (Exception ex) when (
@@ -118,7 +117,7 @@ internal sealed class PostingPeriodRepository(ApplicationDbContext context) : IP
             return RowLockOutcome.TimedOut;
         }
 
-        await context.Database.ExecuteSqlAsync($"SELECT set_config('lock_timeout', {previousTimeout}, true)", cancellationToken);
+        await context.SetLocalConfigAsync("lock_timeout", previousTimeout, cancellationToken);
         return ids.Count == 0 ? RowLockOutcome.NotFound : RowLockOutcome.Acquired;
     }
 

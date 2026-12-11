@@ -17,9 +17,7 @@ internal sealed class AdminInvitationStore(LicensingDbContext context, AuditEvid
 
     public async Task<AdminIdentity?> LockInviterAsync(Guid adminId, CancellationToken cancellationToken)
     {
-        var rows = await context.Set<AdminIdentity>().FromSql($"""
-            SELECT *, xmin FROM public.admin_identities WHERE id = {adminId} FOR UPDATE
-            """).ToListAsync(cancellationToken);
+        var rows = await context.Set<AdminIdentity>().Where(row => row.Id == adminId).ForUpdate().ToListAsync(cancellationToken);
         return rows.SingleOrDefault();
     }
 
@@ -50,10 +48,13 @@ internal sealed class AdminInvitationStore(LicensingDbContext context, AuditEvid
     public async Task<IReadOnlyList<InvitationTransition>> SupersedeOpenAsync(string email, DateTimeOffset now,
         CancellationToken cancellationToken)
     {
-        var rows = await context.Set<AdminInvitation>().FromSql($"""
-            SELECT *, xmin FROM public.admin_invitations
-            WHERE email = {email} AND accepted_at IS NULL AND revoked_at IS NULL FOR UPDATE
-            """).ToListAsync(cancellationToken);
+        var rows = await context
+            .Set<AdminInvitation>()
+            .Where(row => row.Email == email
+            && row.AcceptedAt == null
+            && row.RevokedAt == null)
+            .ForUpdate()
+            .ToListAsync(cancellationToken);
         return await RetireAsync(rows, now, cancellationToken);
     }
 
@@ -75,8 +76,7 @@ internal sealed class AdminInvitationStore(LicensingDbContext context, AuditEvid
 
     public async Task<AdminInvitation?> LockInvitationAsync(string digest, CancellationToken cancellationToken)
     {
-        var rows = await context.Set<AdminInvitation>()
-            .FromSql($"SELECT *, xmin FROM public.admin_invitations WHERE token_digest = {digest} FOR UPDATE")
+        var rows = await context.Set<AdminInvitation>().Where(row => row.TokenDigest == digest).ForUpdate()
             .ToListAsync(cancellationToken);
         return rows.SingleOrDefault();
     }
@@ -87,10 +87,13 @@ internal sealed class AdminInvitationStore(LicensingDbContext context, AuditEvid
         {
             var local = context.Set<AdminInvitation>().Local.FindEntry(invitationId);
             if (local is not null) local.State = EntityState.Detached;
-            var rows = await context.Set<AdminInvitation>().FromSql($"""
-                SELECT *, xmin FROM public.admin_invitations
-                WHERE id = {invitationId} AND accepted_at IS NULL AND revoked_at IS NULL FOR UPDATE
-                """).ToListAsync(token);
+            var rows = await context
+                .Set<AdminInvitation>()
+                .Where(row => row.Id == invitationId
+                && row.AcceptedAt == null
+                && row.RevokedAt == null)
+                .ForUpdate()
+                .ToListAsync(token);
             var change = (await RetireAsync(rows, now, token)).SingleOrDefault();
             context.Add(audit.Create(BootstrapAuditAction.InvitationUndelivered, now, AuditActor.Administrator,
                 AuditReason.InvitationDeliveryFailed, actorId, invitationId, change?.Before, change?.After));

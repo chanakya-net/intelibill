@@ -1,3 +1,4 @@
+using Intelibill.Shared.Web.Persistence;
 using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Licensing.Application.Entitlements;
 using ErrorOr;
@@ -85,10 +86,10 @@ internal sealed partial class ShopAffiliationStore(LicensingDbContext db, TimePr
 
     public async Task<ErrorOr<ShopAffiliationRequestV1>> ReadForOwnerAsync(Guid account, Guid shop, Guid request, CancellationToken ct)
     {
-        await db.Database.ExecuteSqlAsync($"""
-            SELECT set_config('app.affiliation_shop_id', {shop.ToString("D")}, true),
-                   set_config('app.affiliation_request_id', {request.ToString("D")}, true)
-            """, ct);
+        await db.SetLocalConfigsAsync(
+            [("app.affiliation_shop_id", shop.ToString("D")),
+                ("app.affiliation_request_id", request.ToString("D"))],
+            ct);
         return await ReadAsync(account, request, ct) is { } detail && detail.ShopId == shop
             ? detail : Errors.Billing.AffiliationMissing;
     }

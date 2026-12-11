@@ -25,7 +25,7 @@ internal sealed partial class NotificationPlanStore(
         CancellationToken ct)
     {
         await using var tx = await db.Database.BeginTransactionAsync(ct);
-        await db.Database.ExecuteSqlRawAsync("SELECT set_config('app.notification_planner', 'on', true)", ct);
+        await db.SetLocalConfigAsync("app.notification_planner", "on", ct);
         var accounts = await db.Database.SqlQuery<Guid>($"""
             SELECT account_id AS "Value"
             FROM public.due_notification_planning({now}, {afterAccount}, {take})
@@ -74,8 +74,9 @@ internal sealed partial class NotificationPlanStore(
     }
 
     private Task<int> EnterAccountAsync(Guid accountId, CancellationToken ct) =>
-        db.Database.ExecuteSqlAsync(
-            $"SELECT set_config('app.billing_account_id', {accountId.ToString("D")}, true), set_config('app.notification_planner', 'on', true)",
+        db.SetLocalConfigsAsync(
+            [("app.billing_account_id", accountId.ToString("D")),
+                ("app.notification_planner", "on")],
             ct);
 
     private async Task<IReadOnlyList<BillingMemberSnapshot>> ReadActiveMembersAsync(

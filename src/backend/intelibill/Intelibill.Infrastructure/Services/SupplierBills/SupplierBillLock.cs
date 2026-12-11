@@ -17,8 +17,13 @@ internal sealed class SupplierBillLock(ApplicationDbContext db, ISupplierGstDocu
             throw new InvalidOperationException("Supplier bill locks require a transaction.");
 
         await db.SetLockTimeoutAsync(LockWait.Standard, ct);
-        var supplier = await db.Database.SqlQuery<Guid>(
-            $"SELECT id AS \"Value\" FROM suppliers WHERE id = {supplierId} AND shop_id = {shopId} FOR NO KEY UPDATE").ToListAsync(ct);
+        var supplier = await db
+            .Set<Intelibill.Domain.Entities.Supplier>()
+            .Where(row => row.Id == supplierId
+            && row.ShopId == shopId)
+            .ForNoKeyUpdate()
+            .Select(row => row.Id)
+            .ToListAsync(ct);
         return supplier.Count == 0 ? RowLockOutcome.NotFound : RowLockOutcome.Acquired;
     }
 

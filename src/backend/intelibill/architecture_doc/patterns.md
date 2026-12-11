@@ -36,6 +36,14 @@ How code in the merchant API is written. Repository-wide rules are in [`AGENTS.m
 - `ApplicationDbContext` sets `UpdatedAt` on save. Domain events are published after the save, outside the
   transaction: use them for secondary work only, never for anything that must commit with the write.
 
+### PostgreSQL lock queries
+
+Use `.ForUpdate()`, `.ForNoKeyUpdate()`, `.ForShare()` or `.ForUpdateSkipLocked()` on simple mapped-table
+queries, in the existing operation's explicit transaction. The context registers `RowLockCommandInterceptor`;
+the host orders it before tenant-context SQL injection. Keep existing tracked-row reloads and acquisition order.
+Do not compose includes onto these tags: they apply to the final SELECT and would widen a subquery-only lock.
+Unchanged-value updates that fence stale `xmin` writers remain writes, not read locks.
+
 ## Append-only projections
 
 For outward GST documents, attach projection rows through the aggregate. The pure domain projector builds

@@ -1,3 +1,4 @@
+using Intelibill.Shared.Web.Persistence;
 using Intelibill.Licensing.Application.Notifications;
 using Intelibill.Licensing.Application.Status;
 using Intelibill.Licensing.Domain.Policies;
@@ -69,10 +70,10 @@ internal sealed class ReminderSourceReader(
             return new("SourceNoLongerCurrent");
         if (shop.IsClosed)
             return new("ScopeClosed");
-        await db.Database.ExecuteSqlAsync($"SELECT set_config('app.status_shop_id',{job.ScopeId.ToString("D")},true)", ct);
+        await db.SetLocalConfigAsync("app.status_shop_id", job.ScopeId.ToString("D"), ct);
         var coverage = await facts.ReadShopAsync(job.ScopeId, ct, now);
         // The lease transition requires worker scope with no shop or actor GUC.
-        await db.Database.ExecuteSqlRawAsync("SELECT set_config('app.status_shop_id','',true)", ct);
+        await db.SetLocalConfigAsync("app.status_shop_id", "", ct);
         if (coverage?.AccountId != job.AccountId || coverage.Term?.TermId != job.SourceId)
             return new("SourceNoLongerCurrent");
         var baseline = SubscriptionStatusProjection.ToFacts(coverage.Term);

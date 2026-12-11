@@ -334,9 +334,7 @@ internal sealed partial class BillingContactStore
 
     private async Task EnterAccountLockAsync(Guid accountId, CancellationToken ct)
     {
-        await db.Database.ExecuteSqlAsync(
-            $"SELECT set_config('app.billing_account_id', {accountId.ToString("D")}, true)",
-            ct);
+        await db.SetLocalConfigAsync("app.billing_account_id", accountId.ToString("D"), ct);
         await BillingAccountLock.TakeAsync(db, accountId, ct);
     }
 

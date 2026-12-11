@@ -1,3 +1,4 @@
+using Intelibill.Shared.Web.Persistence;
 using System.Text.Json;
 using Intelibill.Licensing.Application.Coverage;
 using Intelibill.Licensing.Application.Grants;
@@ -261,9 +262,7 @@ internal sealed partial class CoverageExceptionAcknowledgements
             row.ExceptionId, ct);
         if (ComplimentaryGrantShopPolicy.Check(coverage, 1) is not null)
             return null;
-        await db.Database.ExecuteSqlAsync($"""
-            SELECT set_config('app.grant_admin_id', {row.AdminId.ToString("D")}, true)
-            """, ct);
+        await db.SetLocalConfigAsync("app.grant_admin_id", row.AdminId.ToString("D"), ct);
         var currentVersion = await grants.ReadRevisionAsync(row.AccountId, ct);
         var grantId = Guid.NewGuid();
         var termId = Guid.NewGuid();

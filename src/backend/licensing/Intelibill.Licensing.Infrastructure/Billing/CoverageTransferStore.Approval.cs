@@ -1,3 +1,4 @@
+using Intelibill.Shared.Web.Persistence;
 using ErrorOr;
 using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Licensing.Application.Coverage;
@@ -44,8 +45,9 @@ internal sealed partial class CoverageTransferStore : ICoverageTransferApprovalS
             p.ObservedPermitDeadline, true, blocker, digest, approval?.Approval.State);
     }
 
-    private Task<int> SetAccountAsync(Guid account, CancellationToken ct) => db.Database.ExecuteSqlAsync(
-        $"SELECT set_config('app.billing_account_id', {account.ToString("D")}, true)", ct);
+    private Task<int> SetAccountAsync(Guid account, CancellationToken ct) => db
+        .SetLocalConfigAsync("app.billing_account_id", account
+        .ToString("D"), ct);
 
     private Task<TransferSchedule[]> SchedulesAsync(Guid account, Guid transfer, CancellationToken ct) =>
         db.Database.SqlQuery<TransferSchedule>($"""

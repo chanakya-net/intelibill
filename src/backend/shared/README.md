@@ -15,7 +15,7 @@ Checkout quotes carry the frozen old price, unused credit and new full price whe
 |---|---|
 | `Intelibill.Shared.Contracts/V1/` | Versioned DTOs, paths, limits and validation shared by both services (`*V1` types). |
 | `Intelibill.Shared.Security/` | Password hashing, opaque tokens, signed service assertions, entitlement transport options. |
-| `Intelibill.Shared.Web/` | Safe errors and logging, span scrubbing, private integration requests, lock timeouts, the leased HTTP outbox, the shared Wolverine setup. |
+| `Intelibill.Shared.Web/` | Safe errors and logging, span scrubbing, private integration requests, PostgreSQL persistence primitives, the leased HTTP outbox, the shared Wolverine setup. |
 | `../../../tests/backend/shared/` | The two consumer regression test projects, plus helper source files linked into the merchant and licensing test projects. |
 
 ## Build
@@ -30,7 +30,10 @@ dotnet build src/backend/licensing/Intelibill.Licensing.slnx   # licensing servi
 
 ## Test
 
-The libraries have no unit tests of their own; they are tested through both hosts. The two regression projects
+The libraries have no separate test projects; they are tested in the consumer regression projects. PostgreSQL
+persistence tests in `SafeDiagnosticsConsumerRegressionTests` use a separate Testcontainers database and cover
+row-lock tags, contention, tracked-row refresh (including `xmin`), transaction-local settings, advisory locks and
+nested timeout restoration. The two regression projects
 need Docker, start the real merchant and licensing APIs, and are in the root `Intelibill.slnx` only. CI runs them
 whenever it runs a backend suite.
 
@@ -64,3 +67,19 @@ The merchant API unit tests (`Logging/` and `Middleware/ExceptionHandlingMiddlew
 The shared Wolverine setup uses the built-in message-failure log-level policy: detailed handler logs and exception
 span events are suppressed, while queued error-queue summaries still pass through redaction. Handlers compile at run
 time only in Development; every other environment requires pre-generated code in its own API assembly.
+
+## PostgreSQL persistence primitives
+
+`Intelibill.Shared.Web.Persistence` provides `.ForUpdate()`, `.ForNoKeyUpdate()`, `.ForShare()` and `.ForUpdateSkipLocked()` query tags.
+Register `RowLockCommandInterceptor` on the consuming context before using them; without registration they are
+only EF query tags, not locks. Run tagged queries in an explicit transaction, on simple base-table SELECTs without
+includes, split queries, aggregates, DISTINCT, grouping or set operations. Keep each acquisition at the call site
+in the operation's existing lock order. `LockSingleOrDefaultAsync` / `LockListAsync` accept the owning context and
+refresh previously tracked instances after acquiring the lock; they discard stale unsaved values deliberately.
+
+`EnterLockBudgetAsync` returns an async-disposable nested timeout scope. It does not own savepoints or recover
+transactions: callers still roll back failed transactions or their own savepoints. `SetLocalConfigAsync` /
+`SetLocalConfigsAsync` and the advisory-lock helpers require an explicit transaction and parameterize all inputs.
+Batch settings send parallel text arrays in one round trip; never depend on assignment order between settings.
+Both consumer contexts register the row-lock interceptor; merchant registration places it before tenant-context
+injection. These helpers introduce no migrations.

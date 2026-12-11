@@ -1,3 +1,4 @@
+using Intelibill.Shared.Web.Persistence;
 using ErrorOr;
 using Intelibill.Licensing.Application.Billing;
 using Intelibill.Licensing.Application.BillingAccounts;
@@ -58,10 +59,10 @@ internal sealed partial class PostgresBillingDelegationAccess(
         if (BillingChangeStampsV1.IsObservation(delegation.Action)) return Errors.Billing.DelegationInvalid;
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         // Transaction-local: commit or rollback clears the scope before the pooled connection is reused.
-        await db.Database.ExecuteSqlAsync($"""
-            SELECT set_config('app.billing_account_id', {delegation.AccountId?.ToString("D") ?? string.Empty}, true),
-                   set_config('app.billing_actor_id', {delegation.ActorId.ToString("D")}, true)
-            """, cancellationToken);
+        await db.SetLocalConfigsAsync(
+            [("app.billing_account_id", delegation.AccountId?.ToString("D") ?? string.Empty),
+                ("app.billing_actor_id", delegation.ActorId.ToString("D"))],
+            cancellationToken);
         if (delegation.AccountId is { } account && BillingAccountRules.SerializesAccountMutation(delegation.Action))
             await BillingAccountLock.TakeAsync(db, account, cancellationToken);
         if (delegation.AccountId is { } party && counterparty is not null)
@@ -131,8 +132,7 @@ internal sealed partial class PostgresBillingDelegationAccess(
             if (delegation.AccountId is not null || accountId == Guid.Empty)
                 throw new InvalidOperationException("Only an actor-scoped delegation may choose its account context.");
 
-            await db.Database.ExecuteSqlAsync(
-                $"SELECT set_config('app.billing_account_id', {accountId.ToString("D")}, true)", cancellationToken);
+            await db.SetLocalConfigAsync("app.billing_account_id", accountId.ToString("D"), cancellationToken);
         }
     }
 

@@ -1,3 +1,4 @@
+using Intelibill.Shared.Web.Persistence;
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
@@ -33,8 +34,7 @@ internal sealed class MerchantReductionReservationStore(
         if (request.ExpiresAt <= transportClock.GetUtcNow() || request.ExpiresAt > proof.ExpiresAt)
             return Error.Unauthorized("Reduction.Replayed");
         await using var tx = await db.Database.BeginTransactionAsync(ct);
-        await db.Database.ExecuteSqlAsync(
-            $"SELECT set_config('app.entitlement_account_id', {request.AccountId.ToString("D")}, true)", ct);
+        await db.SetLocalConfigAsync("app.entitlement_account_id", request.AccountId.ToString("D"), ct);
         var shopIds = request.Shops.Select(s => s.ShopId).ToArray();
         var entered = await fence.EnterObservationAsync(request.AccountId, shopIds, ct);
         if (entered.IsError) return entered.Errors;

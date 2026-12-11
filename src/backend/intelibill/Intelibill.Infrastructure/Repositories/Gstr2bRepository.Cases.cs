@@ -1,3 +1,4 @@
+using Intelibill.Shared.Web.Persistence;
 using Intelibill.Domain.Entities;
 using Intelibill.Domain.Enums;
 using Intelibill.Domain.Interfaces.Repositories;
@@ -15,15 +16,13 @@ internal sealed partial class Gstr2bRepository
             return await ScopedCases(key).OrderBy(item => item.Id).Take(limit).ToListAsync(ct);
 
         RequireCaseTransaction();
-        return await context.Gstr2bMatchCases.FromSql($"""
-            SELECT *, xmin FROM gstr2b_match_cases
-            WHERE shop_id = {key.ShopId}
-                AND recipient_gstin = {key.RecipientGstin}
-                AND return_period = {key.ReturnPeriod.Value}
-            ORDER BY id
-            LIMIT {limit}
-            FOR UPDATE
-            """).ToListAsync(ct);
+        return await context.Gstr2bMatchCases
+            .Where(row => row.ShopId == key.ShopId
+            && row.RecipientGstin == key.RecipientGstin
+            && row.ReturnPeriodValue == key.ReturnPeriod.Value)
+            .OrderBy(row => row.Id)
+            .ForUpdate()
+            .ToListAsync(ct);
     }
 
     public async Task<Gstr2bPeriodKey?> GetCasePeriodAsync(Guid shopId, string recipientGstin, Guid caseId, CancellationToken ct)
@@ -40,14 +39,13 @@ internal sealed partial class Gstr2bRepository
             return await ScopedCases(key).SingleOrDefaultAsync(item => item.Id == caseId, ct);
 
         RequireCaseTransaction();
-        var rows = await context.Gstr2bMatchCases.FromSql($"""
-            SELECT *, xmin FROM gstr2b_match_cases
-            WHERE id = {caseId}
-                AND shop_id = {key.ShopId}
-                AND recipient_gstin = {key.RecipientGstin}
-                AND return_period = {key.ReturnPeriod.Value}
-            FOR UPDATE
-            """).ToListAsync(ct);
+        var rows = await context.Gstr2bMatchCases
+            .Where(row => row.Id == caseId
+            && row.ShopId == key.ShopId
+            && row.RecipientGstin == key.RecipientGstin
+            && row.ReturnPeriodValue == key.ReturnPeriod.Value)
+            .ForUpdate()
+            .ToListAsync(ct);
         return rows.SingleOrDefault();
     }
 

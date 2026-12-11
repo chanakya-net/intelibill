@@ -32,9 +32,7 @@ internal sealed partial class TrialStore(LicensingDbContext db, TimeProvider aut
                 affiliation = await UseShopAsync(consent.ShopId, ct);
             }
 
-            await db.Database.ExecuteSqlAsync($"""
-                SELECT pg_advisory_xact_lock(hashtextextended({'t' + consent.ShopId.ToString("D")}, 0))
-                """, ct);
+            await db.AcquireHashedAdvisoryXactLockAsync('t' + consent.ShopId.ToString("D"), ct);
             if (authClock.GetUtcNow() >= proof.ExpiresAt || !await ConsumeAsync(consent, proof, ct))
                 return Errors.Billing.DelegationReplayed;
 
@@ -55,9 +53,7 @@ internal sealed partial class TrialStore(LicensingDbContext db, TimeProvider aut
 
     public async Task<TrialAffiliation?> UseShopAsync(Guid shop, CancellationToken ct)
     {
-        await db.Database.ExecuteSqlAsync($"""
-            SELECT set_config('app.status_shop_id', {shop.ToString("D")}, true)
-            """, ct);
+        await db.SetLocalConfigAsync("app.status_shop_id", shop.ToString("D"), ct);
         return await db.Database.SqlQuery<TrialAffiliation>($"""
             SELECT a.account_id, coalesce(a.term_id, p.term_id) AS term_id, a.applied_at
             FROM public.current_shop_affiliations a
@@ -67,15 +63,13 @@ internal sealed partial class TrialStore(LicensingDbContext db, TimeProvider aut
             """).SingleOrDefaultAsync(ct);
     }
 
-    public Task UseAccountAsync(Guid account, CancellationToken ct) => db.Database.ExecuteSqlAsync($"""
-        SELECT set_config('app.billing_account_id', {account.ToString("D")}, true)
-        """, ct);
+    public Task UseAccountAsync(Guid account, CancellationToken ct) => db
+        .SetLocalConfigAsync("app.billing_account_id", account
+        .ToString("D"), ct);
 
     private async Task<bool> ConsumeAsync(ShopTrialConsentV1 consent, TrialDeliveryProof proof, CancellationToken ct)
     {
-        await db.Database.ExecuteSqlAsync($"""
-            SELECT set_config('app.trial_delivery_id', {proof.ReplayId.ToString("D")}, true)
-            """, ct);
+        await db.SetLocalConfigAsync("app.trial_delivery_id", proof.ReplayId.ToString("D"), ct);
         var inserted = await db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.shop_trial_delivery_uses (replay_id, event_id, shop_id, digest, expires_at)
             VALUES ({proof.ReplayId}, {consent.EventId}, {consent.ShopId}, {proof.Digest}, {proof.ExpiresAt})

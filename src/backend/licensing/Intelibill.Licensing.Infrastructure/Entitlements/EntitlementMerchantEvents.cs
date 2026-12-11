@@ -254,18 +254,14 @@ public sealed class EntitlementMerchantEvents : IEntitlementMerchantEvents
     internal static async Task EnterAccountAsync(LicensingDbContext db, Guid account, CancellationToken ct)
     {
         await db.SetLockTimeoutAsync(LockWait.Brief, ct);
-        await db.Database.ExecuteSqlAsync($"""
-            SELECT set_config('app.billing_account_id', {account.ToString("D")}, true)
-            """, ct);
+        await db.SetLocalConfigAsync("app.billing_account_id", account.ToString("D"), ct);
         await BillingAccountLock.TakeAsync(db, account, ct);
     }
 
     private async Task<bool> ConsumeAsync(VerifiedServiceAssertion proof, CancellationToken ct)
     {
         if (clock.GetUtcNow() >= proof.ExpiresAt) return false;
-        await db.Database.ExecuteSqlAsync($"""
-            SELECT set_config('app.entitlement_replay_id', {proof.ReplayId.ToString("D")}, true)
-            """, ct);
+        await db.SetLocalConfigAsync("app.entitlement_replay_id", proof.ReplayId.ToString("D"), ct);
         var inserted = await db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.entitlement_request_uses (replay_id, expires_at) VALUES ({proof.ReplayId}, {proof.ExpiresAt})
             ON CONFLICT (replay_id) DO NOTHING

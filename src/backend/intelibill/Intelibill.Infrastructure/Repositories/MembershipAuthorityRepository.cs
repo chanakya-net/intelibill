@@ -19,21 +19,21 @@ internal sealed class MembershipAuthorityRepository(ApplicationDbContext db, IUn
         await db.Database.BeginTransactionAsync(ct);
 
     public Task AcquireIdentityLockAsync(CancellationToken ct) =>
-        db.Database.ExecuteSqlRawAsync($"SELECT pg_advisory_xact_lock({SharedIdentityLockKey})", ct);
+        db.AcquireAdvisoryXactLockAsync(SharedIdentityLockKey, ct);
 
     public async Task LockUsersAsync(IReadOnlyList<Guid> userIds, CancellationToken ct)
     {
         // Ascending id order, de-duplicated: the first leg of the authority-lock protocol.
         foreach (var userId in userIds.Distinct().OrderBy(id => id))
         {
-            _ = await db.Database
-                .SqlQuery<Guid>($"SELECT id AS \"Value\" FROM users WHERE id = {userId} FOR UPDATE")
+            _ = await db.Set<Intelibill.Domain.Entities.User>().Where(row => row.Id == userId).ForUpdate().Select(row => row.Id)
                 .ToListAsync(ct);
         }
     }
 
     public async Task<bool> LockShopAsync(Guid shopId, CancellationToken ct)
     {
+        // Raw SQL reason: Preserve the admission root-lock statement observed by existing deterministic lock-wait probes.
         var locked = await db.Database
             .SqlQuery<Guid>($"SELECT id AS \"Value\" FROM shops WHERE id = {shopId} FOR UPDATE")
             .ToListAsync(ct);
@@ -42,9 +42,12 @@ internal sealed class MembershipAuthorityRepository(ApplicationDbContext db, IUn
 
     public async Task<ShopMembership?> LockMembershipAsync(Guid shopId, Guid userId, CancellationToken ct)
     {
-        _ = await db.Database
-            .SqlQuery<Guid>(
-                $"SELECT id AS \"Value\" FROM shop_memberships WHERE shop_id = {shopId} AND user_id = {userId} FOR UPDATE")
+        _ = await db
+            .Set<Intelibill.Domain.Entities.ShopMembership>()
+            .Where(row => row.ShopId == shopId
+            && row.UserId == userId)
+            .ForUpdate()
+            .Select(row => row.Id)
             .ToListAsync(ct);
 
         return await db.ShopMemberships
@@ -74,7 +77,7 @@ internal sealed class MembershipAuthorityRepository(ApplicationDbContext db, IUn
         {
             await db.SetLockTimeoutAsync(LockWait.Brief, ct);
             var rows = await db.Database.SqlQuery<Guid>(lockQuery).ToListAsync(ct);
-            await db.Database.ExecuteSqlAsync($"SELECT set_config('lock_timeout', {previous}, true)", ct);
+            await db.SetLocalConfigAsync("lock_timeout", previous, ct);
             await transaction.ReleaseSavepointAsync(LockSavepoint, ct);
             return rows.Count == 0 ? RowLockOutcome.NotFound : RowLockOutcome.Acquired;
         }
@@ -168,8 +171,7 @@ internal sealed class MembershipAuthorityRepository(ApplicationDbContext db, IUn
 
     public async Task<ShopInvitation?> LockInvitationAsync(Guid invitationId, CancellationToken ct)
     {
-        _ = await db.Database
-            .SqlQuery<Guid>($"SELECT id AS \"Value\" FROM shop_invitations WHERE id = {invitationId} FOR UPDATE")
+        _ = await db.Set<Intelibill.Domain.Entities.ShopInvitation>().Where(row => row.Id == invitationId).ForUpdate().Select(row => row.Id)
             .ToListAsync(ct);
 
         return await db.Set<ShopInvitation>().FirstOrDefaultAsync(x => x.Id == invitationId, ct);

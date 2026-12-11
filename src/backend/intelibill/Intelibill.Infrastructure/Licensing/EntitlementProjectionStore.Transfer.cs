@@ -12,10 +12,11 @@ public sealed partial class EntitlementProjectionStore
     private async Task<ErrorOr<Success>> EnterSnapshotAsync(EntitlementSnapshotV1 s, CancellationToken ct)
     {
         if (s.EventId != s.AffiliationRequestId) return await EnterAsync(s.AccountId, s.ShopId, ct);
-        await db.Database.ExecuteSqlAsync($"""
-            SELECT set_config('lock_timeout',{DatabaseLockTimeouts.Value(db, LockWait.Brief)},true),set_config('app.active_shop_id',{s.ShopId.ToString("D")},true),
-                set_config('app.entitlement_account_id',{s.AccountId.ToString("D")},true)
-            """, ct);
+        await db.SetLocalConfigsAsync(
+            [("lock_timeout", DatabaseLockTimeouts.Value(db, LockWait.Brief)),
+                ("app.active_shop_id", s.ShopId.ToString("D")),
+                ("app.entitlement_account_id", s.AccountId.ToString("D"))],
+            ct);
         var source = await db.Database.SqlQuery<Guid?>($"""
             SELECT source_account_id AS "Value" FROM public.merchant_transfer_decisions WHERE shop_id={s.ShopId}
                 AND transfer_id={s.AffiliationRequestId} AND destination_account_id={s.AccountId} AND outcome='Consumed'

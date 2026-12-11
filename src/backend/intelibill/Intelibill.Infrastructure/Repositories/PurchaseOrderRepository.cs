@@ -1,3 +1,4 @@
+using Intelibill.Shared.Web.Persistence;
 using Intelibill.Domain.ValueObjects;
 using Intelibill.Domain.Entities;
 using Intelibill.Domain.Interfaces.Repositories;
@@ -70,28 +71,13 @@ internal sealed class PurchaseOrderRepository(ApplicationDbContext context)
             return await GetReceiptDetailAsync(shopId, purchaseOrderId, cancellationToken);
         }
 
-        var purchaseOrder = await DbSet
-            .FromSqlRaw(
-                """
-                SELECT * FROM purchase_orders
-                WHERE shop_id = {0} AND id = {1}
-                FOR UPDATE
-                """,
-                shopId,
-                purchaseOrderId)
+        var purchaseOrder = await DbSet.Where(row => row.ShopId == shopId && row.Id == purchaseOrderId).ForUpdate()
             .SingleOrDefaultAsync(cancellationToken);
 
         if (purchaseOrder is null)
             return null;
 
-        await _context.PurchaseOrderLines
-            .FromSqlRaw(
-                """
-                SELECT * FROM purchase_order_lines
-                WHERE purchase_order_id = {0}
-                FOR UPDATE
-                """,
-                purchaseOrderId)
+        await _context.PurchaseOrderLines.Where(row => row.PurchaseOrderId == purchaseOrderId).ForUpdate()
             .LoadAsync(cancellationToken);
 
         await _context.Entry(purchaseOrder)

@@ -33,8 +33,7 @@ internal sealed class AdminMfaStore(LicensingDbContext context, AuditEvidenceFac
     {
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
         await context.SetLockTimeoutAsync(LockWait.Brief, cancellationToken);
-        var rows = await context.Set<AdminIdentity>()
-            .FromSql($"SELECT *, xmin FROM public.admin_identities WHERE id = {adminId} FOR SHARE")
+        var rows = await context.Set<AdminIdentity>().Where(row => row.Id == adminId).ForShare()
             .AsNoTracking()
             .ToListAsync(cancellationToken);
         var admin = rows.SingleOrDefault();
@@ -55,8 +54,7 @@ internal sealed class AdminMfaStore(LicensingDbContext context, AuditEvidenceFac
         // the preceding transaction before reading under the new lock.
         var tracked = context.Set<AdminIdentity>().Local.FindEntry(adminId);
         if (tracked is not null) tracked.State = EntityState.Detached;
-        var rows = await context.Set<AdminIdentity>()
-            .FromSql($"SELECT *, xmin FROM public.admin_identities WHERE id = {adminId} FOR UPDATE")
+        var rows = await context.Set<AdminIdentity>().Where(row => row.Id == adminId).ForUpdate()
             .ToListAsync(cancellationToken);
         return rows.SingleOrDefault();
     }
@@ -66,8 +64,7 @@ internal sealed class AdminMfaStore(LicensingDbContext context, AuditEvidenceFac
         var tracked = context.Set<AdminTotp>().Local.FindEntry(adminId);
         if (tracked is not null)
             tracked.State = EntityState.Detached;
-        var rows = await context.Set<AdminTotp>()
-            .FromSql($"SELECT * FROM public.admin_totp WHERE admin_id = {adminId} FOR UPDATE")
+        var rows = await context.Set<AdminTotp>().Where(row => row.AdminId == adminId).ForUpdate()
             .ToListAsync(cancellationToken);
         return rows.SingleOrDefault();
     }

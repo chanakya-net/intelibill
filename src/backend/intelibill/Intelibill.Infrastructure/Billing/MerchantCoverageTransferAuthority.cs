@@ -40,10 +40,10 @@ internal sealed class MerchantCoverageTransferAuthority(
         {
             await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
             await db.SetLockTimeoutAsync(LockWait.Brief, ct);
-            await db.Database.ExecuteSqlAsync($"""
-                SELECT set_config('app.active_shop_id', {c.ShopId.ToString("D")}, true),
-                    set_config('app.entitlement_account_id', {c.AccountId.ToString("D")}, true)
-                """, ct);
+            await db.SetLocalConfigsAsync(
+            [("app.active_shop_id", c.ShopId.ToString("D")),
+                ("app.entitlement_account_id", c.AccountId.ToString("D"))],
+            ct);
             if ((await fence.EnterProjectionAsync(c.AccountId, c.ShopId, ct)).IsError) return Unavailable;
             if (!await projection.ConsumeAsync(proof, ct)) return Error.Unauthorized();
 

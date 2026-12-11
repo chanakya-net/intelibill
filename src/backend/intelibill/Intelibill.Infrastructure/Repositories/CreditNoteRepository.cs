@@ -1,3 +1,4 @@
+using Intelibill.Shared.Web.Persistence;
 using Intelibill.Domain.Entities;
 using Intelibill.Domain.Enums;
 using Intelibill.Domain.Interfaces.Repositories;
@@ -106,8 +107,13 @@ internal sealed class CreditNoteRepository(ApplicationDbContext context)
             // Locked on its own, then read by a separate statement: a locking read that waited sees
             // the locked row as the holder left it, but anything it joined would be read as of the
             // moment it began — before the holder's redemptions were committed.
-            _ = await _context.Database
-                .SqlQuery<Guid>($"SELECT id AS \"Value\" FROM credit_notes WHERE shop_id = {shopId} AND sale_return_id = {saleReturnId} ORDER BY id FOR UPDATE")
+            _ = await _context
+                .Set<Intelibill.Domain.Entities.CreditNote>()
+                .Where(row => row.ShopId == shopId
+                && row.SaleReturnId == saleReturnId)
+                .OrderBy(row => row.Id)
+                .ForUpdate()
+                .Select(row => row.Id)
                 .ToListAsync(cancellationToken);
         }
 

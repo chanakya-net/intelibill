@@ -51,23 +51,19 @@ internal sealed partial class TrialExtensionStore(
 
     public async Task<(AdminIdentity? Actor, AdminSession? Session)> LockProviderAsync(AdminSessionCaller caller, CancellationToken ct)
     {
-        var actors = await db.Set<AdminIdentity>().FromSql($"""
-            SELECT *, xmin FROM public.admin_identities WHERE id = {caller.AdminId} FOR SHARE
-            """).AsNoTracking().ToListAsync(ct);
+        var actors = await db.Set<AdminIdentity>().Where(row => row.Id == caller.AdminId).ForShare().AsNoTracking().ToListAsync(ct);
         var session = await AdminAuthorityLocks.LockSessionAsync(db, caller, ct);
         return (actors.SingleOrDefault(), session);
     }
 
-    public Task EnterAsync(Guid adminId, Guid account, CancellationToken ct) => db.Database.ExecuteSqlAsync($"""
-        SELECT set_config('app.trial_extension_admin_id', {adminId.ToString("D")}, true),
-            set_config('app.billing_account_id', {account.ToString("D")}, true)
-        """, ct);
+    public Task EnterAsync(Guid adminId, Guid account, CancellationToken ct) => db.SetLocalConfigsAsync(
+            [("app.trial_extension_admin_id", adminId.ToString("D")),
+                ("app.billing_account_id", account.ToString("D"))],
+            ct);
 
     public Task LockAccountAsync(Guid account, CancellationToken ct) => BillingAccountLock.TakeAsync(db, account, ct);
 
-    public Task LockTrialAsync(Guid shop, CancellationToken ct) => db.Database.ExecuteSqlAsync($"""
-        SELECT pg_advisory_xact_lock(hashtextextended({'t' + shop.ToString("D")}, 0))
-        """, ct);
+    public Task LockTrialAsync(Guid shop, CancellationToken ct) => db.AcquireHashedAdvisoryXactLockAsync('t' + shop.ToString("D"), ct);
 
     public Task<TrialExtensionBase?> ReadBaseAsync(Guid account, Guid shop, CancellationToken ct) =>
         db.Database.SqlQuery<TrialExtensionBase>($"""

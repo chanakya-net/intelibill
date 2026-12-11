@@ -1,3 +1,4 @@
+using Intelibill.Shared.Web.Persistence;
 using Intelibill.Licensing.Application.Reporting;
 using Intelibill.Licensing.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
@@ -12,12 +13,8 @@ internal sealed partial class AccessReportingReader(LicensingDbContext db) : IAc
 {
     public async Task<bool> AccountExistsAsync(Guid account, CancellationToken ct)
     {
-        await db.Database.ExecuteSqlAsync($"""
-            SELECT set_config('app.restriction_account_id', {account.ToString("D")}, true)
-            """, ct);
-        return await db.Database.SqlQuery<bool>($"""
-            SELECT EXISTS (SELECT FROM public.billing_accounts WHERE id = {account}) AS "Value"
-            """).SingleAsync(ct);
+        await db.SetLocalConfigAsync("app.restriction_account_id", account.ToString("D"), ct);
+        return await db.Set<Intelibill.Licensing.Domain.Entities.BillingAccount>().AnyAsync(row => row.Id == account, ct);
     }
 
     public async Task<ReportingRoster?> ReadRosterAsync(Guid account, Guid? shop, Guid? afterShop, int take, CancellationToken ct)

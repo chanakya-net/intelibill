@@ -28,11 +28,11 @@ internal sealed class MerchantCoverageTransferReceiver(
         CancellationToken ct)
     {
         await using var tx = await db.Database.BeginTransactionAsync(ct);
-        await db.Database.ExecuteSqlAsync($"""
-            SELECT set_config('lock_timeout',{DatabaseLockTimeouts.Value(db, LockWait.Brief)},true),
-                set_config('app.active_shop_id',{c.ShopId.ToString("D")},true),
-                set_config('app.entitlement_account_id',{c.SourceAccountId.ToString("D")},true)
-            """, ct);
+        await db.SetLocalConfigsAsync(
+            [("lock_timeout", DatabaseLockTimeouts.Value(db, LockWait.Brief)),
+                ("app.active_shop_id", c.ShopId.ToString("D")),
+                ("app.entitlement_account_id", c.SourceAccountId.ToString("D"))],
+            ct);
         foreach (var id in new[] { c.SourceAccountId, c.DestinationAccountId }.Order())
             await db.Database.ExecuteSqlAsync($"SELECT public.take_merchant_licence_fence({id},NULL,false)", ct);
         await db.Database.ExecuteSqlAsync($"SELECT public.take_merchant_licence_fence(NULL,{c.ShopId},false)", ct);

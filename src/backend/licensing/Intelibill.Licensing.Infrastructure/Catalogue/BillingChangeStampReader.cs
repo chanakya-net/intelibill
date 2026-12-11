@@ -1,3 +1,4 @@
+using Intelibill.Shared.Web.Persistence;
 using ErrorOr;
 using Intelibill.Licensing.Application.Billing;
 using Intelibill.Licensing.Application.Catalogue;
@@ -28,11 +29,11 @@ public sealed class BillingChangeStampReader(LicensingDbContext db, ICataloguePu
         {
             await using var tx = await db.Database.BeginTransactionAsync(ct);
             await db.Database.ExecuteSqlRawAsync("SET TRANSACTION READ ONLY", ct);
-            await db.Database.ExecuteSqlAsync($"""
-                SELECT set_config('app.billing_account_id',{proof.AccountId?.ToString("D") ?? ""},true),
-                    set_config('app.billing_actor_id',{proof.ActorId.ToString("D")},true),
-                    set_config('app.billing_change_observer','on',true)
-                """, ct);
+            await db.SetLocalConfigsAsync(
+            [("app.billing_account_id", proof.AccountId?.ToString("D") ?? ""),
+                ("app.billing_actor_id", proof.ActorId.ToString("D")),
+                ("app.billing_change_observer", "on")],
+            ct);
             var catalogue = approval.PublicFixtureFilter is { } filter
                 ? await db.Database.SqlQuery<string>($"""
                     SELECT replace(stamp::text,'-','') AS "Value" FROM public.billing_catalogue_change_versions

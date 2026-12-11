@@ -1,3 +1,4 @@
+using Intelibill.Shared.Web.Persistence;
 using System.Security.Cryptography;
 using Intelibill.Licensing.Application.Payments;
 using Intelibill.Licensing.Infrastructure.Data;
@@ -152,12 +153,12 @@ internal sealed partial class DevelopmentPaymentGateway(LicensingDbContext db, T
     private async Task<T> InGatewayAsync<T>(Func<CancellationToken, Task<T>> work, CancellationToken ct)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
-        await db.Database.ExecuteSqlAsync($"""
-            SELECT set_config('app.development_gateway', 'on', true),
-                set_config('app.gateway_account', {Pin.ProviderAccountId}, true),
-                set_config('app.gateway_environment', {Pin.Environment}, true),
-                set_config('app.gateway_configuration', {Pin.ConfigurationVersion}, true)
-            """, ct);
+        await db.SetLocalConfigsAsync(
+            [("app.development_gateway", "on"),
+                ("app.gateway_account", Pin.ProviderAccountId),
+                ("app.gateway_environment", Pin.Environment),
+                ("app.gateway_configuration", Pin.ConfigurationVersion)],
+            ct);
         var result = await work(ct);
         await transaction.CommitAsync(ct);
         return result;

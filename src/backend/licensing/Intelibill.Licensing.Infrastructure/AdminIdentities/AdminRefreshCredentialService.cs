@@ -59,16 +59,13 @@ internal sealed class AdminRefreshCredentialService(LicensingDbContext context, 
         var owner = await FindOwnerAsync(digest, cancellationToken);
         if (owner is null) return null;
 
-        var admin = await LockAsync(context.Set<AdminIdentity>().FromSql($"""
-            SELECT *, xmin FROM public.admin_identities WHERE id = {owner.AdminId} FOR UPDATE
-            """), cancellationToken);
-        var session = await LockAsync(context.Set<AdminSession>().FromSql($"""
-            SELECT *, xmin FROM public.admin_sessions WHERE id = {owner.SessionId} FOR UPDATE
-            """), cancellationToken);
-        var credential = await LockAsync(context.Set<AdminRefreshCredential>().FromSql($"""
-            SELECT * FROM public.admin_refresh_credentials WHERE session_id = {owner.SessionId}
-              AND token_hash = {digest} FOR UPDATE
-            """), cancellationToken);
+        var admin = await LockAsync(context.Set<AdminIdentity>().Where(row => row.Id == owner.AdminId).ForUpdate(), cancellationToken);
+        var session = await LockAsync(context.Set<AdminSession>().Where(row => row.Id == owner.SessionId).ForUpdate(), cancellationToken);
+        var credential = await LockAsync(context
+            .Set<AdminRefreshCredential>()
+            .Where(row => row.SessionId == owner.SessionId
+            && row.TokenHash == digest)
+            .ForUpdate(), cancellationToken);
         return admin is null || session is null || credential is null ? null : new(admin, session, credential);
     }
 

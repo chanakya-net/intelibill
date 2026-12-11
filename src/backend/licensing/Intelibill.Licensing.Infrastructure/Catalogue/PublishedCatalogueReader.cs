@@ -1,3 +1,4 @@
+using Intelibill.Shared.Web.Persistence;
 using System.Text.Json;
 using Intelibill.Licensing.Application.Catalogue;
 using Intelibill.Licensing.Domain.Entities;
@@ -42,6 +43,7 @@ internal sealed class PublishedCatalogueReader(LicensingDbContext db) : IPublish
     private IQueryable<PublishedCatalogueOffer> Offers(bool developmentFixture) =>
         db.Set<PublishedCatalogueOffer>().AsNoTracking().Where(offer => offer.DevelopmentFixture == developmentFixture);
 
-    private Task<int> EnterReadAsync(Guid replayId, CancellationToken token) => db.Database.ExecuteSqlAsync(
-        $"SELECT set_config('app.catalogue_public_read', {replayId.ToString("D")}, true)", token);
+    private Task<int> EnterReadAsync(Guid replayId, CancellationToken token) => db
+        .SetLocalConfigAsync("app.catalogue_public_read", replayId
+        .ToString("D"), token);
 }

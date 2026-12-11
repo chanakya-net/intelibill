@@ -23,18 +23,22 @@ internal sealed partial class PaymentStore
         {
             await using var transaction = await db.Database.BeginTransactionAsync(ct);
             await db.SetLockTimeoutAsync(LockWait.Brief, ct);
-            var actor = (await db.Set<AdminIdentity>().FromSql($"""
-                SELECT *, xmin FROM public.admin_identities WHERE id = {caller.AdminId} FOR SHARE
-                """).AsNoTracking().ToListAsync(ct)).SingleOrDefault();
+            var actor = (await db
+                .Set<AdminIdentity>()
+                .Where(row => row.Id == caller.AdminId)
+                .ForShare()
+                .AsNoTracking()
+                .ToListAsync(ct))
+                .SingleOrDefault();
             var session = await AdminAuthorityLocks.LockSessionAsync(db, caller, ct);
             if (ManualAuthority(caller, actor, session, recentMfa) is { } denied) return denied;
 
-            await db.Database.ExecuteSqlAsync($"""
-                SELECT set_config('app.billing_account_id', {account.ToString("D")}, true),
-                    set_config('app.manual_admin_id', {caller.AdminId.ToString("D")}, true),
-                    set_config('app.manual_session_id', {caller.SessionId.ToString("D")}, true),
-                    set_config('app.manual_order_id', {order.ToString("D")}, true)
-                """, ct);
+            await db.SetLocalConfigsAsync(
+            [("app.billing_account_id", account.ToString("D")),
+                ("app.manual_admin_id", caller.AdminId.ToString("D")),
+                ("app.manual_session_id", caller.SessionId.ToString("D")),
+                ("app.manual_order_id", order.ToString("D"))],
+            ct);
             if (lockAccount) await BillingAccountLock.TakeAsync(db, account, ct);
             if (ManualAuthority(caller, actor, session, recentMfa) is { } expired) return expired;
             var result = await operation(session!.MfaVerifiedAt, ct);
@@ -123,9 +127,7 @@ internal sealed partial class PaymentStore
             """);
 
     public Task UseManualReceiptAsync(Guid receipt, CancellationToken ct) =>
-        db.Database.ExecuteSqlAsync($"""
-            SELECT set_config('app.manual_receipt_id', {receipt.ToString("D")}, true)
-            """, ct);
+        db.SetLocalConfigAsync("app.manual_receipt_id", receipt.ToString("D"), ct);
 
     public async Task SaveManualAsync(Guid account, Guid order, AdminSessionCaller caller, ConfirmManualPayment command,
         ManualPaymentReceipt receipt, string digest, string protectedPayload, CancellationToken ct)

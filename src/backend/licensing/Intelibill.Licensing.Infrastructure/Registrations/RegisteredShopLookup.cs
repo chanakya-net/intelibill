@@ -1,3 +1,4 @@
+using Intelibill.Shared.Web.Persistence;
 using System.Text.Json;
 using ErrorOr;
 using Intelibill.Licensing.Application.AdminIdentities;
@@ -41,10 +42,10 @@ public sealed class RegisteredShopLookup(LicensingDbContext db, ISubscriptionSta
                 || !session.IsLiveAt(now) || caller.AccessExpiresAt <= now)
                 return Errors.Admin.SessionEnded;
             if (!actor.Capabilities.HasFlag(AdminCapability.ShopRegistrationsRead)) return Errors.ShopRegistration.AccessDenied;
-            await db.Database.ExecuteSqlAsync($"""
-                SELECT set_config('app.registration_reader',{caller.AdminId.ToString("D")},true),
-                    set_config('app.registration_session',{caller.SessionId.ToString("D")},true)
-                """, token);
+            await db.SetLocalConfigsAsync(
+            [("app.registration_reader", caller.AdminId.ToString("D")),
+                ("app.registration_session", caller.SessionId.ToString("D"))],
+            token);
             var result = await read(token);
             var finishedAt = clock.GetUtcNow();
             return session.IsLiveAt(finishedAt) && finishedAt < caller.AccessExpiresAt ? result : Errors.Admin.SessionEnded;

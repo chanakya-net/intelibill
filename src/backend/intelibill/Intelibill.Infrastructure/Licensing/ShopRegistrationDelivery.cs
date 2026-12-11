@@ -1,3 +1,4 @@
+using Intelibill.Shared.Web.Persistence;
 using System.Net;
 using System.Text.Json;
 using Intelibill.Application.Common.Licensing;
@@ -96,7 +97,7 @@ public sealed partial class ShopRegistrationDelivery(ApplicationDbContext db, Me
     }
 
     private Task<int> SetWorkerAsync(CancellationToken ct) =>
-        db.Database.ExecuteSqlRawAsync("SELECT set_config('app.registration_worker','on',true)", ct);
+        db.SetLocalConfigAsync("app.registration_worker", "on", ct);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Shop registration delivery delayed ({State}, attempt {Attempt}).")]
     private static partial void LogLag(ILogger logger, string state, int attempt);

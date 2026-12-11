@@ -1,3 +1,4 @@
+using Intelibill.Shared.Web.Persistence;
 using Intelibill.Domain.Entities;
 using Intelibill.Domain.Interfaces;
 using Intelibill.Domain.Interfaces.Repositories;
@@ -16,8 +17,7 @@ internal sealed class AuthSessionRepository(ApplicationDbContext db, IUnitOfWork
 
     public async Task<UserAuthority?> LockUserAuthorityAsync(Guid userId, CancellationToken ct)
     {
-        _ = await db.Database
-            .SqlQuery<Guid>($"SELECT id AS \"Value\" FROM users WHERE id = {userId} FOR UPDATE")
+        _ = await db.Set<Intelibill.Domain.Entities.User>().Where(row => row.Id == userId).ForUpdate().Select(row => row.Id)
             .ToListAsync(ct);
 
         // Projected and untracked so the values come from the database rather than from a user
@@ -38,7 +38,7 @@ internal sealed class AuthSessionRepository(ApplicationDbContext db, IUnitOfWork
 
     public Task<AuthSession?> LockAsync(Guid userId, Guid sessionId, CancellationToken ct) =>
         db.LockTrackedAsync(
-            db.AuthSessions.FromSql($"SELECT * FROM auth_sessions WHERE id = {sessionId} AND user_id = {userId} FOR UPDATE"),
+            db.AuthSessions.Where(row => row.Id == sessionId && row.UserId == userId).ForUpdate(),
             sessionId,
             ct);
 

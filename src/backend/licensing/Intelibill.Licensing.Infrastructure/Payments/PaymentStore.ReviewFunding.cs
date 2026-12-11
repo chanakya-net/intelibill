@@ -1,3 +1,4 @@
+using Intelibill.Shared.Web.Persistence;
 using Intelibill.Licensing.Application.Payments;
 using Microsoft.EntityFrameworkCore;
 
@@ -41,17 +42,18 @@ internal sealed partial class PaymentStore
             WHERE c.account_id = {account} AND c.case_id = {review.CaseId}
             """).SingleOrDefaultAsync(ct);
 
-    public Task UseReviewOrderAsync(Guid order, CancellationToken ct) => db.Database.ExecuteSqlAsync(
-        $"SELECT set_config('app.manual_order_id', {order.ToString("D")}, true)", ct);
+    public Task UseReviewOrderAsync(Guid order, CancellationToken ct) => db
+        .SetLocalConfigAsync("app.manual_order_id", order
+        .ToString("D"), ct);
 
     public async Task UseReviewFundingAsync(UnmatchedPayment review, CancellationToken ct)
     {
         if (review.AttemptId is { } attempt)
             await UseAttemptAsync(attempt, ct);
         if (review.ManualReceiptId is { } receipt)
-            await db.Database.ExecuteSqlAsync($"""
-                SELECT set_config('app.manual_order_id', {review.OrderId.ToString("D")}, true),
-                    set_config('app.manual_receipt_id', {receipt.ToString("D")}, true)
-                """, ct);
+            await db.SetLocalConfigsAsync(
+            [("app.manual_order_id", review.OrderId.ToString("D")),
+                ("app.manual_receipt_id", receipt.ToString("D"))],
+            ct);
     }
 }

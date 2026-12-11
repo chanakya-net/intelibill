@@ -1,3 +1,4 @@
+using Intelibill.Shared.Web.Persistence;
 using Azure.Identity;
 using Azure;
 using Intelibill.Infrastructure.Data;
@@ -99,9 +100,7 @@ internal sealed partial class ShopAffiliationDelivery(ApplicationDbContext db, I
 
     private async Task<bool> LockPendingAsync(ShopAffiliationDecisionV1 item, CancellationToken ct)
     {
-        await db.Database.ExecuteSqlAsync($"""
-            SELECT set_config('app.active_shop_id', {item.ShopId.ToString("D")}, true)
-            """, ct);
+        await db.SetLocalConfigAsync("app.active_shop_id", item.ShopId.ToString("D"), ct);
         var locked = await db.Database.SqlQuery<bool>($"""
             SELECT pg_try_advisory_xact_lock(hashtextextended({'a' + item.EventId.ToString("D")}, 0)) AS "Value"
             """).SingleAsync(ct);

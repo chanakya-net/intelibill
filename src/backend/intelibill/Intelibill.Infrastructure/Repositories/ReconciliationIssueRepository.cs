@@ -119,17 +119,19 @@ internal sealed class ReconciliationIssueRepository(ApplicationDbContext context
             throw new InvalidOperationException("The reconciliation case lock must be taken inside a transaction.");
 
         // The budget covers this lock and every row the resolution writes at save.
-        await Context.Database.ExecuteSqlAsync(
-            $"SELECT set_config('lock_timeout', {DatabaseLockTimeouts.Value(Context, LockWait.Standard)}, true)",
-            cancellationToken);
+        await Context.SetLocalConfigAsync("lock_timeout", DatabaseLockTimeouts.Value(Context, LockWait.Standard), cancellationToken);
 
         List<Guid> locked;
         try
         {
             // NO KEY UPDATE: resolutions of the case exclude one another, while audit events that merely
             // reference the case (a key-share check) are not made to queue behind it.
-            locked = await Context.Database
-                .SqlQuery<Guid>($"SELECT id AS \"Value\" FROM reconciliation_issues WHERE id = {caseId} AND shop_id = {shopId} FOR NO KEY UPDATE")
+            locked = await Context
+                .Set<Intelibill.Domain.Entities.ReconciliationIssue>()
+                .Where(row => row.Id == caseId
+                && row.ShopId == shopId)
+                .ForNoKeyUpdate()
+                .Select(row => row.Id)
                 .ToListAsync(cancellationToken);
         }
         // Npgsql counts a lock timeout as transient, so the execution strategy hands it back wrapped.

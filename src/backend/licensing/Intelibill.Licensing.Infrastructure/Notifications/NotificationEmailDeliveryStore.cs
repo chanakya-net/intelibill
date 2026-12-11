@@ -1,3 +1,4 @@
+using Intelibill.Shared.Web.Persistence;
 using Intelibill.Licensing.Domain.Policies;
 using Intelibill.Licensing.Domain.ValueObjects;
 using Intelibill.Licensing.Infrastructure.Data;
@@ -64,10 +65,11 @@ internal sealed class NotificationEmailDeliveryStore(
     }
 
     internal Task<int> EnterAsync(Guid? account, CancellationToken ct) =>
-        db.Database.ExecuteSqlAsync($"""
-            SELECT set_config('app.notification_planner','on',true), set_config('app.notice_email_worker','on',true),
-                set_config('app.billing_account_id',{account?.ToString("D") ?? ""},true)
-            """, ct);
+        db.SetLocalConfigsAsync(
+            [("app.notification_planner", "on"),
+                ("app.notice_email_worker", "on"),
+                ("app.billing_account_id", account?.ToString("D") ?? "")],
+            ct);
 
     internal Task<bool> SuppressAsync(EmailLease lease, string reason, CancellationToken ct) =>
         AdvanceAsync(lease, NotificationEmailStates.Leased, NotificationEmailStates.Suppressed, leaseClock.GetUtcNow(), reason, ct);

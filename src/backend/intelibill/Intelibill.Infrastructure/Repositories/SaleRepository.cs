@@ -46,9 +46,7 @@ internal sealed class SaleRepository : RepositoryBase<Sale>, ISaleRepository
         // The budget covers every lock the transaction takes from here on: the customer and sale
         // below, the credit notes and the batch rows written at save. A lock not granted in time
         // fails its statement with 55P03, which the caller answers as a retryable conflict.
-        await _context.Database.ExecuteSqlAsync(
-            $"SELECT set_config('lock_timeout', {DatabaseLockTimeouts.Value(_context, LockWait.Standard)}, true)",
-            cancellationToken);
+        await _context.SetLocalConfigAsync("lock_timeout", DatabaseLockTimeouts.Value(_context, LockWait.Standard), cancellationToken);
 
         // The sale's customer never changes, so it is read before any lock. A due reduction is
         // capped by the customer's balance across all of their sales, so returns on two sales of
@@ -64,16 +62,24 @@ internal sealed class SaleRepository : RepositoryBase<Sale>, ISaleRepository
         {
             if (customerIds[0] is { } customerId)
             {
-                _ = await _context.Database
-                    .SqlQuery<Guid>($"SELECT id AS \"Value\" FROM customers WHERE id = {customerId} AND shop_id = {shopId} FOR NO KEY UPDATE")
+                _ = await _context
+                    .Set<Intelibill.Domain.Entities.Customer>()
+                    .Where(row => row.Id == customerId
+                    && row.ShopId == shopId)
+                    .ForNoKeyUpdate()
+                    .Select(row => row.Id)
                     .ToListAsync(cancellationToken);
             }
 
             // NO KEY UPDATE, not UPDATE: every return, void and credit-note decision on the sale takes
             // this same lock, so they exclude one another, while inserts that merely reference the
             // sale or customer (their key-share check) are not made to queue behind it.
-            locked = await _context.Database
-                .SqlQuery<Guid>($"SELECT id AS \"Value\" FROM sales WHERE id = {saleId} AND shop_id = {shopId} FOR NO KEY UPDATE")
+            locked = await _context
+                .Set<Intelibill.Domain.Entities.Sale>()
+                .Where(row => row.Id == saleId
+                && row.ShopId == shopId)
+                .ForNoKeyUpdate()
+                .Select(row => row.Id)
                 .ToListAsync(cancellationToken);
         }
         // Npgsql counts a lock timeout as transient, so the execution strategy hands it back wrapped.

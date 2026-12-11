@@ -1,3 +1,4 @@
+using Intelibill.Shared.Web.Persistence;
 using Intelibill.Licensing.Application.Entitlements;
 using System.Text.Json;
 using Intelibill.Licensing.Application.Status;
@@ -51,9 +52,7 @@ internal sealed partial class EntitlementPublisher(LicensingDbContext db, ISubsc
     {
         if (db.Database.CurrentTransaction is null)
             throw new InvalidOperationException("Entitlement publication requires the owning transaction.");
-        await db.Database.ExecuteSqlAsync($"""
-            SELECT set_config('app.status_shop_id', {shop.ToString("D")}, true)
-            """, ct);
+        await db.SetLocalConfigAsync("app.status_shop_id", shop.ToString("D"), ct);
         var now = evaluatedAt is { } at ? new DateTimeOffset(at.UtcTicks - at.UtcTicks % 10, TimeSpan.Zero) : Now;
         var request = await db.Database.SqlQuery<Guid>($"""
             SELECT request_id AS "Value" FROM public.current_shop_affiliations WHERE shop_id = {shop} AND account_id = {account}

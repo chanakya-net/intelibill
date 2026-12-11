@@ -1,3 +1,4 @@
+using Intelibill.Shared.Web.Persistence;
 using ErrorOr;
 using Intelibill.Licensing.Application.Common.Errors;
 using Intelibill.Licensing.Application.Entitlements;
@@ -29,10 +30,10 @@ internal sealed partial class PaymentStore(LicensingDbContext db, IEntitlementPu
         try
         {
             await using var transaction = await db.Database.BeginTransactionAsync(ct);
-            await db.Database.ExecuteSqlAsync($"""
-                SELECT set_config('app.billing_account_id', {account.ToString("D")}, true),
-                       set_config('app.payment_attempt_id', {attempt.ToString("D")}, true)
-                """, ct);
+            await db.SetLocalConfigsAsync(
+            [("app.billing_account_id", account.ToString("D")),
+                ("app.payment_attempt_id", attempt.ToString("D"))],
+            ct);
             if (lockAccount)
                 await BillingAccountLock.TakeAsync(db, account, ct);
             var result = await operation(ct);
@@ -53,8 +54,9 @@ internal sealed partial class PaymentStore(LicensingDbContext db, IEntitlementPu
         }
     }
 
-    public Task UseAttemptAsync(Guid attempt, CancellationToken ct) => db.Database.ExecuteSqlAsync(
-        $"SELECT set_config('app.payment_attempt_id', {attempt.ToString("D")}, true)", ct);
+    public Task UseAttemptAsync(Guid attempt, CancellationToken ct) => db
+        .SetLocalConfigAsync("app.payment_attempt_id", attempt
+        .ToString("D"), ct);
 
     public async Task<StoredPaymentAttempt?> FindAttemptAsync(Guid account, Guid id, bool byOperation, CancellationToken ct) =>
         (await Attempts(account).Where(row => (byOperation && row.OperationKey == id) || (!byOperation && row.AttemptId == id))

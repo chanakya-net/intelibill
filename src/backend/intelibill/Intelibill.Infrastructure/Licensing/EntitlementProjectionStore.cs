@@ -288,19 +288,17 @@ public sealed partial class EntitlementProjectionStore(
     {
         // These delivery transactions also bound their later inbox, evidence and outbox writes.
         await db.SetLockTimeoutAsync(LockWait.Brief, ct);
-        await db.Database.ExecuteSqlAsync($"""
-            SELECT set_config('app.active_shop_id', {shop.ToString("D")}, true),
-                set_config('app.entitlement_account_id', {account.ToString("D")}, true)
-            """, ct);
+        await db.SetLocalConfigsAsync(
+            [("app.active_shop_id", shop.ToString("D")),
+                ("app.entitlement_account_id", account.ToString("D"))],
+            ct);
         return await fence.EnterProjectionAsync(account, shop, ct);
     }
 
     internal async Task<bool> ConsumeAsync(VerifiedServiceAssertion proof, CancellationToken ct)
     {
         if (clock.GetUtcNow() >= proof.ExpiresAt) return false;
-        await db.Database.ExecuteSqlAsync($"""
-            SELECT set_config('app.entitlement_replay_id', {proof.ReplayId.ToString("D")}, true)
-            """, ct);
+        await db.SetLocalConfigAsync("app.entitlement_replay_id", proof.ReplayId.ToString("D"), ct);
         var count = await db.Database.ExecuteSqlAsync($"""
             INSERT INTO public.entitlement_request_uses (replay_id, expires_at) VALUES ({proof.ReplayId}, {proof.ExpiresAt})
             ON CONFLICT (replay_id) DO NOTHING
