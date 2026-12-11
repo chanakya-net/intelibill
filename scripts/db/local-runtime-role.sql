@@ -77,6 +77,9 @@ DO $$ BEGIN
   IF to_regprocedure('public.claimable_export_job_shops(timestamptz,uuid)') IS NOT NULL THEN
     GRANT EXECUTE ON FUNCTION public.claimable_export_job_shops(timestamptz,uuid) TO intelibill_app;
   END IF;
+  IF to_regprocedure('public.claimable_gst_catalogue_scan_shops(timestamptz,uuid)') IS NOT NULL THEN
+    GRANT EXECUTE ON FUNCTION public.claimable_gst_catalogue_scan_shops(timestamptz,uuid) TO intelibill_app;
+  END IF;
   IF to_regprocedure('public.expired_export_job_shops(timestamptz,uuid)') IS NOT NULL THEN
     GRANT EXECUTE ON FUNCTION public.expired_export_job_shops(timestamptz,uuid) TO intelibill_app;
   END IF;

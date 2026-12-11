@@ -27,6 +27,7 @@ const reasonLabels: Readonly<Record<string, string>> = {
   'Sale.InventoryAggregateNotFound': 'aggregate',
   'Sale.InvalidHsnCode': 'hsn',
   'Sale.InvalidTaxRatePercent': 'taxRate',
+  'Sale.GstReviewRequired': 'gstReview',
   'SalePricing.BelowCost': 'price',
   'SalePricing.ItemDiscountBelowCost': 'price',
   'SalePricing.SaleDiscountBelowCost': 'price',

@@ -97,6 +97,9 @@ internal static class RestrictedRuntimeRole
                 if to_regprocedure('public.claimable_export_job_shops(timestamptz,uuid)') is not null then
                     grant execute on function public.claimable_export_job_shops(timestamptz,uuid) to {Name};
                 end if;
+                if to_regprocedure('public.claimable_gst_catalogue_scan_shops(timestamptz,uuid)') is not null then
+                    grant execute on function public.claimable_gst_catalogue_scan_shops(timestamptz,uuid) to {Name};
+                end if;
                 if to_regprocedure('public.expired_export_job_shops(timestamptz,uuid)') is not null then
                     grant execute on function public.expired_export_job_shops(timestamptz,uuid) to {Name};
                 end if;

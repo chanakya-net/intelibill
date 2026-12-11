@@ -94,8 +94,20 @@ public class GetShopDetailsQueryHandlerTests
         var shop = Shop.Create("Main", "Address", "City", "State", "560001", null, null, null);
         var session = _setup.Member(shop.Id, owner, ShopRole.Owner, shop);
         var updates = Substitute.For<IShopUpdatesNotifier>();
-        var handler = new DeclareShopTaxProfileCommandHandler(_setup.Access,
-            Substitute.For<IBankAccountRepository>(), TimeProvider.System, updates);
+        var leases = Substitute.For<IInvoiceLeaseRepository>();
+        leases.GetActiveByShopAsync(Arg.Any<Guid>(), Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>())
+            .Returns(Array.Empty<InvoiceLease>());
+        var allocator = Substitute.For<IInvoiceNumberAllocator>();
+        allocator.ClaimSeriesAsync(Arg.Any<InvoiceSeriesKey>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<ErrorOr.ErrorOr<ClaimedInvoiceSeries>>(new ClaimedInvoiceSeries(Guid.NewGuid(), "A/2627/", 1)));
+        var handler = new DeclareShopTaxProfileCommandHandler(
+            _setup.Access,
+            Substitute.For<IBankAccountRepository>(),
+            leases,
+            allocator,
+            new Intelibill.Infrastructure.Services.Time.BusinessClock(TimeProvider.System),
+            TimeProvider.System,
+            updates);
         var profile = new ShopTaxProfileInput("Main", "29", TaxRegime.Regular, "A", EInvoiceStatus.BelowThreshold);
         var result = await handler.HandleAsync(new DeclareShopTaxProfileCommand(owner.Id, shop.Id, profile,
             "29aapfu0939f1zr") { Session = session }, CancellationToken.None);

@@ -31,6 +31,8 @@ export interface SellableGoodsDto {
   /** Unit code its documents print, known for offline snapshot rows only; absent means NOS. */
   readonly documentUnit?: string;
   readonly supplyClass?: GstSupplyClass;
+  readonly itemId?: string;
+  readonly requiresSalesGstReview?: boolean;
 }
 
 export interface SellableServiceDto {
@@ -44,6 +46,7 @@ export interface SellableServiceDto {
   readonly taxRatePercent: number;
   readonly taxIncluded: boolean;
   readonly supplyClass?: GstSupplyClass;
+  readonly requiresSalesGstReview?: boolean;
 }
 
 export type SellableDto = SellableGoodsDto | SellableServiceDto;
@@ -235,6 +238,7 @@ export interface SalePreviewLineDto {
   readonly hasClientPriceMismatch: boolean;
   readonly clientLineKey: string | null;
   readonly lineType?: 'Goods' | 'Service';
+  readonly requiresSalesGstReview?: boolean;
 }
 
 export interface SalePreviewInfoDto {
@@ -252,6 +256,8 @@ export interface SalePreviewWarningDto {
 
 export interface SalePreviewDto {
   readonly offlineGstMode?: import('./offline-sale-pricing-calculator').OfflineSalesGstMode;
+  readonly taxProfileRevision?: number;
+  readonly salesGstMode?: string;
   readonly expiryDecisions?: readonly import('../../expiry/services/expiry.models').SaleExpiryLineDecision[] | null;
   readonly totalAmount: number;
   readonly totalTaxableAmount: number;
@@ -315,6 +321,8 @@ export interface RecordSaleRequest extends TillSourceFields {
   readonly placeOfSupplyStateCode?: string | null;
   /** An owner's or manager's approval to go over the customer's enforced credit limit. */
   readonly creditOverride?: SaleCreditOverride | null;
+  /** Observed merchant tax-profile revision from the latest checkout preview. */
+  readonly expectedTaxProfileRevision?: number | null;
 }
 
 /** Approval to exceed an enforced credit limit; refused once the balance grows past `observedExposure`. */

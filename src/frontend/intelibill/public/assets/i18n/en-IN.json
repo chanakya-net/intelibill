@@ -1244,7 +1244,8 @@
       "expiryHistory": "The shop's expiry history needs review before these goods can be sold.",
       "busy": "The expiry policy is being updated. Refresh and try again.",
       "price": "Review the sale price and any active discounts against recorded cost.",
-      "unknown": "Review the saved product, stock and tax details, then refresh."
+      "unknown": "Review the saved product, stock and tax details, then refresh.",
+      "gstReview": "Review and approve existing products and services for GST billing before issuing invoices."
     }
   },
   "shops": {
@@ -1385,7 +1386,10 @@
         "unregistered": "Unregistered / below threshold"
       },
       "creditNoteSeriesCode": "Credit note series code (optional)",
-      "creditNoteSeriesCodeHint": "1 to 4 letters or digits, different from the invoice series. Leave it as CN unless you need another series."
+      "creditNoteSeriesCodeHint": "1 to 4 letters or digits, different from the invoice series. Leave it as CN unless you need another series.",
+      "gstRegistrationDateOptional": "Statutory GST registration date (optional)",
+      "gstRegistrationDateHint": "Optional effective registration date from your GST certificate. Earlier receipts stay historical and are never backdated.",
+      "activatedOn": "GST activated in Intelibill on:"
     },
     "createGst": {
       "step": "GST registration",
@@ -1507,6 +1511,100 @@
         "permitUnverified": "The stored offline permission could not be verified on this device. Re-enable offline billing while online.",
         "permitNotCurrent": "The stored offline permission has expired or was issued for another sign-in. Refresh while online before going offline."
       }
+    },
+    "offlineCutover": {
+      "title": "Offline billing cutover",
+      "description": "Drain active offline invoice ranges from the previous tax profile before switching to GST.",
+      "activeLeasesNotice": "At least one offline device still holds an unexpired invoice range under the previous profile. Start a cutover drain so devices stop renewing old ranges.",
+      "drainingNotice": "Cutover drain is active. New old-profile offline ranges are paused while existing online sales and queued receipts stay available.",
+      "earliestActivationLabel": "Earliest GST activation time:",
+      "startDrain": "Start cutover drain",
+      "cancelDrain": "Cancel cutover drain"
+    },
+    "gstPreparation": {
+      "title": "GST catalogue preparation",
+      "subtitle": "Scan existing products and services, review suggested HSN/SAC codes and tax rates, and approve items for GST billing.",
+      "settingsCardTitle": "Catalogue GST approval",
+      "settingsCardDescription": "Review and approve pre-existing products and services so cashiers can issue GST invoices.",
+      "openWorkspace": "Open GST catalogue preparation",
+      "backToTaxSettings": "Back to tax settings",
+      "refresh": "Refresh",
+      "startScan": "Start catalogue scan",
+      "rescanCatalogue": "Start or resume scan",
+      "scanSummaryTitle": "Catalogue scan progress",
+      "retryUnresolved": "Retry unresolved lookups",
+      "applyMatchedProducts": "Apply matched products",
+      "reviewAction": "Review & approve",
+      "previous": "Previous",
+      "next": "Next",
+      "manualPendingTitle": "Items & services awaiting manual GST approval",
+      "manualPendingDescription": "Approve any item or service individually to make it immediately billable online.",
+      "metrics": {
+        "total": "Total sellables",
+        "scanned": "Scanned",
+        "ready": "Ready to apply",
+        "needsReview": "Needs review",
+        "applied": "Approved"
+      },
+      "filters": {
+        "statusLabel": "Filter by row status",
+        "allStatuses": "All statuses",
+        "searchPlaceholder": "Search by product name, barcode or HSN..."
+      },
+      "statuses": {
+        "readyToApply": "Ready to apply",
+        "needsReview": "Needs review",
+        "applied": "Applied",
+        "failedLookup": "Lookup failed"
+      },
+      "scanStatuses": {
+        "Queued": "Queued",
+        "Running": "Scanning",
+        "Completed": "Completed",
+        "Failed": "Failed",
+        "Superseded": "Superseded"
+      },
+      "rowStatuses": {
+        "Pending": "Pending",
+        "ReadyToApply": "Ready to apply",
+        "NeedsReview": "Needs review",
+        "Applied": "Applied",
+        "FailedLookup": "Lookup failed",
+        "Stale": "Stale"
+      },
+      "columns": {
+        "include": "Include",
+        "sellable": "Product / service",
+        "status": "Status",
+        "proposed": "Proposed HSN / rate",
+        "evidence": "Evidence"
+      },
+      "pricePolicy": {
+        "keepSellingPrice": "Keep current selling prices (GST included)",
+        "addGstToSellingPrice": "Add GST on top of current selling prices"
+      },
+      "review": {
+        "subtitle": "Confirm HSN/SAC, GST supply class, rate, and pricing policy.",
+        "hsnSacLabel": "HSN / SAC code",
+        "supplyClassLabel": "GST supply class",
+        "taxRateLabel": "GST rate (%)",
+        "pricePolicyLabel": "Pricing policy",
+        "currentCustomerPrice": "Current customer price:",
+        "newCustomerPrice": "Customer total after approval:",
+        "approveAction": "Approve for GST sales"
+      },
+      "bulk": {
+        "title": "Preview & confirm bulk GST approval",
+        "description": "Review the selected products across all pages and confirm customer pricing before applying.",
+        "loadingPreview": "Building authoritative selection preview...",
+        "selectedCount": "Selected rows",
+        "staleCount": "Stale rows",
+        "revalidationCount": "Needs price revalidation",
+        "confirmApply": "Confirm & approve selected",
+        "completedTitle": "Bulk approval finished",
+        "appliedCount": "Approved",
+        "failedCount": "Failed"
+      }
     }
   },
   "notFound": {
@@ -1620,7 +1718,11 @@
       "gstinManagedByTaxProfile": "The GSTIN is part of the shop's GST registration. Change it under GST Registration.",
       "unableToUpdateTaxProfile": "Unable to save the GST registration right now. Please try again.",
       "switchBlockedByPendingOperation": "A sale or stock save is still waiting for the server. Switch store once it finishes.",
-      "switchDraftSaveFailed": "Your cart could not be saved on this device, so the store was not switched. Please try again."
+      "switchDraftSaveFailed": "Your cart could not be saved on this device, so the store was not switched. Please try again.",
+      "offlineCutoverDraining": "Offline cutover drain is active. New offline invoice ranges cannot be reserved until activation completes or drain is cancelled.",
+      "activeOfflineLeasesRemain": "An active offline invoice range can still issue under the previous profile. Start an offline cutover drain and wait until the earliest activation time.",
+      "registrationDateInFuture": "GST registration date cannot be in the future.",
+      "offlineCutoverActionFailed": "Unable to update offline cutover status. Please try again."
     },
     "bankAccounts": {
       "unableToLoad": "Unable to load bank accounts right now. Please try again.",
@@ -1651,7 +1753,9 @@
       "returnPreviewFailed": "Unable to preview sale return.",
       "returnRecordFailed": "Unable to record sale return.",
       "returnVoidFailed": "Unable to void sale return.",
-      "recordFailed": "Unable to record sale."
+      "recordFailed": "Unable to record sale.",
+      "taxProfileChanged": "Your shop GST profile changed. Checkout totals have been refreshed—review the updated quote and confirm again.",
+      "gstReviewRequired": "One or more items or services require owner GST review before billing."
     },
     "invoice": {
       "taxProfileRequired": "This shop has not declared its GST registration. Ask the shop owner to set it in shop settings before billing.",
@@ -1671,7 +1775,8 @@
       "seriesRegistrationChanged": "The shop's GSTIN changed after this invoice series started. Choose a new series code in shop settings.",
       "seriesExhausted": "This invoice series has no numbers left for this financial year. Choose a new series code in shop settings.",
       "supplyClassRequired": "A 0% GST item or service must be classified as Nil-rated, Exempt, or Non-GST before billing.",
-      "supplyClassRateMismatch": "A Nil-rated, Exempt, or Non-GST item or service must have a 0% tax rate."
+      "supplyClassRateMismatch": "A Nil-rated, Exempt, or Non-GST item or service must have a 0% tax rate.",
+      "seriesNatureConflict": "This invoice series code is already used for a different document type. Choose an unused series code."
     },
     "gstFilingProfile": {
       "regularRegimeRequired": "Only a shop registered as a regular GST taxpayer declares a filing profile.",
@@ -1701,6 +1806,17 @@
     },
     "service": {
       "supplyClassInvalid": "Choose a valid GST supply class."
+    },
+    "gstPreparation": {
+      "loadFailed": "Unable to load GST catalogue preparation data.",
+      "startScanFailed": "Unable to start the catalogue GST scan.",
+      "retryFailed": "Unable to retry unresolved lookups.",
+      "previewFailed": "Unable to build the bulk approval preview.",
+      "bulkApplyFailed": "Unable to complete the bulk GST approval.",
+      "approvalFailed": "Unable to save GST approval for this sellable.",
+      "staleVersion": "This product or lot was updated elsewhere. Refresh and review again before approving.",
+      "zeroRateTreatmentRequired": "A 0% GST rate requires choosing Nil-rated, Exempt, or Non-GST treatment.",
+      "hsnDigitsInsufficient": "Enter an HSN or SAC code with at least the minimum required digits for this shop."
     }
   },
   "tally": {
@@ -2140,7 +2256,8 @@
         "blockDocumentUnavailable": "This sale cannot be issued as a GST document offline. Complete it when you are back online.",
         "blockCustomerUnavailable": "This customer is not available offline yet. Choose a customer from the offline list or bill as a walk-in.",
         "leaseNeedsRenewal": "Offline billing must be turned on again for this device before it can bill offline. Ask an owner or manager to do it while the device is online.",
-        "blockBelowRecordedCost": "This offline invoice falls below recorded goods cost. Reduce the discount or finish online; no invoice was issued."
+        "blockBelowRecordedCost": "This offline invoice falls below recorded goods cost. Reduce the discount or finish online; no invoice was issued.",
+        "blockGstSnapshotRefresh": "Refresh the offline catalog while online to verify GST review status after activation."
       },
       "productLookup": "Quick product lookup",
       "productLookupDescription": "Tap a product to quickly add it, or open the batch picker when multiple batches exist.",

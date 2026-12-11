@@ -11,6 +11,7 @@ using Intelibill.Domain.Enums;
 using Intelibill.Domain.Interfaces;
 using Intelibill.Domain.Interfaces.Repositories;
 using Intelibill.Domain.ValueObjects;
+using DomainErrors = Intelibill.Domain.Common.Errors;
 using Errors = Intelibill.Application.Common.Errors.Errors;
 
 namespace Intelibill.Application.Features.Sales.Commands.ReserveInvoiceLease;
@@ -18,6 +19,7 @@ namespace Intelibill.Application.Features.Sales.Commands.ReserveInvoiceLease;
 public sealed class ReserveInvoiceLeaseCommandHandler(
     IUserRepository userRepository,
     IShopRepository shopRepository,
+    IMembershipAuthorityRepository membershipAuthority,
     IInvoiceLeaseRepository invoiceLeaseRepository,
     IInvoiceNumberAllocator invoiceNumberAllocator,
     IUnitOfWork unitOfWork,
@@ -46,29 +48,11 @@ public sealed class ReserveInvoiceLeaseCommandHandler(
         if (blockSize > InvoiceLeaseDefaults.MaxBlockSize)
             return Errors.InvoiceLease.BlockSizeTooLarge;
 
-        var shop = await shopRepository.GetByIdAsync(command.ShopId, cancellationToken);
-        if (shop is null)
-            return Errors.Shop.ShopNotFound;
-
-        var reservedAt = OfflinePermitContractV1.Instant(timeProvider.GetUtcNow());
-        var businessDate = BusinessCalendar.DateOf(reservedAt);
-        var filingProfile = shop.TaxRegime == TaxRegime.Regular
-            ? await gstFilingProfileReader.InForceOnAsync(shop.Id, businessDate, cancellationToken)
-            : null;
-
-        // A device issues documents offline under the identity frozen here, so a shop that could
-        // not issue one online cannot reserve numbers either.
-        var profileOrError = InvoiceSellerProfileCapture.Capture(shop, filingProfile?.TurnoverBand);
-        if (profileOrError.IsError)
-            return profileOrError.Errors;
-
-        var terms = BuildLeaseTerms(shop, profileOrError.Value, blockSize, reservedAt);
-
-        var reservation = await ReserveInTransactionAsync(command, shop, terms, cancellationToken);
+        var reservation = await ReserveInTransactionAsync(command, blockSize, cancellationToken);
         if (reservation.IsError)
             return reservation.Errors;
 
-        return ToDto(reservation.Value, terms.FiscalYear);
+        return ToDto(reservation.Value);
     }
 
     private static LeaseTerms BuildLeaseTerms(Shop shop, InvoiceSellerProfile profile, int blockSize, DateTimeOffset reservedAt)
@@ -87,20 +71,27 @@ public sealed class ReserveInvoiceLeaseCommandHandler(
             fiscalYear,
             DocumentNature.Invoice);
 
-        return new LeaseTerms(series, fiscalYear, blockSize, profile, reservedAt, expiresAt);
+        return new LeaseTerms(
+            series,
+            fiscalYear,
+            blockSize,
+            profile,
+            reservedAt,
+            expiresAt,
+            shop.TaxProfileRevision,
+            shop.GstConversionRevision);
     }
 
     private async Task<ErrorOr<LeaseReservation>> ReserveInTransactionAsync(
         ReserveInvoiceLeaseCommand command,
-        Shop shop,
-        LeaseTerms terms,
+        int blockSize,
         CancellationToken cancellationToken)
     {
         await unitOfWork.BeginTransactionAsync(cancellationToken);
         var committed = false;
         try
         {
-            var staged = await StageLeaseAsync(command, shop, terms, cancellationToken);
+            var staged = await StageLeaseAsync(command, blockSize, cancellationToken);
             if (staged.IsError)
                 return staged.Errors;
 
@@ -117,17 +108,48 @@ public sealed class ReserveInvoiceLeaseCommandHandler(
     }
 
     /// <summary>
-    /// Runs inside the open transaction: trading fence first, then the number range, then the lease row
-    /// and its licence evidence.
+    /// Runs inside the open transaction in strict lock order: trading fence -> actor row (shared) ->
+    /// shop profile (shared) -> number range -> lease row and licence evidence.
     /// </summary>
     private async Task<ErrorOr<LeaseReservation>> StageLeaseAsync(
         ReserveInvoiceLeaseCommand command,
-        Shop shop,
-        LeaseTerms terms,
+        int blockSize,
         CancellationToken cancellationToken)
     {
-        if (await licenceFence.ReadTradingDenialAsync(shop.Id, cancellationToken) is { } denied)
+        if (await licenceFence.ReadTradingDenialAsync(command.ShopId, cancellationToken) is { } denied)
             return denied;
+
+        var actorLock = await membershipAuthority.TryLockUserAsync(command.ActorUserId, forShare: true, cancellationToken);
+        if (actorLock == RowLockOutcome.TimedOut)
+            return Errors.Licence.Busy;
+        if (actorLock == RowLockOutcome.NotFound)
+            return Errors.Auth.UserNotFound;
+
+        var shopLock = await membershipAuthority.TryLockShopAsync(command.ShopId, forShare: true, cancellationToken);
+        if (shopLock == RowLockOutcome.TimedOut)
+            return Errors.Licence.Busy;
+        if (shopLock == RowLockOutcome.NotFound)
+            return Errors.Shop.ShopNotFound;
+
+        var shop = await shopRepository.GetCurrentForSetupAsync(command.ShopId, cancellationToken);
+        if (shop is null)
+            return Errors.Shop.ShopNotFound;
+
+        if (shop.OfflineCutoverDrainStartedAt is not null)
+            return DomainErrors.TaxProfile.OfflineCutoverDraining;
+
+        // Read the clock once under the shop profile guard so profile, fiscal year and lease expiry agree.
+        var reservedAt = OfflinePermitContractV1.Instant(timeProvider.GetUtcNow());
+        var businessDate = BusinessCalendar.DateOf(reservedAt);
+        var filingProfile = shop.TaxRegime == TaxRegime.Regular
+            ? await gstFilingProfileReader.InForceOnAsync(shop.Id, businessDate, cancellationToken)
+            : null;
+
+        var profileOrError = InvoiceSellerProfileCapture.Capture(shop, filingProfile?.TurnoverBand);
+        if (profileOrError.IsError)
+            return profileOrError.Errors;
+
+        var terms = BuildLeaseTerms(shop, profileOrError.Value, blockSize, reservedAt);
 
         var range = await invoiceNumberAllocator.ReserveRangeAsync(terms.Series, terms.BlockSize, cancellationToken);
         if (range.IsError)
@@ -146,7 +168,9 @@ public sealed class ReserveInvoiceLeaseCommandHandler(
             terms.ExpiresAt,
             command.ActorUserId,
             command.SessionId,
-            terms.Profile);
+            terms.Profile,
+            terms.TaxProfileRevision,
+            terms.GstConversionRevision);
 
         await invoiceLeaseRepository.AddAsync(lease, cancellationToken);
 
@@ -154,7 +178,7 @@ public sealed class ReserveInvoiceLeaseCommandHandler(
         if (evidence.Refusal is { } refusal)
             return refusal;
 
-        return new LeaseReservation(lease, evidence.Evidence);
+        return new LeaseReservation(lease, terms.FiscalYear, evidence.Evidence);
     }
 
     private async Task<LicenceEvidenceOutcome> CaptureLicenceEvidenceAsync(
@@ -182,14 +206,14 @@ public sealed class ReserveInvoiceLeaseCommandHandler(
         return new LicenceEvidenceOutcome(null, evidence);
     }
 
-    private static InvoiceLeaseDto ToDto(LeaseReservation reservation, FiscalYear fiscalYear)
+    private static InvoiceLeaseDto ToDto(LeaseReservation reservation)
     {
         var lease = reservation.Lease;
         return new InvoiceLeaseDto(
             lease.Id,
             lease.ShopId,
             lease.DeviceId,
-            fiscalYear.Label,
+            reservation.FiscalYear.Label,
             lease.Prefix,
             lease.NumberPadding,
             lease.RangeStart,
@@ -199,7 +223,9 @@ public sealed class ReserveInvoiceLeaseCommandHandler(
             lease.ReservedAt,
             lease.ExpiresAt,
             lease.SellerProfile,
-            reservation.Evidence);
+            reservation.Evidence,
+            lease.TaxProfileRevision,
+            lease.GstConversionRevision);
     }
 
     /// <summary>
@@ -225,9 +251,11 @@ public sealed class ReserveInvoiceLeaseCommandHandler(
         int BlockSize,
         InvoiceSellerProfile Profile,
         DateTimeOffset ReservedAt,
-        DateTimeOffset ExpiresAt);
+        DateTimeOffset ExpiresAt,
+        int TaxProfileRevision,
+        int? GstConversionRevision);
 
-    private sealed record LeaseReservation(InvoiceLease Lease, InvoiceLeaseLicenceEvidenceDto? Evidence);
+    private sealed record LeaseReservation(InvoiceLease Lease, FiscalYear FiscalYear, InvoiceLeaseLicenceEvidenceDto? Evidence);
 
     private sealed record LicenceEvidenceOutcome(Error? Refusal, InvoiceLeaseLicenceEvidenceDto? Evidence);
 }

@@ -141,9 +141,22 @@ handler	Intelibill.Application.Features.Shops.Commands.SetDefaultShop.SetDefault
 handler	Intelibill.Application.Features.Shops.Commands.SwitchActiveShop.SwitchActiveShopCommandHandler.HandleAsync	Authentication	authentication	-
 handler	Intelibill.Application.Features.Shops.Commands.UpdateShop.UpdateShopCommandHandler.HandleAsync	BasicShopSetup	basic-shop-setup	-
 handler	Intelibill.Application.Features.Shops.Commands.UpdateShopBankDetails.UpdateShopBankDetailsCommandHandler.HandleAsync	OperationalCapacity	operational-capacity	-
+handler	Intelibill.Application.Features.Shops.GstApproval.ApproveItemSalesGstCommandHandler.HandleAsync	BasicShopSetup	basic-shop-setup	-
+handler	Intelibill.Application.Features.Shops.GstApproval.ApproveServiceSalesGstCommandHandler.HandleAsync	BasicShopSetup	basic-shop-setup	-
+handler	Intelibill.Application.Features.Shops.GstApproval.GetPendingGstApprovalQueryHandler.HandleAsync	BasicShopSetup	basic-shop-setup	-
+handler	Intelibill.Application.Features.Shops.GstCataloguePreparation.ExecuteBulkGstApplyCommandHandler.HandleAsync	BasicShopSetup	basic-shop-setup	-
+handler	Intelibill.Application.Features.Shops.GstCataloguePreparation.GetBulkGstApplyQueryHandler.HandleAsync	BasicShopSetup	basic-shop-setup	-
+handler	Intelibill.Application.Features.Shops.GstCataloguePreparation.GetGstCatalogueScanQueryHandler.HandleAsync	BasicShopSetup	basic-shop-setup	-
+handler	Intelibill.Application.Features.Shops.GstCataloguePreparation.GetLatestGstCatalogueScanQueryHandler.HandleAsync	BasicShopSetup	basic-shop-setup	-
+handler	Intelibill.Application.Features.Shops.GstCataloguePreparation.PreviewBulkGstApplyQueryHandler.HandleAsync	BasicShopSetup	basic-shop-setup	-
+handler	Intelibill.Application.Features.Shops.GstCataloguePreparation.RetryGstCatalogueScanCommandHandler.HandleAsync	BasicShopSetup	basic-shop-setup	-
+handler	Intelibill.Application.Features.Shops.GstCataloguePreparation.StartGstCatalogueScanCommandHandler.HandleAsync	BasicShopSetup	basic-shop-setup	-
 handler	Intelibill.Application.Features.Shops.GstFilingProfile.DeclareGstFilingProfileCommandHandler.HandleAsync	BasicShopSetup	basic-shop-setup	-
 handler	Intelibill.Application.Features.Shops.GstFilingProfile.GetGstFilingProfileQueryHandler.HandleAsync	History	history	-
 handler	Intelibill.Application.Features.Shops.GstLookup.PrepareShopGstLookupHandler.HandleAsync	OperationalCapacity	operational-capacity	-
+handler	Intelibill.Application.Features.Shops.OfflineCutover.CancelOfflineCutoverCommandHandler.HandleAsync	BasicShopSetup	basic-shop-setup	-
+handler	Intelibill.Application.Features.Shops.OfflineCutover.GetOfflineCutoverStatusQueryHandler.HandleAsync	BasicShopSetup	basic-shop-setup	-
+handler	Intelibill.Application.Features.Shops.OfflineCutover.StartOfflineCutoverCommandHandler.HandleAsync	BasicShopSetup	basic-shop-setup	-
 handler	Intelibill.Application.Features.Shops.PurchaseBasis.GetShopPurchaseBasisQueryHandler.HandleAsync	History	history	-
 handler	Intelibill.Application.Features.Shops.PurchaseBasis.SwitchShopPurchaseBasisCommandHandler.HandleAsync	OperationalCapacity	operational-capacity	-
 handler	Intelibill.Application.Features.Shops.Queries.GetMyShops.GetMyShopsQueryHandler.HandleAsync	Authentication	authentication	-
@@ -207,6 +220,7 @@ route	* /hubs/shop-updates/negotiate	History	history	protected/request
 route	DELETE /api/bank-accounts/{id:guid}	OperationalCapacity	operational-capacity	protected/source
 route	DELETE /api/purchase-orders/{purchaseOrderId:guid}	SourceCorrection	source-correction	protected/request
 route	DELETE /api/shops/{shopId:guid}/invitations/{invitationId:guid}	MemberRemoval	billing-and-member-removal	protected/request
+route	DELETE /api/shops/{shopId:guid}/tax-profile/offline-cutover	BasicShopSetup	basic-shop-setup	protected/source
 route	DELETE /api/suppliers/{supplierId:guid}	SourceCorrection	source-correction	protected/request
 route	DELETE /api/users/me/sessions/{sessionId:guid}	Authentication	authentication	protected/request
 route	GET /api/audit/events	History	history	protected/request
@@ -338,6 +352,10 @@ route	GET /api/services	History	history	protected/request
 route	GET /api/shops/current/purchase-basis	History	history	protected/request
 route	GET /api/shops/me	Authentication	authentication	protected/request
 route	GET /api/shops/{shopId:guid}	History	history	protected/request
+route	GET /api/shops/{shopId:guid}/gst-approval/pending	BasicShopSetup	basic-shop-setup	protected/request
+route	GET /api/shops/{shopId:guid}/gst-catalogue-preparation/bulk-applies/{bulkApplyId:guid}	BasicShopSetup	basic-shop-setup	protected/request
+route	GET /api/shops/{shopId:guid}/gst-catalogue-preparation/scans/latest	BasicShopSetup	basic-shop-setup	protected/request
+route	GET /api/shops/{shopId:guid}/gst-catalogue-preparation/scans/{scanId:guid}	BasicShopSetup	basic-shop-setup	protected/request
 route	GET /api/shops/{shopId:guid}/gst-filing-profile	History	history	protected/request
 route	GET /api/shops/{shopId:guid}/invitations	History	history	protected/request
 route	GET /api/shops/{shopId:guid}/setup	History	history	protected/request
@@ -345,6 +363,7 @@ route	GET /api/shops/{shopId:guid}/setup/preferences	History	history	protected/r
 route	GET /api/shops/{shopId:guid}/setup/sample	History	history	protected/request
 route	GET /api/shops/{shopId:guid}/tally-profile	History	history	protected/request
 route	GET /api/shops/{shopId:guid}/tally-settings	History	history	protected/request
+route	GET /api/shops/{shopId:guid}/tax-profile/offline-cutover	BasicShopSetup	basic-shop-setup	protected/request
 route	GET /api/shops/{shopId:guid}/till-settings	History	history	protected/request
 route	GET /api/supplier-bills	History	history	protected/request
 route	GET /api/supplier-bills/unbilled-lots	History	history	protected/request
@@ -501,7 +520,14 @@ route	POST /api/shops	OperationalCapacity	operational-capacity	protected/source
 route	POST /api/shops/default	Authentication	authentication	protected/request
 route	POST /api/shops/gst-lookup	OperationalCapacity	operational-capacity	protected/source
 route	POST /api/shops/switch	Authentication	authentication	protected/request
+route	POST /api/shops/{shopId:guid}/gst-approval/items/{itemId:guid}	BasicShopSetup	basic-shop-setup	protected/source
+route	POST /api/shops/{shopId:guid}/gst-approval/services/{serviceId:guid}	BasicShopSetup	basic-shop-setup	protected/source
+route	POST /api/shops/{shopId:guid}/gst-catalogue-preparation/scans	BasicShopSetup	basic-shop-setup	protected/source
+route	POST /api/shops/{shopId:guid}/gst-catalogue-preparation/scans/{scanId:guid}/bulk-apply	BasicShopSetup	basic-shop-setup	protected/source
+route	POST /api/shops/{shopId:guid}/gst-catalogue-preparation/scans/{scanId:guid}/preview-apply	BasicShopSetup	basic-shop-setup	protected/request
+route	POST /api/shops/{shopId:guid}/gst-catalogue-preparation/scans/{scanId:guid}/retry	BasicShopSetup	basic-shop-setup	protected/source
 route	POST /api/shops/{shopId:guid}/invitations	OperationalCapacity	operational-capacity	protected/request
+route	POST /api/shops/{shopId:guid}/tax-profile/offline-cutover	BasicShopSetup	basic-shop-setup	protected/source
 route	POST /api/supplier-bills	NewTrading	new-trading	protected/recover-then-source
 route	POST /api/supplier-bills/preview	NewTrading	new-trading	protected/request
 route	POST /api/supplier-bills/{id:guid}/void	SourceCorrection	source-correction	protected/recover-then-source
@@ -568,5 +594,6 @@ writer	Intelibill.Infrastructure.Services.Auth.PendingInvitationUserCleanupWorke
 writer	Intelibill.Infrastructure.Services.Exports.ExportJobRetentionWorker	InternalService	internal	-
 writer	Intelibill.Infrastructure.Services.Exports.ExportJobWorker	InternalService	internal	-
 writer	Intelibill.Infrastructure.Services.Exports.TallyExportRetentionWorker	InternalService	internal	-
+writer	Intelibill.Infrastructure.Services.GstCataloguePreparation.GstCatalogueScanWorker	InternalService	internal	-
 writer	Intelibill.Infrastructure.Services.RateLimiting.RateLimitBucketCleanupWorker	InternalService	internal	-
 writer	Intelibill.Infrastructure.Services.StockIntake.InboundRowExecutor	NewTrading	new-trading	-

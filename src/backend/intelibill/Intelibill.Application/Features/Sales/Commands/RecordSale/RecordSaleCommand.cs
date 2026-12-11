@@ -25,7 +25,8 @@ public sealed partial record RecordSaleCommand(
     CreditOverrideRequest? CreditOverride = null,
     TillPostingContext? Till = null,
     IReadOnlyList<TenderLine>? TenderLines = null,
-    IReadOnlyList<ExpiryApprovalRequest>? ExpiryApprovals = null)
+    IReadOnlyList<ExpiryApprovalRequest>? ExpiryApprovals = null,
+    int? ExpectedTaxProfileRevision = null)
 {
     public Guid ActorUserId => Session.UserId;
     public Guid ShopId => Session.ActiveShopId.GetValueOrDefault();

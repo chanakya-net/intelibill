@@ -67,6 +67,8 @@ seller's. A stated place of supply is used as given.
 | Regular 0% line left as `Taxable` instead of `NilRated`, `Exempt`, or `NonGst` | `Invoice.SupplyClassRequired` |
 | Regular `NilRated`, `Exempt`, or `NonGst` line carrying a positive tax rate | `Invoice.SupplyClassRateMismatch` |
 | Online sale line whose client-supplied HSN/SAC differs from the item/service master | `Sale.HsnCodeMismatch` |
+| Online sale submitted against a stale shop tax-profile revision (or omitting revision after GST conversion) | `Sale.TaxProfileChanged` |
+| Pre-existing item or service on a converted shop awaiting owner GST approval | `Sale.GstReviewRequired` |
 | Line or sale amounts that do not add up | `Invoice.AmountsDoNotReconcile` |
 | Taxable and exempt items together for a registered buyer (Rule 46A is for unregistered recipients only) | `Invoice.MixedSupplyToRegisteredBuyer` |
 | Goods and services together whose places of supply differ (services for an out-of-state buyer), none stated | `Invoice.PlaceOfSupplyRequired` |

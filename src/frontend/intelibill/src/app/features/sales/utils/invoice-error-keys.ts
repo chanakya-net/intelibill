@@ -20,7 +20,10 @@ export const INVOICE_ERROR_KEYS: Readonly<Record<string, string>> = {
   'Invoice.CreditNoteSeriesRegisteredToAnotherShop':
     'errors.invoice.creditNoteSeriesRegisteredToAnotherShop',
   'Invoice.SeriesRegistrationChanged': 'errors.invoice.seriesRegistrationChanged',
+  'Invoice.SeriesNatureConflict': 'errors.invoice.seriesNatureConflict',
   'Invoice.SeriesExhausted': 'errors.invoice.seriesExhausted',
+  'Sale.TaxProfileChanged': 'errors.sales.taxProfileChanged',
+  'Sale.GstReviewRequired': 'errors.sales.gstReviewRequired',
 };
 
 /** The message key for an invoice error code, or null when the code is not an invoice refusal this UI explains. */

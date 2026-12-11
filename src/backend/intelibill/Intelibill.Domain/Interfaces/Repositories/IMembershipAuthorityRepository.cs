@@ -44,8 +44,14 @@ public interface IMembershipAuthorityRepository
     /// </summary>
     Task<RowLockOutcome> TryLockUserAsync(Guid userId, bool forShare, CancellationToken ct);
 
-    /// <summary>Locks the shop root within the same budget as <see cref="TryLockUserAsync"/>.</summary>
+    /// <summary>Locks the shop root exclusively within the same budget as <see cref="TryLockUserAsync"/>.</summary>
     Task<RowLockOutcome> TryLockShopAsync(Guid shopId, CancellationToken ct);
+
+    /// <summary>
+    /// Locks the shop root within the same budget as <see cref="TryLockUserAsync"/>.
+    /// Shared locks serialize tax-profile reads during issuance and offline grants against exclusive owner writes.
+    /// </summary>
+    Task<RowLockOutcome> TryLockShopAsync(Guid shopId, bool forShare, CancellationToken ct);
 
     /// <summary>Locks one membership row within the same budget as <see cref="TryLockUserAsync"/>.</summary>
     Task<RowLockOutcome> TryLockMembershipAsync(Guid shopId, Guid userId, CancellationToken ct);

@@ -119,6 +119,26 @@
     @if (eInvoiceRequired()) {
       <p class="tax-profile-notice">{{ 'shops.taxProfile.eInvoiceRequiredWarning' | transloco }}</p>
     }
+
+    <div class="ib-field">
+      <label for="tax-profile-registration-date">
+        {{ 'shops.taxProfile.gstRegistrationDateOptional' | transloco }}
+      </label>
+      <input
+        id="tax-profile-registration-date"
+        type="date"
+        class="ib-input"
+        formControlName="gstRegistrationDate"
+      />
+      <p class="ib-field__hint">{{ 'shops.taxProfile.gstRegistrationDateHint' | transloco }}</p>
+    </div>
+
+    @if (details?.taxProfileActivatedAt; as activatedAt) {
+      <p class="ib-field__hint">
+        {{ 'shops.taxProfile.activatedOn' | transloco }}
+        <strong>{{ activatedAt | date: 'medium' }}</strong>
+      </p>
+    }
   } @else if (isUnregistered()) {
     <p class="tax-unregistered-hint">{{ 'shops.taxProfile.unregisteredHint' | transloco }}</p>
   }

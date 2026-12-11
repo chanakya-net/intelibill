@@ -132,7 +132,11 @@ public sealed partial class SalePostingGateLicensingTests
         Assert.Equal((decimal)total, preview.GetProperty("totalAmount").GetDecimal());
         Assert.Equal((decimal)rate, preview.GetProperty("totalTaxAmount").GetDecimal());
 
-        var posted = await PostSaleAsync(client, SaleRequest(line) with { PaidAmount = total });
+        var posted = await PostSaleAsync(client, SaleRequest(line) with
+        {
+            PaidAmount = total,
+            ExpectedTaxProfileRevision = preview.GetProperty("taxProfileRevision").GetInt32(),
+        });
         var document = posted.GetProperty("document");
         Assert.Equal(documentType, document.GetProperty("documentType").GetString());
         Assert.Equal("998313", document.GetProperty("lines")[0].GetProperty("hsnOrSac").GetString());

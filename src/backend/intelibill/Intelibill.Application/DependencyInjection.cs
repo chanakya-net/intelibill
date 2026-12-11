@@ -98,6 +98,7 @@ public static class DependencyInjection
                 Domain.Enums.GstReturnType.Iff,
                 sp.GetRequiredService<Features.GstReturns.Gstr1.Services.Gstr1ReportLoader>()));
         services.AddScoped<Features.Shops.Setup.ShopSetupService>();
+        services.AddScoped<Features.Shops.GstApproval.SingleSellableGstApprovalService>();
         services.AddScoped<Features.Shops.Setup.ShopSetupAccess>();
         services.AddScoped<Features.Shops.Setup.ShopSetupSampleBuilder>();
         services.AddScoped<Features.Tills.Services.TillLifecycleService>();

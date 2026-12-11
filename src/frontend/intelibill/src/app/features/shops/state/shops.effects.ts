@@ -305,6 +305,12 @@ const TAX_PROFILE_ERROR_KEYS: Readonly<Record<string, string>> = {
   'Shop.GstinManagedByTaxProfile': 'errors.shops.gstinManagedByTaxProfile',
   'TaxProfile.CreditNoteSeriesCodeInvalid': 'apiErrors.taxProfileCreditNoteSeriesInvalid',
   'TaxProfile.SeriesCodesMustDiffer': 'apiErrors.taxProfileSeriesCodesMustDiffer',
+  'TaxProfile.OfflineCutoverDraining': 'errors.shops.offlineCutoverDraining',
+  'TaxProfile.ActiveOfflineLeasesRemain': 'errors.shops.activeOfflineLeasesRemain',
+  'GstFilingProfile.RegistrationDateInFuture': 'errors.shops.registrationDateInFuture',
+  'Invoice.SeriesRegistrationChanged': 'errors.invoice.seriesRegistrationChanged',
+  'Invoice.SeriesRegisteredToAnotherShop': 'errors.invoice.seriesRegisteredToAnotherShop',
+  'Invoice.SeriesNatureConflict': 'errors.invoice.seriesNatureConflict',
 };
 
 function getShopMutationErrorMessage(

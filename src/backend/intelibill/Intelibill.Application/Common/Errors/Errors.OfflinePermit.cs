@@ -55,5 +55,11 @@ public static partial class Errors
 
         public static Error OutsideValidity => Error.Forbidden("OfflinePermit.OutsideValidity",
             "The instant is outside the offline permission window.");
+
+        public static Error TaxProfileChanged => Error.Conflict("OfflinePermit.TaxProfileChanged",
+            "The shop's tax profile changed after this range or snapshot started. Refresh offline authority online.");
+
+        public static Error TaxProfileCutoverDraining => Error.Conflict("OfflinePermit.TaxProfileCutoverDraining",
+            "Offline cutover is draining before GST activation. New offline permits are paused until activation completes or the drain is cancelled.");
     }
 }

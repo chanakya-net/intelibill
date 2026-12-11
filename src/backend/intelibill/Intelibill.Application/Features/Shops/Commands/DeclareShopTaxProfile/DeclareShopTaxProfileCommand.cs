@@ -17,7 +17,8 @@ public sealed record DeclareShopTaxProfileCommand(
     Guid UserId,
     Guid ShopId,
     ShopTaxProfileInput Profile,
-    string? GstNumber)
+    string? GstNumber,
+    DateOnly? GstRegistrationDate = null)
 {
     public SessionClaims? Session { get; init; }
 }

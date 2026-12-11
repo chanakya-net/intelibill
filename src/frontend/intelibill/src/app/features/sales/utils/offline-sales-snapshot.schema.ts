@@ -9,6 +9,8 @@ export interface OfflineSalesSnapshotMetadata {
   readonly startedAt: string;
   readonly businessTimeZoneId?: string;
   readonly catalogVersion?: number;
+  readonly taxProfileRevision?: number;
+  readonly gstConversionRevision?: number | null;
 }
 
 export type OfflineSalesSnapshotAttemptStatus = 'incomplete' | 'complete' | 'failed';
@@ -20,6 +22,8 @@ export interface OfflineSalesSnapshotAttemptRecord {
   readonly startedAt: string;
   readonly businessTimeZoneId?: string;
   readonly catalogVersion?: number;
+  readonly taxProfileRevision?: number;
+  readonly gstConversionRevision?: number | null;
   readonly completedAt?: string;
   readonly status: OfflineSalesSnapshotAttemptStatus;
   readonly errorCode?: string;
@@ -60,6 +64,7 @@ export interface OfflineSellableBatchSnapshot {
   /** Unit code its documents print (UQC); absent from snapshots taken before units, which print NOS. */
   readonly documentUnit?: string;
   readonly supplyClass?: GstSupplyClass;
+  readonly requiresSalesGstReview?: boolean;
 }
 
 export interface OfflineCustomerLiteSnapshot {
@@ -98,6 +103,8 @@ export interface OfflineActiveLeaseSnapshot {
   readonly reservedAt: string;
   readonly expiresAt: string;
   readonly sellerProfile?: InvoiceSellerProfile | null;
+  readonly taxProfileRevision?: number | null;
+  readonly gstConversionRevision?: number | null;
 }
 
 export interface OfflineUsableSnapshotInfo {
@@ -106,6 +113,8 @@ export interface OfflineUsableSnapshotInfo {
   readonly schemaVersion?: number;
   readonly businessTimeZoneId?: string;
   readonly catalogVersion?: number;
+  readonly taxProfileRevision?: number;
+  readonly gstConversionRevision?: number | null;
 }
 
 export interface OfflineSalesSnapshotShopPointerRecord {
@@ -136,6 +145,7 @@ export interface OfflineSellableServiceSnapshot {
   readonly taxIncluded: boolean;
   readonly hsnCode?: string | null;
   readonly supplyClass?: GstSupplyClass;
+  readonly requiresSalesGstReview?: boolean;
 }
 
 export const OFFLINE_SALES_SNAPSHOT_DATABASE_NAME = 'intelibill-offline-sales-snapshot';

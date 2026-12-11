@@ -13,6 +13,7 @@ using Intelibill.Application.Features.Shops.DTOs;
 using Intelibill.Application.Features.Shops.Setup;
 using Intelibill.Application.Features.Shops.TillSettings;
 using Intelibill.Application.Features.Shops.Queries.GetShopDetails;
+using Intelibill.Application.Features.Shops.OfflineCutover;
 using Intelibill.Application.Features.Shops.Queries.GetMyShops;
 using Intelibill.Application.Features.Users.Commands.InviteShopMember;
 using Intelibill.Application.Features.Users.Commands.RevokeShopInvitation;
@@ -29,7 +30,7 @@ namespace Intelibill.Api.Controllers;
 [ApiController]
 [Route("api/shops")]
 [Authorize]
-public sealed class ShopsController : AuthenticatedControllerBase
+public sealed partial class ShopsController : AuthenticatedControllerBase
 {
     public ShopsController(IMessageBus bus) : base(bus)
     {
@@ -180,7 +181,12 @@ public sealed class ShopsController : AuthenticatedControllerBase
         if (auth is not null) return auth;
 
         var result = await Bus.InvokeAsync<ErrorOr.ErrorOr<ShopDetailsDto>>(
-            new DeclareShopTaxProfileCommand(UserId!.Value, shopId, request.ToInput(), request.GstNumber) { Session = SessionClaims.TryRead(User) },
+            new DeclareShopTaxProfileCommand(
+                UserId!.Value,
+                shopId,
+                request.ToInput(),
+                request.GstNumber,
+                request.GstRegistrationDate) { Session = SessionClaims.TryRead(User) },
             cancellationToken);
 
         return result.ToActionResult(Ok);

@@ -82,6 +82,13 @@ Cases are in the reconciliation console (`/sales/offline-reconciliation`).
   warning `HSN on device differs from item master` (no blocking review case).
 - Give support the device ID, the client sale ID and the invoice number.
 
+## Switching a shop from unregistered to GST with offline devices
+
+- When any device still holds an unexpired offline invoice range under the previous unregistered profile, GST activation is held (`TaxProfile.ActiveOfflineLeasesRemain`) and Shop Settings displays the earliest eligible activation time.
+- The shop owner starts an **offline cutover drain** (`POST /api/shops/{shopId}/tax-profile/offline-cutover`). While draining, new old-profile offline ranges and permit renewals are paused, while online sales and queued receipt sync continue normally. Cancelling before activation restores normal eligibility; a late cancel after activation is a safe no-op.
+- Once the conservative expiry boundary passes, the owner activates GST with a fresh invoice series. Genuine receipts issued before expiry on the old offline range remain recoverable: syncing them after lease expiry opens a historical-lease reconciliation case (`OfflineReconciliation.HistoricalLeaseReviewRequired`) that the owner resolves with `RetryHistoricalLease`, posting the original unregistered receipt number and tax facts unchanged.
+- After activation, offline devices must refresh their catalogue snapshot online before issuing new GST invoices; unreviewed pre-existing sellables are refused offline until approved by the owner.
+
 ## Recovery and retiring a device
 
 - Never clear site data, uninstall the app, reset the browser profile or hand the device to another shop while

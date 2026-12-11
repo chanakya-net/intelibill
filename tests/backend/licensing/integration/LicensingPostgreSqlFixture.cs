@@ -365,6 +365,9 @@ public partial class LicensingPostgreSqlFixture : IAsyncLifetime
                 IF to_regprocedure('public.claimable_export_job_shops(timestamptz,uuid)') IS NOT NULL THEN
                     GRANT EXECUTE ON FUNCTION public.claimable_export_job_shops(timestamptz,uuid) TO merchant_runtime;
                 END IF;
+                IF to_regprocedure('public.claimable_gst_catalogue_scan_shops(timestamptz,uuid)') IS NOT NULL THEN
+                    GRANT EXECUTE ON FUNCTION public.claimable_gst_catalogue_scan_shops(timestamptz,uuid) TO merchant_runtime;
+                END IF;
                 IF to_regprocedure('public.expired_export_job_shops(timestamptz,uuid)') IS NOT NULL THEN
                     GRANT EXECUTE ON FUNCTION public.expired_export_job_shops(timestamptz,uuid) TO merchant_runtime;
                 END IF;

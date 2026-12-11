@@ -113,5 +113,5 @@ public class AddServiceCommandHandlerTests
             TaxIncluded: false,
             IsActive: true);
     private AddServiceCommandHandler CreateHandler() =>
-        new(_userRepository, _serviceRepository, BusinessTestDoubles.AnyShop(), CreateTransaction());
+        new(_userRepository, _serviceRepository, BusinessTestDoubles.AnyShop(), CreateTransaction(), TimeProvider.System);
 }

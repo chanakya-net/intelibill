@@ -62,15 +62,28 @@ public sealed class UpdateServiceCommandHandler(
 
         var preserveGst = command.TaxRatePercent is null || SalesGstPolicy.From(shop.TaxRegime) == SalesGstMode.NoGst;
 
+        var targetHsn = preserveGst ? service.HsnCode : command.HsnCode;
+        var targetTaxRate = preserveGst ? service.TaxRatePercent : command.TaxRatePercent.GetValueOrDefault();
+        var targetTaxIncluded = preserveGst ? service.TaxIncluded : command.TaxIncluded;
+        var targetSupplyClass = preserveGst ? service.SupplyClass : command.SupplyClass;
+        var gstChanged = !preserveGst
+            && (!string.Equals(service.HsnCode, string.IsNullOrWhiteSpace(targetHsn) ? null : targetHsn.Trim(), StringComparison.Ordinal)
+                || service.TaxRatePercent != targetTaxRate
+                || service.TaxIncluded != targetTaxIncluded
+                || service.SupplyClass != targetSupplyClass);
+
         service.Update(
             normalizedName,
             command.Description,
             command.Price,
-            preserveGst ? service.HsnCode : command.HsnCode,
-            preserveGst ? service.TaxRatePercent : command.TaxRatePercent.GetValueOrDefault(),
-            preserveGst ? service.TaxIncluded : command.TaxIncluded,
+            targetHsn,
+            targetTaxRate,
+            targetTaxIncluded,
             command.ActorUserId,
-            preserveGst ? service.SupplyClass : command.SupplyClass);
+            targetSupplyClass);
+
+        if (gstChanged && shop.GstConversionRevision.HasValue)
+            service.ClearSalesGstApproval();
 
         serviceRepository.Update(service);
         await unitOfWork.SaveChangesAsync(cancellationToken);

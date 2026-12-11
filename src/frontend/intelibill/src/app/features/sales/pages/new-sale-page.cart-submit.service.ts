@@ -214,6 +214,11 @@ export abstract class NewSalePageCartSubmitService extends NewSalePageCartSelect
       return;
     }
 
+    if (this.checkoutPreview()?.lines.some((line) => line.requiresSalesGstReview)) {
+      this.paymentSplitError.set('errors.sales.gstReviewRequired');
+      return;
+    }
+
     const blockingErrorKey = this.getBlockingCartValidationErrorKey(this.cart());
     if (blockingErrorKey) {
       this.paymentSplitError.set(blockingErrorKey);
@@ -316,6 +321,9 @@ export abstract class NewSalePageCartSubmitService extends NewSalePageCartSelect
         dueAmount > 0 && this.selectedCustomerId()
           ? (this.creditOverride() ?? undefined)
           : undefined,
+      ...(this.checkoutPreview()?.taxProfileRevision !== undefined
+        ? { expectedTaxProfileRevision: this.checkoutPreview()!.taxProfileRevision }
+        : {}),
     };
 
     this.isPreparingCheckout = true;

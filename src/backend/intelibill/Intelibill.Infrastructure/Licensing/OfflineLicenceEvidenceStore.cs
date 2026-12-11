@@ -92,6 +92,15 @@ internal sealed class OfflineLicenceEvidenceStore(ApplicationDbContext db, Offli
     public Task<InvoiceLease?> FindLeaseAsync(Guid shopId, Guid leaseId, CancellationToken ct) =>
         db.Set<InvoiceLease>().AsNoTracking().SingleOrDefaultAsync(row => row.ShopId == shopId && row.Id == leaseId, ct);
 
+    public Task<OfflineShopTaxProfileFacts?> ReadShopTaxProfileAsync(Guid shopId, CancellationToken ct) =>
+        db.Shops.AsNoTracking()
+            .Where(shop => shop.Id == shopId)
+            .Select(shop => new OfflineShopTaxProfileFacts(
+                shop.TaxProfileRevision,
+                shop.GstConversionRevision,
+                shop.OfflineCutoverDrainStartedAt))
+            .SingleOrDefaultAsync(ct);
+
     public async Task<OfflineSnapshotFacts> ReadSnapshotAsync(Guid shopId, Guid snapshotId, CancellationToken ct)
     {
         var facts = await db.Set<OfflineExpiryEvidence>().AsNoTracking()

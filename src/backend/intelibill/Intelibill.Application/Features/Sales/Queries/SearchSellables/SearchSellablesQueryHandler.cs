@@ -75,10 +75,12 @@ public sealed class SearchSellablesQueryHandler(
                     batch.Item?.HsnCode,
                     batch.Item?.SupplyClass ?? GstSupplyClass.Taxable) with
                 {
+                    ItemId = batch.ItemId,
                     QuarantinedQuantity = batch.QuarantinedQuantity,
                     AvailableQuantity = decision.AvailableQuantity,
                     Version = batch.Version,
                     Sellability = decision,
+                    RequiresSalesGstReview = shop.RequiresSalesGstReviewFor(batch.Item?.SalesGstApprovedRevision),
                 });
             }
             sellables.AddRange(services
@@ -91,7 +93,10 @@ public sealed class SearchSellablesQueryHandler(
                         service.HsnCode,
                         service.TaxRatePercent,
                         service.TaxIncluded,
-                        service.SupplyClass)));
+                        service.SupplyClass) with
+                    {
+                        RequiresSalesGstReview = shop.RequiresSalesGstReviewFor(service.SalesGstApprovedRevision),
+                    }));
 
             return sellables;
         }, cancellationToken);

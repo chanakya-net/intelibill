@@ -74,12 +74,25 @@ internal sealed class MembershipAuthorityRepository(ApplicationDbContext db, IUn
     public Task<RowLockOutcome> TryLockShopAsync(
         Guid shopId,
         CancellationToken ct) =>
-        WithinBudgetAsync(
-            db.Shops
-        .Where(shop => shop.Id == shopId)
-        .ForUpdate()
-        .Select(shop => shop.Id),
-            ct);
+        TryLockShopAsync(shopId, forShare: false, ct);
+
+    public Task<RowLockOutcome> TryLockShopAsync(
+        Guid shopId,
+        bool forShare,
+        CancellationToken ct) =>
+        forShare
+            ? WithinBudgetAsync(
+                db.Shops
+                    .Where(shop => shop.Id == shopId)
+                    .ForShare()
+                    .Select(shop => shop.Id),
+                ct)
+            : WithinBudgetAsync(
+                db.Shops
+                    .Where(shop => shop.Id == shopId)
+                    .ForUpdate()
+                    .Select(shop => shop.Id),
+                ct);
 
     public Task<RowLockOutcome> TryLockMembershipAsync(
         Guid shopId,

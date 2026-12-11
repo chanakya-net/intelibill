@@ -96,6 +96,12 @@ public sealed record OfflineAuthFacts(long MembershipAuthorityVersion, long Sess
 public sealed record OfflineSnapshotFacts(int BatchCount, long? CatalogVersion, int CatalogVersions,
     DateTimeOffset? FirstCapturedAt, DateTimeOffset? LastCapturedAt, DateTimeOffset? EarliestExpiry);
 
+/// <summary>Live merchant tax-profile state read under the shared shop lock when completing permit issuance.</summary>
+public sealed record OfflineShopTaxProfileFacts(
+    int TaxProfileRevision,
+    int? GstConversionRevision,
+    DateTimeOffset? OfflineCutoverDrainStartedAt);
+
 /// <summary>Tenant-scoped reads and append-only writes behind the issuer.</summary>
 public interface IOfflineLicenceEvidenceStore
 {
@@ -117,6 +123,7 @@ public interface IOfflineLicenceEvidenceStore
     void StageGrant(OfflineLicenseGrant grant);
     Task<OfflineLicenseGrant?> FindGrantAsync(Guid shopId, Guid grantId, CancellationToken ct);
     Task<InvoiceLease?> FindLeaseAsync(Guid shopId, Guid leaseId, CancellationToken ct);
+    Task<OfflineShopTaxProfileFacts?> ReadShopTaxProfileAsync(Guid shopId, CancellationToken ct);
     Task<OfflineSnapshotFacts> ReadSnapshotAsync(Guid shopId, Guid snapshotId, CancellationToken ct);
     Task<OfflineLicensePermit?> FindPermitAsync(Guid shopId, Guid snapshotId, CancellationToken ct);
     Task<OfflineLicensePermit?> FindPermitByIdAsync(Guid shopId, Guid permitId, CancellationToken ct);

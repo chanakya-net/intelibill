@@ -35,5 +35,7 @@ internal sealed partial class InfrastructureAuditManifestProvider
                 "Read-only privileged function result; never persisted or audited as a merchant business action.");
         builder.NotAudited<ClaimableExportJobShopsResult>(
                 "Read-only privileged function result; never persisted or audited as a merchant business action.");
+        builder.NotAudited<ClaimableGstCatalogueScanShopsResult>(
+                "Read-only privileged function result; never persisted or audited as a merchant business action.");
     }
 }

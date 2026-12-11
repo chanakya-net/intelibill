@@ -14,9 +14,13 @@ public sealed class Service : BaseEntity
     public decimal TaxRatePercent { get; private set; }
     public bool TaxIncluded { get; private set; }
     public GstSupplyClass SupplyClass { get; private set; } = GstSupplyClass.Taxable;
+    public int? SalesGstApprovedRevision { get; private set; }
+    public DateTimeOffset? SalesGstApprovedAt { get; private set; }
+    public Guid? SalesGstApprovedByUserId { get; private set; }
     public bool IsActive { get; private set; }
     public Guid CreatedBy { get; private set; }
     public Guid? UpdatedBy { get; private set; }
+    public uint Version { get; private set; }
 
     private Service() { }
 
@@ -85,6 +89,22 @@ public sealed class Service : BaseEntity
 
         IsActive = false;
         UpdatedBy = updatedBy;
+    }
+
+    public void ApproveSalesGst(int conversionRevision, Guid actorUserId, DateTimeOffset approvedAt)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(conversionRevision);
+        SalesGstApprovedRevision = conversionRevision;
+        SalesGstApprovedAt = approvedAt;
+        SalesGstApprovedByUserId = actorUserId;
+        UpdatedBy = actorUserId;
+    }
+
+    public void ClearSalesGstApproval()
+    {
+        SalesGstApprovedRevision = null;
+        SalesGstApprovedAt = null;
+        SalesGstApprovedByUserId = null;
     }
 
     private static string? NormalizeOptional(string? value)

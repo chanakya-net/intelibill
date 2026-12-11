@@ -98,6 +98,9 @@ public partial class ApplicationDbContext(
     public DbSet<ShopTillSettingEvent> ShopTillSettingEvents => Set<ShopTillSettingEvent>();
     public DbSet<ShopTallySettings> ShopTallySettings => Set<ShopTallySettings>();
     public DbSet<ExportJob> ExportJobs => Set<ExportJob>();
+    public DbSet<GstCatalogueScan> GstCatalogueScans => Set<GstCatalogueScan>();
+    public DbSet<GstCatalogueScanRow> GstCatalogueScanRows => Set<GstCatalogueScanRow>();
+    public DbSet<GstCatalogueBulkApply> GstCatalogueBulkApplies => Set<GstCatalogueBulkApply>();
     public DbSet<ShopGstFilingProfileRevision> ShopGstFilingProfileRevisions => Set<ShopGstFilingProfileRevision>();
     public DbSet<SupplierBill> SupplierBills => Set<SupplierBill>();
     public DbSet<SupplierBillLine> SupplierBillLines => Set<SupplierBillLine>();
@@ -181,6 +184,18 @@ public partial class ApplicationDbContext(
                 .HasColumnType("xid");
             modelBuilder.Entity<ExportJob>()
                 .Property(j => j.Version).IsRowVersion()
+                .HasColumnName("xmin")
+                .HasColumnType("xid");
+            modelBuilder.Entity<Item>()
+                .Property(i => i.Version).IsRowVersion()
+                .HasColumnName("xmin")
+                .HasColumnType("xid");
+            modelBuilder.Entity<Service>()
+                .Property(s => s.Version).IsRowVersion()
+                .HasColumnName("xmin")
+                .HasColumnType("xid");
+            modelBuilder.Entity<GstCatalogueScan>()
+                .Property(s => s.Version).IsRowVersion()
                 .HasColumnName("xmin")
                 .HasColumnType("xid");
         }

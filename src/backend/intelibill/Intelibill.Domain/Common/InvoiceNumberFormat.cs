@@ -15,6 +15,7 @@ public static partial class InvoiceNumberFormat
     public const int MaxSeriesCodeLength = 4;
     public const string DefaultSeriesCode = "A";
     public const string DefaultCreditNoteSeriesCode = "CN";
+    public const string ReservedPurchaseDebitNoteSeriesCode = "PDN";
 
     [GeneratedRegex("^[A-Z0-9]{1,4}$", RegexOptions.CultureInvariant, 250)]
     private static partial Regex SeriesShape();
@@ -22,8 +23,13 @@ public static partial class InvoiceNumberFormat
     public static string? NormalizeSeriesCode(string? value) =>
         string.IsNullOrWhiteSpace(value) ? null : value.Trim().ToUpperInvariant();
 
+    public static bool IsReservedInternalSeriesCode(string? value) =>
+        string.Equals(NormalizeSeriesCode(value), ReservedPurchaseDebitNoteSeriesCode, StringComparison.Ordinal);
+
     public static bool IsValidSeriesCode(string? value) =>
-        NormalizeSeriesCode(value) is { } code && SeriesShape().IsMatch(code);
+        NormalizeSeriesCode(value) is { } code
+        && SeriesShape().IsMatch(code)
+        && !IsReservedInternalSeriesCode(code);
 
     public static string Prefix(string seriesCode, FiscalYear fiscalYear) => $"{seriesCode}/{fiscalYear.ShortLabel}/";
 

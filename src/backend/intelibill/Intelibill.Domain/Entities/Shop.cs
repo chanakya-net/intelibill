@@ -5,7 +5,7 @@ using Intelibill.Domain.Events;
 
 namespace Intelibill.Domain.Entities;
 
-public sealed class Shop : BaseEntity
+public sealed partial class Shop : BaseEntity
 {
     public string Name { get; private set; } = string.Empty;
     public string Address { get; private set; } = string.Empty;
@@ -74,6 +74,24 @@ public sealed class Shop : BaseEntity
     public DateTimeOffset? EInvoiceAttestedAt { get; private set; }
     public Guid? EInvoiceAttestedByUserId { get; private set; }
     public DateOnly? GstRegistrationDate { get; private set; }
+
+    /// <summary>
+    /// Merchant-owned monotonic revision for seller tax profile and numbering settings,
+    /// completely independent from licensing <c>ShopRevision</c>.
+    /// </summary>
+    public int TaxProfileRevision { get; private set; }
+
+    /// <summary>Server UTC instant when GST registration was activated on this shop.</summary>
+    public DateTimeOffset? TaxProfileActivatedAt { get; private set; }
+
+    /// <summary>
+    /// Set when a shop converts from Unregistered to a GST-registered profile; null for shops that were
+    /// already registered or created directly as registered.
+    /// </summary>
+    public int? GstConversionRevision { get; private set; }
+
+    /// <summary>When non-null, pauses new offline ranges and permit issuance while old authority drains.</summary>
+    public DateTimeOffset? OfflineCutoverDrainStartedAt { get; private set; }
 
     /// <summary>
     /// Who owns the shop's invoice series: the registration's GSTIN, or the shop itself when it has
@@ -160,132 +178,6 @@ public sealed class Shop : BaseEntity
         ContactPerson = NormalizeOptional(contactPerson);
         MobileNumber = NormalizeOptional(mobileNumber);
         GstNumber = gstin;
-        return Result.Success;
-    }
-
-    /// <summary>
-    /// Declares the GST registration the shop issues documents under. The regime is what the owner
-    /// states; the GSTIN only has to be consistent with it.
-    /// </summary>
-    public ErrorOr<Success> DeclareTaxProfile(
-        string? legalName,
-        string? stateCode,
-        TaxRegime taxRegime,
-        string? gstNumber,
-        string? invoiceSeriesCode,
-        EInvoiceStatus eInvoiceStatus,
-        Guid actorUserId,
-        DateTimeOffset now,
-        string? creditNoteSeriesCode = null)
-    {
-        if (!Enum.IsDefined(taxRegime) || taxRegime == TaxRegime.NotDeclared)
-            return Errors.TaxProfile.TaxRegimeRequired;
-
-        var normalizedState = NormalizeOptional(stateCode);
-        if (!GstStateCodes.IsKnown(normalizedState))
-            return Errors.TaxProfile.StateCodeInvalid;
-
-        var normalizedLegalName = NormalizeOptional(legalName);
-        if (normalizedLegalName is { Length: > MaxLegalNameLength })
-            return Errors.TaxProfile.LegalNameTooLong;
-
-        var seriesCode = InvoiceNumberFormat.NormalizeSeriesCode(invoiceSeriesCode) ?? InvoiceNumberFormat.DefaultSeriesCode;
-        if (!InvoiceNumberFormat.IsValidSeriesCode(seriesCode))
-            return Errors.TaxProfile.InvoiceSeriesCodeInvalid;
-
-        var targetCreditNoteSeries = creditNoteSeriesCode is null
-            ? CreditNoteSeriesCode
-            : InvoiceNumberFormat.NormalizeSeriesCode(creditNoteSeriesCode)
-                ?? InvoiceNumberFormat.DefaultCreditNoteSeriesCode;
-        if (creditNoteSeriesCode is not null && !InvoiceNumberFormat.IsValidSeriesCode(targetCreditNoteSeries))
-            return Errors.TaxProfile.CreditNoteSeriesCodeInvalid;
-
-        if (string.Equals(seriesCode, targetCreditNoteSeries, StringComparison.Ordinal))
-            return Errors.TaxProfile.SeriesCodesMustDiffer;
-
-        var gstin = Gstin.Normalize(gstNumber);
-        if (taxRegime == TaxRegime.Unregistered)
-        {
-            if (gstin is not null)
-                return Errors.TaxProfile.GstinNotAllowedForUnregistered;
-        }
-        else
-        {
-            if (gstin is null)
-                return Errors.TaxProfile.GstinRequiredForRegime;
-            if (!Gstin.IsValid(gstin))
-                return Errors.TaxProfile.GstinInvalid;
-            if (!string.Equals(Gstin.StateCodeOf(gstin), normalizedState, StringComparison.Ordinal))
-                return Errors.TaxProfile.GstinStateMismatch;
-        }
-
-        var attestation = taxRegime == TaxRegime.Regular ? eInvoiceStatus : EInvoiceStatus.NotAttested;
-        if (taxRegime == TaxRegime.Regular && (!Enum.IsDefined(attestation) || attestation == EInvoiceStatus.NotAttested))
-            return Errors.TaxProfile.EInvoiceAttestationRequired;
-
-        if (attestation != EInvoiceStatus)
-        {
-            EInvoiceAttestedAt = attestation == EInvoiceStatus.NotAttested ? null : now;
-            EInvoiceAttestedByUserId = attestation == EInvoiceStatus.NotAttested ? null : actorUserId;
-        }
-
-        LegalName = normalizedLegalName;
-        StateCode = normalizedState;
-        TaxRegime = taxRegime;
-        GstNumber = gstin;
-        InvoiceSeriesCode = seriesCode;
-        CreditNoteSeriesCode = targetCreditNoteSeries;
-        EInvoiceStatus = attestation;
-        if (taxRegime == TaxRegime.Unregistered)
-        {
-            GstRegistrationDate = null;
-        }
-
-        return Result.Success;
-    }
-
-    public ErrorOr<Success> ChooseCreditNoteSeries(string? code)
-    {
-        var normalized = InvoiceNumberFormat.NormalizeSeriesCode(code)
-            ?? InvoiceNumberFormat.DefaultCreditNoteSeriesCode;
-        if (!InvoiceNumberFormat.IsValidSeriesCode(normalized))
-        {
-            return Errors.TaxProfile.CreditNoteSeriesCodeInvalid;
-        }
-
-        if (string.Equals(normalized, InvoiceSeriesCode, StringComparison.Ordinal))
-        {
-            return Errors.TaxProfile.SeriesCodesMustDiffer;
-        }
-
-        CreditNoteSeriesCode = normalized;
-        return Result.Success;
-    }
-
-    public ErrorOr<Success> DeclareGstRegistrationDate(DateOnly? date, DateOnly today)
-    {
-        if (date is null)
-        {
-            GstRegistrationDate = null;
-            return Result.Success;
-        }
-
-        if (TaxRegime is not (TaxRegime.Regular or TaxRegime.Composition))
-        {
-            return Errors.GstFilingProfile.RegistrationDateNotApplicable;
-        }
-
-        if (date.Value < EarliestGstRegistrationDate)
-        {
-            return Errors.GstFilingProfile.RegistrationDateInvalid;
-        }
-
-        if (date.Value > today)
-        {
-            return Errors.GstFilingProfile.RegistrationDateInFuture;
-        }
-
-        GstRegistrationDate = date;
         return Result.Success;
     }
 

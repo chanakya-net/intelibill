@@ -6,6 +6,7 @@ public.audit_outbox_pending_shops
 public.capacity_fence_shops
 public.claim_entitlement_delivery
 public.claimable_export_job_shops
+public.claimable_gst_catalogue_scan_shops
 public.coverage_transfer_shop_inspect
 public.due_merchant_entitlement_reconciliation
 public.exception_fence_inspect

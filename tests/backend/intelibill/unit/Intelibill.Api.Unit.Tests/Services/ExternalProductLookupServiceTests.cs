@@ -132,6 +132,44 @@ public sealed class ExternalProductLookupServiceTests
         Assert.Equal("product.lookup.request_failed", result.FirstError.Code);
     }
 
+    [Fact]
+    public async Task LookupByBarcodeAsync_WhenAuthorizationHeaderIsNull_SendsApiKeyOnlyAndSucceeds()
+    {
+        var handler = new RecordingHttpMessageHandler((_, _) =>
+            Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(
+                    """{"products":[{"barcode":"8901234","name":"Organic Dal 1kg"}],"notFound":[]}""",
+                    Encoding.UTF8,
+                    "application/json"),
+            }));
+
+        var sut = CreateSut(handler);
+
+        var result = await sut.LookupByBarcodeAsync("8901234", authorizationHeader: null, CancellationToken.None);
+
+        Assert.False(result.IsError);
+        Assert.NotNull(result.Value);
+        Assert.Equal("Organic Dal 1kg", result.Value!.ProductName);
+        Assert.Null(handler.LastAuthorizationHeader);
+        Assert.Equal("dev-api-key-change-in-production", handler.LastApiKeyHeader);
+    }
+
+    [Fact]
+    public async Task LookupByBarcodeAsync_WhenApiKeyIsRejected_ReturnsFailureError()
+    {
+        var handler = new RecordingHttpMessageHandler((_, _) =>
+            Task.FromResult(new HttpResponseMessage(HttpStatusCode.Unauthorized)));
+
+        var sut = CreateSut(handler);
+
+        var result = await sut.LookupByBarcodeAsync("8901234", authorizationHeader: null, CancellationToken.None);
+
+        Assert.True(result.IsError);
+        Assert.Equal("product.lookup.failed", result.FirstError.Code);
+        Assert.Null(handler.LastAuthorizationHeader);
+    }
+
     private static ExternalProductLookupService CreateSut(HttpMessageHandler handler)
     {
         var client = new HttpClient(handler)

@@ -23,7 +23,8 @@ public sealed partial record RecordSaleRequest(
     CreditOverrideRequestBody? CreditOverride = null,
     TillPostingContext? Till = null,
     IReadOnlyList<TenderLine>? TenderLines = null,
-    IReadOnlyList<ExpiryApprovalRequest>? ExpiryApprovals = null);
+    IReadOnlyList<ExpiryApprovalRequest>? ExpiryApprovals = null,
+    int? ExpectedTaxProfileRevision = null);
 
 /// <summary>An owner's or manager's approval to go over the customer's enforced credit limit.</summary>
 /// <param name="ObservedExposure">The account balance the approver saw; more due since then refuses the override.</param>

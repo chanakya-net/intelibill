@@ -15,7 +15,8 @@ public sealed class OfflineSnapshotCompletion
 {
     internal OfflineSnapshotCompletion(
         Guid snapshotId, Guid grantId, Guid shopId, Guid userId, Guid sessionId, string deviceId, Guid leaseId,
-        long catalogVersion, int batchCount, DateTimeOffset startedAt, DateTimeOffset completedAt)
+        long catalogVersion, int batchCount, DateTimeOffset startedAt, DateTimeOffset completedAt,
+        int? taxProfileRevision = null, int? gstConversionRevision = null)
     {
         SnapshotId = snapshotId;
         GrantId = grantId;
@@ -28,6 +29,8 @@ public sealed class OfflineSnapshotCompletion
         BatchCount = batchCount;
         StartedAt = startedAt;
         CompletedAt = completedAt;
+        TaxProfileRevision = taxProfileRevision;
+        GstConversionRevision = gstConversionRevision;
     }
 
     public Guid SnapshotId { get; }
@@ -41,6 +44,8 @@ public sealed class OfflineSnapshotCompletion
     public int BatchCount { get; }
     public DateTimeOffset StartedAt { get; }
     public DateTimeOffset CompletedAt { get; }
+    public int? TaxProfileRevision { get; }
+    public int? GstConversionRevision { get; }
 }
 
 /// <summary>
@@ -127,6 +132,8 @@ public sealed class OfflineSnapshotCapture
                 meta.Metadata.SnapshotId != SnapshotId || meta.Metadata.CatalogVersion is not { } version || version < 0)
                 throw new InvalidOperationException("Snapshot metadata does not match capture scope.");
             state.CatalogVersion = version;
+            state.TaxProfileRevision = meta.Metadata.TaxProfileRevision;
+            state.GstConversionRevision = meta.Metadata.GstConversionRevision;
             return;
         }
 
@@ -148,13 +155,21 @@ public sealed class OfflineSnapshotCapture
         if (completedAt < StartedAt)
             throw new InvalidOperationException("Snapshot completion time preceded capture start.");
 
-        Completion = _registry.Complete(this, catalogVersion, state.BatchCount, completedAt);
+        Completion = _registry.Complete(
+            this,
+            catalogVersion,
+            state.BatchCount,
+            completedAt,
+            state.TaxProfileRevision,
+            state.GstConversionRevision);
         state.SawComplete = true;
     }
 
     private sealed class StreamProgress
     {
         public long? CatalogVersion { get; set; }
+        public int? TaxProfileRevision { get; set; }
+        public int? GstConversionRevision { get; set; }
         public int BatchCount { get; set; }
         public bool SawComplete { get; set; }
     }
@@ -179,11 +194,11 @@ public sealed class OfflineSnapshotCaptureRegistry
     private readonly ConditionalWeakTable<OfflineSnapshotCompletion, object> _completed = new();
 
     internal OfflineSnapshotCompletion Complete(OfflineSnapshotCapture capture, long catalogVersion, int batchCount,
-        DateTimeOffset completedAt)
+        DateTimeOffset completedAt, int? taxProfileRevision = null, int? gstConversionRevision = null)
     {
         var completion = new OfflineSnapshotCompletion(capture.SnapshotId, capture.GrantId, capture.ShopId,
             capture.UserId, capture.SessionId, capture.DeviceId, capture.LeaseId, catalogVersion, batchCount,
-            capture.StartedAt, completedAt);
+            capture.StartedAt, completedAt, taxProfileRevision, gstConversionRevision);
         _completed.Add(completion, Recorded);
         return completion;
     }

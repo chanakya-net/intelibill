@@ -27,6 +27,14 @@ public sealed record ShopDetailsDto(
 
     public SalesGstMode SalesGstMode { get; init; }
 
+    public int TaxProfileRevision { get; init; }
+
+    public DateTimeOffset? TaxProfileActivatedAt { get; init; }
+
+    public int? GstConversionRevision { get; init; }
+
+    public DateTimeOffset? OfflineCutoverDrainStartedAt { get; init; }
+
     internal static ShopDetailsDto From(Shop shop, BankAccount? account, ShopSetupAccessDto setupAccess) =>
         new(shop.Id, shop.Name, shop.Address, shop.City, shop.State, shop.Pincode, shop.ContactPerson,
             shop.MobileNumber, shop.GstNumber, account?.BankName, account?.AccountNumber, account?.AccountType?.ToString(),
@@ -35,6 +43,10 @@ public sealed record ShopDetailsDto(
             TaxProfile = ShopTaxProfileDto.From(shop),
             SalesGstMode = SalesGstPolicy.From(shop.TaxRegime),
             CanUseGstReturns = GstReturnsEligibility.CanUse(shop),
+            TaxProfileRevision = shop.TaxProfileRevision,
+            TaxProfileActivatedAt = shop.TaxProfileActivatedAt,
+            GstConversionRevision = shop.GstConversionRevision,
+            OfflineCutoverDrainStartedAt = shop.OfflineCutoverDrainStartedAt,
             BusinessTimeZoneId = shop.BusinessTimeZoneId,
             SetupAccess = setupAccess,
         };
@@ -52,7 +64,10 @@ public sealed record ShopTaxProfileDto(
     string InvoiceSeriesCode,
     EInvoiceStatus EInvoiceStatus,
     DateTimeOffset? EInvoiceAttestedAt,
-    string CreditNoteSeriesCode = Domain.Common.InvoiceNumberFormat.DefaultCreditNoteSeriesCode)
+    string CreditNoteSeriesCode = Domain.Common.InvoiceNumberFormat.DefaultCreditNoteSeriesCode,
+    int TaxProfileRevision = 0,
+    DateOnly? GstRegistrationDate = null,
+    DateTimeOffset? TaxProfileActivatedAt = null)
 {
     internal static ShopTaxProfileDto Undeclared { get; } =
         new(
@@ -62,7 +77,10 @@ public sealed record ShopTaxProfileDto(
             Domain.Common.InvoiceNumberFormat.DefaultSeriesCode,
             EInvoiceStatus.NotAttested,
             null,
-            Domain.Common.InvoiceNumberFormat.DefaultCreditNoteSeriesCode);
+            Domain.Common.InvoiceNumberFormat.DefaultCreditNoteSeriesCode,
+            0,
+            null,
+            null);
 
     public static ShopTaxProfileDto From(Shop shop) =>
         new(
@@ -72,7 +90,10 @@ public sealed record ShopTaxProfileDto(
             shop.InvoiceSeriesCode,
             shop.EInvoiceStatus,
             shop.EInvoiceAttestedAt,
-            shop.CreditNoteSeriesCode);
+            shop.CreditNoteSeriesCode,
+            shop.TaxProfileRevision,
+            shop.GstRegistrationDate,
+            shop.TaxProfileActivatedAt);
 }
 
 

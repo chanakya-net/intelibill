@@ -78,7 +78,7 @@ public sealed partial class AuditSourceGuardTests
             "NotAudited: ON CONFLICT DO NOTHING initializer for purchase_order_sequences.",
         ["Intelibill.Infrastructure/Repositories/PurchaseOrderReceiptSequenceRepository.cs::GetOrCreateByShopAndYearAsync"] =
             "NotAudited: ON CONFLICT DO NOTHING initializer for purchase_order_receipt_sequences.",
-        ["Intelibill.Infrastructure/Services/Invoicing/InvoiceNumberAllocator.cs::ReserveRangeAsync"] =
+        ["Intelibill.Infrastructure/Services/Invoicing/InvoiceNumberAllocator.cs::EnsureAndLockSequenceAsync"] =
             "NotAudited: ON CONFLICT DO NOTHING initializer for invoice_sequences.",
         ["Intelibill.Infrastructure/Services/Operations/FinancialOperationExecutor.cs::ExecuteAsync"] =
             "NotAudited: Idempotency operation_receipts reservation and completion.",

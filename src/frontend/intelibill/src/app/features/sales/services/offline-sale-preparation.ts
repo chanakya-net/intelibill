@@ -32,14 +32,24 @@ export async function prepareInventory(
   const expiryProofs = new Map<string, OfflineExpiryLineEvidence>();
   const requestedByBatch = new Map<string, number>();
 
+  const convertedShop = snapshot.gstConversionRevision != null;
   for (const line of pricingInput.lines) {
     if (line.lineType === 'service') {
-      if (!catalog.services.has(line.serviceId ?? '')) return { ok: false, reason: 'MISSING_CATALOG_ITEM' };
+      const svc = catalog.services.get(line.serviceId ?? '');
+      if (!svc) return { ok: false, reason: 'MISSING_CATALOG_ITEM' };
+      if (svc.requiresSalesGstReview) return { ok: false, reason: 'GST_REVIEW_REQUIRED' };
+      if (convertedShop && svc.requiresSalesGstReview === undefined) {
+        return { ok: false, reason: 'GST_SNAPSHOT_REFRESH_REQUIRED' };
+      }
       continue;
     }
 
     const batch = catalog.batches.get(line.inventoryBatchId);
     if (!batch) return { ok: false, reason: 'MISSING_CATALOG_ITEM' };
+    if (batch.requiresSalesGstReview) return { ok: false, reason: 'GST_REVIEW_REQUIRED' };
+    if (convertedShop && batch.requiresSalesGstReview === undefined) {
+      return { ok: false, reason: 'GST_SNAPSHOT_REFRESH_REQUIRED' };
+    }
     const expiry = batchExpiryEvidence(batch, catalogVersion, businessDate, Date.parse(pricingInput.soldAt));
     if ('ok' in expiry) return expiry;
     expiryProofs.set(batch.batchId, expiry);

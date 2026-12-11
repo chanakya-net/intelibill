@@ -29,6 +29,12 @@ public sealed class InvoiceLease : BaseEntity
     /// </summary>
     public InvoiceSellerProfile? SellerProfile { get; private set; }
 
+    /// <summary>Merchant tax-profile revision frozen when this range was reserved; null for legacy leases.</summary>
+    public int? TaxProfileRevision { get; private set; }
+
+    /// <summary>Conversion revision active when this range was reserved; null for non-converted or legacy leases.</summary>
+    public int? GstConversionRevision { get; private set; }
+
     public InvoiceSequence InvoiceSequence { get; private set; } = null!;
 
     private InvoiceLease() { }
@@ -46,7 +52,9 @@ public sealed class InvoiceLease : BaseEntity
         DateTimeOffset expiresAt,
         Guid? reservedByUserId = null,
         Guid? reservedBySessionId = null,
-        InvoiceSellerProfile? sellerProfile = null)
+        InvoiceSellerProfile? sellerProfile = null,
+        int? taxProfileRevision = null,
+        int? gstConversionRevision = null)
     {
         return new InvoiceLease
         {
@@ -64,6 +72,8 @@ public sealed class InvoiceLease : BaseEntity
             ReservedByUserId = reservedByUserId,
             ReservedBySessionId = reservedBySessionId,
             SellerProfile = sellerProfile,
+            TaxProfileRevision = taxProfileRevision,
+            GstConversionRevision = gstConversionRevision,
         };
     }
 

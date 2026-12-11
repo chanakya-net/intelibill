@@ -79,6 +79,13 @@ export const shellRoutes: Routes = [
           ),
       },
       {
+        path: 'shops/gst-preparation',
+        loadComponent: () =>
+          import('../../features/shops/pages/gst-catalogue-preparation-page.component').then(
+            (m) => m.GstCataloguePreparationPageComponent,
+          ),
+      },
+      {
         path: 'payments/:receiptId',
         loadComponent: () =>
           import('../../features/tills/pages/till-payment-receipt-page.component').then(

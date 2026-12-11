@@ -32,7 +32,7 @@ public sealed class ShopSetupSampleBuilder(
         // Each request captures the rules when its first candidate reaches pricing.
         var rules = new Lazy<Task<SalePricingCalculator.RuleSnapshot>>(async () =>
             SalePricingCalculator.CaptureRules(await discountRules.GetActiveByShopAsync(shop.Id, now, ct)));
-        var context = new SampleContext(shop.Id, actor, profile, date, now, rules);
+        var context = new SampleContext(shop, actor, profile, date, now, rules);
         var services = facts.HasActiveServices && profile is not null
             ? await FindServiceAsync(context, ct)
             : new ShopSetupCandidates(null, false, null, null);
@@ -57,6 +57,12 @@ public sealed class ShopSetupSampleBuilder(
             var services = await repository.GetServicesAsync(context.ShopId, offset, PageSize, ct);
             foreach (var service in services)
             {
+                if (context.Shop.RequiresSalesGstReviewFor(service.SalesGstApprovedRevision))
+                {
+                    reason ??= Errors.Sale.GstReviewRequired.Code;
+                    continue;
+                }
+
                 var line = new SalePricingLineCalculationRequest(SaleLineType.Service, Guid.Empty, service.Id,
                     1m, 0m, service.Price, service.Price, service.TaxRatePercent, service.TaxIncluded, NoDiscount, false);
                 var sample = await BuildAsync(
@@ -104,6 +110,12 @@ public sealed class ShopSetupSampleBuilder(
                     return new(null, true, null, null);
 
                 var (item, batch, _) = candidate;
+                if (context.Shop.RequiresSalesGstReviewFor(item.SalesGstApprovedRevision))
+                {
+                    catalogReason ??= Errors.Sale.GstReviewRequired.Code;
+                    continue;
+                }
+
                 var line = new SalePricingLineCalculationRequest(batch.Id, stock.Value, batch.GetProfitCostPrice(),
                     batch.SalesPrice, batch.Mrp, batch.TaxRatePercent, batch.TaxIncluded, NoDiscount);
                 var sample = await BuildAsync(
@@ -211,6 +223,9 @@ public sealed class ShopSetupSampleBuilder(
         return new ShopSetupSampleDto(true, document.Value with { Number = string.Empty }, line.LineType, context.Now);
     }
 
-    private sealed record SampleContext(Guid ShopId, Guid Actor, InvoiceSellerProfile? Profile, BusinessDay Day, DateTimeOffset Now,
-        Lazy<Task<SalePricingCalculator.RuleSnapshot>> DiscountRules);
+    private sealed record SampleContext(Shop Shop, Guid Actor, InvoiceSellerProfile? Profile, BusinessDay Day, DateTimeOffset Now,
+        Lazy<Task<SalePricingCalculator.RuleSnapshot>> DiscountRules)
+    {
+        public Guid ShopId => Shop.Id;
+    }
 }

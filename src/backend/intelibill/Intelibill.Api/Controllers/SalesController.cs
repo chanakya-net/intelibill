@@ -241,7 +241,10 @@ public sealed partial class SalesController : AuthenticatedControllerBase
                 request.CreditOverride is null
                     ? null
                     : new CreditOverrideRequest(request.CreditOverride.Reason, request.CreditOverride.ObservedExposure),
-                request.Till, request.TenderLines, request.ExpiryApprovals),
+                request.Till,
+                request.TenderLines,
+                request.ExpiryApprovals,
+                request.ExpectedTaxProfileRevision),
             cancellationToken);
         return result.ToActionResult(sale => CreatedAtAction(nameof(RecordSale), sale));
     }

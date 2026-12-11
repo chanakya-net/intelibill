@@ -1,3 +1,4 @@
+import { DatePipe } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   ChangeDetectorRef,
@@ -44,7 +45,7 @@ import {
 @Component({
   selector: 'app-shop-tax-profile-form',
   standalone: true,
-  imports: [ReactiveFormsModule, IbButtonDirective, TranslocoPipe],
+  imports: [DatePipe, ReactiveFormsModule, IbButtonDirective, TranslocoPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './shop-tax-profile-form.component.html',
   styleUrl: './shop-tax-profile-form.component.scss',
@@ -67,7 +68,11 @@ export class ShopTaxProfileFormComponent implements OnInit, OnChanges {
   readonly eInvoiceOptions = translatedOptions(inject(TranslocoService), E_INVOICE_STATUS_OPTIONS);
 
   readonly form = this.formBuilder.nonNullable.group(
-    { ...createTaxProfileControls(), gstNumber: ['', InputValidators.gstin()] },
+    {
+      ...createTaxProfileControls(),
+      gstNumber: ['', InputValidators.gstin()],
+      gstRegistrationDate: [''],
+    },
     { validators: taxRegistrationValidator() },
   );
 
@@ -129,9 +134,13 @@ export class ShopTaxProfileFormComponent implements OnInit, OnChanges {
       return;
     }
     const value = this.form.getRawValue();
+    const registrationDate = value.gstRegistrationDate.trim();
     this.saveRequested.emit({
       ...toCreateShopTaxProfileRequest(value),
       gstNumber: value.taxRegime === 'Unregistered' ? null : toOptionalGstin(value.gstNumber),
+      ...(value.taxRegime !== 'Unregistered' && registrationDate
+        ? { gstRegistrationDate: registrationDate }
+        : {}),
     });
   }
 
@@ -147,7 +156,14 @@ export class ShopTaxProfileFormComponent implements OnInit, OnChanges {
 
   private patchFromDetails(): void {
     this.form.reset(
-      { ...taxProfileFormValue(this.details?.taxProfile), gstNumber: this.details?.gstNumber ?? '' },
+      {
+        ...taxProfileFormValue(this.details?.taxProfile),
+        gstNumber: this.details?.gstNumber ?? '',
+        gstRegistrationDate:
+          this.details?.taxProfile?.gstRegistrationDate ??
+          this.details?.gstRegistrationDate ??
+          '',
+      },
       { emitEvent: false },
     );
   }

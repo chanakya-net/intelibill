@@ -16,7 +16,9 @@ public sealed record OfflineSalesSnapshotMetadata(
     int SchemaVersion,
     DateTimeOffset StartedAt,
     string? BusinessTimeZoneId = null,
-    long? CatalogVersion = null);
+    long? CatalogVersion = null,
+    int? TaxProfileRevision = null,
+    int? GstConversionRevision = null);
 
 public sealed record OfflineSellableBatchDto(
     Guid BatchId,
@@ -45,7 +47,8 @@ public sealed record OfflineSellableBatchDto(
     DateTimeOffset? ExpiryEvidenceExpiresAt = null,
     uint? BatchVersion = null,
     DateOnly? ManufacturingDate = null,
-    GstSupplyClass SupplyClass = GstSupplyClass.Taxable);
+    GstSupplyClass SupplyClass = GstSupplyClass.Taxable,
+    bool RequiresSalesGstReview = false);
 
 /// <summary>
 /// A customer the device can bill offline. GSTIN, state and address are the buyer particulars an
@@ -83,7 +86,9 @@ public sealed record OfflineActiveLeaseDto(
     int NumberPadding,
     DateTimeOffset ReservedAt,
     DateTimeOffset ExpiresAt,
-    InvoiceSellerProfile? SellerProfile = null);
+    InvoiceSellerProfile? SellerProfile = null,
+    int? TaxProfileRevision = null,
+    int? GstConversionRevision = null);
 
 public sealed record OfflineSalesSnapshotComplete(
     Guid SnapshotId,
@@ -147,7 +152,8 @@ public sealed record OfflineSellableServiceDto(
     decimal TaxRatePercent,
     bool TaxIncluded,
     string? HsnCode,
-    GstSupplyClass SupplyClass = GstSupplyClass.Taxable);
+    GstSupplyClass SupplyClass = GstSupplyClass.Taxable,
+    bool RequiresSalesGstReview = false);
 
 public sealed record OfflineSalesSnapshotServiceRecord(OfflineSellableServiceDto Service) : IOfflineSalesSnapshotStreamRecord
 {

@@ -106,13 +106,14 @@ public sealed class RecordSaleCommandHandler
             if (committed.HasValue)
                 return committed.Value;
 
-            var contextOrError = await postingContextReader.CapturePostingContextAsync(command, cancellationToken);
+            // Lock order: idempotency key -> licence fence -> shop profile (FOR SHARE) -> posting period -> expiry -> till -> customer -> sequence.
+            if (await licenceFence.ReadTradingDenialAsync(command.ShopId, cancellationToken) is { } denied)
+                return denied;
+
+            var contextOrError = await postingContextReader.LockShopAndCapturePostingContextAsync(command, cancellationToken);
             if (contextOrError.IsError)
                 return contextOrError.Errors;
             var context = contextOrError.Value;
-
-            if (await licenceFence.ReadTradingDenialAsync(command.ShopId, cancellationToken) is { } denied)
-                return denied;
 
             // A closed month refuses posting before a credit lock or invoice number is taken.
             // The period's shared lock is held until commit.
@@ -135,6 +136,9 @@ public sealed class RecordSaleCommandHandler
             if (linesOrError.IsError)
                 return linesOrError.Errors;
             var lines = linesOrError.Value;
+
+            if (SaleLineGstReview.Check(context.GstConversionRevision, context.SalesGstMode, lines.ValidatedLines) is { } gstReviewError)
+                return gstReviewError;
 
             var effectiveSaleDiscount = command.SaleDiscount ?? new InstantDiscount(InstantDiscountType.None, 0m);
             var pricingOrError = await saleLinePricer.PriceLinesAsync(

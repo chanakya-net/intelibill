@@ -1,6 +1,7 @@
 using ErrorOr;
 using Intelibill.Application.Common.Security;
 using Intelibill.Domain.Entities;
+using Intelibill.Domain.Interfaces.Repositories;
 using Intelibill.Domain.ValueObjects;
 using PermitErrors = Intelibill.Application.Common.Errors.Errors.OfflinePermit;
 
@@ -16,6 +17,17 @@ public sealed partial class OfflineLicencePermitIssuer
             return admitted.Errors;
 
         var (licence, head, auth) = admitted.Value;
+        // Lock order: licence fence -> actor row (shared) -> shop profile (shared) -> expiry fence -> till -> evidence.
+        var shopLock = await actors.TryLockShopAsync(completion.ShopId, forShare: true, ct);
+        if (shopLock != RowLockOutcome.Acquired)
+            return shopLock == RowLockOutcome.TimedOut ? PermitErrors.Busy : PermitErrors.ScopeMismatch;
+
+        var shopTax = await store.ReadShopTaxProfileAsync(completion.ShopId, ct);
+        if (shopTax is null)
+            return PermitErrors.ScopeMismatch;
+        if (shopTax.OfflineCutoverDrainStartedAt is not null)
+            return PermitErrors.TaxProfileCutoverDraining;
+
         var tillGate = await gates.EnterAsync(completion.ShopId, session.UserId, tillSessionId, Now(), ct);
         if (tillGate.IsError)
             return tillGate.Errors;
@@ -25,6 +37,8 @@ public sealed partial class OfflineLicencePermitIssuer
             return loaded.Errors;
 
         var (grant, lease, snapshot) = loaded.Value;
+        if (CheckTaxProfileRevision(shopTax, lease, completion) is { } taxProfileError)
+            return taxProfileError;
         var existing = await store.FindPermitAsync(completion.ShopId, completion.SnapshotId, ct);
         var now = Now();
         var caps = new OfflinePermitCaps(grant.AuthorityVerifiedAt, grant.AuthorityValidUntil, head.ValidUntil,
@@ -199,6 +213,22 @@ public sealed partial class OfflineLicencePermitIssuer
 
     private static OfflinePermitEvidence ToEvidence(OfflineLicensePermit permit) =>
         new(permit.Id, permit.KeyId, permit.SignedPermit, permit.NotBefore, permit.ValidUntil, permit.LimitingReason);
+
+    private static Error? CheckTaxProfileRevision(
+        OfflineShopTaxProfileFacts shopTax,
+        InvoiceLease lease,
+        OfflineSnapshotCompletion completion)
+    {
+        if (lease.TaxProfileRevision is { } leaseRev && leaseRev != shopTax.TaxProfileRevision)
+            return PermitErrors.TaxProfileChanged;
+        if (completion.TaxProfileRevision is { } snapRev && snapRev != shopTax.TaxProfileRevision)
+            return PermitErrors.TaxProfileChanged;
+        if (lease.TaxProfileRevision is null && shopTax.GstConversionRevision.HasValue)
+            return PermitErrors.TaxProfileChanged;
+        if (completion.GstConversionRevision != shopTax.GstConversionRevision)
+            return PermitErrors.TaxProfileChanged;
+        return null;
+    }
 
     private static DateTimeOffset Earlier(DateTimeOffset left, DateTimeOffset right) => left < right ? left : right;
 

@@ -34,7 +34,9 @@ public sealed record SellableDto(
     decimal? AvailableQuantity = null,
     uint? Version = null,
     SellabilityDecision? Sellability = null,
-    GstSupplyClass SupplyClass = GstSupplyClass.Taxable)
+    GstSupplyClass SupplyClass = GstSupplyClass.Taxable,
+    Guid? ItemId = null,
+    bool RequiresSalesGstReview = false)
 {
     public static SellableDto FromInventoryBatch(
         Guid inventoryBatchId,
