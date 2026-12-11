@@ -11,7 +11,7 @@ trap 'rm -rf "${clean}"' EXIT
 cd "${root}"
 git ls-files -z --cached --others --exclude-standard -- \
   AGENTS.md Intelibill.slnx Directory.Build.props Directory.Packages.props global.json NuGet.Config .editorconfig \
-  src/backend tests/backend scripts/dev \
+  Directory.Build.targets scripts/quality/SourceSizeAnalyzer.cs src/backend tests/backend scripts/dev \
   | while IFS= read -r -d '' source; do
       if [[ -e "${source}" || -L "${source}" ]]; then
         printf '%s\0' "${source}"
