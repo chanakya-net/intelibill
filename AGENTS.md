@@ -73,7 +73,7 @@ Every code change follows `.agents/rules/maintainability.md` (rules and a pre-fi
 Every code change also follows `.agents/rules/review.md` (anti-accretion rules and pre-finish review). Read it before writing or reviewing code. Tools that support imports load it from the line below. The core rules, for tools that do not:
 
 - Ship the smallest clear diff: no intra-layer round-trips, multi-pass build-then-clean loops, speculative flags/engines, or production shims added only for test fixtures. Never code golf; `.agents/rules/maintainability.md` and security/layering invariants always win.
-- On non-trivial diffs (>100 lines, new helpers/mappings, or concurrency/locks/RLS/billing/GST changes), run a fresh read-only subagent review (when supported) covering premise/failure modes and structural bloat, and report `Residual risk` and `Could not verify` plainly.
+- On any concurrency/locks/RLS/licensing/billing/GST change, or other diffs over ~200 lines or adding helpers/mappings, run a fresh read-only subagent review (when supported) covering premise/failure modes and structural bloat, and report `Residual risk` and `Could not verify` plainly.
 
 @.agents/rules/review.md
 
