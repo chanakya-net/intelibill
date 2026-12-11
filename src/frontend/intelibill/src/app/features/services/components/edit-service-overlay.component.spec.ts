@@ -1,9 +1,11 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ReactiveFormsModule } from '@angular/forms';
 import { TranslocoTestingModule } from '@jsverse/transloco';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { of } from 'rxjs';
 
+import { ShopGstCatalogueContextService } from '../../../shared/gst/shop-gst-catalogue-context.service';
 import { InventoryService } from '../../inventory/services/inventory.service';
 import { ServiceService } from '../services/service.service';
 import { EditServiceOverlayComponent } from './edit-service-overlay.component';
@@ -31,6 +33,10 @@ describe('EditServiceOverlayComponent', () => {
         TranslocoTestingModule.forRoot({ langs: {}, preloadLangs: true }),
       ],
       providers: [
+        {
+          provide: ShopGstCatalogueContextService,
+          useValue: { isRegularShop: signal(false), minHsnDigits: signal(4) },
+        },
         { provide: ServiceService, useValue: serviceService },
         { provide: InventoryService, useValue: inventoryService },
       ],

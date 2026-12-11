@@ -320,6 +320,9 @@ describe('OfflinePackUpdateService', () => {
     h.canReachApi.set(true);
     TestBed.tick();
     await vi.waitFor(() => expect(h.refresh).toHaveBeenCalledWith('shop-1'));
+    if (outcome !== 'handled') {
+      await vi.waitFor(() => expect(h.snapshotSync.syncForShop).toHaveBeenCalledOnce());
+    }
     await settled();
     expect(h.snapshotSync.syncForShop).toHaveBeenCalledTimes(outcome === 'handled' ? 0 : 1);
   });
