@@ -1,3 +1,4 @@
+import { ShopContextService } from '../../../core/context/shop-context.service';
 import { localizedErrorSignal } from '../../../core/i18n/localized-error-signal';
 import { CommonModule, DOCUMENT } from '@angular/common';
 import {
@@ -7,14 +8,17 @@ import {
   Component,
   DestroyRef,
   ViewChild,
+  computed,
   effect,
   inject,
+  linkedSignal,
   signal,
   untracked,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import {
+  IbSearchDebounce,
   IbButtonDirective,
   IbConfirmService,
   IbKbdComponent,
@@ -102,6 +106,8 @@ export class PurchaseOrdersListPageComponent implements OnInit {
   private readonly translocoService = inject(TranslocoService);
   private readonly shortcuts = inject(IbShortcutRegistryService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly search = new IbSearchDebounce();
+  private readonly shopContext = inject(ShopContextService);
 
   @ViewChild('poSearchInput') private readonly poSearchInput?: ElementRef<HTMLInputElement>;
 
@@ -111,6 +117,7 @@ export class PurchaseOrdersListPageComponent implements OnInit {
   protected readonly receivingPoId = signal<string | null>(null);
   protected readonly actionOrder = signal<PurchaseOrderListItem | null>(null);
   protected readonly actionMenuPosition = signal<{ readonly top: number; readonly right: number } | null>(null);
+  protected readonly searchValue = linkedSignal(computed(() => this.filters.search));
   protected readonly orderDateFromValue = signal('');
   protected readonly orderDateToValue = signal('');
 
@@ -146,6 +153,7 @@ export class PurchaseOrdersListPageComponent implements OnInit {
       }
       wasHidden = hidden;
       if (hidden) {
+        this.search.cancel();
         this.showReceiveDialog.set(false);
         this.receivingPoId.set(null);
         this.showBuilderOverlay.set(false);
@@ -213,7 +221,12 @@ export class PurchaseOrdersListPageComponent implements OnInit {
   }
 
   protected onSearchChange(search: string): void {
-    this.facade.loadOrders({ search, page: 1 });
+    this.searchValue.set(search);
+    const epoch = this.shopContext.epoch();
+    this.search.schedule(search, () => {
+      if (epoch !== this.shopContext.epoch() || this.shopContext.transitioning() || this.receivingAccess.securityHidden()) return;
+      this.facade.loadOrders({ search, page: 1 });
+    });
   }
 
   protected onStatusChange(status: PurchaseOrderStatus | ''): void {
@@ -233,6 +246,8 @@ export class PurchaseOrdersListPageComponent implements OnInit {
   }
 
   protected clearFilters(): void {
+    this.search.cancel();
+    this.searchValue.set('');
     this.orderDateFromValue.set('');
     this.orderDateToValue.set('');
     this.facade.resetListFilters();

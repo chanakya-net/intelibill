@@ -130,7 +130,19 @@ describe('ExpensesPageComponent', () => {
     const fixture = TestBed.createComponent(ExpensesPageComponent);
     const component = fixture.componentInstance;
 
-    component.onSearchValueChange('rent');
+    vi.useFakeTimers();
+    try {
+      expensesFacade.loadExpenses.mockClear();
+      component.onSearchValueChange('re');
+      vi.advanceTimersByTime(120);
+      component.onSearchValueChange('rent');
+      vi.advanceTimersByTime(199);
+      expect(expensesFacade.loadExpenses).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(1);
+      expect(expensesFacade.loadExpenses).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
 
     expect(expensesFacade.loadExpenses).toHaveBeenCalledWith({
       search: 'rent',

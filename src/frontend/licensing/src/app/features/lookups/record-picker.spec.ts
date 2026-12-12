@@ -103,8 +103,20 @@ describe('record selection', () => {
     fixture.detectChanges();
     const panel = () => requiredValue(document.querySelector<HTMLElement>('.ib-record-picker__panel'));
     const search = requiredValue(panel().querySelector<HTMLInputElement>('input'));
-    search.value = 'City';
-    search.dispatchEvent(new Event('input'));
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      load.mockClear();
+      for (const text of ['C', 'Ci', 'City']) {
+        search.value = text;
+        search.dispatchEvent(new Event('input'));
+        await vi.advanceTimersByTimeAsync(100);
+      }
+      expect(load).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(100);
+      expect(load).toHaveBeenCalledExactlyOnceWith('City', null);
+    } finally {
+      vi.useRealTimers();
+    }
     await fixture.whenStable();
     fixture.detectChanges();
     requiredValue([...panel().querySelectorAll('button')].find(node => node.textContent.trim() === 'More')).click();

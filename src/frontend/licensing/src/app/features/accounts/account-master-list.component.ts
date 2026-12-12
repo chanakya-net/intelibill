@@ -13,7 +13,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { IbButtonDirective, IbKbdComponent } from '@intelibill/ui';
+import { IbSearchDebounce, IbButtonDirective, IbKbdComponent } from '@intelibill/ui';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { LucideSearch } from '@lucide/angular';
 import { catchError, of, type Subscription } from 'rxjs';
@@ -69,6 +69,7 @@ export class AccountMasterListComponent {
   protected readonly listUnavailable = signal(false);
   protected readonly hasBackend = computed(() => !!this.lookupHttp && !!this.httpClient);
 
+  private readonly search = new IbSearchDebounce();
   private listRequest?: Subscription;
   private generation = 0;
 
@@ -78,7 +79,8 @@ export class AccountMasterListComponent {
       const adminId = this.session?.adminId();
       const purpose = this.purpose();
       this.session?.capabilities();
-      const query = this.searchQuery();
+      const query = untracked(this.searchQuery);
+      this.search.cancel();
       void this.finance().version;
       untracked(() => {
         if (!sessionId || !adminId || !this.hasBackend()) {
@@ -99,7 +101,11 @@ export class AccountMasterListComponent {
   }
 
   protected onFilterInput(event: Event): void {
-    this.searchQuery.set((event.target as HTMLInputElement).value);
+    const query = (event.target as HTMLInputElement).value;
+    this.searchQuery.set(query);
+    this.clearList();
+    this.listLoading.set(true);
+    this.search.schedule(query, () => this.retryList());
   }
 
   protected loadMore(): void {

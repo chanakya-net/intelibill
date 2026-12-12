@@ -61,6 +61,31 @@ describe('RegisteredShopsPageComponent', () => {
     http.verify();
   });
 
+  it('cancels the prior lookup immediately and requests only the settled shop filter', () => {
+    vi.useFakeTimers();
+    try {
+      const { fixture, http, el } = setup();
+      const pending = http.expectOne('/api/admin/auth/sign-in/context');
+      const input = requiredValue(el.querySelector<HTMLInputElement>('input[type="search"]'));
+      for (const value of ['Ma', 'Mart']) {
+        input.value = value;
+        input.dispatchEvent(new Event('input'));
+        fixture.detectChanges();
+        vi.advanceTimersByTime(120);
+      }
+      expect(pending.cancelled).toBe(true);
+      http.expectNone(() => true);
+      vi.advanceTimersByTime(80);
+      http.expectOne('/api/admin/auth/sign-in/context').flush({ requestToken: 'csrf' });
+      const request = http.expectOne('/api/admin/lookups/registered-shops');
+      expect(request.request.body).toEqual({ query: 'Mart', after: null });
+      request.flush({ items: [], nextCursor: null });
+      http.verify();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('denies operators without shop-registrations.read without issuing lookup calls', () => {
     const { http, el } = setup(['support']);
     expect(el.querySelector('[role="alert"]')?.textContent).toContain('Registration read permission is required.');

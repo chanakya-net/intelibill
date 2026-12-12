@@ -12,7 +12,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
-import { IbButtonDirective, IbRecordPickerComponent, type IbRecordChoice } from '@intelibill/ui';
+import { IbSearchDebounce, IbButtonDirective, IbRecordPickerComponent, type IbRecordChoice } from '@intelibill/ui';
 import { TranslocoDirective } from '@jsverse/transloco';
 import { LucideArrowRight, LucideSearch } from '@lucide/angular';
 import { catchError, firstValueFrom, map, of, switchMap, throwError, type Subscription } from 'rxjs';
@@ -79,6 +79,7 @@ export class RegisteredShopsPageComponent {
   protected readonly unavailable = signal(false);
   protected readonly refreshVersion = signal(0);
 
+  private readonly search = new IbSearchDebounce();
   private listRequest?: Subscription;
   private generation = 0;
 
@@ -108,7 +109,8 @@ export class RegisteredShopsPageComponent {
     });
     effect(() => {
       const id = this.scope();
-      const query = this.searchQuery();
+      const query = untracked(this.searchQuery);
+      this.search.cancel();
       this.refreshVersion();
       untracked(() => {
         if (!id) {
@@ -125,7 +127,11 @@ export class RegisteredShopsPageComponent {
   }
 
   protected onSearch(event: Event): void {
-    this.searchQuery.set((event.target as HTMLInputElement).value);
+    const query = (event.target as HTMLInputElement).value;
+    this.searchQuery.set(query);
+    this.clearList();
+    this.loading.set(true);
+    this.search.schedule(query, () => this.retryDirectory());
   }
 
   protected select(choice: IbRecordChoice | null): void {
