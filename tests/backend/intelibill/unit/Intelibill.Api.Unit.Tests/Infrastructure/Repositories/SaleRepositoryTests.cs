@@ -21,6 +21,43 @@ public sealed class SaleRepositoryTests
     }
 
     [Fact]
+    public async Task HistorySummary_CombinesInvoiceAmountsAndHandlesEmptyGroups()
+    {
+        await using var context = await CreateContextAsync();
+        var shopId = Guid.NewGuid();
+        var day = new DateOnly(2026, 5, 5);
+        var soldAt = new DateTimeOffset(2026, 5, 5, 8, 0, 0, TimeSpan.Zero);
+        foreach (var amount in new[] { 12.50m, 19m })
+        {
+            context.Sales.Add(TestSales.Create(
+                shopId,
+                Guid.NewGuid().ToString("N"),
+                null,
+                null,
+                null,
+                PaymentMethod.Cash,
+                soldAt,
+                amount,
+                0m,
+                amount,
+                0m,
+                []));
+        }
+        await context.SaveChangesAsync();
+        var repository = new SaleRepository(context);
+
+        var summary = await repository.GetHistorySummaryAsync(shopId, day, day);
+        var empty = await repository.GetHistorySummaryAsync(shopId, day.AddDays(1), day.AddDays(1));
+
+        Assert.Equal(2, summary.InvoiceCount);
+        Assert.Equal(31.50m, summary.PeriodSales);
+        Assert.Equal(0, summary.CancellationCount);
+        Assert.Equal(0m, summary.CancellationAmount);
+        Assert.Equal(0, empty.InvoiceCount);
+        Assert.Equal(0m, empty.PeriodSales);
+    }
+
+    [Fact]
     public async Task GetCustomerSalesMetricsAsync_ProvesNullCustomerIdIgnored()
     {
         await using var context = await CreateContextAsync();

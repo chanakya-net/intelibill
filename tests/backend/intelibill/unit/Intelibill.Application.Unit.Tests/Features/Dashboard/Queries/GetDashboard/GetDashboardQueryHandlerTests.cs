@@ -83,7 +83,6 @@ public sealed partial class GetDashboardQueryHandlerTests
             BusinessTestDoubles.RealClock());
         ConfigureSummary(DefaultSummary);
         ConfigureLatestSales([]);
-        ConfigureExpenseSum(0m);
         ConfigureStockValue(0m);
         ConfigureCustomerCreditDue(0m);
         ConfigurePendingPurchaseOrderAlerts([]);

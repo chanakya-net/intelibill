@@ -34,16 +34,6 @@ public sealed partial class GetDashboardQueryHandlerTests
             .Returns(Task.FromResult(latestSales));
     }
 
-    private void ConfigureExpenseSum(decimal sum)
-    {
-        _expenseRepository.GetSumByShopAndDateRangeAsync(
-                Arg.Any<Guid>(),
-                Arg.Any<DateOnly>(),
-                Arg.Any<DateOnly>(),
-                Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult(sum));
-    }
-
     private void ConfigureExpenseTrend(IReadOnlyList<ExpenseDailyBucketReadModel> trend)
     {
         _expenseRepository.GetDailyExpenseTrendAsync(

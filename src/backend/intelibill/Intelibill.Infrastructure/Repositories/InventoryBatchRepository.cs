@@ -246,13 +246,10 @@ internal sealed class InventoryBatchRepository(ApplicationDbContext context)
     }
     public async Task<decimal> GetStockValueAtCostByShopAsync(
         Guid shopId,
-        CancellationToken cancellationToken = default)
-    {
-        var activeBatches = await DbSet
+        CancellationToken cancellationToken = default) =>
+        await DbSet
             .AsNoTracking()
             .Where(b => b.ShopId == shopId && !b.IsVoided && b.Quantity > 0)
-            .ToListAsync(cancellationToken);
-
-        return activeBatches.Sum(b => b.Quantity * b.GetProfitCostPrice());
-    }
+            // Match InventoryBatch.GetProfitCostPrice per batch before summing.
+            .SumAsync(b => b.Quantity * Math.Max(0m, b.CostPrice - b.RecoverableTaxPerUnit), cancellationToken);
 }

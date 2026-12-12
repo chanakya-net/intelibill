@@ -258,7 +258,10 @@ public sealed partial class GetDashboardQueryHandlerTests
     [Fact]
     public async Task HandleAsync_WithExpenses_PopulatesNetExpense()
     {
-        ConfigureExpenseSum(350.50m);
+        ConfigureExpenseTrend([
+            new ExpenseDailyBucketReadModel(new DateOnly(2026, 5, 1), 300m),
+            new ExpenseDailyBucketReadModel(new DateOnly(2026, 5, 3), 50.50m),
+        ]);
         var query = new GetDashboardQuery(Guid.NewGuid(), Guid.NewGuid(), null, null, "Owner");
 
         var result = await _handler.HandleAsync(query, CancellationToken.None);
@@ -270,7 +273,6 @@ public sealed partial class GetDashboardQueryHandlerTests
     [Fact]
     public async Task HandleAsync_WithNoExpenses_NetExpenseIsZero()
     {
-        ConfigureExpenseSum(0m);
         var query = new GetDashboardQuery(Guid.NewGuid(), Guid.NewGuid(), null, null, "Owner");
 
         var result = await _handler.HandleAsync(query, CancellationToken.None);
@@ -315,7 +317,7 @@ public sealed partial class GetDashboardQueryHandlerTests
 
         await _handler.HandleAsync(query, CancellationToken.None);
 
-        await _expenseRepository.Received(1).GetSumByShopAndDateRangeAsync(
+        await _expenseRepository.Received(1).GetDailyExpenseTrendAsync(
             shopId,
             from,
             to,
