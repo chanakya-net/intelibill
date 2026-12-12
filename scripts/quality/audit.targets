@@ -1,0 +1,15 @@
+<Project>
+  <PropertyGroup Condition="'$(QualityOutput)' != ''">
+    <ErrorLog>$(QualityOutput)/$(MSBuildProjectName).sarif,version=2.1</ErrorLog>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+  </PropertyGroup>
+  <Target Name="RecordQualityInputs" BeforeTargets="CoreCompile" Condition="'$(QualityOutput)' != ''">
+    <WriteLinesToFile File="$(QualityOutput)/$(MSBuildProjectName).files"
+                      Lines="@(Compile->'%(FullPath)')" Overwrite="true" />
+  </Target>
+  <!-- The file-based symbol reader uses the same Roslyn parser as the solution build. -->
+  <ItemGroup Condition="'$(QualityOutput)' == ''">
+    <Reference Include="$(MSBuildToolsPath)/Roslyn/bincore/Microsoft.CodeAnalysis.dll" />
+    <Reference Include="$(MSBuildToolsPath)/Roslyn/bincore/Microsoft.CodeAnalysis.CSharp.dll" />
+  </ItemGroup>
+</Project>

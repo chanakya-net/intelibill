@@ -28,6 +28,12 @@ Cross-service local stack and signed-channel operations: [docs/licensing-rollout
 - [Bun](https://bun.sh/) (`packageManager` in root `package.json`; never `npm` or `yarn`)
 - Docker (PostgreSQL, full stack, Testcontainers suites) and OpenSSL (local stack certificates/keys)
 
+### Code quality
+
+Run `dotnet build Intelibill.slnx` for backend checks. With a Node runtime supported by the merchant app,
+run `bun install --frozen-lockfile` and `bun run lint` at the repository root for frontend checks.
+Run `bun run audit:quality` for a [combined, searchable maintainability report](scripts/quality/README.md#combined-maintainability-report).
+
 ### Single app on the host
 
 ```bash

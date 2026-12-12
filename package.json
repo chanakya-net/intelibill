@@ -8,6 +8,7 @@
     "src/frontend/shared/*"
   ],
   "scripts": {
+    "audit:quality": "node scripts/quality/audit.mjs",
     "lint": "node scripts/quality/lint-frontend.mjs && tsc -p src/frontend/intelibill/tsconfig.browser.json"
   },
   "devDependencies": {
