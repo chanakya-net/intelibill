@@ -198,7 +198,7 @@ export class NewSalePageComponent implements OnInit, OnDestroy {
       ? this.vm.isOfflineSubmitting()
       : this.vm.isSubmitting();
     const blocked = !!this.vm.saleLicenceMessage();
-    return hasItems && !submitting && !blocked && !this.vm.showBatchPicker();
+    return hasItems && !submitting && !blocked && !this.vm.showBatchPicker() && !this.vm.isSearchingBatches();
   }
 
   private watchShopDate(zone: string): void {

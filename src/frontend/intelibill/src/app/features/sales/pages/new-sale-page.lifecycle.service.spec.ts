@@ -1,6 +1,6 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { EMPTY, of, Subject } from 'rxjs';
+import { EMPTY, of } from 'rxjs';
 import { NewSalePageComponent } from './new-sale-page.component';
 import { NewSalePageCoordinatorService } from './new-sale-page.coordinator.service';
 import { ExpiryPolicyService } from '../../expiry/services/expiry-policy.service';
@@ -31,10 +31,10 @@ const weighed: SellableGoodsDto = {
 
 /** The scan of a single weighed item over a stand-in cart; nothing else of the page is built. */
 function harness(options: { sellable?: SellableGoodsDto; inCart: number; add: AddBatchResult }) {
-  const getSellables = vi.fn(() => of([options.sellable ?? weighed]));
   const addBatchToCart = vi.fn(() => options.add);
   const sellable = options.sellable ?? weighed;
   const page = Object.assign(Object.create(NewSalePageLifecycleService.prototype), {
+    pendingScans: new Set(),
     searchInput: signal('RICE'),
     isOfflineMode: () => false,
     isOfflineEligible: () => false,
@@ -50,7 +50,7 @@ function harness(options: { sellable?: SellableGoodsDto; inCart: number; add: Ad
         ? [{ inventoryBatchId: 'batch-1', quantity: options.inCart, availableQuantity: sellable.quantity }]
         : [],
     ),
-    saleService: { getSellables },
+    saleService: { getSellables: () => of([sellable]) },
     cartState: { addBatchToCart },
     applyProductDefaultsForLine: vi.fn(),
     resetSearchAndPickerState: vi.fn(),
@@ -59,29 +59,10 @@ function harness(options: { sellable?: SellableGoodsDto; inCart: number; add: Ad
     readonly showBatchPicker: ReturnType<typeof signal<boolean>>;
     readonly availableBatches: ReturnType<typeof signal<unknown[]>>;
   };
-  return { page, addBatchToCart, getSellables };
+  return { page, addBatchToCart };
 }
 
 describe('NewSalePageLifecycleService barcode scan of a weighed item', () => {
-  it('cancels the older scan before a late result can add a different item', async () => {
-    const older = new Subject<SellableGoodsDto[]>();
-    const newer = new Subject<SellableGoodsDto[]>();
-    const { page, getSellables, addBatchToCart } = harness({
-      inCart: 0,
-      add: { added: true, addedLineKey: null },
-    });
-    getSellables.mockReturnValueOnce(older).mockReturnValueOnce(newer);
-
-    await page.onBarcodeSearch();
-    page.searchInput.set('WHEAT');
-    await page.onBarcodeSearch();
-    expect(older.observed).toBe(false);
-    newer.next([{ ...weighed, barcode: 'WHEAT', inventoryBatchId: 'batch-2' }]);
-    older.next([weighed]);
-
-    expect(addBatchToCart).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ barcode: 'WHEAT' }), 1);
-  });
-
   it('explains a barcode with one blocked lot in the diagnostic picker without attempting Add', async () => {
     const { page, addBatchToCart } = harness({ inCart: 0, add: { added: false, addedLineKey: null, refusal: 'exceedsStock' },
       sellable: { ...weighed, availableQuantity: 0, sellability: { allowed: false,

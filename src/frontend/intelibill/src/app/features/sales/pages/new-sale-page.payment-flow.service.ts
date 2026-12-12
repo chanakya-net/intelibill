@@ -220,6 +220,7 @@ export abstract class NewSalePagePaymentFlowService extends NewSalePageDiscountV
   }
 
   resetTransientState(): void {
+    this.cancelBarcodeSearches();
     this.cartState.onClearCart();
     this.isSaleDiscountEditorOpen.set(false);
     this.saleDiscountType.set(0);

@@ -36,7 +36,7 @@ export abstract class NewSalePageSearchCustomerService extends NewSalePageLifecy
       this.routeCustomerSubscription?.unsubscribe();
     });
     this.partyContext.changes$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
-      this.cancelBarcodeSearch();
+      this.cancelBarcodeSearches();
       this.searchSuggestionsSubscription?.unsubscribe();
       this.searchSuggestions.set([]);
       this.onlineCustomerSearch.destroy();
@@ -50,7 +50,7 @@ export abstract class NewSalePageSearchCustomerService extends NewSalePageLifecy
       effect(() => {
         if (this.isOfflineMode())
           untracked(() => {
-            this.cancelBarcodeSearch();
+            this.cancelBarcodeSearches();
             this.searchSuggestionsSubscription?.unsubscribe();
             this.onlineCustomerSearch.cancel();
             this.onlineCustomerSearch.items.set([]);
@@ -67,7 +67,7 @@ export abstract class NewSalePageSearchCustomerService extends NewSalePageLifecy
   }
 
   onBatchSearchTermChanged(value: string): void {
-    this.cancelBarcodeSearch();
+    this.latestSearch = undefined;
     this.searchSuggestionsSubscription?.unsubscribe();
     this.searchSuggestions.set([]);
     this.searchInput.set((value ?? '').toString());
@@ -78,9 +78,7 @@ export abstract class NewSalePageSearchCustomerService extends NewSalePageLifecy
   }
 
   onBatchSearchRequested(value: string): void {
-    this.searchSuggestionsSubscription?.unsubscribe();
-    this.searchSuggestions.set([]);
-    this.searchInput.set((value ?? '').toString());
+    this.onBatchSearchTermChanged(value);
     void this.onBarcodeSearch();
   }
 
@@ -310,7 +308,7 @@ export abstract class NewSalePageSearchCustomerService extends NewSalePageLifecy
       return;
     }
 
-    this.searchInput.set(barcode);
+    this.onBatchSearchTermChanged(barcode);
     this.isScannerOpen.set(false);
     void this.onBarcodeSearch();
   }
