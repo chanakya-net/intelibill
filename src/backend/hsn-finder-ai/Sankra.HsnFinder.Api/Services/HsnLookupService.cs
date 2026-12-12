@@ -13,7 +13,7 @@ public sealed class HsnLookupService(
     IChatClient chatClient,
     IOptions<AiSettings> aiSettings,
     IOptions<CacheSettings> cacheSettings,
-    IMemoryCache cache,
+    MemoryCache cache,
     ResiliencePipeline resiliencePipeline,
     ILogger<HsnLookupService> logger) : IHsnLookupService
 {
@@ -32,9 +32,14 @@ public sealed class HsnLookupService(
         {
             if (logger.IsEnabled(LogLevel.Information))
             {
-                logger.LogInformation("Cache hit for product: {ProductName}", loggedName);
+                logger.LogInformation("HSN cache hit");
             }
             return ErrorOrFactory.From(cached);
+        }
+
+        if (logger.IsEnabled(LogLevel.Information))
+        {
+            logger.LogInformation("HSN cache miss");
         }
 
         try
@@ -46,11 +51,11 @@ public sealed class HsnLookupService(
             if (parsed.IsCacheable)
             {
                 var ttlDays = cacheSettings.Value.TtlDays;
-                cache.Set(cacheKey, parsed.Suggestions, TimeSpan.FromDays(ttlDays));
-                if (logger.IsEnabled(LogLevel.Information))
+                cache.Set(cacheKey, parsed.Suggestions, new MemoryCacheEntryOptions
                 {
-                    logger.LogInformation("Cached HSN result for {ProductName} with TTL {TtlDays} days", loggedName, ttlDays);
-                }
+                    AbsoluteExpirationRelativeToNow = TimeSpan.FromDays(ttlDays),
+                    Size = EstimateBytes(cacheKey, parsed.Suggestions)
+                });
             }
 
             return ErrorOrFactory.From(parsed.Suggestions);
@@ -68,6 +73,19 @@ public sealed class HsnLookupService(
         }
     }
 #pragma warning restore CA1062
+
+    // A typical two-pair entry retained about 600 bytes. Allow for cache/list overhead,
+    // then charge for each pair and the actual UTF-16 strings, including unusually long rates.
+    private static long EstimateBytes(string key, IReadOnlyList<HsnSuggestion> suggestions)
+    {
+        var bytes = 384L + sizeof(char) * key.Length;
+        foreach (var suggestion in suggestions)
+        {
+            bytes += 96L + sizeof(char) * (suggestion.HsnNumber.Length + (long)suggestion.GstRate.Length);
+        }
+
+        return bytes;
+    }
 
     private async Task<string> AskModelAsync(string productName, CancellationToken cancellationToken)
     {

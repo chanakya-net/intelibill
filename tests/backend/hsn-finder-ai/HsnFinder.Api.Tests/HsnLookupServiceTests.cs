@@ -18,7 +18,7 @@ public sealed class HsnLookupServiceTests : IDisposable
     private const string RiceJson =
         """[{"hsn_number":"10063020","gst_rate":"5%"},{"hsn_number":"10063020","gst_rate":"0%"}]""";
 
-    private readonly MemoryCache _cache = new(new MemoryCacheOptions());
+    private readonly MemoryCache _cache = new(new MemoryCacheOptions { SizeLimit = 1024 });
 
     public void Dispose() => _cache.Dispose();
 
@@ -76,7 +76,7 @@ public sealed class HsnLookupServiceTests : IDisposable
     [Fact]
     public async Task Lookup_OldShapeEntryUnderTheUnversionedCacheKey_IsNotReadBack()
     {
-        _cache.Set("hsn:rice", new { Name = "Rice", Hsn = RiceCodes }, TimeSpan.FromDays(30));
+        _cache.Set("hsn:rice", new { Name = "Rice", Hsn = RiceCodes }, new MemoryCacheEntryOptions { Size = 1 });
         using var chatClient = FakeChatClient.Returning(RiceJson);
         var sut = CreateService(chatClient);
 
@@ -85,6 +85,21 @@ public sealed class HsnLookupServiceTests : IDisposable
         Assert.False(result.IsError);
         Assert.Equal(2, result.Value.Count);
         Assert.Equal(1, chatClient.CallCount);
+    }
+
+    [Fact]
+    public async Task Lookup_EntryOverBudget_ReturnsAnswerWithoutCachingIt()
+    {
+        using var chatClient = FakeChatClient.Returning(RiceJson);
+        var sut = CreateService(chatClient);
+        var name = new string('a', 500);
+
+        var first = await sut.LookupAsync(name);
+        var second = await sut.LookupAsync(name);
+
+        Assert.Equal(2, first.Value.Count);
+        Assert.Equal(first.Value, second.Value);
+        Assert.Equal(2, chatClient.CallCount);
     }
 
     [Fact]

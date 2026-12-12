@@ -3,6 +3,7 @@ using HsnFinder.Api.Middleware;
 using HsnFinder.Api.Services;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Options;
 using Polly;
 using Polly.Retry;
@@ -25,8 +26,6 @@ builder.Services.AddOpenApi(options => options.AddDocumentTransformer((document,
     document.Info.Title = serviceTitle;
     return Task.CompletedTask;
 }));
-builder.Services.AddMemoryCache();
-
 builder.Services.AddAiChatClient(builder.Configuration);
 builder.Services.AddGstLookup(builder.Configuration);
 builder.Services.Configure<ApiKeySettings>(builder.Configuration.GetSection("ApiKey"));
@@ -34,9 +33,8 @@ builder.Services.Configure<CacheSettings>(builder.Configuration.GetSection("Cach
 builder.Services.Configure<RateLimitSettings>(builder.Configuration.GetSection("RateLimit"));
 
 LookupStartup.AddRateLimiting(builder);
-LookupStartup.AddRetryPipeline(builder);
+LookupStartup.AddHsnLookup(builder);
 
-builder.Services.AddScoped<IHsnLookupService, HsnLookupService>();
 builder.Services.AddTransient<ApiKeyMiddleware>();
 
 var app = builder.Build();
@@ -88,8 +86,11 @@ file static class LookupStartup
         });
     }
 
-    internal static void AddRetryPipeline(WebApplicationBuilder builder)
+    internal static void AddHsnLookup(WebApplicationBuilder builder)
     {
+        // Framework caches may write unsized entries. Reserve this cache for HSN only.
+        builder.Services.AddSingleton(_ => new MemoryCache(new MemoryCacheOptions { SizeLimit = 32 * 1024 * 1024 }));
+        builder.Services.AddScoped<IHsnLookupService, HsnLookupService>();
         builder.Services.AddSingleton(sp =>
         {
             var logger = sp.GetRequiredService<ILoggerFactory>().CreateLogger("AiResilience");
