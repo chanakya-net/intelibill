@@ -37,6 +37,22 @@ describe('CameraStreamService', () => {
     await expect(service.startPreferredCamera()).rejects.toThrow('Camera access on mobile needs HTTPS');
   });
 
+  it('releases a stream granted after the scanner was closed', async () => {
+    const stop = vi.fn();
+    const getUserMedia = vi.fn().mockResolvedValue({ getTracks: () => [{ stop }] });
+    Object.defineProperty(window, 'isSecureContext', { configurable: true, value: true });
+    Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { getUserMedia } });
+    const service = TestBed.inject(CameraStreamService);
+    const controller = new AbortController();
+
+    const camera = service.startPreferredCamera(controller.signal);
+    controller.abort();
+
+    await expect(camera).rejects.toMatchObject({ name: 'AbortError' });
+    expect(stop).toHaveBeenCalledOnce();
+    expect(getUserMedia).toHaveBeenCalledOnce();
+  });
+
   it('falls back to generic video constraints when preferred request fails', async () => {
     const stream = { getTracks: vi.fn(() => []) } as unknown as MediaStream;
     const getUserMedia = vi

@@ -6,7 +6,7 @@ import { Injectable } from '@angular/core';
 export class CameraStreamService {
   private currentStream: MediaStream | null = null;
 
-  async startPreferredCamera(): Promise<MediaStream> {
+  async startPreferredCamera(signal?: AbortSignal): Promise<MediaStream> {
     if (!window.isSecureContext && location.hostname !== 'localhost') {
       throw new Error(
         'Camera access on mobile needs HTTPS. Start the app with HTTPS or use localhost while testing.',
@@ -30,16 +30,25 @@ export class CameraStreamService {
       },
     };
 
+    let stream: MediaStream;
     try {
-      this.currentStream = await navigator.mediaDevices.getUserMedia(preferredConstraints);
+      stream = await navigator.mediaDevices.getUserMedia(preferredConstraints);
     } catch {
-      this.currentStream = await navigator.mediaDevices.getUserMedia({
+      signal?.throwIfAborted();
+      stream = await navigator.mediaDevices.getUserMedia({
         audio: false,
         video: true,
       });
     }
 
-    return this.currentStream;
+    // Permission can arrive after the dialog closes or another session starts.
+    if (signal?.aborted) {
+      for (const track of stream.getTracks()) track.stop();
+      signal.throwIfAborted();
+    }
+
+    this.currentStream = stream;
+    return stream;
   }
 
   async attachToVideo(stream: MediaStream, videoElement: HTMLVideoElement): Promise<void> {
