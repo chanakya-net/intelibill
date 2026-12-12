@@ -62,8 +62,7 @@ internal static class EdgeExtensions
                 if (origins.Count == 0)
                 {
                     // No origins: every cross-origin browser request is denied. Same-
-                    // origin calls through the web proxy and non-browser clients such
-                    // as the mobile app are unaffected.
+                    // origin calls through the web proxy and non-browser clients are unaffected.
                     return;
                 }
 

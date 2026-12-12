@@ -5,7 +5,6 @@ export const ignored = [
   '**/*.{min,g,g.i,gen,generated,Generated,designer,Designer,ngtypecheck,ngfactory,ngstyle}.*',
   'src/frontend/{coverage,tmp}/**',
   'src/frontend/*/{coverage,tmp}/**',
-  'src/mobile/**',
 ];
 
 export const limits = {

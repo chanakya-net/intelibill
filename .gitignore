@@ -1,6 +1,6 @@
 # ============================================================
 # inventory.ai — monorepo .gitignore
-# Covers: Angular, C# / ASP.NET Core, .NET MAUI,
+# Covers: Angular, C# / ASP.NET Core,
 #         Node, VS / VS Code, JetBrains, macOS, Windows
 # ============================================================
 
@@ -29,7 +29,7 @@ ngsw-worker.js
 ngsw.json
 
 # ------------------------------------------------------------
-# C# / .NET (backend + MAUI)
+# C# / .NET (backend)
 # ------------------------------------------------------------
 [Bb]in/
 [Oo]bj/
@@ -152,7 +152,7 @@ StyleCopReport.xml
 *.[Mm]ono.[Dd]evelop.user
 .fsproj.user
 
-# MAUI / Mobile specific
+# Mobile build artifacts and credentials
 *.ipa
 *.dSYM.zip
 *.dSYM
