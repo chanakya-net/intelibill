@@ -212,8 +212,10 @@ internal sealed partial class SaleRepository
                 && s.BusinessDate >= startDate
                 && s.BusinessDate <= endDate);
 
-        var invoiceCount = await salesInRange.CountAsync(cancellationToken);
-        var grossSales = await salesInRange.SumAsync(s => (decimal?)s.TotalAmount, cancellationToken) ?? 0m;
+        var invoices = await salesInRange
+            .GroupBy(_ => 1)
+            .Select(group => new { Count = group.Count(), Amount = group.Sum(s => s.TotalAmount) })
+            .SingleOrDefaultAsync(cancellationToken);
         var saleIdsInRange = salesInRange.Select(s => s.Id);
 
         var refundAmount = await _context.SaleReturns
@@ -226,13 +228,18 @@ internal sealed partial class SaleRepository
 
         var cancellations = _context.Set<SaleCancellation>().AsNoTracking()
             .Where(c => c.ShopId == shopId && c.BusinessDate >= startDate && c.BusinessDate <= endDate);
-        var cancellationAmount = await cancellations.SumAsync(c => (decimal?)c.TotalAmount, cancellationToken) ?? 0m;
-        var cancellationCount = await cancellations.CountAsync(cancellationToken);
+        var cancelled = await cancellations
+            .GroupBy(_ => 1)
+            .Select(group => new { Count = group.Count(), Amount = group.Sum(c => c.TotalAmount) })
+            .SingleOrDefaultAsync(cancellationToken);
+        var cancellationAmount = cancelled?.Amount ?? 0m;
 
         return new SalesHistorySummaryReadModel(
-            PeriodSales: grossSales - refundAmount - cancellationAmount,
-            InvoiceCount: invoiceCount,
-            RefundAmount: refundAmount, CancellationAmount: cancellationAmount, CancellationCount: cancellationCount);
+            PeriodSales: (invoices?.Amount ?? 0m) - refundAmount - cancellationAmount,
+            InvoiceCount: invoices?.Count ?? 0,
+            RefundAmount: refundAmount,
+            CancellationAmount: cancellationAmount,
+            CancellationCount: cancelled?.Count ?? 0);
     }
 
     private enum SaleHistoryStatus

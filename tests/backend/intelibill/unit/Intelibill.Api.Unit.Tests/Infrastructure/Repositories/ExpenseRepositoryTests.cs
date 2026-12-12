@@ -19,7 +19,7 @@ public sealed class ExpenseRepositoryTests
     }
 
     [Fact]
-    public async Task GetSumByShopAndDateRangeAsync_ExcludesVoidedExpenses()
+    public async Task GetDailyExpenseTrendAsync_ExcludesVoidedExpenses()
     {
         await using var context = await CreateContextAsync();
         var shopId = Guid.NewGuid();
@@ -35,16 +35,16 @@ public sealed class ExpenseRepositoryTests
         await context.SaveChangesAsync();
 
         var repository = new ExpenseRepository(context);
-        var sum = await repository.GetSumByShopAndDateRangeAsync(
+        var trend = await repository.GetDailyExpenseTrendAsync(
             shopId,
             new DateOnly(2026, 1, 1),
             new DateOnly(2026, 1, 31));
 
-        Assert.Equal(200m, sum);
+        Assert.Equal(200m, Assert.Single(trend).TotalAmount);
     }
 
     [Fact]
-    public async Task GetSumByShopAndDateRangeAsync_IncludesOnlyExpensesInRange()
+    public async Task GetDailyExpenseTrendAsync_IncludesOnlyExpensesInRange()
     {
         await using var context = await CreateContextAsync();
         var shopId = Guid.NewGuid();
@@ -58,11 +58,11 @@ public sealed class ExpenseRepositoryTests
         await context.SaveChangesAsync();
 
         var repository = new ExpenseRepository(context);
-        var sum = await repository.GetSumByShopAndDateRangeAsync(
+        var trend = await repository.GetDailyExpenseTrendAsync(
             shopId,
             new DateOnly(2026, 1, 1),
             new DateOnly(2026, 1, 31));
 
-        Assert.Equal(300m, sum);
+        Assert.Equal(300m, Assert.Single(trend).TotalAmount);
     }
 }

@@ -66,6 +66,23 @@ public sealed class SaleReturnPersistenceTests(PostgreSqlTestFixture fixture) : 
     }
 
     [Fact]
+    public async Task SaleHistories_IncludeLinesWithoutTrackingAndRespectShopAndSale()
+    {
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var repository = scope.ServiceProvider.GetRequiredService<ISaleReturnRepository>();
+        var seeded = await SeedReturnAsync(db);
+        db.ChangeTracker.Clear();
+
+        var history = await repository.GetBySaleIdsAsync(seeded.ShopId, [seeded.SaleId, Guid.NewGuid()]);
+
+        Assert.Equal(seeded.SaleItemId, Assert.Single(Assert.Single(history).Items).SaleItemId);
+        Assert.Empty(await repository.GetBySaleIdsAsync(Guid.NewGuid(), [seeded.SaleId]));
+        Assert.Empty(await repository.GetBySaleIdsAsync(seeded.ShopId, [Guid.NewGuid()]));
+        Assert.Empty(db.ChangeTracker.Entries());
+    }
+
+    [Fact]
     public async Task RepositoryFetchesReturnsBySaleAndLinesBySaleItem()
     {
         using var scope = _factory.Services.CreateScope();

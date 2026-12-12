@@ -23,11 +23,6 @@ public interface IExpenseRepository
         DateOnly startDate,
         DateOnly endDate,
         CancellationToken cancellationToken = default);
-    Task<decimal> GetSumByShopAndDateRangeAsync(
-        Guid shopId,
-        DateOnly startDate,
-        DateOnly endDate,
-        CancellationToken cancellationToken = default);
     Task<IReadOnlyList<ExpenseDailyBucketReadModel>> GetDailyExpenseTrendAsync(
         Guid shopId,
         DateOnly startDate,
