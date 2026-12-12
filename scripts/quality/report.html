@@ -1,0 +1,318 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>InteliBill · Maintainability review</title>
+<style>
+:root {color-scheme:light; --ink:#142e3c; --quiet:#516572; --line:#d8e1e5; --teal:#006856}
+* {box-sizing:border-box}
+body {margin:0; background:#f3f6f7; color:var(--ink); font:15px/1.5 system-ui,sans-serif}
+main,header>div {max-width:1500px; padding:24px 4%; margin:auto}
+header {background:#112f40; color:white}
+header>div {padding-block:30px 26px}
+header p {color:#b9d2dd; margin:0}
+header b {font-size:12px; letter-spacing:2px; color:#87e2cc}
+h1 {font-size:clamp(26px,3vw,36px); margin:7px 0 8px; letter-spacing:-1px}
+button,select,input {border:1px solid #bfcfd5; border-radius:7px; color:inherit; background:white; padding:9px 12px;
+  font:inherit; min-width:0}
+button,summary,select {cursor:pointer}
+button:hover:not(:disabled),summary:hover {color:var(--teal); border-color:var(--teal)}
+button:disabled {opacity:.45; cursor:default}
+button[aria-pressed=true] {background:var(--teal); border-color:var(--teal); color:white}
+.stats,.filters,.tools,nav {display:flex; gap:10px; flex-wrap:wrap; align-items:center}
+.stats {display:grid; grid-template-columns:repeat(4,1fr)}
+.stats div,section {background:white; border:1px solid var(--line); border-radius:10px}
+.stats div {padding:14px 18px; color:var(--quiet); font-size:14px}
+#csharp {margin-top:14px; padding:14px 18px; background:#e2f1ed; border-radius:10px}
+#csharp h2 {font-size:16px; margin:0 0 10px}
+#csharp h2 span {font-size:13px; font-weight:400; color:var(--quiet)}
+#sizes {display:grid; grid-template-columns:repeat(5,1fr); gap:10px}
+#sizes button {text-align:left; border-color:#b2d2ca; font-size:14px}
+#sizes b {display:block; color:var(--teal); margin-top:4px}
+#sizes button:hover {border-color:var(--teal)}
+strong {display:block; font-size:26px; line-height:1.2; color:var(--ink); font-variant-numeric:tabular-nums}
+details {margin:16px 0; color:var(--quiet)}
+summary {color:var(--teal); font-weight:600}
+pre {white-space:pre-wrap; overflow-wrap:anywhere; max-height:200px; overflow:auto}
+section {overflow:hidden}
+.filters {padding:18px; border-bottom:1px solid var(--line)}
+.filters>* {flex:1 1 145px; max-width:100%}
+#search {flex:1 1 65%}
+#rule {flex:2 1 280px}
+#reset {flex:0 0 auto}
+.tools,nav {padding:12px 18px}
+.tools button,nav button {padding:6px 12px; font-size:14px}
+.tools span {margin-left:auto; color:var(--quiet)}
+nav {justify-content:center; border-top:1px solid var(--line)}
+table {text-align:left; width:100%; table-layout:fixed; border-collapse:collapse; font-size:14px}
+th {background:#edf3f5; font-size:12px; letter-spacing:.7px; text-transform:uppercase}
+td,th {padding:13px 16px; vertical-align:top; overflow-wrap:anywhere}
+td {border-top:1px solid #e4ebed}
+tr:hover td {background:#f7fbfb}
+small {display:block; margin-top:4px; color:var(--quiet); font-size:12px}
+code {font:13px/1.55 ui-monospace,monospace}
+.tag {display:inline-block; font-size:12px; font-weight:600; padding:2px 7px; border-radius:4px; background:#e7eff9; color:#26537a}
+.Warning {background:#fff2d5; color:#824706}
+.Error {background:#ffebeb; color:#9d2b39}
+.link {border:0; padding:0; text-align:left; color:var(--teal); font-weight:600; overflow-wrap:anywhere; background:transparent}
+.link:hover {text-decoration:underline}
+#empty {text-align:center; padding:30px}
+@media(max-width:800px){
+  main,header>div {padding:16px}
+  .stats,#sizes {grid-template-columns:1fr 1fr}
+  #csharp {padding:10px}
+  #csharp h2 span {display:block}
+  .stats div {padding:10px}
+  .tools span {width:100%}
+  thead {display:none}
+  td {border:none; display:block; padding:4px 14px}
+  tr {border-top:1px solid var(--line); display:block; padding-block:10px}
+  td:empty {display:none}
+}
+</style>
+</head>
+<body>
+<header><div><b>INTELIBILL &nbsp; / &nbsp; CODE QUALITY</b>
+<h1>Maintainability review</h1><p id="version"></p></div></header>
+<main>
+<p hidden id="failed" role="alert" class="Error"></p>
+<div class="stats" id="stats"></div>
+<aside id="csharp">
+<h2>C# size limits &nbsp; <span>Source and tests · Select a limit to see the affected code</span></h2>
+<div id="sizes"></div>
+</aside>
+<details><summary>How to read the findings and check exclusions</summary>
+<p>These are static analysis findings. Check the code before deciding on a change. Severity comes from each tool.
+Suppressed Roslyn and ESLint diagnostics appear separately for review. Only active errors or a failed build fail the audit.
+Multiple findings can point to the same line.</p>
+<p id="limits"></p>
+<p>The audit includes tracked files and new non-ignored files, including tests, shared libraries and licensing browser tests.
+Roslyn checks compiled C# and ESLint checks TypeScript, inline and external Angular templates. Promise and signal checks
+use the two application TypeScript projects. Stylelint checks CSS and SCSS files.
+The symbol is the enclosing declaration when available. A dash indicates file scope or no mapped symbol.
+Click a filename to focus on it, or select a rule in the Rules view to see every occurrence.</p>
+<p>Downloaded packages and build output are excluded. Generated exclusions include EF designer files,
+their paired migrations and model snapshots. Unpaired migrations are included. A paired migration can contain hand edits.</p>
+<details><summary id="excluded"></summary><pre id="paths"></pre></details>
+</details>
+<section>
+<div class="filters">
+<input type="search" id="search" aria-label="Search findings" placeholder="Search language, file, symbol or rule">
+<button id="reset">Clear filters</button>
+<select id="area" aria-label="Language"></select><select id="project" aria-label="Project"></select>
+<select id="scope" aria-label="Source or tests"></select><select id="category" aria-label="Category"></select>
+<select id="status" aria-label="Status"></select>
+<select id="severity" aria-label="Severity"></select><select id="rule" aria-label="Rule"></select>
+</div>
+<div class="tools">
+<button id="findings">Findings</button><button id="files">Files</button><button id="rules">Rules</button>
+<span id="count" aria-live="polite"></span>
+</div>
+<table><thead><tr id="titles"></tr></thead><tbody id="rows"></tbody></table>
+<div hidden id="empty">No matching findings.</div>
+<nav><button id="previous">Previous</button><span id="page"></span><button id="next">Next</button></nav>
+</section>
+</main>
+<script type="application/json" id="audit">/*DATA*/</script>
+<script>
+'use strict';
+const data = JSON.parse(document.getElementById('audit').textContent);
+const get = id => document.getElementById(id);
+const format = value => value.toLocaleString('en-US');
+const limits = data.limits;
+get('version').textContent = 'Working tree at ' + data.revision.slice(0, 10) + '    ·    ' + new Date(data.created).toLocaleString();
+get('limits').textContent = 'Review thresholds for C# and TypeScript are ' + limits.lines + ' lines per file, '
+  + limits.functionLines + ' lines per function, ' + limits.parameters + ' parameters, '
+  + limits.depth + ' levels of nesting and ' + limits.lineLength + ' characters per line, with URL exceptions. '
+  + 'Check any and non-null assertions for an inline justification.';
+if (data.buildFailed) {
+  get('failed').hidden = false;
+  get('failed').textContent = 'Build failed. Results may be incomplete. Check the build log. Uncompiled files: ' + data.missing.length;
+}
+get('excluded').textContent = data.excluded.length + ' files excluded';
+get('paths').textContent = [...data.excluded, ...data.missing.map(file => 'Uncompiled · ' + file)].join('\n');
+
+function element(tag, text, className) {
+  const el = document.createElement(tag);
+  el.textContent = text;
+  if (className) el.className = className;
+  return el;
+}
+const sizeLimits = {
+  IB1001: limits.lineLength + ' characters per line',
+  IB1002: limits.lines + ' lines per file',
+  IB1003: limits.functionLines + ' lines per method',
+  IB1004: limits.parameters + ' parameters per method',
+  IB1005: limits.depth + ' levels of nesting',
+  'max-lines-per-function': limits.functionLines + ' lines per method',
+  'max-lines': limits.lines + ' lines per file',
+  'max-len': limits.lineLength + ' characters per line',
+  'max-params': limits.parameters + ' parameters per method',
+};
+function ruleLabel(area, rule) {
+  const limit = sizeLimits[rule];
+  if (!limit) return area + ' · ' + rule;
+  return area + ' · ' + (area === 'TypeScript' ? limit.replace('method', 'function') : limit) + ' (' + rule + ')';
+}
+function category(rule, area) {
+  if (sizeLimits[rule]) return 'Size & complexity';
+  if (['max-statements-per-line','IDE0055','IDE0011'].includes(rule)) return 'Layout & braces';
+  if (/^(CA150[1256]|complexity|max-lines|max-params|max-depth)|complexity$/.test(rule)) return 'Size & complexity';
+  if (area === 'Styles') return 'Stylesheets';
+  if (/^@angular/.test(rule)) return 'Angular';
+  if (/^@typescript/.test(rule)) return 'TypeScript';
+  if (/^IDE/.test(rule)) return 'C# style & cleanup';
+  return 'Other diagnostics';
+}
+const rows = [];
+for (const [file, issues] of Object.entries(data.files)) {
+  const area = file.endsWith('.cs') ? 'C#' : /\.[cm]?ts$/.test(file) ? 'TypeScript' : file.endsWith('.html') ? 'Templates' : 'Styles';
+  const project = file.startsWith('tests/release/') ? 'Release fixtures' : file.split('/')[2];
+  const scope = /(^tests\/|\/tests\/|\.(spec|test)\.ts$)/.test(file) ? 'Tests' : 'Source';
+  for (const item of issues) {
+    const rule = ruleLabel(area, item.rule);
+    const group = category(item.rule, area);
+    const search = [file, item.type, item.member, rule, group, item.message].join(' ').toLowerCase();
+    rows.push({ ...item, file, area, project, scope, category:group, rule, search, status:item.suppressed ? 'Suppressed' : 'Active' });
+  }
+}
+function rank(row) {
+  if (row.suppressed) return 3;
+  return { Error:0, Warning:1, Suggestion:2 }[row.severity];
+}
+rows.sort((a,b) => rank(a) - rank(b) || a.file.localeCompare(b.file) || a.line - b.line || a.column - b.column);
+const quantity = (n, unit) => format(n) + ' ' + unit + (n === 1 ? '' : 's');
+const affected = list => new Set(list.map(r => r.file)).size;
+for (const [label, value] of [
+  ['Files scanned', Object.keys(data.files).length], ['Files with findings', affected(rows)],
+  ['Active findings', rows.filter(r => !r.suppressed).length], ['Suppressed', rows.filter(r => r.suppressed).length],
+]) {
+  const block = element('div',label);
+  block.prepend(element('strong',format(value)));
+  get('stats').append(block);
+}
+
+const filters = { area:'All languages', project:'All projects', scope:'Source & tests', category:'All categories',
+  status:'All statuses', severity:'All severities', rule:'All rules' };
+for (const [id, label] of Object.entries(filters)) {
+  get(id).add(new Option(label, ''));
+  const counts = id === 'status' ? new Map([['Active', 0], ['Suppressed', 0]]) : new Map();
+  for (const row of rows) counts.set(row[id], (counts.get(row[id]) || 0) + 1);
+  for (const key of [...counts.keys()].sort()) get(id).add(new Option(key + ' (' + format(counts.get(key)) + ')', key));
+  get(id).onchange = () => render();
+}
+let view = 'findings';
+let page = 0;
+const size = 50;
+function clearFilters() {
+  for (const id of ['search', ...Object.keys(filters)]) get(id).value = '';
+}
+for (const [id, limit] of Object.entries(sizeLimits)) {
+  if (!id.startsWith('IB')) continue;
+  const rule = ruleLabel('C#', id);
+  const count = rows.filter(row => row.rule === rule).length;
+  const button = element('button', limit);
+  button.append(element('b', quantity(count, 'finding') + ' →'));
+  button.disabled = count === 0;
+  button.onclick = () => {
+    clearFilters();
+    get('area').value = 'C#';
+    focusOn('rule', rule);
+  };
+  get('sizes').append(button);
+}
+function focusOn(field, value) {
+  get(field).value = value;
+  view = 'findings';
+  render();
+  document.querySelector('section').scrollIntoView();
+}
+function link(label, field, value) {
+  const button = element('button', label, 'link');
+  button.onclick = () => focusOn(field, value);
+  return button;
+}
+function locationCell(r) {
+  const name = r.file.split('/').at(-1);
+  const cell = element('td','');
+  cell.append(link(name, 'search', r.file), element('small', r.file.slice(0, -name.length)));
+  if (r.line) {
+    const end = r.endColumn ? ' – ' + (r.endLine === r.line ? '' : 'L' + r.endLine + ' · ') + r.endColumn : '';
+    cell.append(element('code', 'L' + r.line + ' · Col ' + r.column + end));
+  }
+  return cell;
+}
+function issueRow(r) {
+  const tr = element('tr','');
+  const symbol = element('td','');
+  if (r.type) symbol.append(link(r.type, 'search', r.type));
+  else if (!r.member) symbol.append(element('span', '—'));
+  if (r.member) {
+    const member = element('small', '');
+    member.append(link(r.member, 'search', [r.file, r.type, r.member].filter(Boolean).join(' ')));
+    symbol.append(member);
+  }
+  const rule = element('td','');
+  const label = r.suppressed ? 'Suppressed · ' + r.severity : r.severity;
+  rule.append(element('span', label, r.suppressed ? 'tag' : 'tag ' + r.severity), element('small', r.rule));
+  tr.append(locationCell(r), symbol, rule, element('td', r.message));
+  return tr;
+}
+function groups(list) {
+  const field = view === 'files' ? 'file' : 'rule';
+  const result = new Map();
+  for (const row of list) {
+    const key = row[field];
+    if (!result.has(key)) result.set(key, { key, count:0, labels:new Set(), related:new Set() });
+    const group = result.get(key);
+    group.count++;
+    group.labels.add(view === 'files' ? row.area : row.category);
+    group.related.add(view === 'files' ? row.rule : row.file);
+  }
+  return [...result.values()].sort((a,b) => b.count - a.count || a.key.localeCompare(b.key));
+}
+function groupRow(group) {
+  const tr = element('tr','');
+  const cell = element('td','');
+  cell.append(link(group.key, 'rule', group.key));
+  tr.append(view === 'files' ? locationCell({file:group.key}) : cell,
+    element('td', [...group.labels].join(', ')), element('td', quantity(group.count, 'finding')),
+    element('td', quantity(group.related.size, view === 'files' ? 'rule' : 'file')));
+  return tr;
+}
+function render(target = 0) {
+  const words = get('search').value.toLowerCase().trim().split(/\s+/);
+  const criteria = Object.keys(filters).filter(id => get(id).value).map(id => [id, get(id).value]);
+  const list = rows.filter(r => criteria.every(([k,v]) => r[k] === v) && words.every(word => r.search.includes(word)));
+  get('count').textContent = quantity(list.length, 'finding') + ' in ' + quantity(affected(list), 'file');
+  for (const id of ['findings','files','rules']) get(id).setAttribute('aria-pressed', view === id);
+  const items = view === 'findings' ? list : groups(list);
+  const pages = Math.max(1, Math.ceil(items.length / size));
+  page = Math.max(0, Math.min(target, pages - 1));
+  get('previous').disabled = !page;
+  get('next').disabled = page + 1 === pages;
+  get('page').textContent = 'Page ' + (page + 1) + ' of ' + pages;
+  get('empty').hidden = items.length > 0;
+  const titles = view === 'findings' ? ['File & location', 'Class / member', 'Rule', 'Finding'] :
+    view === 'files' ? ['File','Language','Findings','Rules'] : ['Rule','Category','Findings','Files'];
+  get('titles').replaceChildren(...titles.map(text => element('th', text)));
+  get('rows').replaceChildren(...items.slice(page * size, (page + 1) * size).map(view === 'findings' ? issueRow : groupRow));
+}
+get('search').oninput = () => render();
+get('reset').onclick = () => {
+  clearFilters();
+  render();
+};
+for (const id of ['findings','files','rules']) get(id).onclick = () => {
+  view = id;
+  render();
+};
+for (const [id, delta] of [['previous',-1], ['next',1]]) get(id).onclick = () => {
+  render(page + delta);
+  document.querySelector('section').scrollIntoView();
+};
+render();
+</script>
+</body>
+</html>
