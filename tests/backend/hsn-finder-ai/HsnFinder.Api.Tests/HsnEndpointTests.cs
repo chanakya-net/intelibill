@@ -150,6 +150,21 @@ public sealed class HsnEndpointTests
         Assert.Equal(0, body.RootElement.GetProperty("data").GetArrayLength());
     }
 
+    [Theory]
+    [InlineData(500, HttpStatusCode.OK, 1)]
+    [InlineData(501, HttpStatusCode.BadRequest, 0)]
+    public async Task Post_ProductNameBoundary_RejectsBeforeCallingProvider(int length, HttpStatusCode expected, int calls)
+    {
+        using var fake = FakeChatClient.Returning(RiceJson);
+        await using var factory = CreateFactory(fake);
+        using var client = CreateClient(factory);
+
+        using var response = await client.PostAsJsonAsync("/api/hsn", new { productName = new string('a', length) });
+
+        Assert.Equal(expected, response.StatusCode);
+        Assert.Equal(calls, fake.CallCount);
+    }
+
     [Fact]
     public async Task Post_EmptyProductName_Returns400()
     {

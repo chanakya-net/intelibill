@@ -24,6 +24,11 @@ public sealed class LookupHsnHandler(
 
         var normalizedName = query.ProductName.Trim();
 
+        if (normalizedName.Length > HsnCache.MaxProductNameLength)
+        {
+            return Errors.Hsn.ProductNameTooLong;
+        }
+
         var cached = await hsnCacheRepository.GetByProductNameAsync(normalizedName, cancellationToken);
         if (cached is not null)
         {
