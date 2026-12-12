@@ -162,3 +162,73 @@ describe('ProductCatalogSyncService - scope changes', () => {
   });
 });
 
+
+describe('ProductCatalogSyncService streaming persistence', () => {
+  const cached = { itemId: 'cached', name: 'Tea', barcode: 'old' };
+  const live = { itemId: '0', name: 'Premium Rice', barcode: 'B0' };
+  const page = Array.from({ length: 50 }, (_, i) => ({ itemId: String(i), name: 'Rice', barcode: 'B' + i }));
+  const chunk = new TextEncoder().encode(page.map(entry => JSON.stringify(entry)).join('\n') + '\n');
+
+  async function setup() {
+    const streams: ReadableStreamDefaultController<Uint8Array>[] = [];
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(new ReadableStream<Uint8Array>({
+      start(controller) {
+        streams.push(controller);
+      },
+    }))));
+    const saveCatalog = vi.fn().mockResolvedValue(undefined);
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: AuthService, useValue: { session: signal({ activeShopId: 'shop-a' }), getAccessToken: () => 'tok' } },
+        { provide: ProductCatalogIndexedDbService, useValue: { getCatalog: async () => [cached], saveCatalog } },
+      ],
+    });
+    TestBed.inject(ShopContextService).initialize({ userId: 'user-1', shopId: 'shop-a' });
+    const service = TestBed.inject(ProductCatalogSyncService);
+    TestBed.tick();
+    await vi.waitFor(() => expect(streams).toHaveLength(1));
+    streams[0].enqueue(chunk);
+    await vi.waitFor(() => expect(service.catalogEntries()).toEqual(page));
+    return { service, streams, saveCatalog };
+  }
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    TestBed.resetTestingModule();
+  });
+
+  it('publishes progress but saves only the complete download including live edits', async () => {
+    const { service, streams, saveCatalog } = await setup();
+    service.upsertEntry(live);
+    service.upsertEntry(cached);
+    expect(service.findByBarcode(live.barcode)).toEqual(live);
+    expect(saveCatalog).not.toHaveBeenCalled();
+    streams[0].close();
+    const expected = [live, ...page.slice(1), cached];
+    await vi.waitFor(() => expect(saveCatalog).toHaveBeenCalledExactlyOnceWith('shop-a', expected));
+    expect(service.catalogEntries()).toEqual(expected);
+  });
+
+  it('restores the complete cache after interruption so a later live edit cannot persist partial rows', async () => {
+    const { service, streams, saveCatalog } = await setup();
+    streams[0].error(new Error('interrupted'));
+    await vi.waitFor(() => expect(service.catalogEntries()).toEqual([cached]));
+    expect(saveCatalog).not.toHaveBeenCalled();
+    service.upsertEntry(live);
+    expect(saveCatalog).toHaveBeenCalledExactlyOnceWith('shop-a', [cached, live]);
+  });
+
+  it('keeps pending live edits on refresh and ignores an older download finishing last', async () => {
+    const { service, streams, saveCatalog } = await setup();
+    service.upsertEntry(live);
+    service.refresh();
+    await vi.waitFor(() => expect(streams).toHaveLength(2));
+    streams[1].enqueue(new TextEncoder().encode(JSON.stringify(cached)));
+    streams[1].close();
+    await vi.waitFor(() => expect(saveCatalog).toHaveBeenCalledExactlyOnceWith('shop-a', [cached, live]));
+    streams[0].close();
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(service.catalogEntries()).toEqual([cached, live]);
+    expect(saveCatalog).toHaveBeenCalledTimes(1);
+  });
+});

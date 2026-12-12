@@ -1,4 +1,4 @@
-import { Injectable, effect, inject, signal } from '@angular/core';
+import { Injectable, effect, inject, signal, untracked } from '@angular/core';
 
 import { AuthService } from '../auth/auth.service';
 import { ITEM_ENDPOINTS } from '../auth/auth.constants';
@@ -9,12 +9,20 @@ import { type ProductCatalogEntry, ProductCatalogIndexedDbService } from '../sto
 
 const CHUNK_SIZE = 50;
 
+interface CatalogSync {
+  readonly shopId: string;
+  readonly epoch: number;
+  readonly updates: Map<string, ProductCatalogEntry>;
+  fallback: readonly ProductCatalogEntry[];
+}
+
 @Injectable({ providedIn: 'root' })
 export class ProductCatalogSyncService {
   private readonly authService = inject(AuthService);
   private readonly catalogDb = inject(ProductCatalogIndexedDbService);
   private readonly shopContext = inject(ShopContextService);
 
+  private activeSync?: CatalogSync;
   private catalogEpoch = -1;
   readonly catalogEntries = signal<readonly ProductCatalogEntry[]>([]);
 
@@ -24,7 +32,10 @@ export class ProductCatalogSyncService {
       this.shopContext.scope();
       const restricted = this.shopContext.dataRestricted();
       const epoch = this.shopContext.epoch();
-      if (epoch !== this.catalogEpoch || !shopId || restricted) this.catalogEntries.set([]);
+      if (epoch !== this.catalogEpoch || !shopId || restricted) {
+        this.activeSync = undefined;
+        this.catalogEntries.set([]);
+      }
       this.catalogEpoch = epoch;
       if (shopId && !restricted) void this.syncForShop(shopId);
     });
@@ -61,18 +72,43 @@ export class ProductCatalogSyncService {
 
   upsertEntry(entry: ProductCatalogEntry): void {
     if (this.shopContext.dataRestricted()) return;
-    const current = this.catalogEntries();
-    const idx = current.findIndex((e) => e.barcode === entry.barcode);
-    const updated =
-      idx >= 0
-        ? [...current.slice(0, idx), entry, ...current.slice(idx + 1)]
-        : [...current, entry];
+    const shopId = this.authService.session()?.activeShopId;
+    const updated = this.mergeEntries(this.catalogEntries(), new Map([[entry.barcode, entry]]));
     this.catalogEntries.set(updated);
 
-    const shopId = this.authService.session()?.activeShopId ?? null;
-    if (shopId) {
+    const sync = this.activeSync;
+    if (sync && sync.shopId === shopId && sync.epoch === this.shopContext.epoch()) {
+      sync.updates.set(entry.barcode, entry);
+    } else if (shopId) {
       void this.catalogDb.saveCatalog(shopId, updated);
     }
+  }
+
+  private mergeEntries(
+    entries: readonly ProductCatalogEntry[],
+    updates: ReadonlyMap<string, ProductCatalogEntry>,
+  ): ProductCatalogEntry[] {
+    if (!updates.size) return [...entries];
+    const pending = new Map(updates);
+    const merged = entries.map(entry => {
+      const update = pending.get(entry.barcode);
+      pending.delete(entry.barcode);
+      return update ?? entry;
+    });
+    return merged.concat([...pending.values()]);
+  }
+
+  private beginSync(shopId: string, epoch: number): CatalogSync {
+    const previous = this.activeSync;
+    const continuing = previous?.shopId === shopId && previous.epoch === epoch;
+    const sync: CatalogSync = {
+      shopId,
+      epoch,
+      updates: continuing ? previous.updates : new Map(),
+      fallback: continuing ? previous.fallback : (epoch === this.catalogEpoch ? untracked(this.catalogEntries) : []),
+    };
+    this.activeSync = sync;
+    return sync;
   }
 
   /**
@@ -83,14 +119,17 @@ export class ProductCatalogSyncService {
   private async syncForShop(shopId: string): Promise<void> {
     const epoch = this.shopContext.epoch();
     const invocation = this.shopContext.scope();
-    const scopeMoved = (): boolean => this.shopContext.epoch() !== epoch || this.shopContext.dataRestricted();
+    const sync = this.beginSync(shopId, epoch);
+    const scopeMoved = (): boolean =>
+      this.activeSync !== sync || this.shopContext.epoch() !== epoch || this.shopContext.dataRestricted();
 
     try {
       // Load stale cache first so autocomplete works instantly while stream loads
       const cached = await this.catalogDb.getCatalog(shopId);
       if (scopeMoved()) return;
       if (cached.length > 0) {
-        this.catalogEntries.set(cached);
+        sync.fallback = cached;
+        this.catalogEntries.set(this.mergeEntries(cached, sync.updates));
       }
 
       const token = this.authService.getAccessToken();
@@ -113,44 +152,55 @@ export class ProductCatalogSyncService {
       }
       if (!response.body) return;
 
-      const reader = response.body.getReader();
-      const decoder = new TextDecoder();
-      let buffer = '';
-      const accumulated: ProductCatalogEntry[] = [];
+      const entries = await this.readCatalog(response.body, sync, scopeMoved);
+      if (!entries.length || scopeMoved()) return;
 
-      while (true) {
-        const { done, value } = await reader.read();
-        if (scopeMoved()) {
-          void reader.cancel();
-          return;
-        }
-
-        if (done) {
-          buffer += decoder.decode(); // flush remaining multi-byte sequences
-          break;
-        }
-
-        buffer += decoder.decode(value, { stream: true });
-        const lines = buffer.split('\n');
-        buffer = lines.pop() ?? '';
-
-        this.applyCatalogLines(lines, accumulated);
-      }
-
-      // Process any remaining buffered content after stream ends
-      this.appendLastEntry(buffer, accumulated);
-
-      // Final flush: update signal and persist the complete catalog
-      if (accumulated.length > 0) {
-        this.catalogEntries.set([...accumulated]);
-        await this.catalogDb.saveCatalog(shopId, accumulated);
-      }
+      const complete = this.mergeEntries(entries, sync.updates);
+      this.catalogEntries.set(complete);
+      // Subsequent live edits can safely persist this complete catalogue while the save settles.
+      this.activeSync = undefined;
+      await this.catalogDb.saveCatalog(shopId, complete);
     } catch {
-      // Non-blocking — errors are silently swallowed
+      // Autocomplete is best effort.
+    } finally {
+      // A later upsert must never save the last partial chunk after an interrupted download.
+      if (!scopeMoved()) {
+        this.activeSync = undefined;
+        this.catalogEntries.set(this.mergeEntries(sync.fallback, sync.updates));
+      }
     }
   }
 
-  private applyCatalogLines(lines: string[], accumulated: ProductCatalogEntry[]): void {
+  private async readCatalog(
+    body: ReadableStream<Uint8Array>,
+    sync: CatalogSync,
+    scopeMoved: () => boolean,
+  ): Promise<ProductCatalogEntry[]> {
+    const reader = body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+    const accumulated: ProductCatalogEntry[] = [];
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (scopeMoved()) {
+        void reader.cancel();
+        return [];
+      }
+
+      if (done) {
+        this.appendLastEntry(buffer + decoder.decode(), accumulated);
+        return accumulated;
+      }
+
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split('\n');
+      buffer = lines.pop() ?? '';
+      this.applyCatalogLines(lines, accumulated, sync);
+    }
+  }
+
+  private applyCatalogLines(lines: string[], accumulated: ProductCatalogEntry[], sync: CatalogSync): void {
     for (const line of lines) {
       const trimmed = line.trim();
       if (!trimmed) continue;
@@ -160,7 +210,7 @@ export class ProductCatalogSyncService {
 
         // Progressive update every CHUNK_SIZE items
         if (accumulated.length % CHUNK_SIZE === 0) {
-          this.catalogEntries.set([...accumulated]);
+          this.catalogEntries.set(this.mergeEntries(accumulated, sync.updates));
         }
       } catch {
         // skip malformed lines
