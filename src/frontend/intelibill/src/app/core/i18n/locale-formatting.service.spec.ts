@@ -75,6 +75,23 @@ describe('LocaleFormattingService', () => {
     );
   });
 
+  it('keeps date, time style, language and zone distinct across repeated calls', () => {
+    const instant = '2024-02-29T23:30:45Z';
+    for (const locale of [...SUPPORTED_LANGUAGES, 'en-IN']) {
+      language.set(locale);
+      const date = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' });
+      expect(service.formatBusinessDate('2024-02-29')).toBe(date.format(new Date(instant)));
+      for (const timeZone of ['UTC', 'America/New_York']) {
+        const options = { dateStyle: 'medium', timeZone } as const;
+        const short = new Intl.DateTimeFormat(locale, { ...options, timeStyle: 'short' });
+        const exact = new Intl.DateTimeFormat(locale, { ...options, timeStyle: 'medium' });
+        expect(service.formatInstant(instant, timeZone)).toBe(short.format(new Date(instant)));
+        expect(service.formatExactInstant(instant, timeZone)).toBe(exact.format(new Date(instant)));
+      }
+    }
+    expect(service.formatInstant('2026-02-29T23:30:45Z')).toBe('—');
+  });
+
   it('formats exact reconnect instants with seconds in IST without rounding past the deadline', () => {
     const exact = '2026-11-22T12:00:00.000000Z';
     expect(service.formatExactInstant(exact)).toBe(
