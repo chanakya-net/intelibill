@@ -349,7 +349,6 @@ public sealed class EntitlementMerchantEvents : IEntitlementMerchantEvents
 
     internal static async Task EnterAccountAsync(LicensingDbContext db, Guid account, CancellationToken ct)
     {
-        await db.SetLockTimeoutAsync(LockWait.Brief, ct);
         await db.SetLocalConfigAsync(LicensingSessionSetting.BillingAccountId, account.ToString("D"), ct);
         await BillingAccountLock.TakeAsync(db, account, ct);
     }

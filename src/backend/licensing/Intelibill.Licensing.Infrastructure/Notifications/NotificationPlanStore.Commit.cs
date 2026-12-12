@@ -18,7 +18,6 @@ internal sealed partial class NotificationPlanStore
         CancellationToken ct)
     {
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
-        await db.SetLockTimeoutAsync(LockWait.Brief, ct);
         await EnterAccountAsync(accountId, ct);
         // Shared lock aligns with canonical account lock order: shares with concurrent planners
         // while fencing against exclusive account lifecycle writers.

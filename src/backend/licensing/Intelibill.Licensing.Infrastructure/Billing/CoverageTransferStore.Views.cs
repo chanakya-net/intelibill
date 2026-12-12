@@ -25,26 +25,35 @@ internal sealed partial class CoverageTransferStore
     public async Task<ErrorOr<CoverageTransferListV1>> ListAsync(Guid account, Guid actor, CancellationToken ct)
     {
         var now = EntitlementSnapshotsV1.Instant(clock);
-        var ids = await db.Set<CoverageTransferProposalRecord>()
+        var page = await db.Set<CoverageTransferProposalRecord>()
             .AsNoTracking()
             .Where(
                 persistedRow => new[] { persistedRow.SourceAccountId, persistedRow.DestinationAccountId }.Contains(account))
             .OrderByDescending(persistedRow => persistedRow.CreatedAt)
             .ThenBy(persistedRow => persistedRow.TransferId)
             .Take(PageSize + 1)
-            .Select(persistedRow => persistedRow.TransferId)
+            .Select(row => new { row.TransferId, row.DestinationAccountId })
             .ToArrayAsync(ct);
         var items = new List<CoverageTransferV1>(PageSize);
-        foreach (var id in ids
-            .Take(PageSize))
+        if (page.Length == 0)
         {
-            if (await ViewAsync(id, account, actor, now, ct) is { IsError: false, Value: { } view })
+            return new CoverageTransferListV1(account, now, [], false);
+        }
+
+        var owner = await OwnerAsync(account, actor, ct);
+        var ownName = page.Take(PageSize).Any(row => row.DestinationAccountId == account)
+            ? await AccountNameAsync(account, ct)
+            : null;
+        foreach (var row in page.Take(PageSize))
+        {
+            var view = await ViewAsync(row.TransferId, account, actor, now, ct, (owner, ownName));
+            if (!view.IsError)
             {
-                items.Add(view);
+                items.Add(view.Value);
             }
         }
 
-        return new CoverageTransferListV1(account, now, [.. items], ids.Length > PageSize);
+        return new CoverageTransferListV1(account, now, [.. items], page.Length > PageSize);
     }
 
     public Task<ErrorOr<CoverageTransferV1>> ReadAsync(Guid account, Guid actor, Guid transfer, CancellationToken ct) =>
@@ -76,7 +85,8 @@ internal sealed partial class CoverageTransferStore
         Guid account,
         Guid actor,
         DateTimeOffset now,
-        CancellationToken ct)
+        CancellationToken ct,
+        (LiveOwner? Owner, string? Name)? viewer = null)
     {
         if (await ProposalAsync(transfer, now, ct) is not { } p
                 || (p.SourceAccountId != account
@@ -85,14 +95,22 @@ internal sealed partial class CoverageTransferStore
             return Errors.Coverage.TransferNotFound;
         }
 
-        var owner = await OwnerAsync(account, actor, ct);
-        var ownName = account == p.DestinationAccountId ? await db.Set<Intelibill.Licensing.Domain.Entities.BillingAccount>()
-            .AsNoTracking()
-            .Where(persistedRow => persistedRow.Id == account)
-            .Select(persistedRow => persistedRow.Name)
-            .SingleOrDefaultAsync(ct) : null;
+        var owner = viewer.HasValue ? viewer.Value.Owner : await OwnerAsync(account, actor, ct);
+        string? ownName = null;
+        if (account == p.DestinationAccountId)
+        {
+            ownName = viewer.HasValue ? viewer.Value.Name : await AccountNameAsync(account, ct);
+        }
+
         return Project(p, await ConsentsAsync(transfer, ct), account, owner, ownName);
     }
+
+    private Task<string?> AccountNameAsync(Guid account, CancellationToken ct) =>
+        db.Set<Intelibill.Licensing.Domain.Entities.BillingAccount>()
+            .AsNoTracking()
+            .Where(row => row.Id == account)
+            .Select(row => row.Name)
+            .SingleOrDefaultAsync(ct);
 
     private static CoverageTransferV1 Project(Proposal p, ConsentRow[] rows, Guid? viewerAccount, LiveOwner? viewer,
         string? destinationName)
