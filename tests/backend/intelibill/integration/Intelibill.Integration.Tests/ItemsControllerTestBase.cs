@@ -279,18 +279,19 @@ public abstract class ItemsControllerTestBase(PostgreSqlTestFixture fixture) : I
         var token = await RegisterAsync(client);
         var ownerToken = await CreateShopAsync(client, token);
 
-        var inStockName = $"Alpha In Stock {Guid.NewGuid():N}";
-        var inStockBarcode = $"CAT-1-{Guid.NewGuid():N}";
-        var reorderName = $"Bravo Reorder {Guid.NewGuid():N}";
-        var reorderBarcode = $"CAT-2-{Guid.NewGuid():N}";
-        var outOfStockName = $"Charlie Out {Guid.NewGuid():N}";
-        var outOfStockBarcode = $"CAT-3-{Guid.NewGuid():N}";
-        var inactiveName = $"Delta Inactive {Guid.NewGuid():N}";
-        var inactiveBarcode = $"CAT-4-{Guid.NewGuid():N}";
+        // Search spans all of these fields. Keep each search term unique within this shop's catalog.
+        const string inStockName = "Alpha In Stock";
+        const string inStockBarcode = "CAT-1";
+        const string reorderName = "Bravo Reorder";
+        const string reorderBarcode = "CAT-2";
+        const string outOfStockName = "Charlie Out";
+        const string outOfStockBarcode = "CAT-3";
+        const string inactiveName = "Delta Inactive";
+        const string inactiveBarcode = "CAT-4";
 
-        var inStockDescription = $"premium alpha desc {Guid.NewGuid():N}";
-        var reorderUom = "bx";
-        var outOfStockHsnCode = "1234";
+        const string inStockDescription = "premium alpha desc";
+        const string reorderUom = "bx";
+        const string outOfStockHsnCode = "1234";
 
         var inStockItemId = await AddItemAsync(
             client,
