@@ -17,6 +17,7 @@ internal static class ExternalLookupRegistration
         {
             var lookupOptions = sp.GetRequiredService<IOptions<ProductLookupOptions>>().Value;
             client.BaseAddress = new Uri(lookupOptions.BaseUrl);
+            client.Timeout = TimeSpan.FromSeconds(5);
         });
         services.AddScoped<IExternalProductLookupService, ExternalProductLookupService>();
 
@@ -24,6 +25,7 @@ internal static class ExternalLookupRegistration
         {
             var hsnOptions = sp.GetRequiredService<IOptions<HsnServiceOptions>>().Value;
             client.BaseAddress = new Uri(hsnOptions.BaseUrl);
+            client.Timeout = TimeSpan.FromSeconds(40);
             client.DefaultRequestHeaders.TryAddWithoutValidation("X-Api-Key", hsnOptions.ApiKey);
         })
         .ConfigurePrimaryHttpMessageHandler(sp =>

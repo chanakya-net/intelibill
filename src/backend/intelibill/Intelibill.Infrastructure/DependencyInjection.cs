@@ -55,6 +55,7 @@ public static class DependencyInjection
         AddDatabase(services, configuration);
         AddAuthOptions(services, configuration);
         AddRepositories(services, configuration);
+        services.AddHttpClient(TwilioSmsSender.HttpClientName, client => client.Timeout = TimeSpan.FromSeconds(10));
         AddAuthServices(services, configuration);
         AddExportServices(services);
         services.AddStorageAndExportJobs(configuration);
@@ -307,7 +308,6 @@ public static class DependencyInjection
         services.AddScoped<IdentitySmsOutbox>();
         services.AddScoped<IIdentitySmsOutbox>(sp => sp.GetRequiredService<IdentitySmsOutbox>());
         services.AddHostedService<IdentitySmsWorker>();
-        services.AddHttpClient(TwilioSmsSender.HttpClientName);
         services.AddScoped<ISmsSender>(sp =>
         {
             var phoneOptions = sp.GetRequiredService<IOptions<PhoneAuthOptions>>().Value;
