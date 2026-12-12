@@ -134,7 +134,7 @@ export class ProductCatalogSyncService {
         const lines = buffer.split('\n');
         buffer = lines.pop() ?? '';
 
-        this.applyCatalogLines(lines, accumulated, shopId);
+        this.applyCatalogLines(lines, accumulated);
       }
 
       // Process any remaining buffered content after stream ends
@@ -150,7 +150,7 @@ export class ProductCatalogSyncService {
     }
   }
 
-  private applyCatalogLines(lines: string[], accumulated: ProductCatalogEntry[], shopId: string): void {
+  private applyCatalogLines(lines: string[], accumulated: ProductCatalogEntry[]): void {
     for (const line of lines) {
       const trimmed = line.trim();
       if (!trimmed) continue;
@@ -161,7 +161,6 @@ export class ProductCatalogSyncService {
         // Progressive update every CHUNK_SIZE items
         if (accumulated.length % CHUNK_SIZE === 0) {
           this.catalogEntries.set([...accumulated]);
-          void this.catalogDb.saveCatalog(shopId, [...accumulated]);
         }
       } catch {
         // skip malformed lines
