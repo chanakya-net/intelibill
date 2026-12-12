@@ -593,11 +593,11 @@ assert(deployment_environments == ["dev"], "Application deployment must use only
 inputs = triggers(deploy).dig("workflow_dispatch", "inputs")
 assert(inputs.dig("action", "options") == %w[apply-dev-infrastructure deploy-dev-apps],
        "Manual actions cover Dev infrastructure and Dev app deployment")
-assert(inputs.dig("images_run_id", "type") == "string", "deploy-dev-apps must select a specific prior Build run")
+assert(!inputs.key?("images_run_id"), "deploy-dev-apps resolves the latest verified Build runs without a manual run ID")
 deployable_apps = %w[merchant_api merchant_web hsn_finder licensing_api provider_console]
 assert(deployable_apps.all? { |app| inputs.dig(app, "type") == "boolean" && inputs.dig(app, "default") == false },
        "Each Dev app must be its own unticked checkbox")
-assert(inputs.keys == %w[action images_run_id] + deployable_apps, "Manual inputs must be the action, the run and the apps")
+assert(inputs.keys == %w[action] + deployable_apps, "Manual inputs must be only the action and the apps")
 app_step = Array(deploy_jobs.dig("prepare_dev", "steps")).find { |step| step["id"] == "apps" }
 assert(!app_step.nil? && deployable_apps.all? { |app| app_step.dig("env").values.include?("${{ inputs.#{app} }}") } &&
        app_step.fetch("run").include?("Tick at least one app"),
@@ -614,20 +614,20 @@ assert(deploy_jobs.to_s.include?("GHCR_PUBLIC"), "public-package deployment gate
 
 prepare = deploy_jobs.fetch("prepare_dev")
 assert(prepare.dig("permissions", "actions") == "read", "Read Actions artifacts with a scoped job token")
-assert(commands(prepare).include?("verify-run publish-run.json"), "Validate the source run before downloading")
+assert(commands(prepare).include?("resolve-dev-release.sh"), "Resolve latest verified Build images via the tested helper")
+resolver_script = File.read(File.join(root, ".github/scripts/resolve-dev-release.sh"))
+assert(resolver_script.include?("verify-run") && resolver_script.include?("available"),
+       "Release resolver must validate every source Build run and manifest")
 assert(commands(prepare).include?("docker pull --platform linux/amd64"), "Check anonymous pulls before approvals")
 review = prepare.fetch("steps").find { |step| step["id"] == "review" }
 image_check = prepare.fetch("steps").find { |step| step["id"] == "images" }
-assert(image_check.dig("env", "PUBLISH_COMMIT") == "${{ steps.publish.outputs.commit }}",
-       "Match manifest images to the verified Build commit")
-assert(review.fetch("if") == "steps.publish.outputs.commit != github.sha" &&
-       review.dig("env", "PUBLISH_COMMIT") == image_check.dig("env", "PUBLISH_COMMIT") &&
-       review.fetch("run").include?("review-dev-build-commit.sh") &&
+assert(!review.nil? && !image_check.nil? &&
+       review.fetch("run").include?("review-dev-release.sh") &&
        prepare.fetch("steps").index(image_check) < prepare.fetch("steps").index(review),
-       "Request confirmation for different commits after image checks")
+       "Verify Dev approval gate and write release summary after image checks")
 assert(prepare.dig("outputs", "review_name") == "${{ steps.review.outputs.name }}" &&
        deploy_jobs.dig("dev", "name").include?("needs.prepare_dev.outputs.review_name"),
-       "Show the commit confirmation on the protected Dev job")
+       "Show the release review title on the protected Dev job")
 dev_commands = commands(deploy_jobs.fetch("dev"))
 assert(dev_commands.include?("needs.prepare_dev.outputs.images"), "Deploy the verified immutable digests")
 assert(dev_commands.include?("deploy-dev-release.sh"), "Use the tested Dev deploy helper")

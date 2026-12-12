@@ -38,10 +38,10 @@ See `.github/workflows/infra-plan.yml`, `deploy-dev.yml`, `build.yml`, and `oidc
 
 1. Merge to `main` (or trigger **Build** manually for the first release) so **Build** publishes changed stacks and records digests.
 2. If infrastructure changed, run **Infra and App Deployment** (`apply-dev-infrastructure`) and approve **dev-infra**. The run aborts if an app's latest revision is not ready or its image changes between plan and apply.
-3. Run **Infra and App Deployment** (`deploy-dev-apps`) with a successful `main` Build `images_run_id` and tick the apps to deploy (`GHCR_PUBLIC=true` with selected GHCR packages public):
-   - A build contains only stacks it changed; unticked apps keep their current image, so deploy an API and its web app together when a change spans both.
+3. Run **Infra and App Deployment** (`deploy-dev-apps`) and tick the apps to deploy (`GHCR_PUBLIC=true` with selected GHCR packages public):
+   - Each ticked app automatically resolves its latest verified image digest from successful `main` **Build** runs (even if an unchanged stack came from an earlier Build); unticked apps keep their current image, so deploy an API and its web app together when a change spans both.
    - Ticking an API runs its migrations and runtime-grant checks first. Failed rollouts attempt image rollback, but migrations never roll back.
-   - If the build commit differs from the workflow commit, a **dev** reviewer must confirm the linked diff.
+   - The `dev` environment always requires reviewer approval; the job summary lists each resolved digest, source Build run, and commit diff before you approve **dev**.
 
 Public smoke checks do not sign in; exercise sign-in, mail, and signed API-to-API calls manually when touched.
 
