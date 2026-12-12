@@ -29,7 +29,32 @@ public class SerilogRequestLoggingTests
         Assert.Equal(LogEventLevel.Error, level);
     }
 
-    private static LogEventLevel LevelFor(HttpContext context, Exception exception)
+    [Theory]
+    [InlineData("/health/live", 200, LogEventLevel.Debug)]
+    [InlineData("/health/ready", 200, LogEventLevel.Debug)]
+    [InlineData("/health/ready", 307, LogEventLevel.Information)]
+    [InlineData("/health/unknown", 404, LogEventLevel.Warning)]
+    [InlineData("/health/ready", 503, LogEventLevel.Error)]
+    [InlineData("/healthcare", 200, LogEventLevel.Information)]
+    public void OnlySuccessfulHealthChecksAreDemoted(string path, int status, LogEventLevel expected)
+    {
+        var context = new DefaultHttpContext();
+        context.Request.Path = path;
+        context.Response.StatusCode = status;
+
+        Assert.Equal(expected, LevelFor(context, null));
+    }
+
+    [Fact]
+    public void ProbeFailureWithDefaultStatusIsAnError()
+    {
+        var context = new DefaultHttpContext();
+        context.Request.Path = "/health/ready";
+
+        Assert.Equal(LogEventLevel.Error, LevelFor(context, new InvalidOperationException()));
+    }
+
+    private static LogEventLevel LevelFor(HttpContext context, Exception? exception)
     {
         var options = new RequestLoggingOptions();
         SerilogExtensions.RequestLoggingOptions(options);

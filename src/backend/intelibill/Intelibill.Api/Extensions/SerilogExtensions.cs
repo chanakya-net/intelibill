@@ -37,6 +37,7 @@ public static class SerilogExtensions
                 .MinimumLevel.Override("Microsoft", LogEventLevel.Warning)
                 .MinimumLevel.Override("Microsoft.AspNetCore", LogEventLevel.Warning)
                 .MinimumLevel.Override("Wolverine", LogEventLevel.Warning)
+                .Filter.ByExcluding(IsProbeCommand)
                 .Enrich.FromLogContext()
                 .Enrich.WithMachineName()
                 .Enrich.WithEnvironmentName()
@@ -81,6 +82,17 @@ public static class SerilogExtensions
     }
 #pragma warning restore CA1062
 
+    // Readiness checks execute database commands before the request status is known.
+    // Keep failures and warnings, and let request logging report the final status.
+    private static bool IsProbeCommand(LogEvent logEvent) =>
+        logEvent.Level == LogEventLevel.Information
+        && logEvent.Exception is null
+        && logEvent.Properties.TryGetValue("SourceContext", out var source)
+        && source is ScalarValue { Value: "Npgsql.Command" }
+        && logEvent.Properties.TryGetValue("RequestPath", out var path)
+        && path is ScalarValue { Value: string requestPath }
+        && new PathString(requestPath).StartsWithSegments("/health");
+
     /// <summary>
     /// Pre-configured <see cref="RequestLoggingOptions"/> action for
     /// <c>app.UseSerilogRequestLogging(SerilogExtensions.RequestLoggingOptions)</c>.
@@ -105,7 +117,9 @@ public static class SerilogExtensions
                 return LogEventLevel.Warning;
             }
 
-            return LogEventLevel.Information;
+            return ctx.Response.StatusCode == StatusCodes.Status200OK && ctx.Request.Path.StartsWithSegments("/health")
+                ? LogEventLevel.Debug
+                : LogEventLevel.Information;
         };
 
         options.EnrichDiagnosticContext = static (diagCtx, httpCtx) =>

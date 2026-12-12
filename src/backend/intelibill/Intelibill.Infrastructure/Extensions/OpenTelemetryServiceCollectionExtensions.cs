@@ -69,7 +69,8 @@ public static class OpenTelemetryServiceCollectionExtensions
                     ["deployment.environment"] = newRelic.Environment
                 }))
             .WithTracing(builder => builder
-                .AddAspNetCoreInstrumentation()
+                .AddAspNetCoreInstrumentation(options =>
+                    options.Filter = static context => !context.Request.Path.StartsWithSegments("/health"))
                 .AddHttpClientInstrumentation(
                     options => options.FilterHttpRequestMessage = request => !ContainsIdentitySecret(request.RequestUri))
                 .AddEntityFrameworkCoreInstrumentation()
