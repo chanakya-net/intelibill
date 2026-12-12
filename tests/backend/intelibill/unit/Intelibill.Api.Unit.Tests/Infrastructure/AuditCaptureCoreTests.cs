@@ -30,6 +30,46 @@ public sealed class AuditCaptureCoreTests
     private static readonly Guid UserId = Guid.Parse("33333333-3333-3333-3333-333333333333");
 
     [Fact]
+    public async Task Save_ScansOnceAndPersistsTrackedEditsAndAuditFieldsTogether()
+    {
+        await using var context = CreateHarness().Context;
+        var first = Item.Create(ShopA, "Rice", "Aged", "kg", "BAR-001", true, UserId, "1006", 5m);
+        var second = Item.Create(ShopA, "Grain", "Aged", "kg", "BAR-002", true, UserId, "1006", 5m);
+        context.Items.AddRange(first, second);
+        await context.SaveChangesAsync();
+
+        first.Update("Premium rice", "Aged", "BAR-001", true, UserId, "1006", 5m, false);
+        second.Update("Premium grain", "Aged", "BAR-002", true, UserId, "1006", 5m, false);
+        var scans = 0;
+        context.ChangeTracker.DetectingAllChanges += (_, _) => scans++;
+        await context.SaveChangesAsync();
+
+        Assert.Equal(1, scans);
+        Assert.True(context.ChangeTracker.AutoDetectChangesEnabled);
+        var saved = await context.Items.AsNoTracking().OrderBy(item => item.Name).ToListAsync();
+        Assert.Equal(["Premium grain", "Premium rice"], saved.Select(item => item.Name));
+        Assert.NotNull(saved[0].UpdatedAt);
+        Assert.Equal(saved[0].UpdatedAt, saved[1].UpdatedAt);
+        var events = await context.AuditOutboxEntries.AsNoTracking().ToListAsync();
+        Assert.Equal(2, events.Count(row => row.Payload.Contains(AuditActions.ItemUpdated, StringComparison.Ordinal)));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task FailedSave_RestoresCallersChangeDetectionSetting(bool enabled)
+    {
+        await using var context = CreateHarness(extraInterceptor: new FailOnceInterceptor()).Context;
+        context.ChangeTracker.AutoDetectChangesEnabled = enabled;
+
+        await Assert.ThrowsAsync<DbUpdateException>(() => context.SaveChangesAsync());
+
+        Assert.Equal(enabled, context.ChangeTracker.AutoDetectChangesEnabled);
+        await context.SaveChangesAsync();
+        Assert.Equal(enabled, context.ChangeTracker.AutoDetectChangesEnabled);
+    }
+
+    [Fact]
     public async Task GenericChangeCapture_RecordsOriginalVsCurrentDiffsAndSkipsNoOpUpdate()
     {
         var harness = CreateHarness();
