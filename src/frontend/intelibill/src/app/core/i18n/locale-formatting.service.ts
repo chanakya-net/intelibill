@@ -2,6 +2,8 @@ import { Injectable, inject } from '@angular/core';
 
 import { LocalizationService } from './localization.service';
 
+// Bound the number of time zone variants retained across shop changes.
+const MAX_DATE_FORMATTERS = 32;
 const MISSING = '—';
 const DATE_ONLY = /^(\d{4})-(\d{2})-(\d{2})$/;
 const INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/;
@@ -10,19 +12,33 @@ const INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d
 export class LocaleFormattingService {
   private readonly localization = inject(LocalizationService);
 
+  private readonly currencies = new Map<string, Intl.NumberFormat>();
+  private readonly dates = new Map<string, Intl.DateTimeFormat>();
+
   formatMoney(value: number | null | undefined): string {
     if (typeof value !== 'number' || !Number.isFinite(value)) return MISSING;
-    return new Intl.NumberFormat(this.localization.currentLanguage(), {
-      style: 'currency',
-      currency: 'INR',
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    }).format(value);
+    const language = this.localization.currentLanguage();
+    let formatter = this.currencies.get(language);
+    if (!formatter) {
+      formatter = new Intl.NumberFormat(language, {
+        style: 'currency',
+        currency: 'INR',
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      });
+      this.currencies.set(language, formatter);
+    }
+    return formatter.format(value);
   }
 
   formatBusinessDate(value: string | null | undefined): string {
+    const date = this.parseBusinessDate(value);
+    return date ? this.dateFormatter('UTC').format(date) : MISSING;
+  }
+
+  private parseBusinessDate(value: string | null | undefined): Date | null {
     const parts = typeof value === 'string' ? DATE_ONLY.exec(value) : null;
-    if (!parts) return MISSING;
+    if (!parts) return null;
     const year = Number(parts[1]);
     const month = Number(parts[2]);
     const day = Number(parts[3]);
@@ -34,12 +50,21 @@ export class LocaleFormattingService {
       date.getUTCMonth() !== month - 1 ||
       date.getUTCDate() !== day
     ) {
-      return MISSING;
+      return null;
     }
-    return new Intl.DateTimeFormat(this.localization.currentLanguage(), {
-      dateStyle: 'medium',
-      timeZone: 'UTC',
-    }).format(date);
+    return date;
+  }
+
+  private dateFormatter(timeZone: string, timeStyle?: 'short' | 'medium'): Intl.DateTimeFormat {
+    const language = this.localization.currentLanguage();
+    const key = `${language}:${timeStyle ?? 'date'}:${timeZone}`;
+    let formatter = this.dates.get(key);
+    if (!formatter) {
+      formatter = new Intl.DateTimeFormat(language, { dateStyle: 'medium', timeStyle, timeZone });
+      if (this.dates.size >= MAX_DATE_FORMATTERS) this.dates.clear();
+      this.dates.set(key, formatter);
+    }
+    return formatter;
   }
 
   formatInstant(value: string | null | undefined, timeZone = 'Asia/Kolkata'): string {
@@ -64,17 +89,13 @@ export class LocaleFormattingService {
       !value ||
       typeof value !== 'string' ||
       !INSTANT.test(value) ||
-      this.formatBusinessDate(value.slice(0, 10)) === MISSING
+      !this.parseBusinessDate(value.slice(0, 10))
     )
       return MISSING;
     const date = new Date(value);
     if (!Number.isFinite(date.getTime())) return MISSING;
     try {
-      const formatted = new Intl.DateTimeFormat(this.localization.currentLanguage(), {
-        dateStyle: 'medium',
-        timeStyle,
-        timeZone,
-      }).format(date);
+      const formatted = this.dateFormatter(timeZone, timeStyle).format(date);
       return appendIst ? `${formatted} IST` : formatted;
     } catch (error) {
       if (error instanceof RangeError) return MISSING;

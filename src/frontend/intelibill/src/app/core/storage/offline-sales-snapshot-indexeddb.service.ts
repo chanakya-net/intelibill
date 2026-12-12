@@ -37,6 +37,11 @@ export type {
   OfflineSellableServiceSnapshot,
 } from '../../features/sales/utils/offline-sales-snapshot.schema';
 
+function snapshotRange(snapshotId: string): IDBKeyRange {
+  // The exclusive successor of the "::" prefix includes every possible entity ID suffix.
+  return IDBKeyRange.bound(`${snapshotId}::`, `${snapshotId}:;`, false, true);
+}
+
 @Injectable({ providedIn: 'root' })
 export class OfflineSalesSnapshotIndexedDbService {
   async beginAttempt(metadata: OfflineSalesSnapshotMetadata, requireNew = false): Promise<void> {
@@ -131,7 +136,7 @@ export class OfflineSalesSnapshotIndexedDbService {
     if (attempt.schemaVersion === 4) {
       const rows = await new Promise<OfflineSalesSnapshotScopedRecord<OfflineSellableBatchSnapshot>[]>((resolve, reject) => {
         const tx = database.transaction(OFFLINE_SALES_SNAPSHOT_BATCHES_STORE, 'readonly');
-        const r = tx.objectStore(OFFLINE_SALES_SNAPSHOT_BATCHES_STORE).getAll();
+        const r = tx.objectStore(OFFLINE_SALES_SNAPSHOT_BATCHES_STORE).getAll(snapshotRange(snapshotId));
         r.onsuccess = () => resolve(r.result);
         r.onerror = () => reject(r.error);
       });
@@ -355,7 +360,7 @@ export class OfflineSalesSnapshotIndexedDbService {
     const database = await this.openDatabase();
     const all = await new Promise<OfflineSalesSnapshotScopedRecord<T>[]>((resolve, reject) => {
       const transaction = database.transaction(storeName, 'readonly');
-      const request = transaction.objectStore(storeName).getAll();
+      const request = transaction.objectStore(storeName).getAll(snapshotRange(usableSnapshotId));
       request.onsuccess = () => resolve((request.result as OfflineSalesSnapshotScopedRecord<T>[]) ?? []);
       request.onerror = () => reject(request.error);
     });

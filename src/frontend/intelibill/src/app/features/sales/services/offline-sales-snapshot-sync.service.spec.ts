@@ -1,4 +1,5 @@
 /* eslint-disable max-lines -- Splitting the suite changes Vitest module isolation and test execution order. */
+import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { OfflineSalesSnapshotIndexedDbService } from '../../../core/storage/offline-sales-snapshot-indexeddb.service';
@@ -27,7 +28,8 @@ describe('OfflineSalesSnapshotSyncService', () => {
       } as unknown as SyncDependencies[2]
     );
 
-    stubIndexedDb();
+    vi.stubGlobal('indexedDB', new IDBFactory());
+    vi.stubGlobal('IDBKeyRange', IDBKeyRange);
   });
 
   afterEach(() => {
@@ -544,98 +546,5 @@ describe('OfflineSalesSnapshotSyncService', () => {
     const fetchSpy = vi.fn(async () => ({ ok: true, body: stream }));
     vi.stubGlobal('fetch', fetchSpy as unknown as typeof fetch);
     return fetchSpy;
-  }
-
-  function stubIndexedDb(): void {
-    const stores = new Map<string, Map<string, unknown>>();
-
-    function getStore(storeName: string): Map<string, unknown> {
-      const existing = stores.get(storeName);
-      if (existing)
-        return existing;
-      const created = new Map<string, unknown>();
-      stores.set(storeName, created);
-      return created;
-    }
-
-    function createRequest<T>(resolveValue: () => T) {
-      const request = {
-        result: undefined as T | undefined,
-        error: null as unknown,
-        onsuccess: null as null | (() => void),
-        onerror: null as null | (() => void),
-      };
-
-      queueMicrotask(() => {
-        try {
-          request.result = resolveValue();
-          request.onsuccess?.();
-        } catch (error) {
-          request.error = error;
-          request.onerror?.();
-        }
-      });
-
-      return request;
-    }
-
-    const database = {
-      objectStoreNames: {
-        contains: vi.fn((name: string) => stores.has(name)),
-      },
-      createObjectStore: vi.fn((name: string) => {
-        getStore(name);
-        return undefined;
-      }),
-      // eslint-disable-next-line @typescript-eslint/no-unused-vars -- Keep the mock call signature and arity.
-      transaction: vi.fn((storeNameOrNames: string | string[], _mode: IDBTransactionMode) => {
-        const names = Array.isArray(storeNameOrNames) ? storeNameOrNames : [storeNameOrNames];
-        const transaction = {
-          error: null as unknown,
-          oncomplete: null as null | (() => void),
-          onerror: null as null | (() => void),
-          objectStore: (storeName: string) => {
-            if (!names.includes(storeName))
-              throw new Error('Store not in transaction.');
-            const store = getStore(storeName);
-            return {
-              get: (key: string) => createRequest(() => store.get(key)),
-              getAll: () => createRequest(() => [...store.values()]),
-              put: (value: { snapshotId?: string; shopId?: string; key?: string }) =>
-                createRequest(() => {
-                  const keyValue = value.key ?? value.snapshotId ?? value.shopId;
-                  if (!keyValue)
-                    throw new Error('Missing key.');
-                  store.set(keyValue, value);
-                  return value;
-                }),
-            };
-          },
-        };
-
-        queueMicrotask(() => transaction.oncomplete?.());
-        return transaction;
-      }),
-    };
-
-    installDatabase(database);
-  }
-
-  function installDatabase(database: unknown) {
-    const openRequest = {
-      result: database as unknown as IDBDatabase,
-      error: null,
-      onupgradeneeded: null as null | (() => void),
-      onsuccess: null as null | (() => void),
-      onerror: null as null | (() => void),
-    };
-
-    vi.stubGlobal('indexedDB', {
-      open: vi.fn(() => {
-        queueMicrotask(() => openRequest.onupgradeneeded?.());
-        queueMicrotask(() => openRequest.onsuccess?.());
-        return openRequest;
-      }),
-    });
   }
 });

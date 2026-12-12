@@ -64,14 +64,22 @@ internal sealed class ProfitLossExportStreamingProducer(
             cancellationToken);
 
         var dataset = BuildDataset(shop, user, report, parameters.Format, clock.GetUtcNow());
-        await excelRenderer.WriteToStreamAsync(dataset, destination, cancellationToken);
+        await excelRenderer.WriteToStreamAsync(
+            dataset.Metadata,
+            dataset.Summary,
+            dataset.Rows,
+            destination,
+            cancellationToken);
 
         var fileName = ProfitLossExcelExportRenderer.BuildFileName(dataset.Metadata);
         var contentType = fileNameBuilder.GetContentType("xlsx");
         return new ExportJobProducedArtifact(fileName, contentType);
     }
 
-    private static ProfitLossExportDatasetDto BuildDataset(
+    private static (
+        ProfitLossExportMetadataDto Metadata,
+        ProfitLossExportSummaryDto Summary,
+        IAsyncEnumerable<ProfitLossExportRowDto> Rows) BuildDataset(
         Shop shop,
         User user,
         ProfitLossReportBuildResult report,
@@ -103,7 +111,7 @@ internal sealed class ProfitLossExportStreamingProducer(
             report.Summary.CancellationCount);
 
         var rows = report.Items
-            .Select(row => new ProfitLossExportRowDto(
+            .Select(static row => new ProfitLossExportRowDto(
                 row.ReferenceNumber,
                 row.OccurredAt,
                 row.RowType,
@@ -117,9 +125,9 @@ internal sealed class ProfitLossExportStreamingProducer(
                 row.MarginPercent,
                 row.Economics,
                 row.IsReversal))
-            .ToList();
+            .ToAsyncEnumerable();
 
-        return new ProfitLossExportDatasetDto(metadata, summary, rows);
+        return (metadata, summary, rows);
     }
 
     private static ErrorOr<ProfitLossJobParameters> ParseParameters(string parametersJson)
