@@ -98,6 +98,9 @@ file static class LookupStartup
 
             pipelineBuilder.AddRetry(new RetryStrategyOptions
             {
+                // SDK network timeouts can surface as cancellation even while the caller is still waiting.
+                ShouldHandle = args => ValueTask.FromResult(
+                    args.Outcome.Exception is not null && !args.Context.CancellationToken.IsCancellationRequested),
                 MaxRetryAttempts = 2,
                 BackoffType = DelayBackoffType.Exponential,
                 OnRetry = args =>
