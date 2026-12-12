@@ -34,6 +34,7 @@ internal sealed class DiscountRuleRepository(ApplicationDbContext context)
         DateTimeOffset now,
         CancellationToken cancellationToken = default) =>
         await DbSet
+            .AsNoTracking()
             .Where(r => r.ShopId == shopId
                 && r.IsActive
                 && (r.StartsAt == null || r.StartsAt <= now)

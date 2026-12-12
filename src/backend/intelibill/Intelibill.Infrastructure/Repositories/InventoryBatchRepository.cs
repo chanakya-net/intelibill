@@ -170,6 +170,7 @@ internal sealed class InventoryBatchRepository(ApplicationDbContext context)
     {
         var normalizedSearchTerm = barcode.Trim();
         return await DbSet
+            .AsNoTracking()
             .Include(b => b.Item)
             .Where(b => b.ShopId == shopId
                 && (b.Item.Barcode == normalizedSearchTerm || EF.Functions.ILike(b.Item.Name, $"%{normalizedSearchTerm}%"))
@@ -187,6 +188,7 @@ internal sealed class InventoryBatchRepository(ApplicationDbContext context)
     {
         var normalizedSearchTerm = searchTerm.Trim();
         return await DbSet
+            .AsNoTracking()
             .Include(b => b.Item)
             .Where(b => b.ShopId == shopId
                 && (EF.Functions.ILike(b.Item.Name, $"%{normalizedSearchTerm}%")
@@ -212,6 +214,7 @@ internal sealed class InventoryBatchRepository(ApplicationDbContext context)
         var prefixPattern = $"{escapedTerm}%";
 
         return await DbSet
+            .AsNoTracking()
             .Include(b => b.Item)
             .Where(b => b.ShopId == shopId
                 && (EF.Functions.ILike(b.Item.Name, containsPattern, "\\")

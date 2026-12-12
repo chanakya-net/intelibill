@@ -211,6 +211,7 @@ internal sealed partial class SaleRepository : RepositoryBase<Sale>, ISaleReposi
         DateOnly endDate,
         CancellationToken cancellationToken = default) =>
         await DbSet
+            .AsNoTracking()
             .Include(s => s.Items)
             .Where(s => s.ShopId == shopId
                 && s.BusinessDate >= startDate

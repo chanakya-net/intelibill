@@ -124,6 +124,7 @@ public sealed class ExpenseRepository(ApplicationDbContext context) : IExpenseRe
         DateOnly endDate,
         CancellationToken cancellationToken = default) =>
         await context.Expenses
+            .AsNoTracking()
             .Where(e => e.ShopId == shopId && e.ExpenseDate >= startDate && e.ExpenseDate <= endDate && !e.IsVoided)
             .ToListAsync(cancellationToken);
 
