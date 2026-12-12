@@ -143,7 +143,6 @@ internal sealed class PooledMerchantHost : WebApplicationFactory<Program>
     private readonly SwappableClock _clock = new();
 
     private volatile bool _runtimeIdentityOutsideRequests;
-    private TillOptionsSnapshot? _initialTillOptions;
     private SaleCancellationSnapshot? _initialCancellationOptions;
 
     public PooledMerchantHost()
@@ -171,14 +170,6 @@ internal sealed class PooledMerchantHost : WebApplicationFactory<Program>
 
     public void ResetAndUnbind()
     {
-        if (_initialTillOptions is { } till)
-        {
-            var current = Services.GetRequiredService<IOptions<TillSessionOptions>>().Value;
-            current.Enabled = till.Enabled;
-            current.AllowedShopIds = [.. till.AllowedShopIds];
-            current.MixedTenderEnabled = till.MixedTenderEnabled;
-        }
-
         if (_initialCancellationOptions is { } cancellation)
         {
             var monitored = Services.GetRequiredService<IOptionsMonitor<SaleCancellationOptions>>().CurrentValue;
@@ -221,13 +212,10 @@ internal sealed class PooledMerchantHost : WebApplicationFactory<Program>
 
     private void EnsureSnapshotsCaptured()
     {
-        if (_initialTillOptions is not null)
+        if (_initialCancellationOptions is not null)
         {
             return;
         }
-
-        var till = Services.GetRequiredService<IOptions<TillSessionOptions>>().Value;
-        _initialTillOptions = new TillOptionsSnapshot(till.Enabled, [.. till.AllowedShopIds], till.MixedTenderEnabled);
 
         var cancellation = Services.GetRequiredService<IOptionsMonitor<SaleCancellationOptions>>().CurrentValue;
         _initialCancellationOptions = new SaleCancellationSnapshot(cancellation.Enabled, [.. cancellation.AllowedShopIds]);
@@ -267,8 +255,6 @@ internal sealed class PooledMerchantHost : WebApplicationFactory<Program>
             }
         });
     }
-
-    private sealed record TillOptionsSnapshot(bool Enabled, Guid[] AllowedShopIds, bool MixedTenderEnabled);
 
     private sealed record SaleCancellationSnapshot(bool Enabled, Guid[] AllowedShopIds);
 

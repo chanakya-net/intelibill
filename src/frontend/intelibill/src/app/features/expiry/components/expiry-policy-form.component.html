@@ -10,13 +10,10 @@
     </div>
   </details>
 } @else {
-  <section class="ib-panel policy-card" aria-labelledby="expiry-policy-title">
-    <header class="policy-header">
-      <h3 id="expiry-policy-title" class="ib-panel__title">{{ 'expiry.policyTitle' | transloco }}</h3>
-      <ng-container [ngTemplateOutlet]="policyMeta" />
-    </header>
+  <div class="policy-card grid gap-4">
+    <ng-container [ngTemplateOutlet]="policyMeta" />
     <ng-container [ngTemplateOutlet]="policyBody" />
-  </section>
+  </div>
 }
 
 <ng-template #policyMeta>

@@ -1440,6 +1440,7 @@
         "tax": "GST & Invoicing",
         "bank": "Bank Account",
         "operations": "Tills & Expiry",
+        "accounting": "Accounting & Export",
         "offlineTeam": "Offline & Team"
       },
       "sections": {
@@ -1449,6 +1450,7 @@
         "logoDescription": "Displayed on printed bills and customer invoices.",
         "bankDescription": "Optional bank details printed on tax invoices for bank transfers.",
         "tillsDescription": "Shift-based cash counting and till reconciliation.",
+        "purchaseDescription": "Choose how to settle supplier balances and record inventory cost.",
         "expiryDescription": "Control how near-expiry and expired batches behave at checkout.",
         "teamDescription": "Review people and roles with access to this shop.",
         "tallyTitle": "TallyPrime Export",

@@ -137,7 +137,7 @@ public sealed partial class OfflinePermitIssuanceLicensingTests
         await db.Database.ExecuteSqlAsync($"UPDATE auth_sessions SET scope_version = scope_version - 2 WHERE id = {actor.Session}", Ct);
 
         // Till sessions switched on: an open drawer for today's business date is required.
-        var overdueTill = await OpenTillAsync(host, actor, daysAgo: 1);
+        var overdueTill = await OpenTillAsync(actor, daysAgo: 1);
         await RefusedAsync(actor.Shop, "OfflinePermit.TillRequired", () => IssueAsync(host, actor, grant, done));
         await RefusedAsync(actor.Shop, "OfflinePermit.TillRequired", () => IssueAsync(host, actor, grant, done, overdueTill));
         await RefusedAsync(actor.Shop, "OfflinePermit.TillRequired", () => IssueAsync(host, actor, grant, done, Guid.NewGuid()));

@@ -5,7 +5,6 @@ namespace Intelibill.Application.Features.Tills;
 
 public interface ITillSessionPolicy
 {
-    bool IsAvailable(Guid shopId);
     Task<bool> IsEnabledAsync(Guid shopId, CancellationToken ct = default);
     bool MixedTenderEnabled { get; }
     Task<ErrorOr<Success>> AuthorizeAsync(

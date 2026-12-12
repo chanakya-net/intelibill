@@ -1,9 +1,6 @@
 using Intelibill.Application.Common.Licensing.Offline;
 using Intelibill.Domain.Entities;
-using Intelibill.Infrastructure.Options;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Options;
 using static Intelibill.Application.Common.Licensing.Offline.OfflineLicencePermitPolicy;
 
 namespace Intelibill.Integration.Tests;
@@ -128,7 +125,7 @@ public sealed partial class OfflinePermitIssuanceLicensingTests
         var actor = await OpenShopAsync(client, verified, verified.AddDays(30));
 
         _clock.Now = verified.AddHours(1);
-        var otherShopTill = await OpenTillAsync(host, other);
+        var otherShopTill = await OpenTillAsync(other);
         var (lease, captured) = await ReserveAsync(host, actor);
         var grant = Issued(captured).GrantId;
         var done = await SnapshotAsync(host, actor, grant, lease);
@@ -163,7 +160,7 @@ public sealed partial class OfflinePermitIssuanceLicensingTests
         }
 
         _clock.Now = reserveAt;
-        var till = cap == TillDayEnd ? await OpenTillAsync(host, actor) : (Guid?)null;
+        var till = cap == TillDayEnd ? await OpenTillAsync(actor) : (Guid?)null;
         var (lease, captured) = await ReserveAsync(host, actor, leaseExpiresAt: cap switch
         {
             LeaseExpiry => reserveAt.AddHours(3),
@@ -200,12 +197,8 @@ public sealed partial class OfflinePermitIssuanceLicensingTests
     }
 
     /// <summary>Switches till sessions on for the shop and opens the owner's drawer for the clock's business day.</summary>
-    private async Task<Guid> OpenTillAsync(ApiWebApplicationFactory host, Actor actor, int daysAgo = 0)
+    private async Task<Guid> OpenTillAsync(Actor actor, int daysAgo = 0)
     {
-        var rollout = host.Services.GetRequiredService<IOptions<TillSessionOptions>>().Value;
-        rollout.Enabled = true;
-        rollout.AllowedShopIds = [.. rollout.AllowedShopIds, actor.Shop];
-
         await using var db = Open(Migrator);
         if (await db.Set<ShopTillSetting>().AnyAsync(x => x.ShopId == actor.Shop, Ct))
         {

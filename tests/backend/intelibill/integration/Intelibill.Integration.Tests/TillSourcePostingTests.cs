@@ -8,11 +8,9 @@ using static Intelibill.Integration.Tests.TillTestContext;
 using Intelibill.Domain.Entities;
 using Intelibill.Domain.Enums;
 using Intelibill.Infrastructure.Data;
-using Intelibill.Infrastructure.Options;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Options;
 using Npgsql;
 
 namespace Intelibill.Integration.Tests;
@@ -55,8 +53,6 @@ public sealed class TillSourcePostingTests(PostgreSqlTestFixture fixture)
         await factory.InitializeAsync();
         using var client = await OpenShopAsync(factory);
         var (shop, service, _) = await SeedSaleAsync(factory, client);
-        factory.Services.GetRequiredService<IOptions<TillSessionOptions>>().Value.Enabled = true;
-        factory.Services.GetRequiredService<IOptions<TillSessionOptions>>().Value.AllowedShopIds = [shop];
         await OptInAsync(factory.MigratorConnectionString, shop);
         using var response = await client.PostAsJsonAsync("/api/sales", Request(service));
         Assert.Contains("Till.SessionRequired", await response.Content.ReadAsStringAsync(), StringComparison.Ordinal);
@@ -156,7 +152,7 @@ public sealed class TillSourcePostingTests(PostgreSqlTestFixture fixture)
             await setup.App.Lifecycle.CloseAsync(
                 new(setup.Shop, setup.Actor, current.Id, 1300m, null, current.Version, "closed"),
                 default));
-        setup.Factory.Services.GetRequiredService<IOptions<TillSessionOptions>>().Value.Enabled = false;
+        await TillTestContext.SetTrackingAsync(setup.Factory.MigratorConnectionString, setup.Shop, false);
         using var replay = await setup.Client.PostAsJsonAsync("/api/sales", request);
         Assert.Equal(HttpStatusCode.Created, replay.StatusCode);
         var recovered = await replay.Content.ReadFromJsonAsync<JsonElement>();
@@ -175,7 +171,7 @@ public sealed class TillSourcePostingTests(PostgreSqlTestFixture fixture)
     public async Task ExplicitTenderWithoutTill_DisabledRefusesRatherThanDroppingEvidence()
     {
         await using var setup = await ArrangeAsync();
-        setup.Factory.Services.GetRequiredService<IOptions<TillSessionOptions>>().Value.Enabled = false;
+        await TillTestContext.SetTrackingAsync(setup.Factory.MigratorConnectionString, setup.Shop, false);
         var request = setup.Request();
         request.Remove("till");
         using var refused = await setup.Client.PostAsJsonAsync("/api/sales", request);
@@ -230,7 +226,6 @@ public sealed class TillSourcePostingTests(PostgreSqlTestFixture fixture)
         await using var setup = await ArrangeAsync();
         await using var blocker = new TillTestContext(
             setup.Factory.MigratorConnectionString,
-            setup.Shop,
             new TillTestClock { Now = DateTimeOffset.UtcNow });
         await using var tx = await blocker.Db.Database.BeginTransactionAsync();
         Success(await blocker.Periods.AuthorizeForWriteAsync(setup.Shop, setup.Session.BusinessDate));
@@ -272,7 +267,6 @@ public sealed class TillSourcePostingTests(PostgreSqlTestFixture fixture)
         var (foreignShop, foreignOwner, _, _) = await SeedAsync(setup.Factory.MigratorConnectionString);
         await using var foreign = new TillTestContext(
             setup.Factory.MigratorConnectionString,
-            foreignShop,
             new TillTestClock { Now = DateTimeOffset.UtcNow });
         var foreignSession = await foreign.OpenAsync(foreignShop, foreignOwner, (await foreign.CreateAsync(foreignShop, foreignOwner)).Id);
         var fk = await Assert.ThrowsAsync<PostgresException>(
@@ -312,11 +306,8 @@ public sealed class TillSourcePostingTests(PostgreSqlTestFixture fixture)
         await factory.InitializeAsync();
         var client = await OpenShopAsync(factory);
         var (shop, service, actor) = await SeedSaleAsync(factory, client);
-        var options = factory.Services.GetRequiredService<IOptions<TillSessionOptions>>().Value;
-        options.Enabled = true;
-        options.AllowedShopIds = [shop];
         await OptInAsync(factory.MigratorConnectionString, shop);
-        var app = new TillTestContext(factory.MigratorConnectionString, shop, new TillTestClock { Now = DateTimeOffset.UtcNow });
+        var app = new TillTestContext(factory.MigratorConnectionString, new TillTestClock { Now = DateTimeOffset.UtcNow });
         var session = await app.OpenAsync(shop, actor, (await app.CreateAsync(shop, actor)).Id);
         return new(factory, client, app, shop, service, actor, session);
     }

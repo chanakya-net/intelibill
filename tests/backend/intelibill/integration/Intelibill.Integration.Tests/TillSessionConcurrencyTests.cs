@@ -19,12 +19,12 @@ public sealed class TillSessionConcurrencyTests(PostgreSqlTestFixture fixture) :
     public async Task OpenRace_OneOpenSession()
     {
         var (shop, owner, cashier, _) = await SeedAsync(_database!.MigratorConnectionString);
-        await using var setup = new TillTestContext(_database!.MigratorConnectionString, shop);
+        await using var setup = new TillTestContext(_database!.MigratorConnectionString);
         var till = await setup.CreateAsync(shop, owner);
         await using var barrier = await TillPostgresBarrier.CreateAsync(_database!.MigratorConnectionString, "till_sessions", shop);
         async Task<ErrorOr.ErrorOr<Intelibill.Application.Features.Tills.TillSessionDto>> OpenAsync()
         {
-            await using var worker = new TillTestContext(_database!.MigratorConnectionString, shop);
+            await using var worker = new TillTestContext(_database!.MigratorConnectionString);
             return await worker.Lifecycle.OpenAsync(
                 new OpenTillCommand(shop, cashier, till.Id, cashier, 1000m, Guid.NewGuid().ToString()),
                 default);
@@ -46,12 +46,12 @@ public sealed class TillSessionConcurrencyTests(PostgreSqlTestFixture fixture) :
     public async Task DoubleClose_OneSnapshot()
     {
         var (shop, owner, cashier, _) = await SeedAsync(_database!.MigratorConnectionString);
-        await using var setup = new TillTestContext(_database!.MigratorConnectionString, shop);
+        await using var setup = new TillTestContext(_database!.MigratorConnectionString);
         var session = await setup.OpenAsync(shop, cashier, (await setup.CreateAsync(shop, owner)).Id);
         await using var barrier = await TillPostgresBarrier.CreateAsync(_database!.MigratorConnectionString, "till_closes", shop);
         async Task<ErrorOr.ErrorOr<Intelibill.Application.Features.Tills.TillSessionDto>> CloseAsync()
         {
-            await using var worker = new TillTestContext(_database!.MigratorConnectionString, shop);
+            await using var worker = new TillTestContext(_database!.MigratorConnectionString);
             return await worker.Lifecycle.CloseAsync(
                 new CloseTillCommand(shop, cashier, session.Id, 1000m, null, session.Version, Guid.NewGuid().ToString()),
                 default);
@@ -75,16 +75,16 @@ public sealed class TillSessionConcurrencyTests(PostgreSqlTestFixture fixture) :
 #pragma warning restore CA1506
     {
         var (shop, owner, cashier, _) = await SeedAsync(_database!.MigratorConnectionString);
-        await using var setup = new TillTestContext(_database!.MigratorConnectionString, shop);
+        await using var setup = new TillTestContext(_database!.MigratorConnectionString);
         var dto = await setup.OpenAsync(shop, cashier, (await setup.CreateAsync(shop, owner)).Id);
-        await using var source = new TillTestContext(_database!.MigratorConnectionString, shop);
+        await using var source = new TillTestContext(_database!.MigratorConnectionString);
         await using var sourceTx = await source.Db.Database.BeginTransactionAsync();
         Success(await source.Periods.AuthorizeForWriteAsync(shop, dto.BusinessDate));
         var locked = Success(await source.Posting.AcquireAsync(shop, cashier, new(dto.Id), dto.BusinessDate))!;
         Success(await source.Posting.AppendAsync(locked, new(TillMovementSource.OnlineSale, Guid.NewGuid(), "sale",
             [new(ReceiptTenderMethod.Cash, 500m, null, null, null, null)], 1m, source.Clock.UtcNow, "source-sale", null), cashier));
         await source.Db.SaveChangesAsync();
-        await using var closer = new TillTestContext(_database!.MigratorConnectionString, shop);
+        await using var closer = new TillTestContext(_database!.MigratorConnectionString);
         await closer.Db.Database.OpenConnectionAsync();
         var closerPid = await closer.Db.Database.SqlQuery<int>($"SELECT pg_backend_pid() AS \"Value\"").SingleAsync();
         var closing = closer.Lifecycle.CloseAsync(new(shop, cashier, dto.Id, 1000m, null, dto.Version, "close-race"), default);
@@ -104,11 +104,11 @@ public sealed class TillSessionConcurrencyTests(PostgreSqlTestFixture fixture) :
     public async Task ClosedSession_RefusesPostingAndKeepsFrozenCount()
     {
         var (shop, owner, cashier, _) = await SeedAsync(_database!.MigratorConnectionString);
-        await using var setup = new TillTestContext(_database!.MigratorConnectionString, shop);
+        await using var setup = new TillTestContext(_database!.MigratorConnectionString);
         var dto = await setup.OpenAsync(shop, cashier, (await setup.CreateAsync(shop, owner)).Id);
         var closed = Success(
             await setup.Lifecycle.CloseAsync(new(shop, cashier, dto.Id, 1000m, null, dto.Version, "close-first"), default));
-        await using var source = new TillTestContext(_database!.MigratorConnectionString, shop);
+        await using var source = new TillTestContext(_database!.MigratorConnectionString);
         await using var tx = await source.Db.Database.BeginTransactionAsync();
         Success(await source.Periods.AuthorizeForWriteAsync(shop, dto.BusinessDate));
         Assert.Equal(
@@ -124,13 +124,13 @@ public sealed class TillSessionConcurrencyTests(PostgreSqlTestFixture fixture) :
     public async Task SessionContention_IsBoundedAndReturnsBusy()
     {
         var (shop, owner, cashier, _) = await SeedAsync(_database!.MigratorConnectionString);
-        await using var setup = new TillTestContext(_database!.MigratorConnectionString, shop);
+        await using var setup = new TillTestContext(_database!.MigratorConnectionString);
         var dto = await setup.OpenAsync(shop, cashier, (await setup.CreateAsync(shop, owner)).Id);
-        await using var blocker = new TillTestContext(_database!.MigratorConnectionString, shop);
+        await using var blocker = new TillTestContext(_database!.MigratorConnectionString);
         await using var tx = await blocker.Db.Database.BeginTransactionAsync();
         Success(await blocker.Periods.AuthorizeForWriteAsync(shop, dto.BusinessDate));
         Success(await blocker.Posting.AcquireAsync(shop, cashier, new(dto.Id), dto.BusinessDate));
-        await using var waiting = new TillTestContext(_database!.MigratorConnectionString, shop);
+        await using var waiting = new TillTestContext(_database!.MigratorConnectionString);
         var result = await waiting.Lifecycle.CloseAsync(
             new(shop, cashier, dto.Id, 1000m, null, dto.Version, "busy"),
             default).WaitAsync(TimeSpan.FromSeconds(10));
@@ -145,14 +145,14 @@ public sealed class TillSessionConcurrencyTests(PostgreSqlTestFixture fixture) :
     public async Task PeriodCloseWins_TillLifecycleWaitsAndRefusesBeforeSession(bool opening)
     {
         var (shop, owner, cashier, _) = await SeedAsync(_database!.MigratorConnectionString);
-        await using var setup = new TillTestContext(_database!.MigratorConnectionString, shop);
+        await using var setup = new TillTestContext(_database!.MigratorConnectionString);
         var till = await setup.CreateAsync(shop, owner);
         var session = await setup.OpenAsync(shop, cashier, till.Id);
         var target = opening ? (await setup.CreateAsync(shop, owner, "Other")).Id : session.Id;
-        await using var periodWriter = new TillTestContext(_database!.MigratorConnectionString, shop);
+        await using var periodWriter = new TillTestContext(_database!.MigratorConnectionString);
         await using var tx = await periodWriter.Db.Database.BeginTransactionAsync();
         await periodWriter.Db.Database.ExecuteSqlAsync($"UPDATE posting_periods SET state=2 WHERE shop_id={shop}");
-        await using var lifecycle = new TillTestContext(_database!.MigratorConnectionString, shop);
+        await using var lifecycle = new TillTestContext(_database!.MigratorConnectionString);
         await lifecycle.Db.Database.OpenConnectionAsync();
         var pid = await lifecycle.Db.Database.SqlQuery<int>($"SELECT pg_backend_pid() AS \"Value\"").SingleAsync();
         var pending = opening

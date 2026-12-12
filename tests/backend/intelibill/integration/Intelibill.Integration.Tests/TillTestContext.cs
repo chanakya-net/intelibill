@@ -28,26 +28,22 @@ internal sealed class TillTestContext : IAsyncDisposable
     public TillLifecycleService Lifecycle { get; }
     public TillReadService Reads { get; }
     public PostingPeriodPolicy Periods { get; }
-    public TillSessionOptions Options { get; }
     public TillTestClock Time { get; }
     public IBusinessClock Clock { get; }
 
 #pragma warning disable CA1506 // Keep the existing fixture, setup and assertions together.
     public TillTestContext(
         string connection,
-        Guid shopId,
         TillTestClock? time = null,
-        TillSessionOptions? options = null,
         bool enforceLicence = false)
 #pragma warning restore CA1506
     {
         Time = time ?? new();
         Clock = new BusinessClock(Time);
-        Options = options ?? new() { Enabled = true, AllowedShopIds = [shopId] };
         Db = new(new DbContextOptionsBuilder<ApplicationDbContext>().UseNpgsql(connection).UseSnakeCaseNamingConvention().Options);
         Tills = new(Db);
         var shops = new ShopRepository(Db);
-        var policy = new TillSessionPolicy(Microsoft.Extensions.Options.Options.Create(Options), shops, Tills);
+        var policy = new TillSessionPolicy(Microsoft.Extensions.Options.Options.Create(new TillSessionOptions()), shops, Tills);
         var receipts = new OperationReceiptRepository(Db);
         var builder = new TillDtoBuilder(Tills);
         Posting = new(Tills, shops, new BankAccountRepository(Db), policy, Clock);
@@ -66,6 +62,16 @@ internal sealed class TillTestContext : IAsyncDisposable
     {
         public Task<ErrorOr<ShopLicenceLease>> EnterAsync(Guid shopId, LicenceAction action, CancellationToken ct) =>
             Task.FromResult<ErrorOr<ShopLicenceLease>>(new ShopLicenceLease(shopId, null, null, null, default));
+    }
+
+    // Seed historical states for replay and recovery tests, including cases blocked by normal owner changes.
+    public static async Task SetTrackingAsync(string connection, Guid shopId, bool enabled)
+    {
+        await using var db = new ApplicationDbContext(
+            new DbContextOptionsBuilder<ApplicationDbContext>().UseNpgsql(connection).UseSnakeCaseNamingConvention().Options);
+        var changed = await db.ShopTillSettings.Where(x => x.ShopId == shopId)
+            .ExecuteUpdateAsync(update => update.SetProperty(x => x.Enabled, enabled));
+        Assert.Equal(1, changed);
     }
 
     public static async Task OptInAsync(string connection, Guid shopId)

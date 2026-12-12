@@ -18,18 +18,20 @@ public sealed class TillSessionPolicyTests
     [Fact]
     public async Task Gate_FreshShopRequiresExplicitOwnerOptIn()
     {
-        Assert.False(await Create(new() { Enabled = true, AllowedShopIds = [_shop] }).IsEnabledAsync(_shop));
+        Assert.False(await Create(new()).IsEnabledAsync(_shop));
     }
 
     [Fact]
-    public async Task Gate_RequiresBothGlobalAndExactShopAllowlist()
+    public async Task Tracking_FollowsEachShopsSavedChoiceIndependently()
     {
+        var other = Guid.NewGuid();
         _tills.GetSettingsAsync(_shop, Arg.Any<CancellationToken>()).Returns(ShopTillSetting.Create(_shop, true));
-        Assert.False(await Create(new()).IsEnabledAsync(_shop));
-        Assert.False(await Create(new() { Enabled = true }).IsEnabledAsync(_shop));
-        Assert.False(await Create(new() { AllowedShopIds = [_shop] }).IsEnabledAsync(_shop));
-        Assert.True(await Create(new() { Enabled = true, AllowedShopIds = [_shop] }).IsEnabledAsync(_shop));
-        Assert.False(await Create(new() { Enabled = true, AllowedShopIds = [Guid.NewGuid()] }).IsEnabledAsync(_shop));
+        _tills.GetSettingsAsync(other, Arg.Any<CancellationToken>()).Returns(ShopTillSetting.Create(other));
+        var policy = Create(new());
+
+        Assert.True(await policy.IsEnabledAsync(_shop));
+        Assert.False(await policy.IsEnabledAsync(other));
+        Assert.False(await policy.IsEnabledAsync(Guid.Empty));
     }
 
     [Fact]

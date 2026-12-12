@@ -1,6 +1,6 @@
 namespace Intelibill.Domain.Entities;
 
-/// <summary>Owner opt-in; release eligibility remains independently controlled by deployment.</summary>
+/// <summary>Till tracking is off until the shop owner opts in.</summary>
 public sealed class ShopTillSetting
 {
     public Guid ShopId { get; private set; }

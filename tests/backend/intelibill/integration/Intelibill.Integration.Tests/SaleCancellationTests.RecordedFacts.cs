@@ -11,11 +11,9 @@ using Intelibill.Domain.Interfaces.Repositories;
 using Intelibill.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Options;
 using Intelibill.Application.Common.Time;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Npgsql;
-using Intelibill.Infrastructure.Options;
 
 namespace Intelibill.Integration.Tests;
 
@@ -383,11 +381,8 @@ public sealed partial class SaleCancellationTests
         decimal paid = 200m)
     {
         var s = await SeedAsync(paid);
-        var options = factory.Services.GetRequiredService<IOptions<TillSessionOptions>>().Value;
-        options.Enabled = true;
-        options.AllowedShopIds = [s.ShopId];
         await TillTestContext.OptInAsync(factory.MigratorConnectionString, s.ShopId);
-        var app = new TillTestContext(factory.MigratorConnectionString, s.ShopId,
+        var app = new TillTestContext(factory.MigratorConnectionString,
             new TillTestClock { Now = factory.Services.GetRequiredService<IBusinessClock>().UtcNow });
         var session = await app.OpenAsync(s.ShopId, s.ActorId, (await app.CreateAsync(s.ShopId, s.ActorId)).Id);
         return (s, app, session);

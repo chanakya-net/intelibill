@@ -1,14 +1,5 @@
-<section class="ib-form-section settings-card" aria-labelledby="shop-till-settings-title">
-  <header class="settings-header">
-    <div class="settings-heading">
-      <span class="settings-icon" aria-hidden="true">
-        <svg lucideCoins [size]="18" />
-      </span>
-      <div>
-        <h3 id="shop-till-settings-title" class="ib-panel__title">{{ 'tills.title' | transloco }}</h3>
-        <p class="ib-field__hint">{{ 'tills.settings.description' | transloco }}</p>
-      </div>
-    </div>
+<div class="settings-card grid gap-4">
+  <div class="settings-header">
     @if (state(); as current) {
       <ib-tag [tone]="statusTone(current)" [dot]="current.enabled && current.available" role="status">
         {{
@@ -21,7 +12,44 @@
         }}
       </ib-tag>
     }
-  </header>
+    <div class="settings-actions">
+      @if (isActive() && !loading() && ['owner', 'manager'].includes(api.role())) {
+        <button
+          ibButton
+          variant="ghost"
+          size="sm"
+          type="button"
+          [disabled]="saving() || disabled()"
+          (click)="refresh()"
+        >
+          <svg lucideRefreshCw [size]="14" />
+          <span>{{ 'tills.settings.refresh' | transloco }}</span>
+        </button>
+      }
+      @if (state(); as current) {
+        @if (isActive() && !loading() && !editing() && !uncertain()) {
+          @if (current.enabled) {
+            <a routerLink="/tills" class="settings-link" (click)="navigateRequested.emit()">
+              <span>{{ 'tills.settings.manage' | transloco }}</span>
+              <svg lucideExternalLink [size]="14" aria-hidden="true" />
+            </a>
+          }
+          @if (owner() && current.available) {
+            <button
+              ibButton
+              [variant]="current.enabled ? 'secondary' : 'primary'"
+              type="button"
+              data-testid="till-settings-change"
+              [disabled]="disabled() || saving() || blocked()"
+              (click)="beginChange()"
+            >
+              {{ (current.enabled ? 'tills.settings.disable' : 'tills.settings.enable') | transloco }}
+            </button>
+          }
+        }
+      }
+    </div>
+  </div>
 
   @if (!isActive()) {
     <p class="settings-notice">{{ 'tills.settings.switchShop' | transloco }}</p>
@@ -62,34 +90,11 @@
         </div>
       }
 
-      @if (!editing() && !uncertain()) {
-        <div class="settings-actions">
-          @if (current.enabled) {
-            <a routerLink="/tills" class="settings-link" (click)="navigateRequested.emit()">
-              <span>{{ 'tills.settings.manage' | transloco }}</span>
-              <svg lucideExternalLink [size]="14" aria-hidden="true" />
-            </a>
-          }
-          @if (owner() && current.available) {
-            <button
-              ibButton
-              [variant]="current.enabled ? 'secondary' : 'primary'"
-              type="button"
-              data-testid="till-settings-change"
-              [disabled]="disabled() || saving() || blocked()"
-              (click)="beginChange()"
-            >
-              {{ (current.enabled ? 'tills.settings.disable' : 'tills.settings.enable') | transloco }}
-            </button>
-          }
-        </div>
-      }
-
       @if (editing()) {
         <div class="settings-confirmation" role="group" aria-labelledby="till-change-title">
-          <h4 id="till-change-title" class="ib-panel__title">
+          <h3 id="till-change-title" class="ib-panel__title">
             {{ (current.enabled ? 'tills.settings.disableTitle' : 'tills.settings.enableTitle') | transloco }}
-          </h4>
+          </h3>
           <p class="ib-field__hint">
             {{ (current.enabled ? 'tills.settings.disableHint' : 'tills.settings.enableHint') | transloco }}
           </p>
@@ -167,21 +172,5 @@
     @if (saved()) {
       <p class="settings-saved" role="status">{{ 'tills.settings.saved' | transloco }}</p>
     }
-
-    @if (['owner', 'manager'].includes(api.role())) {
-      <div class="settings-refresh">
-        <button
-          ibButton
-          variant="ghost"
-          size="sm"
-          type="button"
-          [disabled]="saving() || disabled()"
-          (click)="refresh()"
-        >
-          <svg lucideRefreshCw [size]="14" />
-          <span>{{ 'tills.settings.refresh' | transloco }}</span>
-        </button>
-      </div>
-    }
   }
-</section>
+</div>

@@ -4,11 +4,8 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Intelibill.Domain.Entities;
 using Intelibill.Domain.Enums;
-using Intelibill.Infrastructure.Options;
 using Microsoft.EntityFrameworkCore;
 using Intelibill.Shared.Contracts.V1;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Options;
 using Npgsql;
 using static Intelibill.Licensing.Integration.Tests.AccessStatusFixture;
 
@@ -39,7 +36,7 @@ public sealed partial class RestrictionPropagationTests(LicensingPostgreSqlFixtu
         await fixture.DrainAsync(source: false);
         var before = await fixture.LatestSnapshotAsync(first.ShopId);
         await EnrollAsync(fixture, first, second, unrelated);
-        var till = mode == "Trading" ? await OpenTillAsync(fixture, first) : (Guid.Empty, 0u);
+        var till = mode == "Trading" ? await OpenTillAsync(first) : (Guid.Empty, 0u);
         var sibling = await fixture.LatestSnapshotAsync(second.ShopId);
         var foreign = await fixture.LatestSnapshotAsync(unrelated.ShopId);
 
@@ -246,11 +243,8 @@ public sealed partial class RestrictionPropagationTests(LicensingPostgreSqlFixtu
         }
     }
 
-    internal static async Task<(Guid, uint)> OpenTillAsync(EntitlementDeliveryFixture fixture, Merchant shop)
+    internal static async Task<(Guid, uint)> OpenTillAsync(Merchant shop)
     {
-        var options = fixture.Hosts.Merchant.Services.GetRequiredService<IOptions<TillSessionOptions>>().Value;
-        options.Enabled = true;
-        options.AllowedShopIds = [shop.ShopId];
         using var settings = await shop.Client.PutAsJsonAsync($"/api/shops/{shop.ShopId:D}/till-settings",
             new { enabled = true, expectedVersion = 0, reason = "Fixture drawer setup", confirmed = true });
         Assert.True(settings.StatusCode == HttpStatusCode.OK, await settings.Content.ReadAsStringAsync());

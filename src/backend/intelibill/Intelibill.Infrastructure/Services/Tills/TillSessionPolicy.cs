@@ -11,16 +11,14 @@ namespace Intelibill.Infrastructure.Services.Tills;
 
 internal sealed class TillSessionPolicy : ITillSessionPolicy
 {
-    private readonly TillSessionOptions _options;
     private readonly IShopRepository _shops;
     private readonly ITillRepository _tills;
 
     public TillSessionPolicy(IOptions<TillSessionOptions> options, IShopRepository shops, ITillRepository tills)
     {
-        _options = options.Value;
         _shops = shops;
         _tills = tills;
-        if (_options.MixedTenderEnabled)
+        if (options.Value.MixedTenderEnabled)
         {
             throw new OptionsValidationException(
                 TillSessionOptions.SectionName,
@@ -30,10 +28,9 @@ internal sealed class TillSessionPolicy : ITillSessionPolicy
     }
 
     public bool MixedTenderEnabled { get; }
-    public bool IsAvailable(Guid shopId) => shopId != Guid.Empty && _options.Enabled && _options.AllowedShopIds.Contains(shopId);
 
     public async Task<bool> IsEnabledAsync(Guid shopId, CancellationToken ct = default) =>
-        IsAvailable(shopId) && (await _tills.GetSettingsAsync(shopId, ct))?.Enabled == true;
+        shopId != Guid.Empty && (await _tills.GetSettingsAsync(shopId, ct))?.Enabled == true;
 
     public async Task<ErrorOr<Success>> AuthorizeAsync(
         Guid shopId,

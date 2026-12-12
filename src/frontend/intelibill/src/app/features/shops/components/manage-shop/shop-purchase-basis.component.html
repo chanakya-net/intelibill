@@ -1,26 +1,40 @@
 @if (status(); as basis) {
-  <div class="grid gap-4">
-    <div>
+  <div class="ib-form-grid">
+    <div class="grid content-start gap-2">
       <h3 class="ib-label">{{ 'purchaseGst.payable' | transloco }}</h3>
       @if (basis.supplierPayableBasisSince) {
         <p>{{ 'purchaseGst.billBasis' | transloco }} · {{ basis.supplierPayableBasisSince }}</p>
       } @else {
         <p>{{ 'purchaseGst.lotBasis' | transloco }}</p>
         @if (canEdit()) {
-          <button ibButton variant="secondary" type="button" (click)="confirm.set('supplier-payable-basis-switch')">
+          <button
+            ibButton
+            variant="secondary"
+            size="sm"
+            class="justify-self-start whitespace-normal"
+            type="button"
+            (click)="confirm.set('supplier-payable-basis-switch')"
+          >
             {{ 'purchaseGst.billBasis' | transloco }}
           </button>
         }
       }
     </div>
-    <div>
+    <div class="grid content-start gap-2">
       <h3 class="ib-label">{{ 'purchaseGst.cost' | transloco }}</h3>
       @if (basis.inventoryCostBasisSince) {
         <p>{{ 'purchaseGst.exclude' | transloco }} · {{ basis.inventoryCostBasisSince }}</p>
       } @else {
         <p>{{ 'purchaseGst.asRecorded' | transloco }}</p>
         @if (canEdit() && regular()) {
-          <button ibButton variant="secondary" type="button" (click)="confirm.set('inventory-cost-basis-switch')">
+          <button
+            ibButton
+            variant="secondary"
+            size="sm"
+            class="justify-self-start whitespace-normal"
+            type="button"
+            (click)="confirm.set('inventory-cost-basis-switch')"
+          >
             {{ 'purchaseGst.exclude' | transloco }}
           </button>
         }
@@ -28,7 +42,7 @@
     </div>
   </div>
   @if (confirm()) {
-    <div class="ib-panel grid gap-3" role="group" aria-labelledby="purchase-switch-confirm">
+    <div class="ib-panel grid gap-3 mt-4" role="group" aria-labelledby="purchase-switch-confirm">
       <p id="purchase-switch-confirm">{{ (costChange() ? 'purchaseGst.confirmCost' : 'purchaseGst.confirmPayable') | transloco }}</p>
       @if (costChange()) {
         <label class="ib-field"><span>{{ 'purchaseGst.effective' | transloco }}</span>

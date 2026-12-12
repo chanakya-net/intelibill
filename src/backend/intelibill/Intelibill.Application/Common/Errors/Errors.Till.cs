@@ -72,9 +72,6 @@ public static partial class Errors
         public static Error SettingsConfirmationRequired =>
             Error.Validation("Till.SettingsConfirmationRequired", "Confirm the change and provide a reason of 1 to 500 characters.");
 
-        public static Error SettingsUnavailable =>
-            Error.Conflict("Till.SettingsUnavailable", "Till tracking is not available for this shop's deployment.");
-
         public static Error SettingsVersionConflict =>
             Error.Conflict("Till.SettingsVersionConflict", "Till setup changed. Refresh its current state before trying again.");
 

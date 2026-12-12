@@ -9,11 +9,8 @@ using Intelibill.Domain.Entities;
 using Intelibill.Domain.Enums;
 using Intelibill.Domain.ValueObjects;
 using Intelibill.Infrastructure.Data;
-using Intelibill.Infrastructure.Options;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Options;
 using static Intelibill.Integration.Tests.TillTestContext;
 
 namespace Intelibill.Integration.Tests;
@@ -75,12 +72,9 @@ public sealed partial class TillOfflineReconciliationTests
         var owner = await CreateOwnerAsync(client);
         var stock = await AddInventoryAsync(client, owner.Token, 10m);
         var invoice = await FirstLeasedInvoiceNumberAsync(client, owner.Token);
-        _factory.Services.GetRequiredService<IOptions<TillSessionOptions>>().Value.Enabled = true;
-        _factory.Services.GetRequiredService<IOptions<TillSessionOptions>>().Value.AllowedShopIds = [owner.ShopId];
         await TillTestContext.OptInAsync(_factory.MigratorConnectionString, owner.ShopId);
         await using var app = new TillTestContext(
             _factory.MigratorConnectionString,
-            owner.ShopId,
             new() { Now = DateTimeOffset.UtcNow.AddSeconds(-2) });
         var till = await app.CreateAsync(owner.ShopId, owner.UserId);
         var session = await app.OpenAsync(owner.ShopId, owner.UserId, till.Id);
@@ -95,7 +89,7 @@ public sealed partial class TillOfflineReconciliationTests
 
     private async Task CloseAsync(OwnerContext owner, Intelibill.Application.Features.Tills.TillSessionDto session)
     {
-        await using var app = new TillTestContext(_factory.MigratorConnectionString, owner.ShopId, new() { Now = DateTimeOffset.UtcNow });
+        await using var app = new TillTestContext(_factory.MigratorConnectionString, new() { Now = DateTimeOffset.UtcNow });
         var current = await app.Db.TillSessions.AsNoTracking().SingleAsync(x => x.Id == session.Id);
         Success(
             await app.Lifecycle.CloseAsync(

@@ -12,8 +12,6 @@ using Intelibill.Infrastructure.Data;
 using Intelibill.Infrastructure.Options;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Options;
 using static Intelibill.Integration.Tests.TillTestContext;
 
 namespace Intelibill.Integration.Tests;
@@ -27,21 +25,20 @@ public sealed partial class TillOfflineReconciliationTests
     {
         using var client = CreateClient();
         var (owner, payload, session) = await ArrangeAsync(client);
-        var options = _factory.Services.GetRequiredService<IOptions<TillSessionOptions>>().Value;
         if (action == "ReconcileTillSale")
         {
             await CloseAsync(owner, session);
         }
         else
         {
-            options.Enabled = false;
+            await TillTestContext.SetTrackingAsync(_factory.MigratorConnectionString, owner.ShopId, false);
         }
 
         await SyncAsync(client, owner.Token, payload);
-        options.Enabled = true;
+        await TillTestContext.SetTrackingAsync(_factory.MigratorConnectionString, owner.ShopId, true);
         using var staffClient = CreateClient();
         var staff = await AddManagerAsync(staffClient, owner, "Staff");
-        await using var app = new TillTestContext(_factory.MigratorConnectionString, owner.ShopId);
+        await using var app = new TillTestContext(_factory.MigratorConnectionString);
         var submission = await app.Db.OfflineSubmissions.SingleAsync(x => x.ShopId == owner.ShopId);
         var own = ReconciliationIssue.Create(owner.ShopId, null, submission.ClientSaleId, Device, ReconciliationIssueType.TillReview,
             "Till.ReviewRequired", "Own case", staff.UserId);
@@ -70,7 +67,7 @@ public sealed partial class TillOfflineReconciliationTests
     {
         using var client = CreateClient();
         var (owner, payload, session) = await ArrangeAsync(client);
-        await using var app = new TillTestContext(_factory.MigratorConnectionString, owner.ShopId);
+        await using var app = new TillTestContext(_factory.MigratorConnectionString);
         var frozen = JsonSerializer.Deserialize<OfflineSaleSyncCommand>(payload.ToJsonString(), JsonSerializerOptions.Web)!;
         var lease = await app.Db.InvoiceLeases.SingleAsync(x => x.ShopId == owner.ShopId);
         var envelope = OfflineSubmission.Record(owner.ShopId, Device, frozen.ClientSaleId, frozen.InvoiceNumber,
@@ -108,17 +105,16 @@ public sealed partial class TillOfflineReconciliationTests
     {
         using var client = CreateClient();
         var (owner, payload, session) = await ArrangeAsync(client);
-        var options = _factory.Services.GetRequiredService<IOptions<TillSessionOptions>>().Value;
-        options.Enabled = false;
+        await TillTestContext.SetTrackingAsync(_factory.MigratorConnectionString, owner.ShopId, false);
         var held = await SyncAsync(client, owner.Token, payload);
         var caseId = held.GetProperty("reviewCaseId").GetGuid();
         var detail = await GetCaseAsync(client, owner.Token, caseId);
         Assert.Equal("TillReview", detail.GetProperty("issueType").GetString());
         Assert.Contains("Till.Disabled", Strings(detail.GetProperty("reasonCodes")));
         Assert.Contains("RetryHistoricalLease", Strings(detail.GetProperty("availableActions")));
-        options.Enabled = true;
+        await TillTestContext.SetTrackingAsync(_factory.MigratorConnectionString, owner.ShopId, true);
         Assert.Equal(caseId, (await SyncAsync(client, owner.Token, payload)).GetProperty("reviewCaseId").GetGuid());
-        await using var app = new TillTestContext(_factory.MigratorConnectionString, owner.ShopId);
+        await using var app = new TillTestContext(_factory.MigratorConnectionString);
         Assert.False(await app.Db.Sales.AnyAsync(x => x.ShopId == owner.ShopId));
         var original = await app.Db.OfflineSubmissions.AsNoTracking().SingleAsync(x => x.ShopId == owner.ShopId);
         using var unnecessary = await ResolveTillAsync(client, owner, caseId, detail.GetProperty("version").GetUInt32(), payload);
@@ -178,7 +174,7 @@ public sealed partial class TillOfflineReconciliationTests
         using var refused = await ResolveTillAsync(client, owner, caseId, detail.GetProperty("version").GetUInt32(), evidence);
         Assert.Equal(HttpStatusCode.Conflict, refused.StatusCode);
         Assert.Contains("Till.TenderMethodMismatch", await refused.Content.ReadAsStringAsync(), StringComparison.Ordinal);
-        await using var app = new TillTestContext(_factory.MigratorConnectionString, owner.ShopId);
+        await using var app = new TillTestContext(_factory.MigratorConnectionString);
         Assert.False(await app.Db.Sales.AnyAsync(x => x.ShopId == owner.ShopId));
         Assert.False(await app.Db.TillLatePostings.AnyAsync(x => x.ShopId == owner.ShopId));
         Assert.Equal("Open", (await GetCaseAsync(client, owner.Token, caseId)).GetProperty("status").GetString());
@@ -202,7 +198,7 @@ public sealed partial class TillOfflineReconciliationTests
         using var refused = await ResolveTillAsync(client, owner, caseId, detail.GetProperty("version").GetUInt32(), evidence);
         Assert.Equal(HttpStatusCode.Conflict, refused.StatusCode);
         Assert.Contains("Till.TenderAmountMismatch", await refused.Content.ReadAsStringAsync(), StringComparison.Ordinal);
-        await using var app = new TillTestContext(_factory.MigratorConnectionString, owner.ShopId);
+        await using var app = new TillTestContext(_factory.MigratorConnectionString);
         Assert.False(await app.Db.Sales.AnyAsync(x => x.ShopId == owner.ShopId));
         Assert.False(await app.Db.TillLatePostings.AnyAsync(x => x.ShopId == owner.ShopId));
     }
@@ -222,7 +218,7 @@ public sealed partial class TillOfflineReconciliationTests
         var held = await SyncAsync(client, owner.Token, payload);
         var caseId = held.GetProperty("reviewCaseId").GetGuid();
         var detail = await GetCaseAsync(client, owner.Token, caseId);
-        await using var app = new TillTestContext(_factory.MigratorConnectionString, owner.ShopId);
+        await using var app = new TillTestContext(_factory.MigratorConnectionString);
         var frozen = await app.Db.OfflineSubmissions.AsNoTracking().SingleAsync(x => x.ShopId == owner.ShopId);
         var evidence = payload.DeepClone().AsObject();
         evidence["tenderLines"] = JsonSerializer.SerializeToNode(new[] { new { method = (int)actualMethod, appliedAmount = 118m } });
@@ -251,7 +247,7 @@ public sealed partial class TillOfflineReconciliationTests
     {
         using var client = CreateClient();
         var (owner, payload, _) = await ArrangeAsync(client);
-        await using var app = new TillTestContext(_factory.MigratorConnectionString, owner.ShopId);
+        await using var app = new TillTestContext(_factory.MigratorConnectionString);
         var customer = Customer.Create(owner.ShopId, "Legacy credit customer", "+919222222223", null, true, 1_000_000m);
         Success(customer.SetCreditPolicy(CreditPolicyMode.Enforced, null));
         app.Db.Customers.Add(customer);
@@ -319,7 +315,7 @@ public sealed partial class TillOfflineReconciliationTests
         var (owner, _, _) = await ArrangeAsync(client);
         using var staffClient = CreateClient();
         var staff = await AddManagerAsync(staffClient, owner, "Staff");
-        await using var app = new TillTestContext(_factory.MigratorConnectionString, owner.ShopId);
+        await using var app = new TillTestContext(_factory.MigratorConnectionString);
         var own = ReconciliationIssue.Create(owner.ShopId, null, NewClientSaleId(), Device, ReconciliationIssueType.PricingVariance,
             "offline_sync.pricing_variance", "Own informational case", staff.UserId);
         app.Db.ReconciliationIssues.Add(own);
@@ -374,7 +370,7 @@ public sealed partial class TillOfflineReconciliationTests
     {
         using var client = CreateClient();
         var (owner, payload, session) = await ArrangeAsync(client);
-        await using var app = new TillTestContext(_factory.MigratorConnectionString, owner.ShopId);
+        await using var app = new TillTestContext(_factory.MigratorConnectionString);
         var customer = Customer.Create(owner.ShopId, "No credit customer", "+919222222224", null, true);
         Success(customer.SetCreditPolicy(CreditPolicyMode.NoCredit, null));
         app.Db.Customers.Add(customer);
@@ -383,12 +379,11 @@ public sealed partial class TillOfflineReconciliationTests
         payload["paidAmount"] = 58m;
         payload["dueAmount"] = 60m;
         payload["tenderLines"]![0]!["appliedAmount"] = 58m;
-        var options = _factory.Services.GetRequiredService<IOptions<TillSessionOptions>>().Value;
-        options.Enabled = false;
+        await TillTestContext.SetTrackingAsync(_factory.MigratorConnectionString, owner.ShopId, false);
         var held = await SyncAsync(client, owner.Token, payload);
         var caseId = held.GetProperty("reviewCaseId").GetGuid();
         var detail = await GetCaseAsync(client, owner.Token, caseId);
-        options.Enabled = true;
+        await TillTestContext.SetTrackingAsync(_factory.MigratorConnectionString, owner.ShopId, true);
         using var resolved = await ResolveAsync(
             client,
             owner.Token,
@@ -430,7 +425,7 @@ public sealed partial class TillOfflineReconciliationTests
         var caseId = held.GetProperty("reviewCaseId").GetGuid();
         var detail = await GetCaseAsync(client, owner.Token, caseId);
         Assert.Equal("TillReview", detail.GetProperty("issueType").GetString());
-        _factory.Services.GetRequiredService<IOptions<TillSessionOptions>>().Value.Enabled = false;
+        await TillTestContext.SetTrackingAsync(_factory.MigratorConnectionString, owner.ShopId, false);
         using var refused = await ResolveAsync(
             client,
             owner.Token,
@@ -443,7 +438,7 @@ public sealed partial class TillOfflineReconciliationTests
         Assert.DoesNotContain("RetryHistoricalLease", Strings(detail.GetProperty("availableActions")));
         Assert.Contains("ReconcileTillSale", Strings(detail.GetProperty("availableActions")));
         Assert.Equal(caseId, (await SyncAsync(client, owner.Token, payload)).GetProperty("reviewCaseId").GetGuid());
-        await using var app = new TillTestContext(_factory.MigratorConnectionString, owner.ShopId);
+        await using var app = new TillTestContext(_factory.MigratorConnectionString);
         Assert.False(await app.Db.Sales.AnyAsync(x => x.ShopId == owner.ShopId));
         Assert.False(await app.Db.TillLatePostings.AnyAsync(x => x.ShopId == owner.ShopId));
         Assert.False(await app.Db.TillMovements.AnyAsync(x => x.ShopId == owner.ShopId));
@@ -456,7 +451,7 @@ public sealed partial class TillOfflineReconciliationTests
     {
         using var client = CreateClient();
         var (owner, payload, session) = await ArrangeAsync(client);
-        await using var app = new TillTestContext(_factory.MigratorConnectionString, owner.ShopId);
+        await using var app = new TillTestContext(_factory.MigratorConnectionString);
         var customer = Customer.Create(owner.ShopId, "All due customer", "+919222222225", null, true, 1_000_000m);
         Success(customer.SetCreditPolicy(CreditPolicyMode.Enforced, null));
         app.Db.Customers.Add(customer);
@@ -465,13 +460,12 @@ public sealed partial class TillOfflineReconciliationTests
         payload["paidAmount"] = 0m;
         payload["dueAmount"] = 118m;
         payload["tenderLines"] = new JsonArray();
-        var options = _factory.Services.GetRequiredService<IOptions<TillSessionOptions>>().Value;
-        options.Enabled = false;
+        await TillTestContext.SetTrackingAsync(_factory.MigratorConnectionString, owner.ShopId, false);
         var held = await SyncAsync(client, owner.Token, payload);
         var caseId = held.GetProperty("reviewCaseId").GetGuid();
         var detail = await GetCaseAsync(client, owner.Token, caseId);
         Assert.Contains("RetryHistoricalLease", Strings(detail.GetProperty("availableActions")));
-        options.Enabled = true;
+        await TillTestContext.SetTrackingAsync(_factory.MigratorConnectionString, owner.ShopId, true);
         using var resolved = await ResolveAsync(
             client,
             owner.Token,

@@ -69,8 +69,9 @@ internal sealed class DisconnectDuringWrite
         var context = http.HttpContext ?? throw new InvalidOperationException("The write ran outside a request.");
         var request = Volatile.Read(ref _request)!;
         context.Items[this] = request;
-        context.Abort();
+        // Aborting can resume the client before this thread continues.
         Interlocked.Increment(ref _disconnects);
+        context.Abort();
         try
         {
             var result = write();
