@@ -6,6 +6,8 @@ import { repositoryPath } from './scope.mjs';
 
 const targets = '-p:CustomAfterMicrosoftCommonTargets=' + resolve('scripts/quality/audit.targets');
 const solution = 'Intelibill.slnx';
+// Keep MSBuild project references and compiler paths on the same physical checkout when the shell used a symlink.
+const dotnetOptions = { stdio: 'inherit', env: { ...process.env, PWD: process.cwd() } };
 
 export function collectResults(files, results, seen) {
   for (const result of results) {
@@ -33,7 +35,7 @@ export function collectResults(files, results, seen) {
 export function backend(paths, directory) {
   const build = spawnSync('dotnet', [
     'build', solution, '--no-incremental', targets, '-p:QualityOutput=' + directory,
-  ], { stdio: 'inherit' });
+  ], dotnetOptions);
   if (build.error) throw build.error;
   if (build.signal) throw new Error('Build interrupted by ' + build.signal);
 
@@ -58,6 +60,6 @@ export function backend(paths, directory) {
   const input = join(directory, 'input.json');
   const output = join(directory, 'symbols.json');
   writeFileSync(input, JSON.stringify({ files }));
-  execFileSync('dotnet', ['run', '--file', 'scripts/quality/Symbols.cs', targets, '--', input, output], { stdio: 'inherit' });
+  execFileSync('dotnet', ['run', '--file', 'scripts/quality/Symbols.cs', targets, '--', input, output], dotnetOptions);
   return { files: JSON.parse(readFileSync(output, 'utf8')), missing, buildFailed: build.status !== 0 };
 }
