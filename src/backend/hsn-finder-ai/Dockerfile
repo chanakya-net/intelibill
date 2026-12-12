@@ -13,12 +13,19 @@ COPY ["scripts/quality/SourceSizeAnalyzer.cs", "scripts/quality/"]
 COPY ["src/backend/hsn-finder-ai/Directory.Build.props", "src/backend/hsn-finder-ai/"]
 COPY ["src/backend/hsn-finder-ai/Directory.Packages.props", "src/backend/hsn-finder-ai/"]
 COPY ["src/backend/hsn-finder-ai/Sankra.HsnFinder.Api/HsnFinder.Api.csproj", "src/backend/hsn-finder-ai/Sankra.HsnFinder.Api/"]
-RUN dotnet restore "src/backend/hsn-finder-ai/Sankra.HsnFinder.Api/HsnFinder.Api.csproj"
+ARG TARGETARCH
+RUN case "$TARGETARCH" in \
+        amd64) echo linux-x64 ;; \
+        arm64) echo linux-arm64 ;; \
+        *) echo "Unsupported architecture: $TARGETARCH" >&2; exit 1 ;; \
+    esac > /tmp/rid
+RUN dotnet restore -r "$(cat /tmp/rid)" "src/backend/hsn-finder-ai/Sankra.HsnFinder.Api/HsnFinder.Api.csproj"
 
 COPY ["src/backend/hsn-finder-ai/", "src/backend/hsn-finder-ai/"]
 
 WORKDIR "/app/src/backend/hsn-finder-ai/Sankra.HsnFinder.Api"
-RUN dotnet publish "HsnFinder.Api.csproj" --no-restore -c Release -o /app/publish /p:UseAppHost=false
+RUN dotnet publish "HsnFinder.Api.csproj" --no-restore -c Release -r "$(cat /tmp/rid)" \
+        -o /app/publish -p:UseAppHost=false -p:SatelliteResourceLanguages=en
 
 FROM mcr.microsoft.com/dotnet/aspnet:11.0@sha256:ec42ae2b180bd5ac1bb71d9aa746edacde13428a75ebc4d859917742a63edc30 AS runtime
 WORKDIR /app
