@@ -10,8 +10,8 @@ import { provideHttpClient, withFetch, withInterceptors } from '@angular/common/
 import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 import { provideRouter, withRouterConfig } from '@angular/router';
 import { provideStore } from '@ngrx/store';
-import { provideStoreDevtools } from '@ngrx/store-devtools';
 
+import { storeDevtools } from '../environments/store-devtools';
 import { routes } from './app.routes';
 import { metaReducers, rootReducers } from './core/state';
 import { provideServiceWorker } from '@angular/service-worker';
@@ -40,10 +40,7 @@ export const appConfig: ApplicationConfig = {
     provideRouter(routes, withRouterConfig({ paramsInheritanceStrategy: 'emptyOnly' })),
     provideHttpClient(withFetch(), withInterceptors([httpLoadingInterceptor, authInterceptor])),
     provideStore(rootReducers, { metaReducers }),
-    provideStoreDevtools({
-      maxAge: 25,
-      logOnly: !isDevMode(),
-    }),
+    ...storeDevtools,
     provideTransloco({
       config: translocoConfig({
         availableLangs: [...SUPPORTED_LANGUAGES],
