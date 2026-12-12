@@ -93,7 +93,6 @@ public sealed class GetDashboardQueryHandler(
             appliedTo,
             cancellationToken);
         var latestSales = await saleRepository.GetLatestDashboardSalesAsync(query.ShopId, cancellationToken);
-        var expenseTotal = await expenseRepository.GetSumByShopAndDateRangeAsync(query.ShopId, appliedFrom, appliedTo, cancellationToken);
         var stockValue = await inventoryBatchRepository.GetStockValueAtCostByShopAsync(query.ShopId, cancellationToken);
         var quarantine = await inventoryBatchRepository.GetQuarantineStockValuationAsync(query.ShopId, cancellationToken);
         var customerCreditDue = await customerLedgerEntryRepository.GetCustomerCreditDueAsync(query.ShopId, cancellationToken);
@@ -127,7 +126,6 @@ public sealed class GetDashboardQueryHandler(
             salesTrendBuckets,
             expenseTrendBuckets,
             latestSales,
-            expenseTotal,
             stockValue,
             quarantine,
             customerCreditDue,
@@ -158,7 +156,7 @@ public sealed class GetDashboardQueryHandler(
             NetSalesBooked: data.Summary.PeriodSales,
             NetProfit: data.ProfitLossReport.Summary.NetProfitAfterTax,
             NetProfitChangePercent: netProfitChangePercent,
-            NetExpense: data.ExpenseTotal,
+            NetExpense: data.ExpenseTrendBuckets.Sum(bucket => bucket.TotalAmount),
             SupplierPayables: data.SupplierPayables,
             LowStockItemCount: data.LowStockItemCount,
             Alerts: data.PendingPurchaseOrderAlerts.Select(MapPendingPurchaseOrderAlert)
@@ -339,7 +337,6 @@ public sealed class GetDashboardQueryHandler(
         IReadOnlyList<SalesTrendBucketReadModel> SalesTrendBuckets,
         IReadOnlyList<ExpenseDailyBucketReadModel> ExpenseTrendBuckets,
         IReadOnlyList<DashboardLatestSaleReadModel> LatestSales,
-        decimal ExpenseTotal,
         decimal StockValue,
         QuarantineStockValuation Quarantine,
         decimal CustomerCreditDue,

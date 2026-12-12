@@ -171,6 +171,62 @@ internal sealed class TillRepository(ApplicationDbContext context) : ITillReposi
         return context.Entry(session).State == EntityState.Detached ? null : session;
     }
 
+    public async Task<IReadOnlyDictionary<Guid, TillSessionFacts>> GetSessionListFactsAsync(
+        Guid shopId,
+        IReadOnlyCollection<Guid> sessionIds,
+        CancellationToken ct)
+    {
+        var result = new Dictionary<Guid, TillSessionFacts>();
+        if (sessionIds.Count == 0)
+        {
+            return result;
+        }
+
+        // Closed sessions use their frozen totals. Only sessions without a close need the live ledger.
+        var closed = await (
+            from close in context.TillCloses.AsNoTracking()
+            where close.ShopId == shopId && sessionIds.Contains(close.SessionId)
+            join review in context.TillCloseReviews.AsNoTracking().Where(r => r.ShopId == shopId)
+                on close.Id equals review.CloseId into reviews
+            from review in reviews.DefaultIfEmpty()
+            select new { Close = close, Review = review })
+            .ToDictionaryAsync(row => row.Close.SessionId, ct);
+        var late = (await context.TillLatePostings
+            .AsNoTracking()
+            .Where(x => x.ShopId == shopId && x.SessionId.HasValue && sessionIds.Contains(x.SessionId.Value))
+            .OrderBy(x => x.RecordedAt)
+            .ToListAsync(ct))
+            .ToLookup(x => x.SessionId);
+        foreach (var (id, row) in closed)
+        {
+            result[id] = new(row.Close, row.Review, row.Close.Totals, late[id].ToArray());
+        }
+
+        var open = sessionIds.Except(closed.Keys).ToArray();
+        if (open.Length == 0)
+        {
+            return result;
+        }
+
+        var movements = (await context.TillMovements
+            .AsNoTracking()
+            .Where(x => x.ShopId == shopId && open.Contains(x.SessionId))
+            .ToListAsync(ct))
+            .ToLookup(x => x.SessionId);
+        var sources = (await context.TillSourceRecords
+            .AsNoTracking()
+            .Where(x => x.ShopId == shopId && open.Contains(x.SessionId))
+            .ToListAsync(ct))
+            .ToLookup(x => x.SessionId);
+        foreach (var id in open)
+        {
+            var totals = TillTotals.From(movements[id].ToArray(), sources[id].ToArray());
+            result[id] = new(null, null, totals, late[id].ToArray());
+        }
+
+        return result;
+    }
+
     public async Task<TillTotals> GetTotalsAsync(Guid shopId, Guid sessionId, CancellationToken ct = default)
     {
         var movements = await context.TillMovements.AsNoTracking().Where(

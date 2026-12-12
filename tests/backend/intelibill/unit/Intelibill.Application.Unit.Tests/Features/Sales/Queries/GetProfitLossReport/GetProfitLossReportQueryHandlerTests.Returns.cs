@@ -77,6 +77,10 @@ public partial class GetProfitLossReportQueryHandlerTests
         _shopRepository.GetMembershipAsync(user.Id, shop.Id, Arg.Any<CancellationToken>()).Returns(membership);
         _saleRepository.GetByShopAndDateRangeAsync(shop.Id, from, to, Arg.Any<CancellationToken>()).Returns([sale]);
         _saleReturnRepository.GetPostedInRangeAsync(shop.Id, from, to, Arg.Any<CancellationToken>()).Returns([activeReturn, voidedReturn]);
+        _saleReturnRepository.GetBySaleIdsAsync(
+            shop.Id,
+            Arg.Any<IReadOnlyCollection<Guid>>(),
+            Arg.Any<CancellationToken>()).Returns([activeReturn, voidedReturn]);
         _inventoryAdjustmentRepository.GetPostedInRangeAsync(
             shop.Id,
             Arg.Any<UtcDateWindow>(),
@@ -254,6 +258,10 @@ public partial class GetProfitLossReportQueryHandlerTests
         _saleRepository.GetByShopAndDateRangeAsync(shop.Id, from, to, Arg.Any<CancellationToken>()).Returns(Array.Empty<Sale>());
         _saleRepository.GetByIdsAsync(shop.Id, Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>()).Returns([sale]);
         _saleReturnRepository.GetPostedInRangeAsync(shop.Id, from, to, Arg.Any<CancellationToken>()).Returns([saleReturn]);
+        _saleReturnRepository.GetBySaleIdsAsync(
+            shop.Id,
+            Arg.Any<IReadOnlyCollection<Guid>>(),
+            Arg.Any<CancellationToken>()).Returns([saleReturn]);
         _inventoryAdjustmentRepository.GetPostedInRangeAsync(
             shop.Id,
             Arg.Any<UtcDateWindow>(),
@@ -288,6 +296,10 @@ public partial class GetProfitLossReportQueryHandlerTests
         _shopRepository.GetMembershipAsync(user.Id, shop.Id, Arg.Any<CancellationToken>()).Returns(membership);
         _saleRepository.GetByShopAndDateRangeAsync(shop.Id, from, to, Arg.Any<CancellationToken>()).Returns([sale]);
         _saleReturnRepository.GetPostedInRangeAsync(shop.Id, from, to, Arg.Any<CancellationToken>()).Returns([saleReturn]);
+        _saleReturnRepository.GetBySaleIdsAsync(
+            shop.Id,
+            Arg.Any<IReadOnlyCollection<Guid>>(),
+            Arg.Any<CancellationToken>()).Returns([saleReturn]);
         _inventoryAdjustmentRepository.GetPostedInRangeAsync(
             shop.Id,
             Arg.Any<UtcDateWindow>(),

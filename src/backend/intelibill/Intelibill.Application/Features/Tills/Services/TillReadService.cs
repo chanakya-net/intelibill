@@ -50,11 +50,9 @@ public sealed class TillReadService(ITillRepository tills, IShopRepository shops
         }
 
         var rows = await tills.ListSessionsAsync(shopId, role == ShopRole.Staff ? actorId : null, state, date, page, pageSize, ct);
-        var dtos = new List<TillSessionDto>();
-        foreach (var row in rows.Items)
-        {
-            dtos.Add(await builder.BuildAsync(row, ct));
-        }
+        var sessionIds = rows.Items.Select(row => row.Id).ToArray();
+        var facts = await tills.GetSessionListFactsAsync(shopId, sessionIds, ct);
+        var dtos = rows.Items.Select(row => TillDtoBuilder.Build(row, facts[row.Id])).ToArray();
 
         return new TillPage<TillSessionDto>(dtos, page, pageSize, rows.TotalCount);
     }

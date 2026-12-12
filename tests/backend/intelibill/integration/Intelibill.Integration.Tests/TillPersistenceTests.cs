@@ -159,6 +159,11 @@ public sealed class TillPersistenceTests(PostgreSqlTestFixture fixture) : IAsync
         Assert.Equal(20m, stored.Totals.ReceivableChange);
         Assert.Equal(300m, stored.Totals.RecordedTenderTotals[ReceiptTenderMethod.Cash]);
         var storedLate = Assert.Single(await repository.GetLatePostingsAsync(shop.Id, session.Id));
+        var facts = (await repository.GetSessionListFactsAsync(shop.Id, [session.Id], default))[session.Id];
+        Assert.Equal(storedLate.Id, Assert.Single(facts.LatePostings).Id);
+        Assert.Equal(close.Id, facts.Close!.Id);
+        Assert.Equal(close.Id, facts.Review!.CloseId);
+        Assert.Equal(20m, facts.Totals.ReceivableChange);
         Assert.False(storedLate.IncludedInCount);
         Assert.Empty(storedLate.TenderLines);
         Assert.Empty((await repository.GetMovementsAsync(Guid.NewGuid(), session.Id, 1, 10)).Items);

@@ -83,7 +83,6 @@ public sealed partial class GetDashboardQueryHandlerTests
             BusinessTestDoubles.RealClock());
         ConfigureSummary(DefaultSummary);
         ConfigureLatestSales([]);
-        ConfigureExpenseSum(0m);
         ConfigureStockValue(0m);
         ConfigureCustomerCreditDue(0m);
         ConfigurePendingPurchaseOrderAlerts([]);
@@ -252,7 +251,7 @@ public sealed partial class GetDashboardQueryHandlerTests
         _shopRepository.GetByIdAsync(shop.Id, Arg.Any<CancellationToken>()).Returns(shop);
         _shopRepository.GetMembershipAsync(user.Id, shop.Id, Arg.Any<CancellationToken>()).Returns(membership);
         _saleRepository.GetByShopAndDateRangeAsync(shop.Id, from, to, Arg.Any<CancellationToken>()).Returns([sale]);
-        _saleReturnRepository.GetPostedInRangeAsync(shop.Id, from, to, Arg.Any<CancellationToken>()).Returns([saleReturn]);
+        ConfigureReturn(shop.Id, from, to, saleReturn);
         _inventoryAdjustmentRepository.GetPostedInRangeAsync(
             shop.Id,
             BusinessTestDoubles.RealClock().GetUtcWindow(from, to, shop.BusinessTimeZoneId),

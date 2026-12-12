@@ -221,7 +221,10 @@ public sealed class ProfitLossEconomicsTests
                 1) <= sale.BusinessDate && call.ArgAt<DateOnly>(2) >= sale.BusinessDate ? new[] { sale } : Array.Empty<Sale>());
         var history = new List<SaleReturn> { last, first, middle };
         _returns.GetPostedInRangeAsync(_shop, Arg.Any<DateOnly>(), Arg.Any<DateOnly>(), Arg.Any<CancellationToken>()).Returns(history);
-        _returns.GetBySaleAsync(_shop, sale.Id, Arg.Any<CancellationToken>()).Returns(history);
+        _returns.GetBySaleIdsAsync(
+            _shop,
+            Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Count == 1 && ids.Contains(sale.Id)),
+            Arg.Any<CancellationToken>()).Returns(history);
         async Task<Intelibill.Application.Features.Sales.DTOs.ProfitLossEconomicsDto> Month(
             int month) => (await Builder.BuildAsync(
                 (_shop, "Asia/Kolkata"),
@@ -360,6 +363,7 @@ public sealed class ProfitLossEconomicsTests
             "all",
             null,
             CancellationToken.None);
+        await _returns.DidNotReceiveWithAnyArgs().GetBySaleIdsAsync(default, default!);
         Assert.Equal(0m, report.Summary.Economics!.OperatingProfit);
         Assert.Null(report.Summary.Economics.GrossMarginPercent);
         Assert.Null(report.Summary.Economics.MarkupPercent);

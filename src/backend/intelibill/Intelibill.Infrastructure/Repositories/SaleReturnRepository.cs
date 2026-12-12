@@ -132,6 +132,16 @@ internal sealed class SaleReturnRepository(ApplicationDbContext context)
         return rows.Select(row => row.Return).DistinctBy(posted => posted.Id).ToList();
     }
 
+    public async Task<IReadOnlyList<SaleReturn>> GetBySaleIdsAsync(
+        Guid shopId,
+        IReadOnlyCollection<Guid> saleIds,
+        CancellationToken cancellationToken = default) =>
+        await DbSet
+            .AsNoTracking()
+            .Include(r => r.Items)
+            .Where(r => r.ShopId == shopId && saleIds.Contains(r.SaleId))
+            .ToListAsync(cancellationToken);
+
     public async Task<IReadOnlyList<SaleReturn>> GetBySaleAsync(Guid shopId, Guid saleId, CancellationToken cancellationToken = default) =>
         await DbSet
             .Include(r => r.Items)

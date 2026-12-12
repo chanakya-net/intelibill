@@ -106,6 +106,7 @@ internal sealed class ServiceRepository(ApplicationDbContext context)
     public IAsyncEnumerable<Service> StreamActiveByShopAsync(Guid shopId, CancellationToken cancellationToken = default)
     {
         return _context.Services
+            .AsNoTracking()
             .Where(s => s.ShopId == shopId && s.IsActive)
             .OrderBy(s => s.Name)
             .AsAsyncEnumerable();

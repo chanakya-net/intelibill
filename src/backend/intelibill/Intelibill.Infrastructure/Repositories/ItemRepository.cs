@@ -36,6 +36,7 @@ internal sealed class ItemRepository(ApplicationDbContext context)
 
     public IAsyncEnumerable<Item> StreamByShopIdAsync(Guid shopId, CancellationToken cancellationToken = default) =>
         DbSet
+            .AsNoTracking()
             .Where(i => i.ShopId == shopId)
             .OrderBy(i => i.Name)
             .AsAsyncEnumerable();

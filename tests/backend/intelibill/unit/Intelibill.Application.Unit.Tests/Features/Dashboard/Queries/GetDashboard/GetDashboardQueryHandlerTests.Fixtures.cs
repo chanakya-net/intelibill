@@ -34,16 +34,6 @@ public sealed partial class GetDashboardQueryHandlerTests
             .Returns(Task.FromResult(latestSales));
     }
 
-    private void ConfigureExpenseSum(decimal sum)
-    {
-        _expenseRepository.GetSumByShopAndDateRangeAsync(
-                Arg.Any<Guid>(),
-                Arg.Any<DateOnly>(),
-                Arg.Any<DateOnly>(),
-                Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult(sum));
-    }
-
     private void ConfigureExpenseTrend(IReadOnlyList<ExpenseDailyBucketReadModel> trend)
     {
         _expenseRepository.GetDailyExpenseTrendAsync(
@@ -232,5 +222,14 @@ public sealed partial class GetDashboardQueryHandlerTests
             Assert.Equal(0m, point.Revenue);
             Assert.Equal(0m, point.Expenses);
         }
+    }
+
+    private void ConfigureReturn(Guid shopId, DateOnly from, DateOnly to, SaleReturn saleReturn)
+    {
+        _saleReturnRepository.GetPostedInRangeAsync(shopId, from, to, Arg.Any<CancellationToken>()).Returns([saleReturn]);
+        _saleReturnRepository.GetBySaleIdsAsync(
+            shopId,
+            Arg.Any<IReadOnlyCollection<Guid>>(),
+            Arg.Any<CancellationToken>()).Returns([saleReturn]);
     }
 }
