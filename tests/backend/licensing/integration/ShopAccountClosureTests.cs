@@ -17,7 +17,7 @@ public sealed partial class ShopAccountClosureTests(LicensingPostgreSqlFixture d
         var account = await CreateAccountAsync(owner.Client);
         await EntitlementDeliveryFixture.LinkAsync(account, owner, owner);
         await fixture.DrainAsync(source: true);
-        await RestrictionPropagationTests.OpenTillAsync(fixture, owner);
+        await RestrictionPropagationTests.OpenTillAsync(owner);
         await SeedObservedSubmissionsAsync(fixture, owner, clock.Now);
 
         var route = $"/api/licensing/shops/{owner.ShopId:D}/closure-preview";

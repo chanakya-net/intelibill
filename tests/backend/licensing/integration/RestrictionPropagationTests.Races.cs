@@ -68,7 +68,7 @@ public sealed partial class RestrictionPropagationTests
         var account = await LinkAsync(fixture, shop);
         await fixture.DrainAsync(source: true);
         await fixture.DrainAsync(source: false);
-        await OpenTillAsync(fixture, shop);
+        await OpenTillAsync(shop);
         if (enrolled)
         {
             await EnrollAsync(fixture, shop);
@@ -128,7 +128,7 @@ public sealed partial class RestrictionPropagationTests
         var account = await LinkAsync(fixture, shop);
         await fixture.DrainAsync(source: true);
         await fixture.DrainAsync(source: false);
-        await OpenTillAsync(fixture, shop);
+        await OpenTillAsync(shop);
         await EnrollAsync(fixture, shop);
         using var first = await WriteTillAsync(shop, "committed", "Committed till");
         Assert.Equal(HttpStatusCode.OK, first.StatusCode);

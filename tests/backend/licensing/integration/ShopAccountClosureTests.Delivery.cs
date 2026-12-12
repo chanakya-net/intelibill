@@ -31,7 +31,7 @@ public sealed partial class ShopAccountClosureTests
             UPDATE shop_license_states SET enforcement_activated_at = '{activatedAt:O}'::timestamptz
             WHERE shop_id = '{owner.ShopId:D}' RETURNING shop_id
             """);
-        var till = await RestrictionPropagationTests.OpenTillAsync(fixture, owner);
+        var till = await RestrictionPropagationTests.OpenTillAsync(owner);
         var before = await fixture.LatestSnapshotAsync(owner.ShopId);
         var retained = await SeedObservedSubmissionsAsync(fixture, owner, clock.Now);
         var reviewed = await ConfirmShopAsync(owner);

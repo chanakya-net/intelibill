@@ -20,7 +20,7 @@ public sealed partial class RestrictionReleaseTests
         var shop = await CreateTradingShopAsync(fixture.Hosts);
         var account = await LinkAsync(fixture, shop);
         await fixture.DrainAsync(source: true);
-        await RestrictionPropagationTests.OpenTillAsync(fixture, shop);
+        await RestrictionPropagationTests.OpenTillAsync(shop);
         await EnrollAsync(fixture, shop);
         using var admin = await SignInSecurityAsync(fixture);
         var path = $"/api/admin/accounts/{account:D}/restrictions";
