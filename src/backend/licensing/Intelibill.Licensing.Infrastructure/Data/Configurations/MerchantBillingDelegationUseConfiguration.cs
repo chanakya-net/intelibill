@@ -28,5 +28,6 @@ internal sealed class MerchantBillingDelegationUseConfiguration : IEntityTypeCon
         builder.Property(use => use.KeyId).HasMaxLength(128);
         builder.Property(use => use.Action).HasMaxLength(64);
         builder.HasIndex(use => new { use.AccountId, use.ActorId });
+        builder.HasIndex(use => use.ReplayId);
     }
 }
