@@ -37,6 +37,11 @@ public interface ISaleReturnRepository : IRepository<SaleReturn>
         DateOnly startDate,
         DateOnly endDate,
         CancellationToken cancellationToken = default);
+    /// <summary>Full histories including voided returns and their lines for cumulative cost allocation.</summary>
+    Task<IReadOnlyList<SaleReturn>> GetBySaleIdsAsync(
+        Guid shopId,
+        IReadOnlyCollection<Guid> saleIds,
+        CancellationToken cancellationToken = default);
     Task<IReadOnlyList<SaleReturn>> GetBySaleAsync(Guid shopId, Guid saleId, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<SaleReturnItem>> GetLinesBySaleItemAsync(
         Guid shopId,

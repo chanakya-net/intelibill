@@ -21,6 +21,12 @@ public sealed class ReturnAdjustmentReader(
         IReadOnlyCollection<Sale> loadedSales,
         CancellationToken cancellationToken)
     {
+        var costs = new Dictionary<(Guid, Guid), decimal>();
+        if (postings.Count == 0)
+        {
+            return costs;
+        }
+
         var saleIds = postings.Select(p => p.SaleId).Distinct().ToArray();
         var byId = loadedSales.ToDictionary(s => s.Id);
         var missing = saleIds.Where(id => !byId.ContainsKey(id)).ToArray();
@@ -32,16 +38,15 @@ public sealed class ReturnAdjustmentReader(
             }
         }
 
-        var costs = new Dictionary<(Guid, Guid), decimal>();
-        foreach (var saleId in saleIds)
+        var returns = await saleReturnRepository.GetBySaleIdsAsync(shopId, saleIds, cancellationToken);
+        foreach (var history in returns.GroupBy(r => r.SaleId))
         {
-            if (!byId.TryGetValue(saleId, out var sale))
+            if (!byId.TryGetValue(history.Key, out var sale))
             {
                 continue;
             }
 
-            var history = await saleReturnRepository.GetBySaleAsync(shopId, saleId, cancellationToken);
-            foreach (var allocation in SaleReturnCostAllocator.Allocate(sale, history))
+            foreach (var allocation in SaleReturnCostAllocator.Allocate(sale, history.ToList()))
             {
                 costs[allocation.Key] = allocation.Value;
             }

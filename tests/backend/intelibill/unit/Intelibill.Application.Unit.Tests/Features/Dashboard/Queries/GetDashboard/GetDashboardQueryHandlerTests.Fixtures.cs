@@ -233,4 +233,13 @@ public sealed partial class GetDashboardQueryHandlerTests
             Assert.Equal(0m, point.Expenses);
         }
     }
+
+    private void ConfigureReturn(Guid shopId, DateOnly from, DateOnly to, SaleReturn saleReturn)
+    {
+        _saleReturnRepository.GetPostedInRangeAsync(shopId, from, to, Arg.Any<CancellationToken>()).Returns([saleReturn]);
+        _saleReturnRepository.GetBySaleIdsAsync(
+            shopId,
+            Arg.Any<IReadOnlyCollection<Guid>>(),
+            Arg.Any<CancellationToken>()).Returns([saleReturn]);
+    }
 }
