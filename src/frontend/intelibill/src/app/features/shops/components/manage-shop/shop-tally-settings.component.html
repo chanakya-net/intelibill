@@ -1,8 +1,4 @@
-<section class="ib-form-section" aria-labelledby="shop-tally-settings-title">
-  <h3 id="shop-tally-settings-title" class="ib-panel__title">
-    {{ 'shops.settings.sections.tallyTitle' | transloco }}
-  </h3>
-
+<div class="grid gap-4">
   @if (!isActive()) {
     <p class="ib-field__hint" role="status">{{ 'shops.settings.tally.switchShop' | transloco }}</p>
   } @else if (loading()) {
@@ -60,4 +56,4 @@
       </div>
     }
   }
-</section>
+</div>

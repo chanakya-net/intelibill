@@ -18,6 +18,8 @@ import {
 import { knownExpiryPolicyProviders } from '../../../../tests/expiry/expiry-policy.providers';
 import { OfflineSalesDeviceEnablementService } from '../../sales/services/offline-sales-device-enablement.service';
 import { ShopOverlayTriggersService } from '../services/shop-overlay-triggers.service';
+import { ShopPurchaseBasisService } from '../services/shop-purchase-basis.service';
+import { ShopTallySettingsService } from '../services/shop-tally-settings.service';
 import { ShopTillSettingsService } from '../services/shop-till-settings.service';
 import type { ShopDetailsDto } from '../services/shop.service';
 import { ShopsActions } from '../state/shops.actions';
@@ -64,7 +66,7 @@ describe('ShopSettingsPageComponent', () => {
     }),
   };
 
-  function baseDetails(overrides: Partial<ShopDetailsDto> = {}): ShopDetailsDto {
+  function baseDetails(overrides: Partial<ShopDetailsDto> = {}, hasOperatingAccess = true): ShopDetailsDto {
     return {
       shopId: 'shop-1',
       setupAccess: {
@@ -84,8 +86,8 @@ describe('ShopSettingsPageComponent', () => {
         ],
         canPrepareTax: true,
         canSavePreferences: true,
-        canEditOperatingSettings: true,
-        hasOperatingAccess: true,
+        canEditOperatingSettings: hasOperatingAccess,
+        hasOperatingAccess,
         canCreateAdditionalShop: true,
       },
       name: 'Main',
@@ -127,6 +129,19 @@ describe('ShopSettingsPageComponent', () => {
         {
           provide: ShopContextService,
           useValue: { scope: signal({ shopId: 'shop-1', epoch: 1 }), dataRestricted: signal(false) },
+        },
+        {
+          provide: ShopPurchaseBasisService,
+          useValue: { load: () => of({ supplierPayableBasisSince: null, inventoryCostBasisSince: null }) },
+        },
+        {
+          provide: ShopTallySettingsService,
+          useValue: {
+            activeShopId: () => 'shop-1',
+            scopeIdentity: () => 'owner:shop-1:1',
+            role: () => 'owner',
+            get: () => of({ shopId: 'shop-1', companyName: null, version: 0 }),
+          },
         },
         {
           provide: ShopTillSettingsService,
@@ -190,6 +205,41 @@ describe('ShopSettingsPageComponent', () => {
     expect(component.activeTab()).toBe('tax');
     expect(dispatch).toHaveBeenCalledWith(ShopsActions.selectShop({ shopId: 'shop-1' }));
     expect(dispatch).toHaveBeenCalledWith(ShopsActions.loadShopDetailsRequested({ shopId: 'shop-1' }));
+  });
+
+  it('connects every tab to its panel and exposes only the selected panel', () => {
+    const { fixture } = setup({ tab: 'accounting' });
+    const page: HTMLElement = fixture.nativeElement;
+    const tabs = page.querySelectorAll('[role="tab"]');
+    expect(tabs.length).toBe(6);
+    for (const tab of tabs) {
+      const panel = page.querySelector<HTMLElement>('#' + tab.getAttribute('aria-controls'));
+      expect(panel?.getAttribute('aria-labelledby')).toBe(tab.id);
+      expect(panel?.hidden).toBe(tab.getAttribute('aria-selected') !== 'true');
+    }
+    expect(page.querySelectorAll('[role="tabpanel"]:not([hidden])')).toHaveLength(1);
+  });
+
+  it('keeps tills and expiry separate from purchase accounting and Tally on deep links', () => {
+    const { fixture } = setup({ tab: 'operations' });
+    const page: HTMLElement = fixture.nativeElement;
+    expect(page.querySelector('app-shop-till-settings')).not.toBeNull();
+    expect(page.querySelector('app-expiry-policy-form')).not.toBeNull();
+    expect(page.querySelector('app-shop-purchase-basis, app-shop-tally-settings')).toBeNull();
+
+    queryParams$.next(convertToParamMap({ tab: 'accounting' }));
+    fixture.detectChanges();
+    expect(page.querySelector('app-shop-till-settings, app-expiry-policy-form')).toBeNull();
+    expect(page.querySelector('app-shop-purchase-basis')).not.toBeNull();
+    expect(page.querySelector('app-shop-tally-settings')).not.toBeNull();
+  });
+
+  it.each(['operations', 'accounting'])('hides %s settings without operating access', (tab) => {
+    selectedDetailsSignal.set(baseDetails({}, false));
+    const { fixture } = setup({ tab });
+    const page: HTMLElement = fixture.nativeElement;
+    expect(page.querySelector('.shop-settings-notice')).not.toBeNull();
+    expect(page.querySelector('.settings-row-card')).toBeNull();
   });
 
   it('switches shop selection and loads new shop details', () => {

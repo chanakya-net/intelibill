@@ -78,7 +78,7 @@
     </div>
   }
 
-  <div [brnTabs]="activeTab()" (tabActivated)="onTabActivated($event)">
+  <div class="grid gap-5" [brnTabs]="activeTab()" (tabActivated)="onTabActivated($event)">
     <div
       brnTabsList
       class="shop-settings-tabs"
@@ -96,8 +96,18 @@
         </button>
       }
     </div>
-  </div>
 
+    @for (tab of tabs; track tab.id) {
+      <div [brnTabsContent]="tab.id">
+        @if (tab.id === activeTab()) {
+          <ng-container [ngTemplateOutlet]="settingsContent" />
+        }
+      </div>
+    }
+  </div>
+</section>
+
+<ng-template #settingsContent>
   @if (activeTab() === 'general') {
     <div class="grid gap-4">
       <section class="settings-row-card">
@@ -254,64 +264,73 @@
         </div>
       </form>
     </section>
-  } @else if (activeTab() === 'operations') {
+  } @else if (activeTab() === 'operations' || activeTab() === 'accounting') {
     @if (setupAccess()?.hasOperatingAccess && isSelectedShopOwnerOrManager()) {
       <div class="grid gap-4">
-        <section class="settings-row-card">
-          <div class="settings-row-meta">
-            <h2 class="ib-panel__title">{{ 'tills.title' | transloco }}</h2>
-            <p class="ib-field__hint">{{ 'shops.settings.sections.tillsDescription' | transloco }}</p>
-          </div>
-          <div class="settings-row-body">
-            <app-shop-till-settings
-              [shopId]="selectedShopId()"
-              [canEdit]="canEditOperating()"
-              [disabled]="isSubmitting() || isLoadingDetails()"
-              (licenceRefused)="onOperatingSettingsRefused($event)"
-            />
-          </div>
-        </section>
+        @if (activeTab() === 'operations') {
+          <section class="settings-row-card" aria-labelledby="shop-till-settings-title">
+            <div class="settings-row-meta">
+              <h2 id="shop-till-settings-title" class="ib-panel__title">{{ 'tills.title' | transloco }}</h2>
+              <p class="ib-field__hint">{{ 'shops.settings.sections.tillsDescription' | transloco }}</p>
+            </div>
+            <div class="settings-row-body">
+              <app-shop-till-settings
+                [shopId]="selectedShopId()"
+                [canEdit]="canEditOperating()"
+                [disabled]="isSubmitting() || isLoadingDetails()"
+                (licenceRefused)="onOperatingSettingsRefused($event)"
+              />
+            </div>
+          </section>
 
-        <section class="settings-row-card">
-          <div class="settings-row-meta">
-            <h2 class="ib-panel__title">{{ 'shops.settings.sections.tallyTitle' | transloco }}</h2>
-            <p class="ib-field__hint">{{ 'shops.settings.sections.tallyDescription' | transloco }}</p>
-          </div>
-          <div class="settings-row-body">
-            @if (activePurchaseSettings() && isSelectedShopOwnerOrManager()) {
-              <a ibButton variant="secondary" size="sm" routerLink="/reports/tally" [queryParams]="{ tab: 'settings' }">
-                {{ 'tally.profile.openSettings' | transloco }}
-              </a>
-            }
-            <app-shop-tally-settings
-              [shopId]="selectedShopId()"
-              [canEdit]="canEditOperating()"
-              [disabled]="isSubmitting() || isLoadingDetails()"
-              (licenceRefused)="onOperatingSettingsRefused($event)"
-            />
-          </div>
-        </section>
+          <section class="settings-row-card" aria-labelledby="expiry-policy-title">
+            <div class="settings-row-meta">
+              <h2 id="expiry-policy-title" class="ib-panel__title">{{ 'expiry.policyTitle' | transloco }}</h2>
+              <p class="ib-field__hint">{{ 'shops.settings.sections.expiryDescription' | transloco }}</p>
+            </div>
+            <div class="settings-row-body">
+              <app-expiry-policy-form
+                [shopId]="selectedShopId()"
+                [canEdit]="canEditOperating()"
+                (licenceRefused)="onOperatingSettingsRefused($event)"
+              />
+            </div>
+          </section>
+        } @else {
+          @if (activePurchaseSettings()) {
+            <section class="settings-row-card" aria-labelledby="shop-purchase-title">
+              <div class="settings-row-meta">
+                <h2 id="shop-purchase-title" class="ib-panel__title">{{ 'purchaseGst.title' | transloco }}</h2>
+                <p class="ib-field__hint">{{ 'shops.settings.sections.purchaseDescription' | transloco }}</p>
+              </div>
+              <app-shop-purchase-basis
+                [shopId]="selectedShopId()"
+                [canEdit]="canEditOperating()"
+                [regular]="regularShop()"
+              />
+            </section>
+          }
 
-        @if (activePurchaseSettings()) {
-          <section class="settings-row-card">
-            <h2 class="ib-panel__title">{{ 'purchaseGst.title' | transloco }}</h2>
-            <app-shop-purchase-basis [shopId]="selectedShopId()" [canEdit]="canEditOperating()" [regular]="regularShop()" />
+          <section class="settings-row-card" aria-labelledby="shop-tally-settings-title">
+            <div class="settings-row-meta">
+              <h2 id="shop-tally-settings-title" class="ib-panel__title">{{ 'shops.settings.sections.tallyTitle' | transloco }}</h2>
+              <p class="ib-field__hint">{{ 'shops.settings.sections.tallyDescription' | transloco }}</p>
+              @if (activePurchaseSettings()) {
+                <a class="shop-settings-link" routerLink="/reports/tally" [queryParams]="{ tab: 'settings' }">
+                  {{ 'tally.profile.openSettings' | transloco }}
+                </a>
+              }
+            </div>
+            <div class="settings-row-body">
+              <app-shop-tally-settings
+                [shopId]="selectedShopId()"
+                [canEdit]="canEditOperating()"
+                [disabled]="isSubmitting() || isLoadingDetails()"
+                (licenceRefused)="onOperatingSettingsRefused($event)"
+              />
+            </div>
           </section>
         }
-
-        <section class="settings-row-card">
-          <div class="settings-row-meta">
-            <h2 class="ib-panel__title">{{ 'expiry.policyTitle' | transloco }}</h2>
-            <p class="ib-field__hint">{{ 'shops.settings.sections.expiryDescription' | transloco }}</p>
-          </div>
-          <div class="settings-row-body">
-            <app-expiry-policy-form
-              [shopId]="selectedShopId()"
-              [canEdit]="canEditOperating()"
-              (licenceRefused)="onOperatingSettingsRefused($event)"
-            />
-          </div>
-        </section>
       </div>
     } @else {
       <div class="shop-settings-notice" role="status">
@@ -357,4 +376,4 @@
       }
     </div>
   }
-</section>
+</ng-template>

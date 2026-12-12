@@ -7,32 +7,12 @@
   overflow-wrap: anywhere;
 }
 
-.settings-header,
-.settings-heading {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.75rem;
-  min-width: 0;
-}
-
 .settings-header {
+  display: flex;
+  align-items: center;
   justify-content: space-between;
+  gap: 0.75rem;
   flex-wrap: wrap;
-}
-
-.settings-heading {
-  flex: 1 1 16rem;
-}
-
-.settings-icon {
-  display: inline-grid;
-  place-items: center;
-  flex: 0 0 2.5rem;
-  height: 2.5rem;
-  border: 1px solid var(--ib-primary-border);
-  border-radius: var(--ib-radius-md);
-  background: var(--ib-primary-soft);
-  color: var(--ib-primary-ink);
 }
 
 .settings-notice,
@@ -80,6 +60,7 @@
   display: flex;
   align-items: center;
   justify-content: flex-end;
+  margin-inline-start: auto;
   flex-wrap: wrap;
   gap: 0.5rem 0.75rem;
 }
@@ -127,11 +108,4 @@
   color: var(--ib-success-fg);
   font-size: 0.875rem;
   font-weight: 600;
-}
-
-.settings-refresh {
-  display: flex;
-  justify-content: flex-end;
-  padding-top: 0.5rem;
-  border-top: 1px solid var(--ib-border);
 }

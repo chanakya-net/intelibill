@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   type OnInit,
   ChangeDetectionStrategy,
@@ -15,7 +16,7 @@ import { IbButtonDirective, IbErrorBannerComponent, IbPageHeaderComponent } from
 import { TranslocoPipe } from '@jsverse/transloco';
 import { LucideExternalLink, LucidePlus, LucideRefreshCw } from '@lucide/angular';
 import { Store } from '@ngrx/store';
-import { BrnTabs, BrnTabsList, BrnTabsTrigger } from '@spartan-ng/brain/tabs';
+import { BrnTabs, BrnTabsContent, BrnTabsList, BrnTabsTrigger } from '@spartan-ng/brain/tabs';
 
 import { AuthService } from '../../../core/auth/auth.service';
 import { ShopContextService } from '../../../core/context/shop-context.service';
@@ -63,8 +64,10 @@ import {
   standalone: true,
   imports: [
     BrnTabs,
+    BrnTabsContent,
     BrnTabsList,
     BrnTabsTrigger,
+    NgTemplateOutlet,
     ReactiveFormsModule,
     RouterLink,
     TranslocoPipe,

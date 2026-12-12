@@ -210,7 +210,7 @@ export async function checkPolicyReadiness(page: Page, server: { origin: string 
     .click();
   await page.getByTestId('shop-tab-operations').click();
   await expect(
-    page.locator('app-expiry-policy-form').getByRole('heading', { name: 'Expiry policy', exact: true }),
+    page.locator('.shop-settings-page').getByRole('heading', { name: 'Expiry policy', exact: true }),
   ).toBeVisible();
   await page.locator('app-expiry-policy-form').scrollIntoViewIfNeeded();
   await expect(page.locator('app-expiry-policy-form')).toContainText('Missing expiry dates: 1');
