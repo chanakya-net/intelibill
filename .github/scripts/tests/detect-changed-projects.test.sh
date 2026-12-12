@@ -170,7 +170,6 @@ expect 'deployment workflow' backend_suites '[]' .github/workflows/deploy-dev.ym
 expect 'deployment workflow' images '[]' .github/workflows/deploy-dev.yml
 
 # Projects with their own workflows select nothing here.
-expect 'mobile' backend_suites '[]' src/mobile/android/intelibill_mobile/lib/main.dart
 expect 'barcode service' backend_suites '[]' src/backend/barcode-master-api/BarcodeAPI.Api/Program.cs
 
 # Mixed changes are the union of their parts.

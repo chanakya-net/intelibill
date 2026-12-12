@@ -29,7 +29,6 @@ For cross-service local stack setup, cross-service integration runs, signed-chan
 - **Solutions**: root `Intelibill.slnx` lists every backend and test project. Each backend has its own solution; the merchant solution includes HSN, and the licensing solution includes neither supporting service (`ProjectBoundaryAssertions`).
 - **Web**: Bun only (version pinned in root `package.json` `packageManager`), never `npm` or `yarn`, with a single root `bun.lock`.
 - **Database**: PostgreSQL (`docker compose up -d` locally). Integration tests require Docker (Testcontainers).
-- **Mobile**: `src/mobile/` is paused and scheduled for removal; its workflows are off. Do not touch it.
 
 ## CI Scope
 
