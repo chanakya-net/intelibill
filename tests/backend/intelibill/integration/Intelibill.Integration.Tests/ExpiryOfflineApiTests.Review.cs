@@ -1,5 +1,3 @@
-using Intelibill.Infrastructure.Options;
-using Microsoft.Extensions.Options;
 using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
@@ -231,11 +229,8 @@ public sealed partial class ExpiryOfflineApiTests
     {
         var seed = await Seed();
         using var client = seed.Client;
-        var options = _factory.Services.GetRequiredService<IOptions<TillSessionOptions>>().Value;
-        options.Enabled = true;
-        options.AllowedShopIds = [seed.Shop];
         await TillTestContext.OptInAsync(_migratorConnection, seed.Shop);
-        await using var app = new TillTestContext(_migratorConnection, seed.Shop, new() { Now = _time.Now.AddSeconds(-1) });
+        await using var app = new TillTestContext(_migratorConnection, new() { Now = _time.Now.AddSeconds(-1) });
         var till = await app.CreateAsync(seed.Shop, seed.Actor);
         var session = await app.OpenAsync(seed.Shop, seed.Actor, till.Id);
         seed.Sale["till"] = new JsonObject { ["sessionId"] = session.Id };
@@ -260,7 +255,7 @@ public sealed partial class ExpiryOfflineApiTests
         Assert.Contains("RetryHistoricalLease", actions);
         if (disableAfterOffer)
         {
-            options.Enabled = false;
+            await TillTestContext.SetTrackingAsync(_migratorConnection, seed.Shop, false);
         }
 
         using var attempt = await client.PostAsJsonAsync(

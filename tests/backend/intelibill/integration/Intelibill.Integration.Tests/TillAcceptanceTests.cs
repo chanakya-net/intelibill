@@ -4,10 +4,8 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Intelibill.Application.Features.Tills;
 using Intelibill.Domain.Enums;
-using Intelibill.Infrastructure.Options;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Options;
 using Npgsql;
 
 namespace Intelibill.Integration.Tests;
@@ -23,9 +21,6 @@ public sealed partial class SaleCancellationTests
     public async Task ExplicitOpeningAndClosingCount_IsRequiredAndZeroIsValid(bool opening)
     {
         var s = await SeedAsync();
-        var options = factory.Services.GetRequiredService<IOptions<TillSessionOptions>>().Value;
-        options.Enabled = true;
-        options.AllowedShopIds = [s.ShopId];
         await TillTestContext.OptInAsync(factory.MigratorConnectionString, s.ShopId);
         using var created = await s.Client.PostAsJsonAsync("/api/tills", new { name = "Explicit count", operationKey = "create-count" });
         created.EnsureSuccessStatusCode();
@@ -54,11 +49,8 @@ public sealed partial class SaleCancellationTests
 #pragma warning restore CA1506
     {
         var s = await SeedAsync();
-        var options = factory.Services.GetRequiredService<IOptions<TillSessionOptions>>().Value;
-        options.Enabled = true;
-        options.AllowedShopIds = [s.ShopId];
         await TillTestContext.OptInAsync(factory.MigratorConnectionString, s.ShopId);
-        await using var app = new TillTestContext(factory.MigratorConnectionString, s.ShopId,
+        await using var app = new TillTestContext(factory.MigratorConnectionString,
             new TillTestClock { Now = factory.Services.GetRequiredService<Intelibill.Application.Common.Time.IBusinessClock>().UtcNow });
         await ConfigureDrawerTaxAsync(s, app);
         await app.Db.SaveChangesAsync();
@@ -118,7 +110,7 @@ public sealed partial class SaleCancellationTests
         var closed = (await closeResponse.Content.ReadFromJsonAsync<TillSessionDto>(TillApiJson))!;
         await VerifyDrawerCloseAsync(app, session, saleId, receiptId, expenseId, closed);
         var frozen = JsonSerializer.Serialize(closed.Close);
-        options.Enabled = false;
+        await TillTestContext.SetTrackingAsync(factory.MigratorConnectionString, s.ShopId, false);
         using var replay = await s.Client.PostAsJsonAsync("/api/sales", SaleRequest("Cash", 500m, 5m, "accept-sale"));
         replay.EnsureSuccessStatusCode();
         var fetched = (await s.Client.GetFromJsonAsync<TillSessionDetailDto>($"/api/tills/sessions/{session.Id}", TillApiJson))!;
@@ -340,7 +332,7 @@ public sealed partial class SaleCancellationTests
                 0].Id, quantity = 2m, condition = "Restockable" } }
             });
         Assert.True(returned.IsSuccessStatusCode, await returned.Content.ReadAsStringAsync());
-        await using var app = new TillTestContext(factory.MigratorConnectionString, s.ShopId);
+        await using var app = new TillTestContext(factory.MigratorConnectionString);
         var id = await app.Db.SaleReturns.Select(x => x.Id).SingleAsync();
         using var voided = await s.Client.PostAsJsonAsync($"/api/sales/returns/{id}/void", new { reason = "Legacy correction" });
         Assert.True(voided.IsSuccessStatusCode, await voided.Content.ReadAsStringAsync());
@@ -354,7 +346,7 @@ public sealed partial class SaleCancellationTests
         var (s, app, session) = await TillReturnSetupAsync();
         await using var owned = app;
         var foreign = await TillTestContext.SeedAsync(factory.MigratorConnectionString);
-        await using var other = new TillTestContext(factory.MigratorConnectionString, foreign.ShopId, new() { Now = app.Clock.UtcNow });
+        await using var other = new TillTestContext(factory.MigratorConnectionString, new() { Now = app.Clock.UtcNow });
         var otherSession = await other.OpenAsync(
             foreign.ShopId,
             foreign.Owner,

@@ -29,6 +29,10 @@ All waits use bounded lock budgets (`409` on contention). Revalidate live sessio
   - No-op payment allocation updates deliberately execute writes to advance `xmin` and fence stale readers; `SELECT ... FOR UPDATE` cannot replace that write fence.
   - Background workers enter shops explicitly via `ITenantWriteScope` and single-use `IWorkerSessionScope`. Never mutate batch quarantine directly in SQL (no trigger guards it, only `BatchDispositionService`).
 
+## Till tracking
+
+The shop owner controls tracking through the audited shop setting. A missing setting means tracking is off. Posting and offline permit issuance must use the shop setting, with no deployment switch or shop allowlist. Disabling requires all sessions closed, reviews completed and offline blockers cleared.
+
 ## Offline selling
 
 Offline invoices have already been handed to customers: every sync submission is persisted verbatim before posting, never rewritten, redated, or renumbered, and routed to reconciliation cases when unpostable. Online and offline leases draw from the same `invoice_sequences` row.

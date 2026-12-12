@@ -1,9 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
 using Intelibill.Domain.Enums;
-using Intelibill.Infrastructure.Options;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Options;
 using Microsoft.EntityFrameworkCore;
 
 namespace Intelibill.Integration.Tests;
@@ -81,11 +78,8 @@ public sealed partial class SalePostingGateLicensingTests
         using var client = CreateClient(host);
         var binding = await OpenTradingAsync(client);
         var goods = await SeedGoodsAsync(client, 100m, 18m);
-        var options = host.Services.GetRequiredService<IOptions<TillSessionOptions>>().Value;
-        options.Enabled = true;
-        options.AllowedShopIds = [binding.Shop];
         await TillTestContext.OptInAsync(Migrator, binding.Shop);
-        await using var tills = new TillTestContext(Migrator, binding.Shop, new TillTestClock { Now = _clock.Now });
+        await using var tills = new TillTestContext(Migrator, new TillTestClock { Now = _clock.Now });
         var actor = await tills.Db.ShopMemberships.Where(x => x.ShopId == binding.Shop).Select(x => x.UserId).SingleAsync(Ct);
         var till = await tills.CreateAsync(binding.Shop, actor);
         var session = await tills.OpenAsync(binding.Shop, actor, till.Id);

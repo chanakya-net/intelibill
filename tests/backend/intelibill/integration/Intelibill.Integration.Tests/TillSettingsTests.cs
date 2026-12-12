@@ -2,9 +2,6 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
-using Intelibill.Infrastructure.Options;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Options;
 using Intelibill.Application.Features.Shops.TillSettings;
 using Intelibill.Domain.Entities;
 using Intelibill.Domain.Enums;
@@ -23,10 +20,8 @@ public sealed class TillSettingsTests(PostgreSqlTestFixture fixture)
 {
     private static ShopTillSettingsService Settings(TillTestContext app) => new(app.Tills, new ShopRepository(app.Db),
         new MembershipAuthorityRepository(app.Db, new UnitOfWork(app.Db)),
-        new Intelibill.Infrastructure.Services.Tills.TillSessionPolicy(
-            Microsoft.Extensions.Options.Options.Create(app.Options),
-            new ShopRepository(app.Db),
-            app.Tills), app.Time, ExpirySettingsFixture.Access(app.Db));
+        app.Time,
+        ExpirySettingsFixture.Access(app.Db));
 
     [Fact]
     public async Task Model_MatchesTheMigrations()
@@ -75,12 +70,9 @@ public sealed class TillSettingsTests(PostgreSqlTestFixture fixture)
         Assert.Equal(HttpStatusCode.Forbidden, crossRead.StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, crossWrite.StatusCode);
         var initial = (await client.GetFromJsonAsync<ShopTillSettingsDto>($"/api/shops/{shop}/till-settings"))!;
-        Assert.False(initial.Available);
+        Assert.True(initial.Available);
         Assert.False(initial.Enabled);
         Assert.Equal(0, initial.Version);
-        var options = factory.Services.GetRequiredService<IOptions<TillSessionOptions>>().Value;
-        options.Enabled = true;
-        options.AllowedShopIds = [shop];
         foreach (var incomplete in new object[]
         {
             new { expectedVersion = 0, reason = "Missing enabled", confirmed = true },
@@ -119,10 +111,10 @@ public sealed class TillSettingsTests(PostgreSqlTestFixture fixture)
     {
         await using var db = await fixture.AcquireDatabaseAsync();
         var (shop, owner, cashier, _) = await SeedAsync(db.MigratorConnectionString);
-        await using var setup = new TillTestContext(db.MigratorConnectionString, shop);
+        await using var setup = new TillTestContext(db.MigratorConnectionString);
         var till = await setup.CreateAsync(shop, owner);
-        await using var opener = new TillTestContext(db.MigratorConnectionString, shop);
-        await using var changer = new TillTestContext(db.MigratorConnectionString, shop);
+        await using var opener = new TillTestContext(db.MigratorConnectionString);
+        await using var changer = new TillTestContext(db.MigratorConnectionString);
         await using var barrier = await TillPostgresBarrier.CreateAsync(db.MigratorConnectionString,
             openingWins ? "till_sessions" : "shop_till_setting_events", shop);
         Task<ErrorOr.ErrorOr<Intelibill.Application.Features.Tills.TillSessionDto>> Open() =>
@@ -178,10 +170,10 @@ public sealed class TillSettingsTests(PostgreSqlTestFixture fixture)
     {
         await using var db = await fixture.AcquireDatabaseAsync();
         var (shop, owner, _, _) = await SeedAsync(db.MigratorConnectionString, enabled: false);
-        await using var source = new TillTestContext(db.MigratorConnectionString, shop);
+        await using var source = new TillTestContext(db.MigratorConnectionString);
         await using var transaction = await source.Db.Database.BeginTransactionAsync();
         Assert.Null(Success(await source.Posting.AcquireAsync(shop, owner, null, source.Clock.Today("Asia/Kolkata"))));
-        await using var changer = new TillTestContext(db.MigratorConnectionString, shop);
+        await using var changer = new TillTestContext(db.MigratorConnectionString);
         await changer.Db.Database.OpenConnectionAsync();
         var pid = ((Npgsql.NpgsqlConnection)source.Db.Database.GetDbConnection()).ProcessID;
         var enabling = Settings(
@@ -207,7 +199,7 @@ public sealed class TillSettingsTests(PostgreSqlTestFixture fixture)
         Assert.False(enabling.IsCompleted);
         await transaction.CommitAsync();
         Assert.True(Success(await enabling.WaitAsync(TimeSpan.FromSeconds(15))).Enabled);
-        await using var next = new TillTestContext(db.MigratorConnectionString, shop);
+        await using var next = new TillTestContext(db.MigratorConnectionString);
         await using var nextTransaction = await next.Db.Database.BeginTransactionAsync();
         Assert.Equal(
             "Till.SessionRequired",
@@ -215,23 +207,16 @@ public sealed class TillSettingsTests(PostgreSqlTestFixture fixture)
     }
 
     [Fact]
-    public async Task FreshShop_DefaultsOff_ReleaseGateCannotBeBypassed_VersionAndAuditAreAuthoritative()
+    public async Task FreshShop_DefaultsOff_OwnerChangeIsVersionedAndAudited()
     {
         await using var db = await fixture.AcquireDatabaseAsync();
         var (shop, owner, _, _) = await SeedAsync(db.MigratorConnectionString, enabled: false);
-        await using var app = new TillTestContext(db.MigratorConnectionString, shop);
+        await using var app = new TillTestContext(db.MigratorConnectionString);
         var service = Settings(app);
         var initial = Success(await service.GetAsync(new(shop, owner, shop), default));
         Assert.True(initial.Available);
         Assert.False(initial.Enabled);
         Assert.Equal(0, initial.Version);
-        app.Options.Enabled = false;
-        Assert.Equal(
-            "Till.SettingsUnavailable",
-            (await service.UpdateAsync(
-                new(shop, owner, shop, true, 0, "Start tracking", true) { Session = ExpirySettingsFixture.Session(owner, shop) },
-                default)).FirstError.Code);
-        app.Options.Enabled = true;
         var saved = Success(
             await service.UpdateAsync(
                 new(shop, owner, shop, true, 0, "Start tracking", true) { Session = ExpirySettingsFixture.Session(owner, shop) },
@@ -256,7 +241,7 @@ public sealed class TillSettingsTests(PostgreSqlTestFixture fixture)
     {
         await using var db = await fixture.AcquireDatabaseAsync();
         var (shop, owner, cashier, _) = await SeedAsync(db.MigratorConnectionString, enabled: false);
-        await using var app = new TillTestContext(db.MigratorConnectionString, shop);
+        await using var app = new TillTestContext(db.MigratorConnectionString);
         var service = Settings(app);
         Assert.Equal(
             "Till.Forbidden",
@@ -292,7 +277,7 @@ public sealed class TillSettingsTests(PostgreSqlTestFixture fixture)
     {
         await using var db = await fixture.AcquireDatabaseAsync();
         var (shop, owner, cashier, _) = await SeedAsync(db.MigratorConnectionString);
-        await using var app = new TillTestContext(db.MigratorConnectionString, shop);
+        await using var app = new TillTestContext(db.MigratorConnectionString);
         var service = Settings(app);
         var till = Success(await app.Lifecycle.CreateAsync(new(shop, owner, "Front", "original-create"), default));
         var opened = await app.OpenAsync(shop, cashier, till.Id);
@@ -335,7 +320,7 @@ public sealed class TillSettingsTests(PostgreSqlTestFixture fixture)
     {
         await using var db = await fixture.AcquireDatabaseAsync();
         var (shop, owner, _, _) = await SeedAsync(db.MigratorConnectionString);
-        await using var app = new TillTestContext(db.MigratorConnectionString, shop);
+        await using var app = new TillTestContext(db.MigratorConnectionString);
         var service = Settings(app);
         Assert.Equal(0, Success(await service.GetAsync(new(shop, owner, shop), default)).PendingOfflineCount);
         var envelope = OfflineSubmission.Record(

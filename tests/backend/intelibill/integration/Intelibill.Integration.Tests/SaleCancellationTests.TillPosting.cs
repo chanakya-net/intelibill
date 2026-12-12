@@ -149,7 +149,7 @@ public sealed partial class SaleCancellationTests
         var current = TillTestContext.Success(await app.Reads.SessionAsync(s.ShopId, s.ActorId, session.Id, 1, 20, default)).Session;
         TillTestContext.Success(
             await app.Lifecycle.CloseAsync(new(s.ShopId, s.ActorId, current.Id, 800m, null, current.Version, "close-cancel"), default));
-        factory.Services.GetRequiredService<IOptions<TillSessionOptions>>().Value.Enabled = false;
+        await TillTestContext.SetTrackingAsync(factory.MigratorConnectionString, s.ShopId, false);
         factory.Services.GetRequiredService<IOptionsMonitor<SaleCancellationOptions>>().CurrentValue.Enabled = false;
         using var replay = await s.Client.PostAsJsonAsync($"/api/sales/{s.Sale.Id}/cancellations", request);
         Assert.True(replay.IsSuccessStatusCode, await replay.Content.ReadAsStringAsync());
@@ -210,7 +210,7 @@ public sealed partial class SaleCancellationTests
             await app.Lifecycle.CloseAsync(
                 new(s.ShopId, s.ActorId, fresh.Id, recovered ? 1200m : 1000m, null, fresh.Version, "close-after-void"),
                 default));
-        factory.Services.GetRequiredService<IOptions<TillSessionOptions>>().Value.Enabled = false;
+        await TillTestContext.SetTrackingAsync(factory.MigratorConnectionString, s.ShopId, false);
         using var replay = await s.Client.PostAsJsonAsync($"/api/sales/returns/{id}/void", new
         {
             reason = "Return entered in error",
@@ -249,7 +249,7 @@ public sealed partial class SaleCancellationTests
         var current = TillTestContext.Success(await app.Reads.SessionAsync(s.ShopId, s.ActorId, session.Id, 1, 20, default)).Session;
         TillTestContext.Success(
             await app.Lifecycle.CloseAsync(new(s.ShopId, s.ActorId, current.Id, 800m, null, current.Version, "close-refund"), default));
-        factory.Services.GetRequiredService<IOptions<TillSessionOptions>>().Value.Enabled = false;
+        await TillTestContext.SetTrackingAsync(factory.MigratorConnectionString, s.ShopId, false);
         using var replay = await s.Client.PostAsJsonAsync($"/api/sales/{s.Sale.Id}/returns", request);
         Assert.True(replay.IsSuccessStatusCode, await replay.Content.ReadAsStringAsync());
         using var recovered = await s.Client.GetAsync("/api/financial-operations/sale-return/return-key");
@@ -335,7 +335,7 @@ public sealed partial class SaleCancellationTests
     {
         var (s, app, session) = await TillReturnSetupAsync();
         await using var owned = app;
-        await using var blocker = new TillTestContext(factory.MigratorConnectionString, s.ShopId,
+        await using var blocker = new TillTestContext(factory.MigratorConnectionString,
             new TillTestClock { Now = factory.Services.GetRequiredService<IBusinessClock>().UtcNow });
         await using var tx = await blocker.Db.Database.BeginTransactionAsync();
         TillTestContext.Success(await blocker.Periods.AuthorizeForWriteAsync(s.ShopId, session.BusinessDate));

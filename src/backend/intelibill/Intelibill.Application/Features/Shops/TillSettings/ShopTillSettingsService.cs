@@ -3,7 +3,6 @@ using ErrorOr;
 using Intelibill.Application.Common.Normalization;
 using Intelibill.Application.Common.Security;
 using Intelibill.Application.Features.Shops.Setup;
-using Intelibill.Application.Features.Tills;
 using Intelibill.Domain.Entities;
 using Intelibill.Domain.Enums;
 using Intelibill.Domain.Interfaces.Repositories;
@@ -12,6 +11,7 @@ using Intelibill.Application.Common.Errors;
 
 namespace Intelibill.Application.Features.Shops.TillSettings;
 
+// Existing web clients use Available to show the setup action. All shops now support owner opt-in.
 public sealed record ShopTillSettingsDto(Guid ShopId, bool Available, bool Enabled, int Version,
     int OpenSessionCount, int AwaitingReviewCount, int PendingOfflineCount);
 public sealed record GetShopTillSettingsQuery(Guid ShopId, Guid ActorUserId, Guid? ActiveShopId);
@@ -22,7 +22,7 @@ public sealed record UpdateShopTillSettingsCommand(Guid ShopId, Guid ActorUserId
 }
 
 public sealed class ShopTillSettingsService(ITillRepository tills, IShopRepository shops,
-    IMembershipAuthorityRepository authority, ITillSessionPolicy policy, TimeProvider clock, ShopSetupAccess access)
+    IMembershipAuthorityRepository authority, TimeProvider clock, ShopSetupAccess access)
 {
 #pragma warning disable CA1062 // An explicit null guard on query would change exception behavior.
     public async Task<ErrorOr<ShopTillSettingsDto>> GetAsync(GetShopTillSettingsQuery query, CancellationToken ct)
@@ -109,11 +109,6 @@ public sealed class ShopTillSettingsService(ITillRepository tills, IShopReposito
             return Errors.Till.SettingsVersionConflict;
         }
 
-        if (!policy.IsAvailable(command.ShopId))
-        {
-            return Errors.Till.SettingsUnavailable;
-        }
-
         var blockers = await tills.GetSettingsBlockersAsync(command.ShopId, ct);
         if (!command.Enabled && (blockers.Open != 0 || blockers.AwaitingReview != 0 || blockers.PendingOffline != 0))
         {
@@ -135,7 +130,7 @@ public sealed class ShopTillSettingsService(ITillRepository tills, IShopReposito
                 return Errors.Till.SettingsVersionConflict;
             }
         }
-        return new ShopTillSettingsDto(command.ShopId, policy.IsAvailable(command.ShopId), settings.Enabled, settings.Version,
+        return new ShopTillSettingsDto(command.ShopId, Available: true, settings.Enabled, settings.Version,
             blockers.Open, blockers.AwaitingReview, blockers.PendingOffline);
     }
 
@@ -143,7 +138,7 @@ public sealed class ShopTillSettingsService(ITillRepository tills, IShopReposito
     {
         var settings = await tills.GetSettingsAsync(shopId, ct);
         var blockers = await tills.GetSettingsBlockersAsync(shopId, ct);
-        return new(shopId, policy.IsAvailable(shopId), settings?.Enabled ?? false, settings?.Version ?? 0,
+        return new(shopId, Available: true, settings?.Enabled ?? false, settings?.Version ?? 0,
             blockers.Open, blockers.AwaitingReview, blockers.PendingOffline);
     }
 }

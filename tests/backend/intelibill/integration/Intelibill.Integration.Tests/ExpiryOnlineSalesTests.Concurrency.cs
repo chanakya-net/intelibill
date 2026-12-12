@@ -209,10 +209,6 @@ public sealed partial class ExpiryOnlineSalesTests
         var barcode = Guid.NewGuid().ToString("N");
         var batch = await Receive(client, barcode, new(2020, 1, 1));
         await Policy(client, "Block");
-        var options = _factory.Services
-            .GetRequiredService<Microsoft.Extensions.Options.IOptions<Intelibill.Infrastructure.Options.TillSessionOptions>>().Value;
-        options.Enabled = true;
-        options.AllowedShopIds = [seed.Shop];
         await TillTestContext.OptInAsync(_factory.MigratorConnectionString, seed.Shop);
         using var tillResponse = await client.PostAsJsonAsync(
             "/api/tills",

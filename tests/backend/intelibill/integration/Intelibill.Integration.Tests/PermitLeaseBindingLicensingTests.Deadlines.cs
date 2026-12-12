@@ -27,7 +27,7 @@ public sealed partial class PermitLeaseBindingLicensingTests
         using var host = CreateHost();
         await host.InitializeAsync();
         using var client = CreateClient(host);
-        var scenario = await ArrangeReachableCapAsync(host, client, cap);
+        var scenario = await ArrangeReachableCapAsync(client, cap);
         var (actor, leaseId, grantId, grantSha256, keyId) =
             (scenario.Actor, scenario.LeaseId, scenario.GrantId, scenario.GrantSha256, scenario.KeyId);
 
@@ -79,7 +79,7 @@ public sealed partial class PermitLeaseBindingLicensingTests
             $"reason={scenario.Reason}, boundaryRefusal={refused.GetProperty("refusalCode").GetString()}");
     }
 
-    private async Task<CapScenario> ArrangeReachableCapAsync(ApiWebApplicationFactory host, HttpClient client, string cap)
+    private async Task<CapScenario> ArrangeReachableCapAsync(HttpClient client, string cap)
     {
         var verified = At(cap == LeaseExpiry ? "2027-03-31T10:00:00Z" : "2026-11-20T12:00:00Z");
         var reserveAt = cap == "FreshnessTie" ? verified : verified.AddHours(1);
@@ -97,7 +97,7 @@ public sealed partial class PermitLeaseBindingLicensingTests
         }
 
         _clock.Now = reserveAt;
-        var till = cap == TillDayEnd ? await OpenTillAsync(host, actor) : (Guid?)null;
+        var till = cap == TillDayEnd ? await OpenTillAsync(actor) : (Guid?)null;
         var lease = await ReserveHttpAsync(client);
         var leaseId = lease.GetProperty("leaseId").GetGuid();
         var evidence = RequireLicenceEvidence(lease);

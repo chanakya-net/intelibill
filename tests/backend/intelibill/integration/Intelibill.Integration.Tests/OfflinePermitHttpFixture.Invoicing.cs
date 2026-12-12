@@ -150,12 +150,8 @@ public abstract partial class OfflinePermitHttpFixture
         int TillRecords,
         decimal BatchQuantity);
 
-    private protected async Task<Guid> OpenTillAsync(ApiWebApplicationFactory host, Actor actor)
+    private protected async Task<Guid> OpenTillAsync(Actor actor)
     {
-        var rollout = host.Services.GetRequiredService<IOptions<TillSessionOptions>>().Value;
-        rollout.Enabled = true;
-        rollout.AllowedShopIds = [.. rollout.AllowedShopIds, actor.Shop];
-
         await using var db = Open(Migrator);
         if (await db.Set<ShopTillSetting>().AnyAsync(x => x.ShopId == actor.Shop, Ct))
         {

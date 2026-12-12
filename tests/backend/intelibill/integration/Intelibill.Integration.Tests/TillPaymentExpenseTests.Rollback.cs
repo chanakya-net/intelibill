@@ -9,11 +9,9 @@ using static Intelibill.Integration.Tests.TillTestContext;
 using Intelibill.Domain.Entities;
 using Intelibill.Domain.Enums;
 using Intelibill.Infrastructure.Data;
-using Intelibill.Infrastructure.Options;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Options;
 using Npgsql;
 
 namespace Intelibill.Integration.Tests;
@@ -35,7 +33,7 @@ public sealed partial class TillPaymentExpenseTests
         var current = Success(await setup.App.Reads.SessionAsync(setup.Shop, setup.Actor, setup.Session.Id, 1, 20, default)).Session;
         Success(
             await setup.App.Lifecycle.CloseAsync(new(setup.Shop, setup.Actor, current.Id, 1100m, null, current.Version, "close"), default));
-        setup.Factory.Services.GetRequiredService<IOptions<TillSessionOptions>>().Value.Enabled = false;
+        await TillTestContext.SetTrackingAsync(setup.Factory.MigratorConnectionString, setup.Shop, false);
         using var replayPayment = await setup.Client.PostAsJsonAsync($"/api/customers/{setup.Customer}/payments", payment);
         using var replayExpense = await setup.Client.PostAsJsonAsync("/api/expenses", expense);
         Assert.Equal(await postedPayment.Content.ReadAsStringAsync(), await replayPayment.Content.ReadAsStringAsync());
@@ -95,7 +93,6 @@ public sealed partial class TillPaymentExpenseTests
         await using var setup = await ArrangeAsync();
         await using var blocker = new TillTestContext(
             setup.Factory.MigratorConnectionString,
-            setup.Shop,
             new TillTestClock { Now = DateTimeOffset.UtcNow });
         await using var tx = await blocker.Db.Database.BeginTransactionAsync();
         Success(await blocker.Periods.AuthorizeForWriteAsync(setup.Shop, setup.Session.BusinessDate));
@@ -127,7 +124,7 @@ public sealed partial class TillPaymentExpenseTests
     public async Task PeriodCloseWins_PaymentWaitsThenRefusesBeforeTill()
     {
         await using var setup = await ArrangeAsync();
-        await using var blocker = new TillTestContext(setup.Factory.MigratorConnectionString, setup.Shop);
+        await using var blocker = new TillTestContext(setup.Factory.MigratorConnectionString);
         await using var tx = await blocker.Db.Database.BeginTransactionAsync();
         var period = await blocker.Db.PostingPeriods.SingleAsync(x => x.ShopId == setup.Shop);
         await blocker.Db.Database.ExecuteSqlAsync(
@@ -218,7 +215,7 @@ public sealed partial class TillPaymentExpenseTests
             await setup.App.Lifecycle.CloseAsync(
                 new(setup.Shop, setup.Actor, current.Id, 950m, null, current.Version, "close-historical"),
                 default));
-        setup.Factory.Services.GetRequiredService<IOptions<TillSessionOptions>>().Value.Enabled = false;
+        await TillTestContext.SetTrackingAsync(setup.Factory.MigratorConnectionString, setup.Shop, false);
         using var replay = await setup.Client.PostAsJsonAsync($"/api/expenses/{id}/correct", request);
         Assert.Equal(await corrected.Content.ReadAsStringAsync(), await replay.Content.ReadAsStringAsync());
     }
@@ -251,12 +248,9 @@ public sealed partial class TillPaymentExpenseTests
         var customer = Customer.Create(shop.Id, "Customer", "+919222222222", null);
         db.Customers.Add(customer);
         await db.SaveChangesAsync();
-        var options = factory.Services.GetRequiredService<IOptions<TillSessionOptions>>().Value;
-        options.Enabled = true;
-        options.AllowedShopIds = [shop.Id];
         await OptInAsync(factory.MigratorConnectionString, shop.Id);
 #pragma warning disable CA2000 // Keep the resource available for the full test fixture lifetime.
-        var app = new TillTestContext(factory.MigratorConnectionString, shop.Id, new TillTestClock { Now = DateTimeOffset.UtcNow });
+        var app = new TillTestContext(factory.MigratorConnectionString, new TillTestClock { Now = DateTimeOffset.UtcNow });
 #pragma warning restore CA2000
         var session = await app.OpenAsync(shop.Id, actor, (await app.CreateAsync(shop.Id, actor)).Id);
         return new(factory, client, app, shop.Id, actor, customer.Id, session);

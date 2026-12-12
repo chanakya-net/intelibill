@@ -13,7 +13,7 @@ public sealed partial class TillOfflineReconciliationTests
         using var client = CreateClient();
         var (owner, payload, session) = await ArrangeAsync(client);
         await CloseAsync(owner, session);
-        await using var app = new TillTestContext(_factory.MigratorConnectionString, owner.ShopId);
+        await using var app = new TillTestContext(_factory.MigratorConnectionString);
         var originalClose = JsonSerializer.Serialize(await app.Db.TillCloses.AsNoTracking().SingleAsync(x => x.SessionId == session.Id));
         await using var barrier = await TillPostgresBarrier.CreateAsync(
             _factory.MigratorConnectionString,

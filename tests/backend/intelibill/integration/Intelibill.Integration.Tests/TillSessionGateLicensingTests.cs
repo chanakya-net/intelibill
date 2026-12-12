@@ -2,9 +2,6 @@ using System.IdentityModel.Tokens.Jwt;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
-using Intelibill.Infrastructure.Options;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Options;
 using Microsoft.EntityFrameworkCore;
 
 namespace Intelibill.Integration.Tests;
@@ -40,9 +37,6 @@ public sealed partial class TillSessionGateLicensingTests
         var shop = await CreateShopAsync(client);
         var token = client.DefaultRequestHeaders.Authorization!.Parameter!;
         var owner = Guid.Parse(new JwtSecurityToken(token).Claims.Single(x => x.Type == "sub").Value);
-        var options = host.Services.GetRequiredService<IOptions<TillSessionOptions>>().Value;
-        options.Enabled = true;
-        options.AllowedShopIds = [shop];
         using var settings = await client.PutAsJsonAsync(
             $"/api/shops/{shop}/till-settings",
             new { enabled = true, expectedVersion = 0, reason = "Daily counts", confirmed = true },
@@ -62,7 +56,7 @@ public sealed partial class TillSessionGateLicensingTests
         var session = await ReadSuccessAsync(opened);
         Assert.Equal(BusinessDateOf(end), session.GetProperty("businessDate").Deserialize<DateOnly>());
         _clock.Now = end;
-        options.Enabled = false;
+        await TillTestContext.SetTrackingAsync(Migrator, shop, false);
         await AssertProblemAsync(
             await client.PostAsJsonAsync(
                 $"/api/tills/sessions/{session.GetProperty("id").GetGuid()}/close",
@@ -70,7 +64,7 @@ public sealed partial class TillSessionGateLicensingTests
                 Ct),
             HttpStatusCode.Conflict,
             "Till.Disabled");
-        options.Enabled = true;
+        await TillTestContext.SetTrackingAsync(Migrator, shop, true);
         using var closed = await client.PostAsJsonAsync(
             $"/api/tills/sessions/{session.GetProperty("id").GetGuid()}/close",
             new { countedCash = 1000m, expectedVersion = session.GetProperty("version").GetUInt32(), operationKey = "close" },
@@ -102,9 +96,6 @@ public sealed partial class TillSessionGateLicensingTests
         var shop = await CreateShopAsync(client);
         var owner = Guid.Parse(
             new JwtSecurityToken(client.DefaultRequestHeaders.Authorization!.Parameter!).Claims.Single(x => x.Type == "sub").Value);
-        var options = host.Services.GetRequiredService<IOptions<TillSessionOptions>>().Value;
-        options.Enabled = true;
-        options.AllowedShopIds = [shop];
         using var settings = await client.PutAsJsonAsync(
             $"/api/shops/{shop}/till-settings",
             new { enabled = true, expectedVersion = 0, reason = "Daily counts", confirmed = true },
@@ -138,7 +129,7 @@ public sealed partial class TillSessionGateLicensingTests
         var end = _clock.Now.Add(ExpiryDelay);
         await ApplyAsync(await BindAsync(shop), end);
         await EnforceAsync(shop);
-        await using var app = new TillTestContext(Migrator, shop, enforceLicence: true);
+        await using var app = new TillTestContext(Migrator, enforceLicence: true);
         app.Time.Now = _clock.Now;
         await app.Db.Database.OpenConnectionAsync(Ct);
         await app.Db.Database.ExecuteSqlAsync($"SELECT set_config('app.active_shop_id', {shop.ToString("D")}, false)", Ct);
