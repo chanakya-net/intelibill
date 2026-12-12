@@ -19,9 +19,9 @@ internal sealed partial class AdminSessionStore(LicensingDbContext context, Admi
     {
         // Only the password check is speculative. Release the read connection before BCrypt.
         var identities = context.Set<AdminIdentity>()
-            .AsNoTracking()
             .Where(row => row.Email == normalizedEmail);
         var checkedHash = await identities
+            .AsNoTracking()
             .Select(row => row.PasswordHash)
             .SingleOrDefaultAsync(cancellationToken);
         var matches = passwordMatches(checkedHash);

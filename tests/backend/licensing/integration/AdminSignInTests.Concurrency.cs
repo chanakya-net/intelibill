@@ -44,7 +44,7 @@ public sealed partial class AdminSignInTests
         try
         {
             await checkedOriginal.Task.WaitAsync(TimeSpan.FromSeconds(10));
-            await ReplacePasswordAsync(api, email, replacement);
+            await SignInIdentities.ReplacePasswordAsync(api, email, replacement);
         }
         finally
         {
@@ -54,20 +54,11 @@ public sealed partial class AdminSignInTests
         var refused = await attempt;
         Assert.Equal("Admin.InvalidSignIn", refused.FirstError.Code);
         Assert.Equal(2, checks);
+        SignInIdentities.AssertTrackedPassword(signIn, replacement);
         Assert.Equal(0L, await LicensingPostgreSqlFixture.ReadScalarAsync(runtime, "SELECT count(*) FROM admin_sessions"));
         var csrf = await ReadCsrfAsync(owner);
         using var accepted = await PostAsync(owner, newPassword, otp, csrf);
         Assert.Equal(HttpStatusCode.OK, accepted.StatusCode);
-    }
-
-    private static async Task ReplacePasswordAsync(LicensingApiFactory api, string email, string replacement)
-    {
-        using var writer = api.Services.CreateScope();
-        var db = writer.ServiceProvider.GetRequiredService<LicensingDbContext>();
-        var updated = await db.Set<AdminIdentity>()
-            .Where(admin => admin.Email == email)
-            .ExecuteUpdateAsync(update => update.SetProperty(admin => admin.PasswordHash, replacement));
-        Assert.Equal(1, updated);
     }
 
     [Fact]
@@ -148,5 +139,25 @@ public sealed partial class AdminSignInTests
         clock.Advance(TimeSpan.FromSeconds(1));
         using var accepted = await PostAsync(second, password, MfaEnrollmentTests.SignInOtp(seed, clock.GetUtcNow()), clients[1].Item2);
         Assert.Equal(HttpStatusCode.OK, accepted.StatusCode);
+    }
+}
+
+file static class SignInIdentities
+{
+    public static void AssertTrackedPassword(IServiceScope signIn, string expected)
+    {
+        var db = signIn.ServiceProvider.GetRequiredService<LicensingDbContext>();
+        var locked = Assert.Single(db.Set<AdminIdentity>().Local);
+        Assert.True(locked.PasswordHash == expected);
+    }
+
+    public static async Task ReplacePasswordAsync(LicensingApiFactory api, string email, string replacement)
+    {
+        using var writer = api.Services.CreateScope();
+        var db = writer.ServiceProvider.GetRequiredService<LicensingDbContext>();
+        var updated = await db.Set<AdminIdentity>()
+            .Where(admin => admin.Email == email)
+            .ExecuteUpdateAsync(update => update.SetProperty(admin => admin.PasswordHash, replacement));
+        Assert.Equal(1, updated);
     }
 }
