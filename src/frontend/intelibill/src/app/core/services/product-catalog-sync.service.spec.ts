@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
+import { IDBFactory } from 'fake-indexeddb';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ProductCatalogSyncService } from './product-catalog-sync.service';
@@ -162,36 +163,38 @@ describe('ProductCatalogSyncService - scope changes', () => {
   });
 });
 
+const cached = { itemId: 'cached', name: 'Tea', barcode: 'old' };
+const live = { itemId: '0', name: 'Premium Rice', barcode: 'B0' };
+const page = Array.from({ length: 50 }, (_, i) => ({ itemId: String(i), name: 'Rice', barcode: 'B' + i }));
+const chunk = new TextEncoder().encode(page.map(entry => JSON.stringify(entry)).join('\n') + '\n');
+
+async function setup(initial = [cached]) {
+  vi.stubGlobal('indexedDB', new IDBFactory());
+  const db = new ProductCatalogIndexedDbService();
+  if (initial.length) await db.saveCatalog('shop-a', initial);
+  const saveCatalog = vi.spyOn(db, 'saveCatalog');
+  const streams: ReadableStreamDefaultController<Uint8Array>[] = [];
+  vi.stubGlobal('fetch', vi.fn(async () => new Response(new ReadableStream<Uint8Array>({
+    start(controller) {
+      streams.push(controller);
+    },
+  }))));
+  TestBed.configureTestingModule({
+    providers: [
+      { provide: AuthService, useValue: { session: signal({ activeShopId: 'shop-a' }), getAccessToken: () => 'tok' } },
+      { provide: ProductCatalogIndexedDbService, useValue: db },
+    ],
+  });
+  TestBed.inject(ShopContextService).initialize({ userId: 'user-1', shopId: 'shop-a' });
+  const service = TestBed.inject(ProductCatalogSyncService);
+  TestBed.tick();
+  await vi.waitFor(() => expect(streams).toHaveLength(1));
+  streams[0].enqueue(chunk);
+  await vi.waitFor(() => expect(service.catalogEntries()).toEqual(page));
+  return { service, streams, saveCatalog };
+}
 
 describe('ProductCatalogSyncService streaming persistence', () => {
-  const cached = { itemId: 'cached', name: 'Tea', barcode: 'old' };
-  const live = { itemId: '0', name: 'Premium Rice', barcode: 'B0' };
-  const page = Array.from({ length: 50 }, (_, i) => ({ itemId: String(i), name: 'Rice', barcode: 'B' + i }));
-  const chunk = new TextEncoder().encode(page.map(entry => JSON.stringify(entry)).join('\n') + '\n');
-
-  async function setup() {
-    const streams: ReadableStreamDefaultController<Uint8Array>[] = [];
-    vi.stubGlobal('fetch', vi.fn(async () => new Response(new ReadableStream<Uint8Array>({
-      start(controller) {
-        streams.push(controller);
-      },
-    }))));
-    const saveCatalog = vi.fn().mockResolvedValue(undefined);
-    TestBed.configureTestingModule({
-      providers: [
-        { provide: AuthService, useValue: { session: signal({ activeShopId: 'shop-a' }), getAccessToken: () => 'tok' } },
-        { provide: ProductCatalogIndexedDbService, useValue: { getCatalog: async () => [cached], saveCatalog } },
-      ],
-    });
-    TestBed.inject(ShopContextService).initialize({ userId: 'user-1', shopId: 'shop-a' });
-    const service = TestBed.inject(ProductCatalogSyncService);
-    TestBed.tick();
-    await vi.waitFor(() => expect(streams).toHaveLength(1));
-    streams[0].enqueue(chunk);
-    await vi.waitFor(() => expect(service.catalogEntries()).toEqual(page));
-    return { service, streams, saveCatalog };
-  }
-
   afterEach(() => {
     vi.unstubAllGlobals();
     TestBed.resetTestingModule();
@@ -216,6 +219,28 @@ describe('ProductCatalogSyncService streaming persistence', () => {
     expect(saveCatalog).not.toHaveBeenCalled();
     service.upsertEntry(live);
     expect(saveCatalog).toHaveBeenCalledExactlyOnceWith('shop-a', [cached, live]);
+  });
+
+  it('persists live edits with the complete fallback so the next refresh keeps them in autocomplete', async () => {
+    const { service, streams, saveCatalog } = await setup();
+    service.upsertEntry(live);
+    expect(saveCatalog).not.toHaveBeenCalled();
+    streams[0].error(new Error('interrupted'));
+    await vi.waitFor(() => expect(service.catalogEntries()).toEqual([cached, live]));
+
+    service.refresh();
+    await vi.waitFor(() => expect(streams).toHaveLength(2));
+    expect(service.findByBarcode(live.barcode)).toEqual(live);
+    expect(saveCatalog).toHaveBeenCalledExactlyOnceWith('shop-a', [cached, live]);
+    streams[1].close();
+  });
+
+  it('does not save an edit by itself when an initial download fails without a fallback', async () => {
+    const { service, streams, saveCatalog } = await setup([]);
+    service.upsertEntry(live);
+    streams[0].error(new Error('interrupted'));
+    await vi.waitFor(() => expect(service.catalogEntries()).toEqual([live]));
+    expect(saveCatalog).not.toHaveBeenCalled();
   });
 
   it('keeps pending live edits on refresh and ignores an older download finishing last', async () => {

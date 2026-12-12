@@ -166,7 +166,12 @@ export class ProductCatalogSyncService {
       // A later upsert must never save the last partial chunk after an interrupted download.
       if (!scopeMoved()) {
         this.activeSync = undefined;
-        this.catalogEntries.set(this.mergeEntries(sync.fallback, sync.updates));
+        const restored = this.mergeEntries(sync.fallback, sync.updates);
+        this.catalogEntries.set(restored);
+        if (sync.updates.size && sync.fallback.length) {
+          // A failed cache write must not turn a background refresh into an unhandled rejection.
+          await this.catalogDb.saveCatalog(shopId, restored).catch(() => undefined);
+        }
       }
     }
   }
