@@ -9,6 +9,7 @@ import { SALE_ENDPOINTS } from '../../../core/auth/auth.constants';
 import { withServiceWorkerBypassQuery } from '../../../core/service-worker/service-worker-bypass';
 import {
   OfflineSalesSnapshotIndexedDbService,
+  type OfflineSalesSnapshotStore,
   type OfflineActiveLeaseSnapshot,
   type OfflineCustomerLiteSnapshot,
   type OfflineDiscountRuleSnapshot,
@@ -109,8 +110,10 @@ export class OfflineSalesSnapshotSyncService {
         ? ((await this.licencePermit?.resolveBinding(shopId)) ?? null)
         : explicitBinding;
     const abort = new AbortController();
+    let attempt: OfflineSalesSnapshotStore = this.snapshotDb;
     const unregister = this.context.onDetach(() => abort.abort());
     const ensureScope = () => {
+      abort.signal.throwIfAborted();
       if (
         this.context.epoch() !== epoch ||
         !this.context.isCurrent(invocation) ||
@@ -136,14 +139,14 @@ export class OfflineSalesSnapshotSyncService {
         throw new Error('Incomplete snapshot record counts.');
       await underOfflineAuthorityLock(shopId, async () => {
         ensureScope();
-        const usable = await this.snapshotDb.getUsableSnapshotInfo(shopId);
+        const usable = await attempt.getUsableSnapshotInfo(shopId);
         const prior = parseInstantNanos(usable?.completedAt);
         const completed = parseInstantNanos(value.completedAt);
         if (completed === null || (prior !== null && completed < prior))
           throw new Error('Reordered snapshot completion.');
         const complete = async () => {
           ensureScope();
-          await this.snapshotDb.markComplete(value.snapshotId, shopId, value.completedAt, abort.signal);
+          await attempt.markComplete(value.snapshotId, shopId, value.completedAt, abort.signal);
           snapshotCommitted = true;
         };
         if (originalLease !== this.licencePermit?.activeLeaseId(shopId))
@@ -211,12 +214,13 @@ export class OfflineSalesSnapshotSyncService {
               record.metadata.shopId === shopId &&
               record.metadata.schemaVersion === 4 &&
               isOfflineSalesSnapshotMetadata(record.metadata);
-            await this.snapshotDb.beginAttempt(record.metadata, !!candidate);
+            attempt = await this.snapshotDb.openAttempt(abort);
+            await attempt.beginAttempt(record.metadata, !!candidate);
             snapshotId = record.metadata.snapshotId;
           }
           if (record.type === 'metadata' && authority) continue;
           if (record.type === 'metadata') {
-            await this.snapshotDb.markFailed(
+            await attempt.markFailed(
               record.metadata.snapshotId,
               shopId,
               'Expiry.RefreshRequired',
@@ -234,23 +238,23 @@ export class OfflineSalesSnapshotSyncService {
             case 'batch':
               requireLotAuthority(record.batch, catalogVersion);
               received.batchCount++;
-              await this.snapshotDb.writeBatch(snapshotId, shopId, record.batch);
+              await attempt.writeBatch(snapshotId, shopId, record.batch);
               break;
             case 'customer':
               received.customerCount++;
-              await this.snapshotDb.writeCustomer(snapshotId, shopId, record.customer);
+              await attempt.writeCustomer(snapshotId, shopId, record.customer);
               break;
             case 'discountRule':
               received.discountRuleCount++;
-              await this.snapshotDb.writeDiscountRule(snapshotId, shopId, record.discountRule);
+              await attempt.writeDiscountRule(snapshotId, shopId, record.discountRule);
               break;
             case 'activeLease':
               received.activeLeaseCount++;
-              await this.snapshotDb.writeActiveLease(snapshotId, shopId, record.activeLease);
+              await attempt.writeActiveLease(snapshotId, shopId, record.activeLease);
               break;
             case 'service':
               received.serviceCount++;
-              await this.snapshotDb.writeService(snapshotId, shopId, record.service);
+              await attempt.writeService(snapshotId, shopId, record.service);
               break;
             case 'licencePermit':
               pendingPermitRecord = pendingPermit(candidate, pendingPermitRecord, record.licencePermit);
@@ -262,7 +266,7 @@ export class OfflineSalesSnapshotSyncService {
             case 'error':
               // Terminal, like complete: the server stopped mid-stream, so nothing after this
               // line may make the attempt usable. The trace id is what support looks it up by.
-              await this.snapshotDb.markFailed(
+              await attempt.markFailed(
                 snapshotId,
                 shopId,
                 record.error.code,
@@ -300,7 +304,7 @@ export class OfflineSalesSnapshotSyncService {
       }
 
       if (snapshotId && !sawComplete && !snapshotCommitted) {
-        await this.snapshotDb.markFailed(
+        await attempt.markFailed(
           snapshotId,
           shopId,
           'OfflineSnapshot.Incomplete',
@@ -310,9 +314,9 @@ export class OfflineSalesSnapshotSyncService {
     } catch {
       // A committed snapshot stays complete even if the separate lease transaction aborts.
       // Its ID differs from the old permit, so offline checkout fails closed.
-      if (snapshotId && !snapshotCommitted) {
+      if (snapshotId && !snapshotCommitted && !abort.signal.aborted) {
         const message = 'Snapshot stream could not be verified. Refresh online.';
-        await this.snapshotDb.markFailed(snapshotId, shopId, 'OfflineSnapshot.StreamFailed', message);
+        await attempt.markFailed(snapshotId, shopId, 'OfflineSnapshot.StreamFailed', message);
       }
     } finally {
       unregister();

@@ -932,6 +932,7 @@ describe('OfflineSaleFinalizationService', () => {
         return permit;
       } });
       Object.assign(ctx.snapshotDb, {
+        openAttempt: async () => ctx.snapshotDb,
         beginAttempt: async () => {},
         markComplete: async () => {
           ctx.snapshotDb.getUsableSnapshotInfo.mockResolvedValue(info);
