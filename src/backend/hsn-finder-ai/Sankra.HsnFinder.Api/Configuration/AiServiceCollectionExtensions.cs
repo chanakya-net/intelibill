@@ -1,4 +1,5 @@
 using System.ClientModel;
+using System.ClientModel.Primitives;
 using HsnFinder.Api.Services;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Options;
@@ -27,7 +28,12 @@ public static class AiServiceCollectionExtensions
             var settings = serviceProvider.GetRequiredService<IOptions<AiSettings>>().Value;
             var openAiClient = new OpenAIClient(
                 new ApiKeyCredential(settings.ApiKey),
-                new OpenAIClientOptions { Endpoint = new Uri(settings.Endpoint) });
+                new OpenAIClientOptions
+                {
+                    Endpoint = new Uri(settings.Endpoint),
+                    RetryPolicy = new ClientRetryPolicy(0),
+                    NetworkTimeout = TimeSpan.FromSeconds(10)
+                });
 
             return settings.Api == AiApi.Responses
                 ? CreateResponsesChatClient(openAiClient, settings.Model)
