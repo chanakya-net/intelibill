@@ -44,6 +44,7 @@ export class BarcodeScannerDialogComponent implements OnChanges, OnDestroy {
   readonly scannerError = signal('');
   readonly scannerInitializing = signal(false);
 
+  private scannerSession?: AbortController;
   private scannerStopHandler: (() => void) | null = null;
   private lastDetectedBarcode = '';
   private lastDetectedAt = 0;
@@ -57,7 +58,7 @@ export class BarcodeScannerDialogComponent implements OnChanges, OnDestroy {
       this.scannerError.set('');
       queueMicrotask(() => {
         const element = this.scannerVideo?.nativeElement;
-        if (element) {
+        if (this.visible && element) {
           void this.startScannerSession(element);
         }
       });
@@ -78,38 +79,48 @@ export class BarcodeScannerDialogComponent implements OnChanges, OnDestroy {
   }
 
   private async startScannerSession(videoElement: HTMLVideoElement): Promise<void> {
-    if (this.scannerStopHandler) {
+    if (this.scannerSession) {
       return;
     }
 
+    const session = new AbortController();
+    this.scannerSession = session;
     this.scannerInitializing.set(true);
     this.scannerError.set('');
 
     try {
-      const stream = await this.cameraStreamService.startPreferredCamera();
+      const stream = await this.cameraStreamService.startPreferredCamera(session.signal);
       await this.cameraStreamService.attachToVideo(stream, videoElement);
-      this.scannerStopHandler = await this.barcodeDetectorService.start(
+      session.signal.throwIfAborted();
+      const stop = await this.barcodeDetectorService.start(
         videoElement,
         (detection) => {
-          if (this.shouldIgnoreScan(detection.value)) {
+          if (session.signal.aborted || this.shouldIgnoreScan(detection.value)) {
             return;
           }
 
           this.detected.emit(detection);
         },
         () => {
-          this.scannerError.set('inventory.scannerDetectionError');
+          if (!session.signal.aborted) this.scannerError.set('inventory.scannerDetectionError');
         },
+        session.signal,
       );
+      if (session.signal.aborted) stop();
+      else this.scannerStopHandler = stop;
     } catch {
+      if (session.signal.aborted) return;
       await this.stopScannerSession(videoElement);
       this.scannerError.set('inventory.scannerOpenError');
     } finally {
-      this.scannerInitializing.set(false);
+      if (!session.signal.aborted) this.scannerInitializing.set(false);
     }
   }
 
   private async stopScannerSession(videoElement?: HTMLVideoElement): Promise<void> {
+    this.scannerSession?.abort();
+    this.scannerSession = undefined;
+    this.scannerInitializing.set(false);
     try {
       this.scannerStopHandler?.();
       this.scannerStopHandler = null;

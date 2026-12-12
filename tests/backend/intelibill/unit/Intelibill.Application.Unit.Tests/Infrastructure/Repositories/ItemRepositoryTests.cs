@@ -1,7 +1,9 @@
 using System.Reflection;
+using Intelibill.Application.Common.Gst;
 using Intelibill.Application.Features.Items.Queries.GetItems;
 using Intelibill.Domain.Common;
 using Intelibill.Domain.Entities;
+using Intelibill.Domain.Enums;
 using Intelibill.Infrastructure.Data;
 using Intelibill.Infrastructure.Repositories;
 using Microsoft.EntityFrameworkCore;
@@ -159,6 +161,45 @@ public sealed class ItemRepositoryTests
         Assert.Equal(0, result.Summary.RunningLowStockCount);
         Assert.Equal(0, result.Summary.CriticalStockCount);
         Assert.Equal(60m, result.Summary.TotalStockValueAtSalesPrice); // 5 * 12
+    }
+
+    [Theory]
+    [InlineData(null, 0, 0)]
+    [InlineData(4, 1, 3)]
+    [InlineData(6, 1, 5)]
+    public async Task GetCatalogAsync_CountsEveryEligibleItemWithTheSameHsn(int? minimumDigits, int missing, int shortCodes)
+    {
+        await using var context = await CreateContextAsync();
+        var shop = Shop.Create("Main", "Address", "City", "State", "560001", null, null, null);
+        var actor = Guid.NewGuid();
+        string?[] codes = [null, "1006", "1006", "100610", "10061010", "12345", "12AB", "१२३४"];
+        var items = codes.Select((code, index) => Item.Create(shop.Id, $"Rice {index}", null, "kg", $"R{index}", true, actor, code));
+        var inactive = Item.Create(shop.Id, "Inactive", null, "kg", "I", false, actor);
+        var excluded = Item.Create(shop.Id, "Excluded", null, "kg", "E", true, actor, supplyClass: GstSupplyClass.NonGst);
+        await context.AddRangeAsync(shop, inactive, excluded);
+        await context.Items.AddRangeAsync(items);
+        await context.SaveChangesAsync();
+
+        var repository = new ItemRepository(context);
+        var filter = new ItemCatalogFilter(shop.Id, null, null, 11, 1, MinimumHsnDigits: minimumDigits);
+        var result = await repository.GetCatalogAsync(filter);
+
+        Assert.Empty(result.Items);
+        Assert.Equal(new ItemCatalogSummaryReadModel(10, 9, 1, 0, 9, 0m), result.Summary);
+        Assert.Equal(new GstGapCounts(missing, shortCodes, 0), result.GstGaps);
+    }
+
+    [Fact]
+    public async Task GetCatalogAsync_EmptyShopReturnsZeroSummaryAndGaps()
+    {
+        await using var context = await CreateContextAsync();
+        var repository = new ItemRepository(context);
+        var filter = new ItemCatalogFilter(Guid.NewGuid(), null, null, 1, 20, MinimumHsnDigits: 6);
+
+        var result = await repository.GetCatalogAsync(filter);
+
+        Assert.Equal(new ItemCatalogSummaryReadModel(0, 0, 0, 0, 0, 0m), result.Summary);
+        Assert.Equal(GstGapCounts.Zero, result.GstGaps);
     }
 
     private static async Task<ApplicationDbContext> CreateContextAsync()

@@ -18,7 +18,13 @@ COPY ["src/backend/licensing/Intelibill.Licensing.Infrastructure/Intelibill.Lice
 COPY ["src/backend/shared/Intelibill.Shared.Web/Intelibill.Shared.Web.csproj", "src/backend/shared/Intelibill.Shared.Web/"]
 COPY ["src/backend/shared/Intelibill.Shared.Contracts/Intelibill.Shared.Contracts.csproj", "src/backend/shared/Intelibill.Shared.Contracts/"]
 COPY ["src/backend/shared/Intelibill.Shared.Security/Intelibill.Shared.Security.csproj", "src/backend/shared/Intelibill.Shared.Security/"]
-RUN dotnet restore "src/backend/licensing/Intelibill.Licensing.Api/Intelibill.Licensing.Api.csproj"
+ARG TARGETARCH
+RUN case "$TARGETARCH" in \
+        amd64) echo linux-x64 ;; \
+        arm64) echo linux-arm64 ;; \
+        *) echo "Unsupported architecture: $TARGETARCH" >&2; exit 1 ;; \
+    esac > /tmp/rid
+RUN dotnet restore -r "$(cat /tmp/rid)" "src/backend/licensing/Intelibill.Licensing.Api/Intelibill.Licensing.Api.csproj"
 
 COPY ["src/backend/licensing/", "src/backend/licensing/"]
 COPY ["src/backend/shared/", "src/backend/shared/"]
@@ -27,7 +33,8 @@ COPY ["src/backend/shared/", "src/backend/shared/"]
 # image does. The output is compiled into the published assembly and never committed.
 WORKDIR "/app/src/backend/licensing/Intelibill.Licensing.Api"
 RUN dotnet run --no-launch-profile --no-restore -c Release -- codegen write \
-    && dotnet publish "Intelibill.Licensing.Api.csproj" --no-restore -c Release -o /app/publish /p:UseAppHost=false
+    && dotnet publish "Intelibill.Licensing.Api.csproj" --no-restore -c Release -r "$(cat /tmp/rid)" \
+        -o /app/publish -p:UseAppHost=false -p:SatelliteResourceLanguages=en
 
 FROM mcr.microsoft.com/dotnet/aspnet:11.0@sha256:ec42ae2b180bd5ac1bb71d9aa746edacde13428a75ebc4d859917742a63edc30 AS runtime
 WORKDIR /app

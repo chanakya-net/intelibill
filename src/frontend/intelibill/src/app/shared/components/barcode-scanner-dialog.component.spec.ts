@@ -80,6 +80,25 @@ describe('BarcodeScannerDialogComponent', () => {
     });
   });
 
+  it('disposes a detector that finishes loading after close', async () => {
+    const fixture = TestBed.createComponent(BarcodeScannerDialogComponent);
+    const component = fixture.componentInstance;
+    const video = document.createElement('video');
+    let finishLoading: () => void = () => undefined;
+    barcodeDetectorService.start.mockImplementationOnce(() => new Promise((resolve) => {
+      finishLoading = () => resolve(stopHandler);
+    }));
+
+    const start = component['startScannerSession'](video);
+    await vi.waitFor(() => expect(barcodeDetectorService.start).toHaveBeenCalledOnce());
+    await component['stopScannerSession'](video);
+    finishLoading();
+    await start;
+
+    expect(stopHandler).toHaveBeenCalledOnce();
+    expect(component.scannerError()).toBe('');
+  });
+
   it('stops scanner resources when dialog closes', async () => {
     const fixture = TestBed.createComponent(BarcodeScannerDialogComponent);
     const component = fixture.componentInstance;

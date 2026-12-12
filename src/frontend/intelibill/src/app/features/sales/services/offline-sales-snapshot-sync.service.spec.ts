@@ -1,8 +1,11 @@
 /* eslint-disable max-lines -- Splitting the suite changes Vitest module isolation and test execution order. */
-import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
+import { IDBDatabase, IDBFactory, IDBKeyRange, IDBObjectStore } from 'fake-indexeddb';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { OfflineSalesSnapshotIndexedDbService } from '../../../core/storage/offline-sales-snapshot-indexeddb.service';
+import {
+  OfflineSalesSnapshotIndexedDbService,
+  OfflineSalesSnapshotStore,
+} from '../../../core/storage/offline-sales-snapshot-indexeddb.service';
 import { OfflineSalesSnapshotSyncService } from './offline-sales-snapshot-sync.service';
 
 type SyncDependencies = ConstructorParameters<typeof OfflineSalesSnapshotSyncService>;
@@ -100,7 +103,7 @@ describe('OfflineSalesSnapshotSyncService', () => {
   });
 
   it('discards an ordinary snapshot which completes after a new lease took over', async () => {
-    const complete = vi.spyOn(snapshotDb, 'markComplete');
+    const complete = vi.spyOn(OfflineSalesSnapshotStore.prototype, 'markComplete');
     const permits = { activeLeaseId: vi.fn().mockReturnValueOnce('previous').mockReturnValue('renewed') };
     const streamed = new OfflineSalesSnapshotSyncService({ getAccessToken: () => 'token' } as never, snapshotDb,
       { scope: () => ({ shopId }), epoch: () => 1, isCurrent: () => true, dataRestricted: () => false,
@@ -174,7 +177,7 @@ describe('OfflineSalesSnapshotSyncService', () => {
       startedAt: new Date(0).toISOString(),
     });
     await snapshotDb.markComplete('previous', shopId, new Date(0).toISOString());
-    const markFailed = vi.spyOn(snapshotDb, 'markFailed');
+    const markFailed = vi.spyOn(OfflineSalesSnapshotStore.prototype, 'markFailed');
 
     const ndjson =
       [
@@ -361,10 +364,13 @@ describe('OfflineSalesSnapshotSyncService', () => {
       tillSessionId: 'till-1',
     };
     const events: string[] = [];
-    const markCompleteSpy = vi.spyOn(snapshotDb, 'markComplete').mockImplementationOnce(async (...args) => {
-      events.push('markComplete');
-      return OfflineSalesSnapshotIndexedDbService.prototype.markComplete.apply(snapshotDb, args);
-    });
+    const originalComplete = OfflineSalesSnapshotStore.prototype.markComplete;
+    const markCompleteSpy = vi.spyOn(OfflineSalesSnapshotStore.prototype, 'markComplete').mockImplementationOnce(
+      async function (this: OfflineSalesSnapshotStore, ...args) {
+        events.push('markComplete');
+        return originalComplete.apply(this, args);
+      },
+    );
     const permitService = {
       activeLeaseId: () => 'lease-1',
       resolveBinding: vi.fn(async () => binding),
@@ -531,6 +537,55 @@ describe('OfflineSalesSnapshotSyncService', () => {
 
     expect(await snapshotDb.getUsableSnapshotId(shopId)).toBe('attempt-resilient');
   });
+
+  it('uses one connection and closes it after promoting a complete stream', async () => {
+    const open = vi.spyOn(indexedDB, 'open');
+    const close = vi.spyOn(IDBDatabase.prototype, 'close');
+    stubFetch(customerStream());
+
+    await service.syncForShop(shopId);
+
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(close).toHaveBeenCalledTimes(1);
+    expect(await snapshotDb.getUsableCustomers(shopId)).toHaveLength(2);
+  });
+
+  it('closes the failed attempt and keeps the last usable snapshot on quota exhaustion', async () => {
+    stubFetch(customerStream('first'));
+    await service.syncForShop(shopId);
+    const close = vi.spyOn(IDBDatabase.prototype, 'close');
+    const put = IDBObjectStore.prototype.put;
+    vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(function (this: IDBObjectStore, ...args) {
+      if (this.name === 'customers') throw new DOMException('Storage full', 'QuotaExceededError');
+      return put.apply(this, args);
+    });
+    stubFetch(customerStream());
+
+    await service.syncForShop(shopId);
+
+    expect(close).toHaveBeenCalledTimes(1);
+    expect(await snapshotDb.getUsableSnapshotId(shopId)).toBe('first');
+  });
+
+  function customerStream(snapshotId = 'second'): string {
+    const at = '2026-12-12T00:00:00Z';
+    const metadata = { snapshotId, shopId, schemaVersion: 4, businessTimeZoneId: 'Asia/Kolkata', catalogVersion: 1, startedAt: at };
+    const complete = {
+      snapshotId,
+      completedAt: at,
+      batchCount: 0,
+      customerCount: 2,
+      discountRuleCount: 0,
+      activeLeaseCount: 0,
+      serviceCount: 0,
+    };
+    return [
+      { type: 'metadata', metadata },
+      { type: 'customer', customer: { customerId: 'c1', name: 'Ada' } },
+      { type: 'customer', customer: { customerId: 'c2', name: 'Lin' } },
+      { type: 'complete', complete },
+    ].map((record) => JSON.stringify(record)).join('\n') + '\n';
+  }
 
   function stubFetch(bodyText: string): ReturnType<typeof vi.fn> {
     const encoder = new TextEncoder();

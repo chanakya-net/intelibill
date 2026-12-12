@@ -83,7 +83,7 @@ internal sealed class ItemRepository(ApplicationDbContext context)
         var filteredItems = ApplyGstGapFilter(statusFiltered, filter.GstGap, filter.MinimumHsnDigits);
 
         var totalCount = await filteredItems.CountAsync(cancellationToken);
-        var (summary, gstGaps) = await LoadSummaryAndGapsAsync(shopItems, filter.MinimumHsnDigits, cancellationToken);
+        var (summary, gstGaps) = await LoadSummaryAndGapsAsync(shopItems, filter, cancellationToken);
 
         var pageRows = await ProjectCatalogRows(
                 filteredItems
@@ -120,56 +120,65 @@ internal sealed class ItemRepository(ApplicationDbContext context)
 
     private async Task<(ItemCatalogSummaryReadModel Summary, GstGapCounts GstGaps)> LoadSummaryAndGapsAsync(
         IQueryable<Item> shopItems,
-        int? minimumHsnDigits,
+        ItemCatalogFilter filter,
         CancellationToken cancellationToken)
     {
-        var rows = await shopItems
-            .Select(item => new SummaryRow(
-                item.IsActive,
-                CurrentStock: _context.Inventory
-                    .Where(inv => inv.ShopId == item.ShopId && inv.ItemId == item.Id)
-                    .Select(inv => (decimal?)inv.Quantity)
-                    .FirstOrDefault() ?? 0m,
-                ReorderLevel: _context.Inventory
-                    .Where(inv => inv.ShopId == item.ShopId && inv.ItemId == item.Id)
-                    .Select(inv => (decimal?)inv.ReorderLevel)
-                    .FirstOrDefault() ?? 0m,
-                StockValueAtSalesPrice: _context.InventoryBatches
-                    .Where(batch => batch.ShopId == item.ShopId && batch.ItemId == item.Id && !batch.IsVoided)
-                    .Select(batch => (decimal?)(batch.Quantity * batch.SalesPrice))
-                    .Sum() ?? 0m,
-                item.HsnCode,
-                item.SupplyClass,
-                HasZeroRateBatch: _context.InventoryBatches
-                    .Any(batch => batch.ShopId == item.ShopId
-                        && batch.ItemId == item.Id
-                        && !batch.IsVoided
-                        && batch.TaxRatePercent == 0m)))
-            .ToListAsync(cancellationToken);
+        // One row per item before joining, so multiple lots never multiply item or GST counts.
+        var stock = _context.InventoryBatches
+            .Where(batch => batch.ShopId == filter.ShopId && !batch.IsVoided)
+            .GroupBy(batch => new { batch.ShopId, batch.ItemId })
+            .Select(group => new
+            {
+                group.Key.ShopId,
+                group.Key.ItemId,
+                Value = group.Sum(batch => batch.Quantity * batch.SalesPrice),
+                ZeroRate = group.Any(batch => batch.TaxRatePercent == 0m)
+            });
+
+        // Group eligible items by raw HSN. Keep whitespace, length and ASCII digit rules in HsnCode.
+        var minimumHsnDigits = filter.MinimumHsnDigits;
+        var counts = await (
+            from item in shopItems
+            join inventory in _context.Inventory on new { item.ShopId, ItemId = item.Id }
+                equals new { inventory.ShopId, inventory.ItemId } into inventoryRows
+            from inventory in inventoryRows.DefaultIfEmpty()
+            join batch in stock on new { item.ShopId, ItemId = item.Id }
+                equals new { batch.ShopId, batch.ItemId } into batchRows
+            from batch in batchRows.DefaultIfEmpty()
+            group new { item, inventory, batch } by
+                minimumHsnDigits != null && item.IsActive && item.SupplyClass != GstSupplyClass.NonGst ? item.HsnCode : null
+            into rows
+            select new
+            {
+                Code = rows.Key,
+                Total = rows.Count(),
+                Active = rows.Count(r => r.item.IsActive),
+                Low = rows.Count(r => r.item.IsActive && r.inventory.Quantity > 0m && r.inventory.Quantity <= r.inventory.ReorderLevel),
+                Critical = rows.Count(r => r.item.IsActive && (r.inventory == null || r.inventory.Quantity <= 0m)),
+                Value = rows.Sum(r => (decimal?)r.batch.Value) ?? 0m,
+                HsnEligible = rows.Count(r => r.item.IsActive && r.item.SupplyClass != GstSupplyClass.NonGst),
+                ClassRequired = rows.Count(r => r.item.IsActive && r.item.SupplyClass == GstSupplyClass.Taxable && r.batch.ZeroRate)
+            }).ToListAsync(cancellationToken);
 
         var summary = new ItemCatalogSummaryReadModel(
-            TotalItems: rows.Count,
-            ActiveItems: rows.Count(r => r.IsActive),
-            InactiveItems: rows.Count(r => !r.IsActive),
-            RunningLowStockCount: rows.Count(r => r.IsActive && r.CurrentStock > 0m && r.CurrentStock <= r.ReorderLevel),
-            CriticalStockCount: rows.Count(r => r.IsActive && r.CurrentStock <= 0m),
-            TotalStockValueAtSalesPrice: rows.Sum(r => r.StockValueAtSalesPrice));
-
+            TotalItems: counts.Sum(r => r.Total),
+            ActiveItems: counts.Sum(r => r.Active),
+            InactiveItems: counts.Sum(r => r.Total - r.Active),
+            RunningLowStockCount: counts.Sum(r => r.Low),
+            CriticalStockCount: counts.Sum(r => r.Critical),
+            TotalStockValueAtSalesPrice: counts.Sum(r => r.Value));
         if (minimumHsnDigits is not { } minDigits)
         {
             return (summary, GstGapCounts.Zero);
         }
 
-        var gstGaps = new GstGapCounts(
-            MissingHsn: rows.Count(r => r.IsActive && r.SupplyClass != GstSupplyClass.NonGst && HsnCode.Normalize(r.HsnCode) is null),
-            ShortHsn: rows.Count(r =>
-                r.IsActive
-                && r.SupplyClass != GstSupplyClass.NonGst
-                && HsnCode.Normalize(r.HsnCode) is { } code
-                && !HsnCode.HasAtLeastDigits(code, minDigits)),
-            ClassRequired: rows.Count(r => r.IsActive && r.SupplyClass == GstSupplyClass.Taxable && r.HasZeroRateBatch));
-
-        return (summary, gstGaps);
+        var gaps = new GstGapCounts(
+            MissingHsn: counts.Where(r => HsnCode.Normalize(r.Code) is null).Sum(r => r.HsnEligible),
+            ShortHsn: counts
+                .Where(r => HsnCode.Normalize(r.Code) is not null && !HsnCode.HasAtLeastDigits(r.Code, minDigits))
+                .Sum(r => r.HsnEligible),
+            ClassRequired: counts.Sum(r => r.ClassRequired));
+        return (summary, gaps);
     }
 
     private IQueryable<CatalogRow> ProjectCatalogRows(IQueryable<Item> query) =>
@@ -328,15 +337,6 @@ internal sealed class ItemRepository(ApplicationDbContext context)
 
         return "inStock";
     }
-
-    private sealed record SummaryRow(
-        bool IsActive,
-        decimal CurrentStock,
-        decimal ReorderLevel,
-        decimal StockValueAtSalesPrice,
-        string? HsnCode,
-        GstSupplyClass SupplyClass,
-        bool HasZeroRateBatch);
 
     private sealed record CatalogRow(
         Guid Id,

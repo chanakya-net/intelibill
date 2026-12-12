@@ -22,7 +22,13 @@ COPY ["src/backend/shared/Intelibill.Shared.Web/Intelibill.Shared.Web.csproj", "
 # Restore NuGet packages
 COPY ["src/backend/shared/Intelibill.Shared.Contracts/Intelibill.Shared.Contracts.csproj", "src/backend/shared/Intelibill.Shared.Contracts/"]
 COPY ["src/backend/shared/Intelibill.Shared.Security/Intelibill.Shared.Security.csproj", "src/backend/shared/Intelibill.Shared.Security/"]
-RUN dotnet restore "src/backend/intelibill/Intelibill.Api/Intelibill.Api.csproj"
+ARG TARGETARCH
+RUN case "$TARGETARCH" in \
+        amd64) echo linux-x64 ;; \
+        arm64) echo linux-arm64 ;; \
+        *) echo "Unsupported architecture: $TARGETARCH" >&2; exit 1 ;; \
+    esac > /tmp/rid
+RUN dotnet restore -r "$(cat /tmp/rid)" "src/backend/intelibill/Intelibill.Api/Intelibill.Api.csproj"
 
 # Copy the rest of the backend source code
 COPY ["src/backend/intelibill/", "src/backend/intelibill/"]
@@ -31,7 +37,8 @@ COPY ["src/backend/shared/", "src/backend/shared/"]
 # Build and publish the API project
 WORKDIR "/app/src/backend/intelibill/Intelibill.Api"
 RUN dotnet run --no-launch-profile --no-restore -c Release -- codegen write \
-    && dotnet publish "Intelibill.Api.csproj" --no-restore -c Release -o /app/publish /p:UseAppHost=false
+    && dotnet publish "Intelibill.Api.csproj" --no-restore -c Release -r "$(cat /tmp/rid)" \
+        -o /app/publish -p:UseAppHost=false -p:SatelliteResourceLanguages=en
 
 # Use the ASP.NET 11.0 runtime for the final image
 FROM mcr.microsoft.com/dotnet/aspnet:11.0@sha256:ec42ae2b180bd5ac1bb71d9aa746edacde13428a75ebc4d859917742a63edc30 AS runtime

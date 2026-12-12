@@ -101,24 +101,7 @@ public sealed class GstSupplyClassAndHsnTests(PostgreSqlTestFixture fixture)
         using var client = CreateClient();
         var token = await RegisterAsync(client);
         var ownerToken = await CreateShopAsync(client, token);
-        var shopId = await GetShopIdFromTokenAsync(client, ownerToken);
-
-        var today = BusinessDates.Today;
-        var monthStart = new DateOnly(today.Year, today.Month, 1);
-
-        using var put = new HttpRequestMessage(HttpMethod.Put, $"/api/shops/{shopId}/gst-filing-profile");
-        put.Headers.Authorization = new AuthenticationHeaderValue("Bearer", ownerToken);
-        put.Content = JsonContent.Create(new
-        {
-            effectiveFrom = monthStart,
-            filingFrequency = "Monthly",
-            turnoverBand = "AboveFiveCrore",
-            registrationDate = monthStart.AddMonths(-6),
-            expectedRevision = 0,
-            reason = "Turnover crossed 5 Cr",
-        });
-        var putResp = await client.SendAsync(put);
-        Assert.Equal(HttpStatusCode.OK, putResp.StatusCode);
+        await SetAboveFiveCroreProfileAsync(client, ownerToken);
 
         var lease = await ReserveInvoiceLeaseAsync(client, ownerToken, deviceId: "device-aato-1");
         var leaseId = lease.GetProperty("leaseId").GetGuid();
@@ -198,6 +181,53 @@ public sealed class GstSupplyClassAndHsnTests(PostgreSqlTestFixture fixture)
         var shopBAll = await GetItemsAsync(client, shopBToken, "ClassRequired");
         Assert.Equal(1, shopBAll.GetProperty("gstGaps").GetProperty("missingHsn").GetInt32());
         Assert.Equal(1, shopBAll.GetProperty("gstGaps").GetProperty("classRequired").GetInt32());
+    }
+
+    [Fact]
+    public async Task GetItems_CountsRepeatedShortCodesOncePerItemAcrossBatches()
+    {
+        using var client = CreateClient();
+        var token = await CreateShopAsync(client, await RegisterAsync(client));
+        var barcode = UniqueBarcode();
+        await AddInventoryAsync(client, token, barcode, "LOT-A", 3m, hsnCode: "1006", taxRatePercent: 0m, itemName: "Rice");
+        await AddInventoryAsync(client, token, barcode, "LOT-B", 2m, hsnCode: "1006", taxRatePercent: 0m, itemName: "Rice");
+        await AddInventoryAsync(client, token, UniqueBarcode(), "LOT-C", 1m, hsnCode: "1006", taxRatePercent: 18m, itemName: "Rice bag");
+        await AddInventoryAsync(client, token, UniqueBarcode(), "LOT-D", 1m, hsnCode: "100610", taxRatePercent: 18m, itemName: "Paddy");
+
+        var before = await GetItemsAsync(client, token, "ShortHsn");
+        Assert.Equal(0, before.GetProperty("gstGaps").GetProperty("shortHsn").GetInt32());
+        await SetAboveFiveCroreProfileAsync(client, token);
+
+        var after = await GetItemsAsync(client, token, "ShortHsn");
+
+        Assert.Equal(2, after.GetProperty("totalCount").GetInt32());
+        Assert.Equal(3, after.GetProperty("summary").GetProperty("totalItems").GetInt32());
+        var gaps = after.GetProperty("gstGaps");
+        Assert.Equal(0, gaps.GetProperty("missingHsn").GetInt32());
+        Assert.Equal(2, gaps.GetProperty("shortHsn").GetInt32());
+        Assert.Equal(1, gaps.GetProperty("classRequired").GetInt32());
+    }
+
+    private static async Task SetAboveFiveCroreProfileAsync(HttpClient client, string ownerToken)
+    {
+        var shopId = await GetShopIdFromTokenAsync(client, ownerToken);
+
+        var today = BusinessDates.Today;
+        var monthStart = new DateOnly(today.Year, today.Month, 1);
+
+        using var put = new HttpRequestMessage(HttpMethod.Put, $"/api/shops/{shopId}/gst-filing-profile");
+        put.Headers.Authorization = new AuthenticationHeaderValue("Bearer", ownerToken);
+        put.Content = JsonContent.Create(new
+        {
+            effectiveFrom = monthStart,
+            filingFrequency = "Monthly",
+            turnoverBand = "AboveFiveCrore",
+            registrationDate = monthStart.AddMonths(-6),
+            expectedRevision = 0,
+            reason = "Turnover crossed 5 Cr",
+        });
+        var putResp = await client.SendAsync(put);
+        Assert.Equal(HttpStatusCode.OK, putResp.StatusCode);
     }
 
     private static async Task<HttpResponseMessage> RecordSaleAsync(

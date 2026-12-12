@@ -1,12 +1,4 @@
 import { Injectable } from '@angular/core';
-import { BrowserMultiFormatReader } from '@zxing/browser';
-import {
-  BarcodeFormat,
-  ChecksumException,
-  DecodeHintType,
-  FormatException,
-  NotFoundException,
-} from '@zxing/library';
 
 export type DetectionEngine = 'native' | 'zxing';
 
@@ -46,16 +38,6 @@ export class BarcodeDetectorService {
     'upc_e',
   ];
 
-  private readonly zxingFormats: BarcodeFormat[] = [
-    BarcodeFormat.CODE_128,
-    BarcodeFormat.CODE_39,
-    BarcodeFormat.EAN_13,
-    BarcodeFormat.EAN_8,
-    BarcodeFormat.QR_CODE,
-    BarcodeFormat.UPC_A,
-    BarcodeFormat.UPC_E,
-  ];
-
   private lastEngine: DetectionEngine = this.supportsNativeDetection() ? 'native' : 'zxing';
 
   get preferredEngine(): DetectionEngine {
@@ -70,8 +52,10 @@ export class BarcodeDetectorService {
     videoElement: HTMLVideoElement,
     onDetected: (detection: BarcodeDetection) => void,
     onFailure: (message: string) => void,
+    signal?: AbortSignal,
   ): Promise<() => void> {
     const nativeDetector = await this.createNativeDetector();
+    signal?.throwIfAborted();
 
     if (nativeDetector) {
       this.lastEngine = 'native';
@@ -79,7 +63,9 @@ export class BarcodeDetectorService {
     }
 
     this.lastEngine = 'zxing';
-    return this.startZxingDetection(videoElement, onDetected, onFailure);
+    const { startZxingDetection } = await import('./zxing-detection');
+    signal?.throwIfAborted();
+    return startZxingDetection(videoElement, onDetected, onFailure);
   }
 
   private async createNativeDetector(): Promise<NativeBarcodeDetectorInstance | null> {
@@ -167,38 +153,6 @@ export class BarcodeDetectorService {
     };
   }
 
-  private async startZxingDetection(
-    videoElement: HTMLVideoElement,
-    onDetected: (detection: BarcodeDetection) => void,
-    onFailure: (message: string) => void,
-  ): Promise<() => void> {
-    const hints = new Map<DecodeHintType, BarcodeFormat[]>();
-    hints.set(DecodeHintType.POSSIBLE_FORMATS, this.zxingFormats);
-
-    const reader = new BrowserMultiFormatReader(hints);
-    let reportedFailure = false;
-
-    const controls = await reader.decodeFromVideoElement(videoElement, (result, error) => {
-      if (result) {
-        onDetected({
-          value: result.getText(),
-          format: this.normalizeZxingFormat(result.getBarcodeFormat()),
-          engine: 'zxing',
-        });
-        return;
-      }
-
-      if (!reportedFailure && error && !this.isIgnorableZxingError(error)) {
-        reportedFailure = true;
-        onFailure('ZXing could not keep decoding the video stream.');
-      }
-    });
-
-    return () => {
-      controls.stop();
-    };
-  }
-
   private supportsNativeDetection(): boolean {
     return typeof (globalThis as { BarcodeDetector?: unknown }).BarcodeDetector !== 'undefined';
   }
@@ -211,22 +165,10 @@ export class BarcodeDetectorService {
     return format.replaceAll('_', '-').toUpperCase();
   }
 
-  private normalizeZxingFormat(format: BarcodeFormat): string {
-    return BarcodeFormat[format]?.replaceAll('_', '-') ?? 'Unknown';
-  }
-
   private isIgnorableNativeError(error: unknown): boolean {
     return (
       error instanceof DOMException &&
       (error.name === 'AbortError' || error.name === 'InvalidStateError' || error.name === 'NotSupportedError')
-    );
-  }
-
-  private isIgnorableZxingError(error: unknown): boolean {
-    return (
-      error instanceof NotFoundException ||
-      error instanceof ChecksumException ||
-      error instanceof FormatException
     );
   }
 }
