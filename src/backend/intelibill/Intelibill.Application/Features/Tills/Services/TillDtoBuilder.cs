@@ -13,6 +13,12 @@ public sealed class TillDtoBuilder(ITillRepository tills)
         var review = close is null ? null : await tills.GetReviewAsync(session.ShopId, close.Id, ct);
         var totals = close?.Totals ?? await tills.GetTotalsAsync(session.ShopId, session.Id, ct);
         var late = await tills.GetLatePostingsAsync(session.ShopId, session.Id, ct);
+        return Build(session, new(close, review, totals, late));
+    }
+
+    internal static TillSessionDto Build(TillSession session, TillSessionFacts facts)
+    {
+        var (close, review, totals, late) = facts;
         return new(session.Id, session.TillId, session.CashierId, session.TillName, session.CashierName,
             session.BusinessDate, session.BusinessTimeZoneId, session.OpenedAt, session.State, session.Version,
             session.OpeningFloat,

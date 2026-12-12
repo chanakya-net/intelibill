@@ -4,6 +4,12 @@ using Intelibill.Domain.ValueObjects;
 
 namespace Intelibill.Domain.Interfaces.Repositories;
 
+public sealed record TillSessionFacts(
+    TillClose? Close,
+    TillCloseReview? Review,
+    TillTotals Totals,
+    IReadOnlyList<TillLatePosting> LatePostings);
+
 public interface ITillRepository
 {
     Task<ShopTillSetting?> GetSettingsAsync(Guid shopId, CancellationToken ct = default);
@@ -28,6 +34,10 @@ public interface ITillRepository
     /// <summary>Identity of the open transaction, or null; a session lock lasts only as long as it.</summary>
     Guid? CurrentTransactionId { get; }
     Task<TillSession?> ReloadSessionAsync(Guid shopId, Guid sessionId, CancellationToken ct = default);
+    Task<IReadOnlyDictionary<Guid, TillSessionFacts>> GetSessionListFactsAsync(
+        Guid shopId,
+        IReadOnlyCollection<Guid> sessionIds,
+        CancellationToken ct);
     Task<TillTotals> GetTotalsAsync(Guid shopId, Guid sessionId, CancellationToken ct = default);
     Task<(IReadOnlyList<TillMovement> Items, int TotalCount)> GetMovementsAsync(
         Guid shopId,
