@@ -1,9 +1,75 @@
+using Intelibill.Licensing.Application.AdminIdentities;
+using Intelibill.Licensing.Domain.Entities;
+using Intelibill.Licensing.Infrastructure.Data;
+using Intelibill.Shared.Security;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using System.Net;
 
 namespace Intelibill.Licensing.Integration.Tests;
 
 public sealed partial class AdminSignInTests
 {
+    [Fact]
+    public async Task PasswordChangedDuringVerification_RejectsOldPasswordWithoutConsumingOtp()
+    {
+        var runtime = await new MfaEnrollmentTests(database).SignInDatabaseAsync();
+        var clock = new OwnerBootstrapTests.TestClock();
+        await using var api = new LicensingApiFactory(runtime, clock: clock, settings: Settings());
+        var (browser, password, seed) = await MfaEnrollmentTests.EnrollSignInOwnerAsync(api, clock);
+        using var owner = browser;
+        using var signIn = api.Services.CreateScope();
+        var store = signIn.ServiceProvider.GetRequiredService<IAdminSessionStore>();
+        var hashing = signIn.ServiceProvider.GetRequiredService<IPasswordHashing>();
+        var newPassword = "Replacement-" + Guid.NewGuid().ToString("N");
+        var replacement = hashing.Hash(newPassword);
+        var otp = MfaEnrollmentTests.SignInOtp(seed, clock.GetUtcNow());
+        var checkedOriginal = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var changed = new ManualResetEventSlim();
+        var checks = 0;
+        bool Verify(string? hash)
+        {
+            var matches = hash is not null && hashing.Verify(password, hash);
+            if (++checks == 1)
+            {
+                checkedOriginal.SetResult();
+                Assert.True(changed.Wait(TimeSpan.FromSeconds(10)));
+            }
+
+            return matches;
+        }
+
+        const string email = "MFA-ENROLLMENT.OWNER@EXAMPLE.TEST";
+        var attempt = Task.Run(() => store.OpenAsync(email, Verify, otp, CancellationToken.None));
+        try
+        {
+            await checkedOriginal.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            await ReplacePasswordAsync(api, email, replacement);
+        }
+        finally
+        {
+            changed.Set();
+        }
+
+        var refused = await attempt;
+        Assert.Equal("Admin.InvalidSignIn", refused.FirstError.Code);
+        Assert.Equal(2, checks);
+        Assert.Equal(0L, await LicensingPostgreSqlFixture.ReadScalarAsync(runtime, "SELECT count(*) FROM admin_sessions"));
+        var csrf = await ReadCsrfAsync(owner);
+        using var accepted = await PostAsync(owner, newPassword, otp, csrf);
+        Assert.Equal(HttpStatusCode.OK, accepted.StatusCode);
+    }
+
+    private static async Task ReplacePasswordAsync(LicensingApiFactory api, string email, string replacement)
+    {
+        using var writer = api.Services.CreateScope();
+        var db = writer.ServiceProvider.GetRequiredService<LicensingDbContext>();
+        var updated = await db.Set<AdminIdentity>()
+            .Where(admin => admin.Email == email)
+            .ExecuteUpdateAsync(update => update.SetProperty(admin => admin.PasswordHash, replacement));
+        Assert.Equal(1, updated);
+    }
+
     [Fact]
     public async Task AbsentAccountsAndMalformedIdentifiersReceiveTheSameSignInRejection()
     {
