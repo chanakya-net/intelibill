@@ -217,34 +217,51 @@ public partial class ApplicationDbContext(
 
     private async Task<int> SaveAndPublishAsync(bool commitTransaction, CancellationToken cancellationToken)
     {
-        UpdateAuditFields();
-        KeepBusinessHistory();
-
-        // These events are published only after DB commit succeeds.
-        // Use them for secondary work like sending receipts, welcome emails, or notifications.
-        // Do not use them for core invariants that must commit atomically with primary write.
-        var domainEvents = ChangeTracker
-            .Entries<BaseEntity>()
-            .SelectMany(e => e.Entity.DomainEvents)
-            .ToList();
-
-        auditStagingBuffer?.SetDomainEvents(domainEvents);
-
+        var autoDetect = ChangeTracker.AutoDetectChangesEnabled;
+        List<IDomainEvent> domainEvents;
         int result;
         try
         {
-            result = await base.SaveChangesAsync(cancellationToken);
-        }
-        catch
-        {
-            DetachAddedAuditOutboxEntries();
-            auditStagingBuffer?.Clear();
-            throw;
-        }
+            if (autoDetect)
+            {
+                ChangeTracker.DetectChanges();
+                // Until detection is restored, writes must use EF entries or explicit Add/Remove.
+                // Plain property assignments here or in a save interceptor would be missed.
+                ChangeTracker.AutoDetectChangesEnabled = false;
+            }
 
-        foreach (var entry in ChangeTracker.Entries<BaseEntity>())
+            UpdateAuditFields();
+            KeepBusinessHistory();
+
+            // These events are published only after DB commit succeeds.
+            // Use them for secondary work like sending receipts, welcome emails, or notifications.
+            // Do not use them for core invariants that must commit atomically with primary write.
+            domainEvents = ChangeTracker
+                .Entries<BaseEntity>()
+                .SelectMany(e => e.Entity.DomainEvents)
+                .ToList();
+
+            auditStagingBuffer?.SetDomainEvents(domainEvents);
+
+            try
+            {
+                result = await base.SaveChangesAsync(cancellationToken);
+            }
+            catch
+            {
+                DetachAddedAuditOutboxEntries();
+                auditStagingBuffer?.Clear();
+                throw;
+            }
+
+            foreach (var entry in ChangeTracker.Entries<BaseEntity>())
+            {
+                entry.Entity.ClearDomainEvents();
+            }
+        }
+        finally
         {
-            entry.Entity.ClearDomainEvents();
+            ChangeTracker.AutoDetectChangesEnabled = autoDetect;
         }
 
         if (commitTransaction)
@@ -307,6 +324,7 @@ public partial class ApplicationDbContext(
     private void UpdateAuditFields()
     {
         var currentUserId = _currentSessionContext?.UserId;
+        var now = DateTimeOffset.UtcNow;
 
         foreach (var entry in ChangeTracker.Entries<BaseEntity>())
         {
@@ -320,7 +338,7 @@ public partial class ApplicationDbContext(
 
             if (entry.State == EntityState.Modified)
             {
-                entry.Property(nameof(BaseEntity.UpdatedAt)).CurrentValue = DateTimeOffset.UtcNow;
+                entry.Property(nameof(BaseEntity.UpdatedAt)).CurrentValue = now;
 
                 if (entry.Metadata.FindProperty("UpdatedBy") is not null)
                 {

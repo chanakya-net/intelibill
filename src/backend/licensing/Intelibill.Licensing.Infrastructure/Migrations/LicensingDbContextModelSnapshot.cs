@@ -17,7 +17,7 @@ partial class LicensingDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261206100000_PaidPlanSwitches";
+    public override string LastMigrationId => "20261212135408_IndexBillingDelegationReplay";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1054,6 +1054,9 @@ partial class LicensingDbContextModelSnapshot : ModelSnapshot
 
                 b.HasKey("Issuer", "ReplayId")
                     .HasName("pk_merchant_billing_delegation_uses");
+
+                b.HasIndex("ReplayId")
+                    .HasDatabaseName("ix_merchant_billing_delegation_uses_replay_id");
 
                 b.HasIndex("AccountId", "ActorId")
                     .HasDatabaseName("ix_merchant_billing_delegation_uses_account_id_actor_id");
