@@ -114,7 +114,7 @@ export abstract class NewSalePagePaymentFlowService extends NewSalePageDiscountV
   resetSearchAndPickerState(): void {
     this.showBatchPicker.set(false);
     this.selectedSellable.set(null);
-    this.searchInput.set('');
+    this.onBatchSearchTermChanged('');
     this.batchPickerForm.reset({ batchNumber: '', quantity: 1 });
     // The next pick starts from one unit, not a part quantity typed for another item.
     this.batchPickerQuantity.set(1);
@@ -225,7 +225,7 @@ export abstract class NewSalePagePaymentFlowService extends NewSalePageDiscountV
     this.saleDiscountType.set(0);
     this.saleDiscountValue.set(0);
     this.saleDiscountError.set('');
-    this.searchInput.set('');
+    this.onBatchSearchTermChanged('');
     this.customerNameSuggestions.set([]);
     this.customerForm.reset();
     this.selectedCustomerId.set(null);

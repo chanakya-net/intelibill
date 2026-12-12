@@ -1,3 +1,4 @@
+import type { Subscription } from 'rxjs';
 import type { SellableGoodsDto, SalePreviewDto } from '../services/sale.models';
 import { effect, runInInjectionContext, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -27,6 +28,7 @@ export abstract class NewSalePageLifecycleService extends NewSalePageStateServic
     }, this.offlineClockIntervalMs);
     this.destroyRef.onDestroy(() => {
       clearInterval(offlineClockId);
+      this.barcodeSearch?.unsubscribe();
     });
 
     this.salesFacade.clearError();
@@ -336,7 +338,16 @@ export abstract class NewSalePageLifecycleService extends NewSalePageStateServic
     }
   }
 
+  private barcodeSearch?: Subscription;
+
+  protected cancelBarcodeSearch(): void {
+    if (!this.barcodeSearch || this.barcodeSearch.closed) return;
+    this.barcodeSearch.unsubscribe();
+    this.isSearchingBatches.set(false);
+  }
+
   async onBarcodeSearch(): Promise<void> {
+    this.cancelBarcodeSearch();
     const searchTerm = this.searchInput().trim();
     if (!searchTerm) return;
 
@@ -350,7 +361,7 @@ export abstract class NewSalePageLifecycleService extends NewSalePageStateServic
     this.availableBatches.set([]);
     this.availableSellables.set([]);
 
-    this.saleService.getSellables(searchTerm).subscribe({
+    this.barcodeSearch = this.saleService.getSellables(searchTerm).subscribe({
       next: (sellables) => {
         this.isSearchingBatches.set(false);
         if (sellables.length === 0) {
