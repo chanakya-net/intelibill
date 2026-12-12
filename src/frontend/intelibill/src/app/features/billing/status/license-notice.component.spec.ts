@@ -158,6 +158,33 @@ describe('LicenseNoticeComponent', () => {
     expect(el.textContent).toContain('Current North Shop');
   });
 
+  it('defers hidden deadlines and coalesces visibility, reconnect and focus on return', async () => {
+    vi.useFakeTimers();
+    const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
+    const read = vi.fn().mockReturnValueOnce(of({
+      ...shopNotices(shopA),
+      evaluatedAt: new Date().toISOString(),
+      nextDueAt: new Date(Date.now() + 60_000).toISOString(),
+    })).mockReturnValue(of(shopNotices(shopA)));
+    try {
+      setup({ shop: read });
+      await Promise.resolve();
+      visibility.mockReturnValue('hidden');
+      document.dispatchEvent(new Event('visibilitychange'));
+      await vi.advanceTimersByTimeAsync(3_600_000);
+      expect(read).toHaveBeenCalledTimes(1);
+
+      visibility.mockReturnValue('visible');
+      document.dispatchEvent(new Event('visibilitychange'));
+      window.dispatchEvent(new Event('online'));
+      window.dispatchEvent(new Event('focus'));
+      await vi.advanceTimersByTimeAsync(500);
+      expect(read).toHaveBeenCalledTimes(2);
+    } finally {
+      visibility.mockRestore();
+    }
+  });
+
   it('revalidates on focus, online, and nextDueAt timer boundary', async () => {
     vi.useFakeTimers();
     const now = new Date('2028-02-22T04:29:55Z');
@@ -191,6 +218,11 @@ describe('LicenseNoticeComponent', () => {
       await Promise.resolve();
       expect(shopRead).toHaveBeenCalledTimes(3);
 
+      window.dispatchEvent(new Event('focus'));
+      await Promise.resolve();
+      expect(shopRead).toHaveBeenCalledTimes(3);
+
+      await vi.advanceTimersByTimeAsync(500);
       window.dispatchEvent(new Event('focus'));
       await Promise.resolve();
       expect(shopRead).toHaveBeenCalledTimes(4);

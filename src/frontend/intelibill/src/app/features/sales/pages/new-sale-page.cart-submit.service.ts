@@ -89,6 +89,7 @@ export abstract class NewSalePageCartSubmitService extends NewSalePageCartSelect
   }
 
   onClearCart(): void {
+    this.cancelBarcodeSearches();
     this.cartState.onClearCart();
     this.isSaleDiscountEditorOpen.set(false);
     this.saleDiscountType.set(0);
@@ -168,7 +169,7 @@ export abstract class NewSalePageCartSubmitService extends NewSalePageCartSelect
   async onSubmit(): Promise<void> {
     if (this.isSubmitting()) return;
     if (this.isOfflineSubmitting()) return;
-    if (this.isPreparingCheckout) return;
+    if (this.isPreparingCheckout || this.isSearchingBatches()) return;
     this.offlinePermitEndedAt.set('');
     if (this.cart().length === 0 && this.serviceCart().length === 0) return;
 

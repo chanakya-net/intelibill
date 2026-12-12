@@ -137,7 +137,7 @@
             #poSearchInput
             type="text"
             class="ib-input po-filter-bar__search"
-            [ngModel]="filters.search"
+            [ngModel]="searchValue()"
             (ngModelChange)="onSearchChange($event)"
             [placeholder]="'purchaseOrders.searchPlaceholder' | transloco"
           />

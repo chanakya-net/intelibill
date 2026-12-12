@@ -9,6 +9,9 @@ public static partial class Errors
         public static readonly Error EmptyProductName =
             Error.Validation("hsn.empty_product_name", "Product name is required.");
 
+        public static readonly Error ProductNameTooLong =
+            Error.Validation("hsn.product_name_too_long", "Product name is too long.");
+
         public static readonly Error LookupFailed =
             Error.Failure("hsn.lookup_failed", "HSN lookup failed.");
 

@@ -7,6 +7,8 @@ public sealed record HsnSuggestion(string HsnCode, decimal GstRate);
 
 public sealed class HsnCache : BaseEntity
 {
+    public const int MaxProductNameLength = 500;
+
     public string ProductName { get; private set; } = string.Empty;
 
     /// <summary>Most likely classification first.</summary>

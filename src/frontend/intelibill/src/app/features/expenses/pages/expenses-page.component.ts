@@ -1,3 +1,4 @@
+import { ShopContextService } from '../../../core/context/shop-context.service';
 import { localizedErrorSignal } from '../../../core/i18n/localized-error-signal';
 import {
   ChangeDetectionStrategy,
@@ -6,10 +7,12 @@ import {
   ViewChild,
   computed,
   inject,
+  linkedSignal,
   signal,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import {
+  IbSearchDebounce,
   IbButtonDirective,
   IbCardComponent,
   IbErrorBannerComponent,
@@ -70,6 +73,8 @@ export class ExpensesPageComponent {
   private readonly shortcuts = inject(IbShortcutRegistryService);
   private readonly transloco = inject(TranslocoService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly search = new IbSearchDebounce();
+  private readonly shopContext = inject(ShopContextService);
   readonly access = inject(OperatingAccessHintService);
 
   @ViewChild(ExpensesFilterBarComponent) private filterBar?: ExpensesFilterBarComponent;
@@ -96,7 +101,7 @@ export class ExpensesPageComponent {
   readonly localizedError =
     localizedErrorSignal(this.expensesFacade.localizedError);
   readonly listError = toSignal(this.expensesFacade.listError$, { initialValue: '' });
-  readonly searchValue = computed(() => this.query().search ?? '');
+  readonly searchValue = linkedSignal(computed(() => this.query().search ?? ''));
   readonly statusFilter = computed(() => this.query().status);
 
   readonly session = this.authService.session;
@@ -203,11 +208,22 @@ export class ExpensesPageComponent {
   }
 
   onSearchValueChange(value: string): void {
-    this.expensesFacade.loadExpenses({ ...this.query(), search: value || undefined, page: 1 });
+    this.searchValue.set(value);
+    const epoch = this.shopContext.epoch();
+    this.search.schedule(value, () => {
+      if (epoch !== this.shopContext.epoch() || this.shopContext.transitioning()) return;
+      this.expensesFacade.loadExpenses({ ...this.query(), search: value || undefined, page: 1 });
+    });
   }
 
   onStatusFilterChange(statusFilter: ExpenseStatusFilter): void {
-    this.expensesFacade.loadExpenses({ ...this.query(), status: statusFilter, page: 1 });
+    this.search.cancel();
+    this.expensesFacade.loadExpenses({
+      ...this.query(),
+      search: this.searchValue() || undefined,
+      status: statusFilter,
+      page: 1,
+    });
   }
 
   onPageChange(page: number): void {

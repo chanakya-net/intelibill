@@ -377,6 +377,18 @@ describe('NewSalePageCartSubmitService', () => {
     expect(service.offlinePermitEndedAt()).toBe('new scope deadline');
   });
 
+  it('waits for all submitted barcode lookups before allowing checkout', async () => {
+    const { service, recordSale } = buildService();
+    service.paymentForm.controls.paidAmount.setValue(300);
+    service.paymentForm.controls.dueAmount.setValue(0);
+    service.isSearchingBatches.set(true);
+    await service.onSubmit();
+    expect(recordSale).not.toHaveBeenCalled();
+    service.isSearchingBatches.set(false);
+    await service.onSubmit();
+    expect(recordSale).toHaveBeenCalledOnce();
+  });
+
   it('blocks submission when customer details are invalid', async () => {
     const { service, recordSale } = buildService();
     service.offlinePermitEndedAt.set('old deadline');

@@ -2,14 +2,13 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using HsnFinder.Api.Configuration;
+using HsnFinder.Api.Services;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
-using Polly;
-using Polly.Retry;
 
 namespace HsnFinder.Api.Tests;
 
@@ -46,11 +45,6 @@ public sealed class HsnEndpointTests
 
                 services.RemoveAll<IChatClient>();
                 services.AddSingleton(chatClient);
-
-                services.RemoveAll<ResiliencePipeline>();
-                services.AddSingleton(new ResiliencePipelineBuilder()
-                    .AddRetry(new RetryStrategyOptions { MaxRetryAttempts = 2, Delay = TimeSpan.Zero })
-                    .Build());
             });
         });
 
@@ -150,6 +144,21 @@ public sealed class HsnEndpointTests
         Assert.Equal(0, body.RootElement.GetProperty("data").GetArrayLength());
     }
 
+    [Theory]
+    [InlineData(500, HttpStatusCode.OK, 1)]
+    [InlineData(501, HttpStatusCode.BadRequest, 0)]
+    public async Task Post_ProductNameBoundary_RejectsBeforeCallingProvider(int length, HttpStatusCode expected, int calls)
+    {
+        using var fake = FakeChatClient.Returning(RiceJson);
+        await using var factory = CreateFactory(fake);
+        using var client = CreateClient(factory);
+
+        using var response = await client.PostAsJsonAsync("/api/hsn", new { productName = new string('a', length) });
+
+        Assert.Equal(expected, response.StatusCode);
+        Assert.Equal(calls, fake.CallCount);
+    }
+
     [Fact]
     public async Task Post_EmptyProductName_Returns400()
     {
@@ -163,10 +172,13 @@ public sealed class HsnEndpointTests
         Assert.Equal(0, fake.CallCount);
     }
 
-    [Fact]
-    public async Task Post_ProviderFails_Returns503()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Post_ProviderFailureWhileCallerIsWaiting_RetriesTwiceThenReturns503(bool timedOut)
     {
-        using var fake = new FakeChatClient((_, _, _) => throw new InvalidOperationException("provider down"));
+        Exception failure = timedOut ? new TaskCanceledException("network timeout") : new InvalidOperationException("provider down");
+        using var fake = new FakeChatClient((_, _, _) => throw failure);
         await using var factory = CreateFactory(fake);
         using var client = CreateClient(factory);
 
@@ -177,6 +189,24 @@ public sealed class HsnEndpointTests
         Assert.False(body.RootElement.GetProperty("success").GetBoolean());
         Assert.Equal("AI provider is currently unavailable.", body.RootElement.GetProperty("error").GetString());
         Assert.Equal(3, fake.CallCount);
+    }
+
+    [Fact]
+    public async Task CallerCancellation_StopsTheRegisteredRetryPipeline()
+    {
+        using var caller = new CancellationTokenSource();
+        using var fake = new FakeChatClient(async (_, _, token) =>
+        {
+            await caller.CancelAsync();
+            throw new OperationCanceledException(token);
+        });
+        await using var factory = CreateFactory(fake);
+        using var scope = factory.Services.CreateScope();
+        var lookup = scope.ServiceProvider.GetRequiredService<IHsnLookupService>();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => lookup.LookupAsync("Rice", caller.Token));
+
+        Assert.Equal(1, fake.CallCount);
     }
 
     [Fact]

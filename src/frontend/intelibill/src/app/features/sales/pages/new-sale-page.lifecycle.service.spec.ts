@@ -34,6 +34,7 @@ function harness(options: { sellable?: SellableGoodsDto; inCart: number; add: Ad
   const addBatchToCart = vi.fn(() => options.add);
   const sellable = options.sellable ?? weighed;
   const page = Object.assign(Object.create(NewSalePageLifecycleService.prototype), {
+    pendingScans: new Set(),
     searchInput: signal('RICE'),
     isOfflineMode: () => false,
     isOfflineEligible: () => false,

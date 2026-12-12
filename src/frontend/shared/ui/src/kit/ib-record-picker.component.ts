@@ -6,6 +6,7 @@ import { LucideCheck, LucideChevronDown, LucideSearch, LucideX } from '@lucide/a
 import { BrnPopover, BrnPopoverContent } from '@spartan-ng/brain/popover';
 import { firstValueFrom, Subject, takeUntil } from 'rxjs';
 import type { Observable } from 'rxjs';
+import { IbSearchDebounce } from './ib-search-debounce';
 
 export interface IbRecordChoice {
   readonly id: string;
@@ -72,6 +73,7 @@ export class IbRecordPickerComponent implements OnChanges {
   private readonly filterInput = viewChild<ElementRef<HTMLInputElement>>('filterBox');
   private readonly panelRef = viewChild<ElementRef<HTMLElement>>('panel');
   private readonly injector = inject(Injector);
+  private readonly search = new IbSearchDebounce();
   private loadedPages = 0;
   private readonly cancel = new Subject<void>();
   private generation = 0;
@@ -168,7 +170,10 @@ export class IbRecordPickerComponent implements OnChanges {
     this.rows.set([]);
     this.after.set(null);
     this.activeIndex.set(-1);
-    void this.fetch();
+    this.invalidate();
+    this.failed.set(false);
+    this.pending.set(true);
+    this.search.schedule(query, () => void this.fetch());
   }
 
   private focusedRow(refresh: boolean): Element | null {
@@ -301,6 +306,7 @@ export class IbRecordPickerComponent implements OnChanges {
   }
 
   private invalidate(): number {
+    this.search.cancel();
     ++this.generation;
     this.cancel.next();
     return this.generation;

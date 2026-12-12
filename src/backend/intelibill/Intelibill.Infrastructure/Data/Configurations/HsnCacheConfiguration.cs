@@ -14,7 +14,7 @@ internal sealed class HsnCacheConfiguration : IEntityTypeConfiguration<HsnCache>
 
         builder.Property(h => h.ProductName)
             .IsRequired()
-            .HasMaxLength(500);
+            .HasMaxLength(HsnCache.MaxProductNameLength);
 
         builder.OwnsMany(h => h.Suggestions, suggestions =>
         {

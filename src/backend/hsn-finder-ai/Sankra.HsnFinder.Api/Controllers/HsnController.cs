@@ -24,6 +24,12 @@ public sealed class HsnController(IHsnLookupService hsnLookupService, ILogger<Hs
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status503ServiceUnavailable)]
     public async Task<IActionResult> LookupHsn([FromBody] HsnLookupRequest request, CancellationToken cancellationToken)
     {
+        if (request?.ProductName?.Length > HsnLookupRequest.MaxProductNameLength)
+        {
+            return BadRequest(ApiResponse<object>.Fail(
+                $"Product name cannot exceed {HsnLookupRequest.MaxProductNameLength} characters."));
+        }
+
         if (logger.IsEnabled(LogLevel.Information))
         {
             logger.LogInformation("HSN lookup requested for product: {ProductName}", LogText.SingleLine(request?.ProductName));

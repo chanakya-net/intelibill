@@ -1,3 +1,4 @@
+import { type Subscription, take } from 'rxjs';
 import type { SellableGoodsDto, SalePreviewDto } from '../services/sale.models';
 import { effect, runInInjectionContext, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -27,6 +28,7 @@ export abstract class NewSalePageLifecycleService extends NewSalePageStateServic
     }, this.offlineClockIntervalMs);
     this.destroyRef.onDestroy(() => {
       clearInterval(offlineClockId);
+      this.cancelBarcodeSearches();
     });
 
     this.salesFacade.clearError();
@@ -336,7 +338,19 @@ export abstract class NewSalePageLifecycleService extends NewSalePageStateServic
     }
   }
 
+  private readonly pendingScans = new Set<Subscription>();
+  protected latestSearch?: symbol;
+
+  protected cancelBarcodeSearches(): void {
+    this.latestSearch = undefined;
+    for (const scan of this.pendingScans) {
+      scan.unsubscribe();
+    }
+  }
+
   async onBarcodeSearch(): Promise<void> {
+    const search = Symbol();
+    this.latestSearch = search;
     const searchTerm = this.searchInput().trim();
     if (!searchTerm) return;
 
@@ -350,66 +364,73 @@ export abstract class NewSalePageLifecycleService extends NewSalePageStateServic
     this.availableBatches.set([]);
     this.availableSellables.set([]);
 
-    this.saleService.getSellables(searchTerm).subscribe({
+    // Every submitted scan can add an item. Only the latest owns the input, picker and errors.
+    const scan = this.saleService.getSellables(searchTerm).pipe(take(1)).subscribe({
       next: (sellables) => {
-        this.isSearchingBatches.set(false);
+        if (sellables.length === 1) {
+          const sellable = sellables[0];
+          if (sellable.kind === 'Goods') {
+            if (!this.addScannedGoods(sellable, search)) return;
+          } else {
+            this.cartState.addServiceToCart(sellable);
+          }
+          if (search === this.latestSearch) this.resetSearchAndPickerState();
+          return;
+        }
+
+        if (search !== this.latestSearch) return;
         if (sellables.length === 0) {
           this.batchSearchError.set('sales.newSale.noBatchesFound');
           return;
         }
-        if (sellables.length === 1) {
-          const sellable = sellables[0];
-          if (sellable.kind === 'Goods') {
-            if (sellable.sellability?.allowed === false || sellable.availableQuantity === 0) {
-              this.availableSellables.set([sellable]);
-              this.availableBatches.set([goodsSellableToBatch(sellable)]);
-              this.showBatchPicker.set(true);
-              return;
-            }
-            const batch = goodsSellableToBatch(sellable);
-            const result = this.cartState.addBatchToCart(batch, 1);
-            if (!result.added) {
-              if (
-                result.refusal === 'exceedsStock' &&
-                (batch.quantityScale ?? 0) > 0 &&
-                this.remainingStock(batch) > 0
-              ) {
-                // Less than one unit of a weighed item is left: let the cashier enter the part quantity.
-                this.availableBatches.set([batch]);
-                this.showBatchPicker.set(true);
-                return;
-              }
-              this.showQuantityRefusal(result.refusal ?? 'exceedsStock', batch);
-              return;
-            }
-            if (result.addedLineKey) {
-              this.applyProductDefaultsForLine(result.addedLineKey, batch.itemName, batch.barcode);
-            }
-          } else {
-            this.cartState.addServiceToCart(sellable);
-          }
-          this.resetSearchAndPickerState();
+        if (sellables.every((s) => s.kind === 'Goods')) {
+          this.availableBatches.set(sellables.map(goodsSellableToBatch));
         } else {
-          const allGoods = sellables.every((s) => s.kind === 'Goods');
-          if (allGoods) {
-            this.availableBatches.set(
-              sellables
-                .filter(
-                  (s): s is SellableGoodsDto =>
-                    s.kind === 'Goods',
-                )
-                .map(goodsSellableToBatch),
-            );
-          } else {
-            this.availableSellables.set(sellables);
-          }
-          this.showBatchPicker.set(true);
+          this.availableSellables.set(sellables);
         }
+        this.showBatchPicker.set(true);
       },
       error: () => {
-        this.isSearchingBatches.set(false);
-        this.batchSearchError.set('sales.newSale.searchError');
+        if (search === this.latestSearch) this.batchSearchError.set('sales.newSale.searchError');
       },
     });
+    this.pendingScans.add(scan);
+    scan.add(() => {
+      this.pendingScans.delete(scan);
+      this.isSearchingBatches.set(this.pendingScans.size > 0);
+    });
+  }
+
+  private addScannedGoods(sellable: SellableGoodsDto, search: symbol): boolean {
+    const batch = goodsSellableToBatch(sellable);
+    if (sellable.sellability?.allowed === false || sellable.availableQuantity === 0) {
+      if (search === this.latestSearch) {
+        this.availableSellables.set([sellable]);
+        this.availableBatches.set([batch]);
+        this.showBatchPicker.set(true);
+      }
+      return false;
+    }
+
+    const result = this.cartState.addBatchToCart(batch, 1);
+    if (!result.added) {
+      if (search !== this.latestSearch) return false;
+      if (
+        result.refusal === 'exceedsStock' &&
+        (batch.quantityScale ?? 0) > 0 &&
+        this.remainingStock(batch) > 0
+      ) {
+        // Less than one unit of a weighed item is left: let the cashier enter the part quantity.
+        this.availableBatches.set([batch]);
+        this.showBatchPicker.set(true);
+      } else {
+        this.showQuantityRefusal(result.refusal ?? 'exceedsStock', batch);
+      }
+      return false;
+    }
+    if (result.addedLineKey) {
+      this.applyProductDefaultsForLine(result.addedLineKey, batch.itemName, batch.barcode);
+    }
+    return true;
   }
 }

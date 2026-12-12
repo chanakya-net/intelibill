@@ -1,4 +1,6 @@
 using HsnFinder.Api.Configuration;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -87,6 +89,33 @@ public sealed class AiSettingsValidationTests
         var ex = Assert.Throws<OptionsValidationException>(() => provider.GetRequiredService<IOptions<AiSettings>>().Value);
 
         Assert.Contains("Ai:ReasoningEffort must be one of:", ex.Message);
+    }
+
+    [Theory]
+    [InlineData(AiApi.Responses)]
+    [InlineData(AiApi.ChatCompletions)]
+    public async Task ProviderUnavailable_OneSdkCallMakesOneHttpRequest(AiApi api)
+    {
+        var attempts = 0;
+        await using var stub = WebApplication.CreateSlimBuilder().Build();
+        stub.Urls.Add("http://127.0.0.1:0");
+        stub.MapPost(api == AiApi.Responses ? "/v1/responses" : "/v1/chat/completions", () =>
+        {
+            Interlocked.Increment(ref attempts);
+            return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+        });
+        await stub.StartAsync();
+
+        var settings = Valid();
+        settings["Ai:Endpoint"] = stub.Urls.Single() + "/v1";
+        settings["Ai:Api"] = api.ToString();
+        using var provider = Build(settings);
+        var client = provider.GetRequiredService<IChatClient>();
+
+        var error = await Assert.ThrowsAnyAsync<System.ClientModel.ClientResultException>(
+            () => client.GetResponseAsync("Basmati rice"));
+        Assert.Equal(503, error.Status);
+        Assert.Equal(1, attempts);
     }
 
     [Fact]

@@ -44,6 +44,43 @@ function setup(role: string) {
     session,
   };
 }
+
+describe('expiry policy polling', () => {
+  it('pauses while hidden or offline and starts a fresh minute after a single catch-up', async () => {
+    vi.useFakeTimers();
+    const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
+    const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true);
+    try {
+      const { http } = setup('Owner');
+      await vi.advanceTimersByTimeAsync(60_000);
+      const pending = http.expectOne((request) => request.url.endsWith('/expiry-policies'));
+      visibility.mockReturnValue('hidden');
+      document.dispatchEvent(new Event('visibilitychange'));
+      expect(pending.cancelled).toBe(true);
+      await vi.advanceTimersByTimeAsync(3_600_000);
+      online.mockReturnValue(false);
+      window.dispatchEvent(new Event('offline'));
+      visibility.mockReturnValue('visible');
+      document.dispatchEvent(new Event('visibilitychange'));
+      await vi.advanceTimersByTimeAsync(60_000);
+      http.expectNone(() => true);
+      online.mockReturnValue(true);
+      window.dispatchEvent(new Event('online'));
+      document.dispatchEvent(new Event('visibilitychange'));
+      await vi.advanceTimersByTimeAsync(59_999);
+      http.expectOne(() => true).flush({}, { status: 503, statusText: 'Unavailable' });
+      await vi.advanceTimersByTimeAsync(1);
+      http.expectOne(() => true).flush(expiryPolicyState);
+      http.verify();
+    } finally {
+      TestBed.resetTestingModule();
+      visibility.mockRestore();
+      online.mockRestore();
+      vi.useRealTimers();
+    }
+  });
+});
+
 describe('expiry policy authority and future cache', () => {
   it('refuses Staff and Manager writes before HTTP', async () => {
     const { service, http, session } = setup('Staff');

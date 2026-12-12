@@ -1,6 +1,10 @@
 import { HttpClient } from '@angular/common/http';
 import { DestroyRef, Injectable, inject } from '@angular/core';
-import { type Observable, Subject, defer, firstValueFrom, map, tap } from 'rxjs';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import {
+  EMPTY, type Observable, Subject, catchError, defer, distinctUntilChanged, exhaustMap,
+  firstValueFrom, fromEvent, map, merge, startWith, switchMap, tap, timer,
+} from 'rxjs';
 import { API_BASE_URL } from '../../../core/auth/auth.constants';
 import { AuthService } from '../../../core/auth/auth.service';
 import { ShopContextService } from '../../../core/context/shop-context.service';
@@ -46,13 +50,24 @@ export class ExpiryPolicyService {
       this.channel.onmessage = (event) => {
         if (typeof event.data === 'string') void this.invalidate(event.data, false).catch(() => {});
       };
-    const interval = setInterval(() => {
-      if (this.activeShopId()) this.read().subscribe({ next: () => {}, error: () => {} });
-    }, 60000);
-    inject(DestroyRef).onDestroy(() => {
-      clearInterval(interval);
-      this.channel?.close();
-    });
+    merge(
+      fromEvent(document, 'visibilitychange'),
+      fromEvent(window, 'online'),
+      fromEvent(window, 'offline'),
+    ).pipe(
+      startWith(null),
+      map(() => document.visibilityState === 'visible' && navigator.onLine),
+      distinctUntilChanged(),
+      switchMap((active, index) => {
+        if (!active) return EMPTY;
+        // Wait for the first regular poll on startup, but catch up immediately on return.
+        return timer(index === 0 ? 60_000 : 0, 60_000).pipe(
+          exhaustMap(() => this.activeShopId() ? this.read().pipe(catchError(() => EMPTY)) : EMPTY),
+        );
+      }),
+      takeUntilDestroyed(),
+    ).subscribe();
+    inject(DestroyRef).onDestroy(() => this.channel?.close());
   }
   async invalidate(shopId: string, broadcast = true): Promise<void> {
     try {

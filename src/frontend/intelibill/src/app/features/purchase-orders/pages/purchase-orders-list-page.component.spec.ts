@@ -230,9 +230,37 @@ describe('PurchaseOrdersListPageComponent', () => {
     const fixture = TestBed.createComponent(PurchaseOrdersListPageComponent);
     fixture.detectChanges();
 
-    fixture.componentInstance['onSearchChange']('rice');
+    vi.useFakeTimers();
+    try {
+      facade.loadOrders.mockClear();
+      fixture.componentInstance['onSearchChange']('ri');
+      vi.advanceTimersByTime(120);
+      fixture.componentInstance['onSearchChange']('rice');
+      vi.advanceTimersByTime(199);
+      expect(facade.loadOrders).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(1);
+      expect(facade.loadOrders).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
 
     expect(facade.loadOrders).toHaveBeenLastCalledWith({ search: 'rice', page: 1 });
+  });
+
+  it('clearing the filters cancels an unsettled search', () => {
+    const fixture = TestBed.createComponent(PurchaseOrdersListPageComponent);
+    fixture.detectChanges();
+    vi.useFakeTimers();
+    try {
+      facade.loadOrders.mockClear();
+      fixture.componentInstance['onSearchChange']('rice');
+      fixture.componentInstance['clearFilters']();
+      vi.advanceTimersByTime(500);
+      expect(fixture.componentInstance['searchValue']()).toBe('');
+      expect(facade.loadOrders).toHaveBeenCalledExactlyOnceWith(DEFAULT_PURCHASE_ORDER_LIST_FILTERS);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('reloads filters when status changes', () => {

@@ -33,6 +33,20 @@ public sealed class LookupHsnHandlerTests
     }
 
     [Fact]
+    public async Task Handle_OverlongName_RejectsBeforeCacheAndProvider()
+    {
+        var sut = CreateSut();
+
+        var result = await sut.HandleAsync(
+            new LookupHsnQuery(new string('a', 501), Guid.NewGuid(), Guid.NewGuid()),
+            CancellationToken.None);
+
+        Assert.Equal(Errors.Hsn.ProductNameTooLong, result.FirstError);
+        await _hsnCacheRepository.DidNotReceive().GetByProductNameAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await _externalHsnLookupService.DidNotReceive().LookupAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task Handle_CacheHit_ReturnsCachedPairsInOrderWithoutCallingApi()
     {
         var cached = HsnCache.Create(

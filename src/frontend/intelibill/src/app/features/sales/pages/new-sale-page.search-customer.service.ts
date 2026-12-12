@@ -31,10 +31,14 @@ export abstract class NewSalePageSearchCustomerService extends NewSalePageLifecy
   override onInit(): void {
     super.onInit();
     this.destroyRef.onDestroy(() => {
+      this.searchSuggestionsSubscription?.unsubscribe();
       this.onlineCustomerSearch.destroy();
       this.routeCustomerSubscription?.unsubscribe();
     });
     this.partyContext.changes$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
+      this.cancelBarcodeSearches();
+      this.searchSuggestionsSubscription?.unsubscribe();
+      this.searchSuggestions.set([]);
       this.onlineCustomerSearch.destroy();
       this.onlineCustomerSearch.items.set([]);
       this.customerNameSuggestions.set([]);
@@ -46,6 +50,8 @@ export abstract class NewSalePageSearchCustomerService extends NewSalePageLifecy
       effect(() => {
         if (this.isOfflineMode())
           untracked(() => {
+            this.cancelBarcodeSearches();
+            this.searchSuggestionsSubscription?.unsubscribe();
             this.onlineCustomerSearch.cancel();
             this.onlineCustomerSearch.items.set([]);
             this.customerNameSuggestions.set([]);
@@ -61,6 +67,9 @@ export abstract class NewSalePageSearchCustomerService extends NewSalePageLifecy
   }
 
   onBatchSearchTermChanged(value: string): void {
+    this.latestSearch = undefined;
+    this.searchSuggestionsSubscription?.unsubscribe();
+    this.searchSuggestions.set([]);
     this.searchInput.set((value ?? '').toString());
   }
 
@@ -69,9 +78,7 @@ export abstract class NewSalePageSearchCustomerService extends NewSalePageLifecy
   }
 
   onBatchSearchRequested(value: string): void {
-    this.searchSuggestionsSubscription?.unsubscribe();
-    this.searchSuggestions.set([]);
-    this.searchInput.set((value ?? '').toString());
+    this.onBatchSearchTermChanged(value);
     void this.onBarcodeSearch();
   }
 
@@ -134,6 +141,7 @@ export abstract class NewSalePageSearchCustomerService extends NewSalePageLifecy
     }
 
     if (this.isOfflineMode() && this.isOfflineEligible()) {
+      this.searchSuggestionsSubscription?.unsubscribe();
       const names = this.catalogSync.filterByName(query).map((e) => e.name);
       const barcodes = this.catalogSync.filterByBarcode(query).map((e) => e.barcode);
       const merged = [...new Set([...names, ...barcodes])];
@@ -171,7 +179,7 @@ export abstract class NewSalePageSearchCustomerService extends NewSalePageLifecy
   }
 
   onSearchSuggestionSelected(value: string): void {
-    this.searchInput.set(value?.trim() ?? '');
+    this.onBatchSearchTermChanged(value?.trim() ?? '');
   }
 
   onFilterCustomerName(event: { query: string }): void {
@@ -300,7 +308,7 @@ export abstract class NewSalePageSearchCustomerService extends NewSalePageLifecy
       return;
     }
 
-    this.searchInput.set(barcode);
+    this.onBatchSearchTermChanged(barcode);
     this.isScannerOpen.set(false);
     void this.onBarcodeSearch();
   }

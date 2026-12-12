@@ -53,6 +53,7 @@ const DEADLINE_SETTLE_MS = 250;
   host: {
     '(window:focus)': 'revalidate()',
     '(window:online)': 'revalidate()',
+    '(window:offline)': 'revalidate()',
     '(document:visibilitychange)': 'revalidate()',
   },
 })
@@ -89,6 +90,7 @@ export class LicenseNoticeComponent {
 
   private generation = 0;
   private inFlight = false;
+  private lastWake = -Infinity;
   private refreshPendingAfterInFlight = false;
   private nextTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -105,10 +107,20 @@ export class LicenseNoticeComponent {
   }
 
   protected revalidate(): void {
-    if (document.visibilityState !== 'visible') {
+    if (document.visibilityState !== 'visible' || !navigator.onLine) {
+      this.lastWake = -Infinity;
       return;
     }
 
+    // Returning to the tab can dispatch visibility, focus and reconnect in one burst.
+    const now = performance.now();
+    if (now - this.lastWake < 200) return;
+    this.lastWake = now;
+    this.refreshWhenActive();
+  }
+
+  private refreshWhenActive(): void {
+    if (document.visibilityState !== 'visible' || !navigator.onLine) return;
     if (this.inFlight) {
       this.refreshPendingAfterInFlight = true;
       return;
@@ -146,6 +158,7 @@ export class LicenseNoticeComponent {
 
   private resetAndLoad(current: NoticeScope | null): void {
     this.generation++;
+    this.lastWake = -Infinity;
     this.inFlight = false;
     this.refreshPendingAfterInFlight = false;
     this.clearTimer();
@@ -158,7 +171,7 @@ export class LicenseNoticeComponent {
       this.view.set({ kind: 'loading' });
     }
 
-    void this.fetchNotices(current, this.generation);
+    this.refreshWhenActive();
   }
 
   private async fetchNotices(target: NoticeScope, generation: number): Promise<void> {
@@ -218,10 +231,7 @@ export class LicenseNoticeComponent {
     }
 
     this.refreshPendingAfterInFlight = false;
-    const current = this.scope();
-    if (current) {
-      void this.fetchNotices(current, generation);
-    }
+    this.refreshWhenActive();
   }
 
   private scheduleNextRefresh(evaluatedAt: string, nextDueAt: string | null, generation: number): void {
@@ -270,15 +280,7 @@ export class LicenseNoticeComponent {
       return;
     }
 
-    if (this.inFlight) {
-      this.refreshPendingAfterInFlight = true;
-      return;
-    }
-
-    const current = this.scope();
-    if (current) {
-      void this.fetchNotices(current, generation);
-    }
+    this.refreshWhenActive();
   }
 
   private clearTimer(): void {
