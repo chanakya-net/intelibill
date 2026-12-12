@@ -11,6 +11,7 @@ import { RegisteredShopsPageComponent } from './registered-shops-page.component'
 import { requiredValue } from '../../../../tests/helpers/required-value';
 
 function setup(capabilities = ['shop-registrations.read']) {
+  const grants = signal(capabilities);
   const live = vi.fn(() => () => {});
   TestBed.configureTestingModule({
     imports: [adminTestI18n(), RegisteredShopsPageComponent],
@@ -24,7 +25,7 @@ function setup(capabilities = ['shop-registrations.read']) {
         useValue: {
           state: signal('authenticated'),
           sessionId: signal('sess-1'),
-          capabilities: signal(capabilities),
+          capabilities: grants,
           settle: vi.fn(),
         },
       },
@@ -33,7 +34,7 @@ function setup(capabilities = ['shop-registrations.read']) {
   const http = TestBed.inject(HttpTestingController);
   const fixture = TestBed.createComponent(RegisteredShopsPageComponent);
   fixture.detectChanges();
-  return { fixture, http, el: fixture.nativeElement as HTMLElement, live };
+  return { fixture, http, el: fixture.nativeElement as HTMLElement, live, grants };
 }
 
 afterEach(() => TestBed.resetTestingModule());
@@ -79,6 +80,32 @@ describe('RegisteredShopsPageComponent', () => {
       http.expectOne('/api/admin/auth/sign-in/context').flush({ requestToken: 'csrf' });
       const request = http.expectOne('/api/admin/lookups/registered-shops');
       expect(request.request.body).toEqual({ query: 'Mart', after: null });
+      request.flush({ items: [], nextCursor: null });
+      http.verify();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('drops the pending filter when shop access is lost and refreshes on return', () => {
+    vi.useFakeTimers();
+    try {
+      const { fixture, http, el, grants } = setup();
+      const pending = http.expectOne('/api/admin/auth/sign-in/context');
+      const input = requiredValue(el.querySelector<HTMLInputElement>('input[type="search"]'));
+      input.value = 'Mart';
+      input.dispatchEvent(new Event('input'));
+      expect(pending.cancelled).toBe(true);
+      grants.set([]);
+      vi.advanceTimersByTime(200);
+      fixture.detectChanges();
+      http.expectNone(() => true);
+      expect(el.querySelector('[role="alert"]')).toBeTruthy();
+      grants.set(['shop-registrations.read']);
+      fixture.detectChanges();
+      http.expectOne('/api/admin/auth/sign-in/context').flush({ requestToken: 'csrf' });
+      const request = http.expectOne('/api/admin/lookups/registered-shops');
+      expect(request.request.body.query).toBe('Mart');
       request.flush({ items: [], nextCursor: null });
       http.verify();
     } finally {

@@ -130,6 +130,10 @@ export class RegisteredShopsPageComponent {
     const query = (event.target as HTMLInputElement).value;
     this.searchQuery.set(query);
     this.clearList();
+    if (!this.scope()) {
+      this.search.cancel();
+      return;
+    }
     this.loading.set(true);
     this.search.schedule(query, () => this.retryDirectory());
   }
@@ -153,9 +157,11 @@ export class RegisteredShopsPageComponent {
 
   protected retryDirectory(): void {
     const id = this.scope();
-    if (id) {
-      this.fetchDirectory(id, this.searchQuery(), null, false);
+    if (!id) {
+      this.clearList();
+      return;
     }
+    this.fetchDirectory(id, this.searchQuery(), null, false);
   }
 
   protected readonly load = (query: string, after: string | null) => {

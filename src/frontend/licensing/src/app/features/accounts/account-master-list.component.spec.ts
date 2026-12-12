@@ -62,3 +62,18 @@ it('waits for the last account filter and drops pending searches when the sessio
   vi.advanceTimersByTime(300);
   http.verify();
 });
+
+it('keeps the account list idle when a filter is typed without a session', () => {
+  vi.useFakeTimers();
+  const { fixture, sessionId, type, http } = setup();
+  const pending = http.expectOne('/api/admin/auth/sign-in/context');
+  sessionId.set(null);
+  fixture.detectChanges();
+  expect(pending.cancelled).toBe(true);
+  type('Mart');
+  vi.advanceTimersByTime(250);
+  fixture.detectChanges();
+  const host: HTMLElement = fixture.nativeElement;
+  expect(host.querySelector('[data-testid="account-master-list"] [role="status"]')).toBeNull();
+  http.verify();
+});

@@ -104,6 +104,10 @@ export class AccountMasterListComponent {
     const query = (event.target as HTMLInputElement).value;
     this.searchQuery.set(query);
     this.clearList();
+    if (!this.session?.sessionId() || !this.session.adminId() || !this.hasBackend()) {
+      this.search.cancel();
+      return;
+    }
     this.listLoading.set(true);
     this.search.schedule(query, () => this.retryList());
   }
@@ -123,7 +127,8 @@ export class AccountMasterListComponent {
 
   protected retryList(): void {
     const sessionId = this.session?.sessionId();
-    if (!sessionId || !this.hasBackend()) {
+    if (!sessionId || !this.session?.adminId() || !this.hasBackend()) {
+      this.clearList();
       return;
     }
     this.fetchPage(sessionId, this.purpose(), this.searchQuery(), null, false);
