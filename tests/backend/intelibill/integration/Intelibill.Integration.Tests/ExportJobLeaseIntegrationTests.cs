@@ -10,11 +10,13 @@ using Intelibill.Application.Common.Interfaces;
 using Intelibill.Application.Features.Exports.Jobs;
 using Intelibill.Domain.Enums;
 using Intelibill.Infrastructure.Data;
+using Intelibill.Infrastructure.Options;
 using Intelibill.Infrastructure.Services.Exports;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Options;
 
 namespace Intelibill.Integration.Tests;
 
@@ -76,7 +78,10 @@ public sealed class ExportJobLeaseIntegrationTests(PostgreSqlTestFixture fixture
         await using var factory = await CreateFactoryAsync(producer);
         var (shopId, jobId) = await EnqueueAndClaimAsync(factory, "lease-shutdown");
 
+        var staging = factory.Services.GetRequiredService<IOptions<FileStorageOptions>>().Value.ResolveTempDirectory();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => RunAsync(factory, shopId, jobId, shutdown.Token));
+
+        Assert.Empty(Directory.EnumerateFiles(staging, $"{jobId:N}-*.tmp"));
 
         var job = await ReadJobAsync(factory, shopId, jobId);
         Assert.Equal(ExportJobState.Queued, job.State);
@@ -292,8 +297,10 @@ public sealed class ExportJobLeaseIntegrationTests(PostgreSqlTestFixture fixture
             Stream destination,
             CancellationToken cancellationToken)
         {
+            var payload = Encoding.UTF8.GetBytes("""{"fp":"042026"}""");
+            await destination.WriteAsync(payload.AsMemory(0, 1), cancellationToken);
             await onProduce(context, cancellationToken);
-            await destination.WriteAsync(Encoding.UTF8.GetBytes("""{"fp":"042026"}"""), cancellationToken);
+            await destination.WriteAsync(payload.AsMemory(1), cancellationToken);
             return new ExportJobProducedArtifact("GSTR1.json", "application/json", null);
         }
     }
